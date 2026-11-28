@@ -1553,6 +1553,42 @@ async function boot() {
     quill: () => (quill ? { a: +quill.alpha.toFixed(2), on: quill.on, vis: quill.root.visible, trail: quillTrail.length } : null),
     rigDo: (n) => { if (n === "sit") D.forceSit = true; else if (n === "stand") { D.wantStand = true; D.forceStand = true; } else if (n === "write") D.forceWrite = true; },
     bookNode: () => bookNode,
+    faceGuard: (o) => { if (!FACEG) return null; if (o && o.off != null) FACEG.st.on = !o.off; const g = FACEG.st; return { on: g.on, ok: g.ok, fu: +g.fu.toFixed(3), fv: +g.fv.toFixed(3), chin: +(g.chin || 0).toFixed(3), d3: +g.d3.toFixed(3), dp: +g.dp.toFixed(3), w: +g.w.toFixed(2), push: +g.push.toFixed(3), n: g.n, R: { ...FG } }; },
+    faceProbe: (() => { /* debug: how much of her face the floating book covers from the current camera (screen bounds + true ray occlusion) */
+      let HS = null; const V = () => new THREE.Vector3(), rc = new THREE.Raycaster(), tmp = V(), cpos = V();
+      const setup = () => { HS = []; let hb = null; sage.traverse((o) => { if (o.isBone && /^mixamorig:?head$/i.test(o.name)) hb = o; });
+        sage.traverse((o) => { if (!o.isSkinnedMesh || !hb) return; const bi = o.skeleton.bones.indexOf(hb); if (bi < 0) return;
+          const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, ids = [];
+          for (let i = 0; i < si.count; i++) for (let j = 0; j < 4; j++) if (si.getComponent(i, j) === bi && sw.getComponent(i, j) > 0.5) { ids.push(i); break; }
+          const step = Math.max(1, Math.floor(ids.length / 300)); HS.push({ m: o, ids: ids.filter((_, k) => k % step === 0) }); });
+        HS.hb = hb; };
+      const proj = (p, r, W, H) => { tmp.copy(p).project(camera); const x = (tmp.x + 1) / 2 * W, y = (1 - tmp.y) / 2 * H; r[0] = Math.min(r[0], x); r[1] = Math.min(r[1], y); r[2] = Math.max(r[2], x); r[3] = Math.max(r[3], y); };
+      const area = (r) => Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);
+      const inter = (a, b) => area([Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
+      return () => {
+        if (!RIG || !bookNode) return null; if (!HS) setup(); if (!HS.hb) return null;
+        sage.updateMatrixWorld(true); camera.updateMatrixWorld(); cpos.setFromMatrixPosition(camera.matrixWorld);
+        const cv = renderer.domElement, W = cv.clientWidth, H = cv.clientHeight;
+        const pts = []; for (const h of HS) for (const i of h.ids) { const p = V().fromBufferAttribute(h.m.geometry.attributes.position, i); h.m.applyBoneTransform(i, p); p.applyMatrix4(h.m.matrixWorld); pts.push(p); }
+        const hc = V(); for (const p of pts) hc.add(p); hc.multiplyScalar(1 / pts.length);
+        const q = new THREE.Quaternion(); HS.hb.getWorldQuaternion(q); const fwd = (headFwdLocal ? headFwdLocal.clone() : V().set(0, 0, 1)).applyQuaternion(q);
+        const face = pts.filter((p) => tmp.copy(p).sub(hc).dot(fwd) > 0.02);
+        const rH = [1e9, 1e9, -1e9, -1e9], rF = [1e9, 1e9, -1e9, -1e9], rB = [1e9, 1e9, -1e9, -1e9];
+        for (const p of pts) proj(p, rH, W, H); for (const p of face) proj(p, rF, W, H);
+        const meshes = []; let bmin = 1e9, clear = 1e9; const bc = V(); let nb = 0;
+        bookNode.traverseVisible((o) => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.geometry.attributes.position.count <= 3) return; meshes.push(o);
+          const pa = o.geometry.attributes.position, st = Math.max(1, Math.floor(pa.count / 400));
+          for (let i = 0; i < pa.count; i += st) { const p = V().fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); proj(p, rB, W, H); bmin = Math.min(bmin, p.distanceTo(cpos)); bc.add(p); nb++;
+            if (i % (st * 4) === 0) for (const f of face) { const d = p.distanceTo(f); if (d < clear) clear = d; } } });
+        bc.multiplyScalar(1 / Math.max(1, nb));
+        let occ = 0; for (const f of face) { const dir = V().subVectors(f, cpos); const L = dir.length(); rc.set(cpos, dir.normalize()); rc.far = L - 0.005; if (rc.intersectObjects(meshes, false).length) occ++; }
+        const af = area(rF), ah = area(rH), fd = hc.distanceTo(cpos);
+        return { mode: D.mode, clip: currentClip, t: +D.t.toFixed(3), book: D.bookMode, open: +openT.toFixed(2),
+          ovFace: af ? +(inter(rB, rF) / af).toFixed(3) : 0, ovHead: ah ? +(inter(rB, rH) / ah).toFixed(3) : 0, front: bmin < fd,
+          occFace: face.length ? +(occ / face.length).toFixed(3) : 0, clear: +clear.toFixed(3), bookC: [+bc.x.toFixed(3), +bc.y.toFixed(3), +bc.z.toFixed(3)], headC: [+hc.x.toFixed(3), +hc.y.toFixed(3), +hc.z.toFixed(3)],
+          rF: rF.map((v) => Math.round(v)), rB: rB.map((v) => Math.round(v)), nFace: face.length, W, H };
+      };
+    })(),
     cam: (x, y, z, lx, ly, lz) => { camera.clearViewOffset(); camera.position.set(x, y, z); camera.lookAt(lx, ly, lz); camera.fov = 32; camera.updateProjectionMatrix(); }, /* review shots only */
     interactables: () => [...interactables.values()].map((e) => ({ id: e.id, kind: e.kind, busy: e.busy, points: e.points.map((q) => ({ name: q.name, blocked: !!q.blocked })) })),
     register,
@@ -1623,6 +1659,14 @@ async function boot() {
     seatwrite: { p: [0.06, 1.06, 0.20], r: [-0.5, 0.15, 0.0] }, /* seated, mind-quill writing: same floating open book as reading */
     standread: { p: [0.05, 1.10, 0.50], r: [-0.5, 0.15, 0.0] } /* standing with nothing asked of her: she opens the book and reads */
   };
+  /* while she gets up or down (Sit_Down / Stand_Up bow her head forward to ~0.96 m) the book waits out beside her on the side away from the camera,
+     clear of the bow, then eases to its pose: weight 0..1 blends the pose's position toward ASIDE (rotation stays the pose's own) */
+  const ASIDE = [0.48, 1.12, 0.10];
+  const asideW = () => { const m = D.mode, ss = THREE.MathUtils.smoothstep, dur = D.dur || 3;
+    if (m === "sit_turn") return ss(D.t, 0, 0.5);
+    if (m === "sitting") return 1 - ss(D.t, 0.72 * dur, dur);
+    if (m === "rising") return 1 - ss(D.t, 0.7 * dur, dur);
+    return 0; };
   let bookSide = 1; /* +1 her left, -1 her right */
   /* ---- open book: while she reads (or writes) the grimoire opens so plain pages show; closed while it floats beside her standing ----
      Ornate procedural build in the book's own frame (spine along local Z at x = 0, page faces +Y), all small canvas textures, no text, no glyphs:
@@ -1738,10 +1782,14 @@ async function boot() {
     R.inner.add(rib);
     g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
     g.rotation.z = OPEN_FLIP; const wrap = new THREE.Group(); wrap.name = "OpenBookWrap"; wrap.add(g); wrap.scale.setScalar(OPEN_SCALE);
-    wrap.userData = { g, right: R.inner, pageMat: page, gold };
+    rib.userData.base = Float32Array.from(rib.geometry.attributes.position.array); rib.userData.hang0 = 9; /* points 0-8 lie in the gutter, 9-14 hang, then the notch tip */
+    wrap.userData = { g, right: R.inner, pageMat: page, gold, rib };
     return wrap;
   }
   if (bookNode) { openBook = buildOpenBook(); openBook.visible = false; bookNode.add(openBook); }
+  const openBox = new THREE.Box3(); /* the open book's extent in its own frame (fan scale applied later through openBook.matrix); used by the face guard */
+  if (openBook) { openBook.updateMatrixWorld(true); const inv = openBook.matrixWorld.clone().invert(), b = new THREE.Box3(), m = new THREE.Matrix4();
+    openBook.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); openBox.union(b.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld))); } }); }
 
   /* ================= Summoned tools: the archetype pattern =================
      A tool an archetype uses appears when needed, works by her will (no hands, her arms stay free for natural body movement), then vanishes,
@@ -1865,8 +1913,29 @@ async function boot() {
     pos.needsUpdate = true;
     if (u >= 1) FW.flip = -1;
   }
+  /* ribbon sway: the hanging tail is a damped pendulum driven by the book's own acceleration (in the book's frame), plus a faint idle drift */
+  const RIB = { s: [0, 0], v: [0, 0], prev: new THREE.Vector3(), pv: new THREE.Vector3(), has: false };
+  const _rv = new THREE.Vector3(), _ra = new THREE.Vector3(), _rq = new THREE.Quaternion();
+  function updateRibbon(dt) {
+    const rib = openBook && openBook.userData.rib; if (!rib || dt <= 0) return;
+    _rv.copy(bookNode.position); if (!RIB.has) { RIB.prev.copy(_rv); RIB.has = true; }
+    _ra.subVectors(_rv, RIB.prev).divideScalar(dt); RIB.prev.copy(_rv); /* velocity, then acceleration */
+    const ax = _ra.x, ay = _ra.y, az = _ra.z; _ra.x = (ax - RIB.pv.x) / dt; _ra.y = (ay - RIB.pv.y) / dt; _ra.z = (az - RIB.pv.z) / dt; RIB.pv.set(ax, ay, az);
+    if (_ra.length() > 15) _ra.setLength(15);
+    _ra.applyQuaternion(_rq.copy(bookNode.quaternion).invert());
+    if (!openBook.visible || reduce.matches) return;
+    const W2 = 56, Z2 = 2 * 0.35 * 7.5, G = 0.25; /* ~1.2 Hz, damping 0.35 */
+    const nSub = Math.min(15, Math.ceil(dt / 0.016)), h = dt / nSub; /* substeps keep the spring stable on slow frames */
+    for (let i = 0; i < 2; i++) { const a = i ? _ra.z : _ra.x; for (let n = 0; n < nSub; n++) { RIB.v[i] += (-W2 * RIB.s[i] - Z2 * RIB.v[i] - a * G) * h; RIB.s[i] += RIB.v[i] * h; }
+      if (Math.abs(RIB.s[i]) > 0.02) { RIB.s[i] = Math.sign(RIB.s[i]) * 0.02; RIB.v[i] = 0; } }
+    const sx = RIB.s[0] + Math.sin(tAll * 1.6) * 0.003, sz = RIB.s[1] + Math.sin(tAll * 1.1 + 1) * 0.002;
+    const pa = rib.geometry.attributes.position, b = rib.userData.base, h0 = rib.userData.hang0, np = (pa.count - 1) / 2;
+    for (let v = h0 * 2; v < pa.count; v++) { const j = v < np * 2 ? Math.floor(v / 2) : np - 1, k = (j - h0 + 1) / (np - h0); pa.array[v * 3] = b[v * 3] + sx * k * k; pa.array[v * 3 + 2] = b[v * 3 + 2] + sz * k * k; }
+    pa.needsUpdate = true;
+  }
   function updateOpenBook(dt) {
     if (!openBook) return;
+    updateRibbon(dt);
     const want = BOOK_OPEN_MODES[D.bookMode] && D.clock >= FW.closeUntil ? 1 : 0; /* tending: she closes it a moment, then opens it again */
     openT += (want - openT) * Math.min(1, dt * 5); if (Math.abs(want - openT) < 0.004) openT = want;
     const showOpen = openT > 0.12;
@@ -1880,12 +1949,14 @@ async function boot() {
     const bob = still ? 0 : Math.sin(tAll * 1.3), sway = still ? 0 : Math.sin(tAll * 0.7);
     const sx = D.bookMode === "float" ? 1 : bookSide;
     _bv.set(bp.p[0] * sx, bp.p[1] + bob * 0.02, bp.p[2]);
+    const aw = asideW(); if (aw > 0) { _bv.x += (ASIDE[0] * bookSide - _bv.x) * aw; _bv.y += (ASIDE[1] + bob * 0.02 - _bv.y) * aw; _bv.z += (ASIDE[2] - _bv.z) * aw; }
     if (COLL) COLL.book(_bv);
     if (FW.adj > 0) { FW.adj = Math.max(0, FW.adj - dt / 2.2); const a = Math.sin((1 - FW.adj) * Math.PI); _bv.y += 0.035 * a; _bv.z += 0.03 * a; } /* tending: she lifts and settles it with a thought */
     _be.set(bp.r[0] + (still ? 0 : Math.sin(tAll * 0.9) * 0.04) + (FW.adj > 0 ? Math.sin((1 - FW.adj) * Math.PI * 2) * 0.12 : 0), bp.r[1] * sx + sway * 0.14, bp.r[2] + (still ? 0 : Math.sin(tAll * 1.1) * 0.03), "YXZ");
     _bq.setFromEuler(_be);
     const k = 1 - Math.exp(-dt * (D.bookMode === "write" || D.bookMode === "seatwrite" ? 4 : 3));
     bookNode.position.lerp(_bv, k); bookNode.quaternion.slerp(_bq, k);
+    if (FACEG) { FACEG.guard(dt); if (COLL && COLL.st.on) { COLL.book(bookNode.position); FACEG.guard(0); } } /* never across her face: ease around her head, then keep clear of the furniture */
     updateOpenBook(dt); updatePageFlip(dt); updateQuill(dt);
   }
   const turnTo = (target, dt, rate) => {
@@ -1907,6 +1978,99 @@ async function boot() {
   const _gq = new THREE.Quaternion(), _gq2 = new THREE.Quaternion(), _gp = new THREE.Quaternion(), _gv = new THREE.Vector3(), _gt = new THREE.Vector3(), _gu = new THREE.Vector3(0, 1, 0), _gr = new THREE.Vector3(), _gs = new THREE.Quaternion();
   let headFwdLocal = null; /* her face direction in the Head bone's own frame, read once from the bind pose */
   if (gazeBones && RIG) { sage.updateMatrixWorld(true); gazeBones.h.getWorldQuaternion(_gq); sage.getWorldQuaternion(_gs); headFwdLocal = new THREE.Vector3(0, 0, 1).applyQuaternion(_gs).applyQuaternion(_gq.invert()).normalize(); }
+  /* ---- face-clearance guard: the floating book eases AROUND her head and never crosses her face, from whatever camera is looking (desktop or phone).
+     Two exclusion volumes, both measured from her own skin (Head-weighted vertices) once, then carried by the Head bone:
+       3D:     the book's box keeps >= FG.R3 from her head centre (no prop through the skull while she bends to sit or rise)
+       screen: in the camera's view plane at face depth, the book's projected box stays outside her face box (grown by the book's own half-size + FG.M),
+               only while the book is nearer the camera than her face (weight eases 0 -> 1 over FG.ZB metres of depth)
+     Both use a soft wall: inside the band S the distance d is remapped to S*exp((d-S)/S) (C1-continuous, never reaches 0), so the book slows and
+     slides around her head instead of snapping. The book's next ease starts from the guarded spot, so its path bends round the face. ---- */
+  const FG = { R3: 0.14, S3: 0.06, SP: 0.045, M: 0.025, ZB: 0.3, BOW: -0.15 }; /* BOW: head sinking faster than this (m/s) = a bow */
+  const FACEG = (() => {
+    if (!RIG || !bookNode || !gazeBones || !headFwdLocal || flags.noface === "1") return null;
+    const V3 = THREE.Vector3, hb = gazeBones.h, fcL = new V3(), hcL = new V3(), chL = new V3(), Ch = new V3(), sg = new V3(), Ax = new V3(), st = { on: true, ok: false, fu: 0, fv: 0, d3: 9, dp: 9, w: 0, push: 0, n: 0 };
+    const M = new THREE.Matrix4(), Mi = new THREE.Matrix4(), cl = [], op = [], cw = [], F = new V3(), Hc = new V3(), Cp = new V3(), w = new V3(), u = new V3(), v = new V3(), up = new V3(0, 1, 0);
+    const t1 = new V3(), t2 = new V3(), bw = new V3(), one = new V3(1, 1, 1), lo = new V3(), hi = new V3();
+    for (let i = 0; i < 8; i++) { cl.push(new V3()); op.push(new V3()); cw.push(new V3()); }
+    const corners = (box, out) => { for (let i = 0; i < 8; i++) out[i].set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z); };
+    let closedBox = null, tried = false;
+    function setup() {
+      tried = true; sage.updateMatrixWorld(true);
+      const inv = hb.matrixWorld.clone().invert(), pts = [], p = new V3();
+      sage.traverse((o) => { if (!o.isSkinnedMesh) return; const bi = o.skeleton.bones.indexOf(hb); if (bi < 0) return;
+        const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, pa = o.geometry.attributes.position;
+        for (let i = 0; i < si.count; i += 2) for (let j = 0; j < 4; j++) if (si.getComponent(i, j) === bi && sw.getComponent(i, j) > 0.5) { p.fromBufferAttribute(pa, i); o.applyBoneTransform(i, p); pts.push(p.clone().applyMatrix4(o.matrixWorld)); break; } });
+      if (pts.length < 30) return false;
+      const hc = new V3(); for (const q of pts) hc.add(q); hc.multiplyScalar(1 / pts.length);
+      const q0 = new THREE.Quaternion(); hb.getWorldQuaternion(q0); const fw = headFwdLocal.clone().applyQuaternion(q0).normalize();
+      const face = pts.filter((q) => t1.copy(q).sub(hc).dot(fw) > 0.02); if (face.length < 10) return false;
+      const fc = new V3(); for (const q of face) fc.add(q); fc.multiplyScalar(1 / face.length);
+      const side = new V3().crossVectors(up, fw).normalize(), upF = new V3().crossVectors(fw, side).normalize();
+      const pct = (arr) => { arr.sort((a, b) => a - b); return arr[Math.floor(arr.length * 0.9)]; }; /* 90th percentile: stray hair strands do not inflate the face box */
+      st.fu = pct(face.map((q) => Math.abs(t1.copy(q).sub(fc).dot(side)))); st.fv = pct(face.map((q) => Math.abs(t1.copy(q).sub(fc).dot(upF))));
+      const lowF = face.map((q) => t1.copy(q).sub(fc).dot(upF)).sort((a, b) => a - b)[Math.floor(face.length * 0.08)]; /* her chin: the low end of the face */
+      fcL.copy(fc).applyMatrix4(inv); hcL.copy(hc).applyMatrix4(inv); chL.copy(fc).addScaledVector(upF, lowF).applyMatrix4(inv); st.chin = -lowF;
+      if (closedGeo) { if (!closedGeo.boundingBox) closedGeo.computeBoundingBox(); closedBox = closedGeo.boundingBox.clone(); } else closedBox = new THREE.Box3(new V3(-0.14, -0.08, -0.2), new V3(0.14, 0.08, 0.2));
+      st.ok = true; return true;
+    }
+    const soft = (d, S) => S * Math.exp((d - S) / S);
+    /* move the book (sage-local position p) by a world-space delta */
+    const moveWorld = (p, dW) => { bw.copy(p).applyMatrix4(sage.matrixWorld).add(dW); sage.worldToLocal(bw); p.copy(bw); };
+    function bookCorners(p) { /* the 8 corners of the book's current box (closed -> open blended by the fan), in world space, with the book at p */
+      M.compose(p, bookNode.quaternion, bookNode.scale).premultiply(sage.matrixWorld);
+      const e = openT * openT * (3 - 2 * openT);
+      corners(closedBox, cl);
+      if (openBook && e > 0) { openBook.updateMatrix(); corners(openBox, op); for (let i = 0; i < 8; i++) op[i].applyMatrix4(openBook.matrix); }
+      lo.set(1e9, 1e9, 1e9); hi.set(-1e9, -1e9, -1e9);
+      for (let i = 0; i < 8; i++) { const c = cw[i].copy(cl[i]); if (openBook && e > 0) c.lerp(op[i], e); lo.min(c); hi.max(c); c.applyMatrix4(M); }
+    }
+    let hy = null, hv = 0;
+    function guard(dt) {
+      if (!st.on) return;
+      if (!st.ok) { if (tried) return; if (!setup()) return; }
+      const p = bookNode.position; hb.updateWorldMatrix(true, false);
+      F.copy(fcL).applyMatrix4(hb.matrixWorld); Hc.copy(hcL).applyMatrix4(hb.matrixWorld); Ch.copy(chL).applyMatrix4(hb.matrixWorld);
+      if (dt > 0) { if (hy != null) hv += ((Hc.y - hy) / dt - hv) * Math.min(1, dt * 8); hy = Hc.y; } /* eased head vertical speed */
+      st.push = 0;
+      /* 1) 3D: the book's box keeps R3 from a capsule running from her head centre down to her chin (closest points by alternating projection) */
+      bookCorners(p); Mi.copy(M).invert();
+      const seg = (q, out) => { sg.subVectors(Ch, Hc); const L2 = sg.lengthSq(), a = L2 > 1e-8 ? THREE.MathUtils.clamp(t2.subVectors(q, Hc).dot(sg) / L2, 0, 1) : 0; return out.copy(Hc).addScaledVector(sg, a); };
+      t2.set(0, 0, 0).applyMatrix4(M); seg(t2, bw); /* start from the book centre */
+      for (let it = 0; it < 3; it++) { t1.copy(bw).applyMatrix4(Mi).clamp(lo, hi).applyMatrix4(M); seg(t1, bw); }
+      const axis = Ax.copy(bw); /* closest capsule-axis point; t1 = closest point on the box */
+      let d = t1.distanceTo(axis); st.d3 = d;
+      if (d < FG.R3 + FG.S3) {
+        if (d > 1e-4) t2.subVectors(t1, axis).divideScalar(d); else t2.copy(p).applyMatrix4(sage.matrixWorld).sub(axis);
+        if (t2.y < 0 && hv < FG.BOW) t2.y = 0; /* a bowing (sinking) head pushes the book aside, never down into her lap; a still head lets it pass under the chin */
+        if (t2.lengthSq() < 1e-6) t2.copy(p).applyMatrix4(sage.matrixWorld).sub(Hc).setY(0);
+        if (t2.lengthSq() < 1e-6) t2.set(Math.sin(yaw + Math.PI / 2) * bookSide, 0, Math.cos(yaw + Math.PI / 2) * bookSide);
+        t2.normalize();
+        const dd = soft(d - FG.R3, FG.S3) - (d - FG.R3); moveWorld(p, t2.multiplyScalar(dd)); st.push += dd; bookCorners(p);
+      }
+      /* 2) screen: the camera's view plane at her face depth */
+      camera.updateMatrixWorld(); Cp.setFromMatrixPosition(camera.matrixWorld);
+      w.subVectors(F, Cp); const dF = w.length(); if (dF < 0.05) return; w.divideScalar(dF);
+      u.crossVectors(w, up); if (u.lengthSq() < 1e-6) return; u.normalize(); v.crossVectors(u, w);
+      let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9, db = 0;
+      for (let i = 0; i < 8; i++) { t1.subVectors(cw[i], Cp); const dep = Math.max(0.05, t1.dot(w)), k = dF / dep, pu = t1.dot(u) * k, pv = t1.dot(v) * k; db += dep;
+        if (pu < u0) u0 = pu; if (pu > u1) u1 = pu; if (pv < v0) v0 = pv; if (pv > v1) v1 = pv; }
+      db /= 8;
+      const zw = THREE.MathUtils.smoothstep(dF + FG.ZB - db, 0, FG.ZB); st.w = zw; /* 1 when the book is at or in front of her face, 0 when it is ZB behind */
+      const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, bu = (u1 - u0) / 2, bv = (v1 - v0) / 2;
+      const ex = st.fu + FG.M + bu, ey = st.fv + FG.M + bv, r = Math.min(ex, ey) * 0.5; /* the face box grown by the book's half-size, corners rounded so the slide round them is smooth */
+      const qx = Math.abs(cu) - (ex - r), qy = Math.abs(cv) - (ey - r);
+      let nx, ny;
+      if (qx > 0 && qy > 0) { const L = Math.hypot(qx, qy); d = L - r; nx = qx / L; ny = qy / L; }
+      else { d = Math.max(qx, qy) - r; if (qx > qy) { nx = 1; ny = 0; } else { nx = 0; ny = 1; } }
+      nx *= cu < 0 ? -1 : 1; ny *= cv < 0 ? -1 : 1; st.dp = d;
+      if (d < FG.SP && zw > 0) {
+        const dd = (soft(d, FG.SP) - d) * zw, k = db / dF; /* plane units at face depth -> metres at the book's depth */
+        t2.copy(u).multiplyScalar(nx * dd * k).addScaledVector(v, ny * dd * k); moveWorld(p, t2); st.push += dd;
+      }
+      if (st.push > 0) st.n++;
+    }
+    return { guard, st };
+  })();
   const gazeOn = (t) => { G.lastPointer = D.clock; return t; };
   function gazeTarget(out) {
     const m = D.mode, talking = D.talk && D.clock < D.talkUntil;
