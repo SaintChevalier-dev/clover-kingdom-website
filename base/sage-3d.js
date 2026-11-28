@@ -1547,6 +1547,10 @@ async function boot() {
     coll: (o) => { if (!COLL) return null; if (o && o.off != null) COLL.st.on = !o.off; return COLL.report(); },
     face: (n, d) => (FACE ? (n ? (n === "blink" ? null : FACE.cue(n, d || 3, true)) : FACE.state()) : null),
     fw: (o) => { if (o) { if (o.act) { FW.next = 0; FW.force = o.act; } if (o.page) FW.nextPage = 0; } return { act: FW.act, self: FW.self, stretch: +FW.stretch.toFixed(2), flip: +FW.flip.toFixed(2), log: FW.log.slice(-8) }; },
+    hold: (o) => { if (!ALIVE) return null; const H = ALIVE.HOLDIK; if (o) for (const k in o) { if ((k === "L" || k === "R") && typeof o[k] === "object") Object.assign(H[k], o[k]); else H[k] = o[k]; }
+      const v = new THREE.Vector3(), qi = new THREE.Quaternion(); sage.updateMatrixWorld(true); sage.getWorldQuaternion(qi).invert(); const hp = ALIVE.by.Hips ? ALIVE.by.Hips.getWorldPosition(new THREE.Vector3()) : v.clone();
+      const pos = (n) => { const b = ALIVE.by[n]; if (!b) return null; b.getWorldPosition(v).sub(hp).applyQuaternion(qi); return [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)]; };
+      return { w: +H.w.toFixed(2), off: H.off, err: { L: +H.err.L.toFixed(3), R: +H.err.R.toFixed(3) }, reach: H.reach, L: H.L, R: H.R, hand: { L: pos("LeftHand"), R: pos("RightHand") }, elbow: { L: pos("LeftForeArm"), R: pos("RightForeArm") }, shoulder: { L: pos("LeftArm"), R: pos("RightArm") }, hips: [+hp.x.toFixed(3), +hp.y.toFixed(3), +hp.z.toFixed(3)] }; },
     alive: (o) => { if (!ALIVE) return null; if (o) Object.assign(ALIVE.T, o); return { off: ALIVE.T.off, nolimit: ALIVE.T.nolimit, tweak: ALIVE.T.tweak }; },
     scrub: (name, t) => { if (!RIG) return; D.mode = "debug"; mixer.stopAllAction(); action = null; playClip(name, false); if (action) { action.stop(); action.play(); action.setEffectiveWeight(1); action.time = t; action.paused = true; } },
     openBook: () => +openT.toFixed(2),
@@ -2185,8 +2189,52 @@ async function boot() {
         }
       }
     }
+    /* ---- Hand-hold IK (reusable for any archetype): world-space two-bone solve per arm, then the hand is turned to a set finger direction.
+       Targets are in her own frame (x her left, y up, z forward) relative to the Hips bone, so they follow the clip's weight shift. ---- */
+    const HOLDIK = { w: 0, p: 0, rate: 0.8, off: false,
+      /* t = wrist (Hand bone) target: each wrist stays on its own side and the fingers cross toward the middle (a wrist target on the far side crosses the forearms);
+         fd = finger direction; up = where the hand bone +Z (the palm on this rig, measured) faces: toward her, so the backs of the hands face out. Elbows ~110-120 deg. */
+      L: { t: [0.05, 0.06, 0.215], pole: [0.8, -0.3, -0.3], fd: [-0.75, -0.62, 0.05], up: [0, 0.1, -1] },   /* left hand rests over the right */
+      R: { t: [-0.05, 0.035, 0.19], pole: [-0.8, -0.3, -0.3], fd: [0.75, -0.62, 0.05], up: [0, 0.1, -1] },
+      hw: 1, err: { L: 0, R: 0 }, reach: { L: null, R: null } };
+    const _iv = Array.from({ length: 9 }, () => new THREE.Vector3()), _iq = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+    function turnBoneWorld(b, from, to, k) { /* rotate bone b in world space so direction `from` points along `to` (k = 0..1 of the way) */
+      if (from.lengthSq() < 1e-12 || to.lengthSq() < 1e-12) return;
+      _iq[0].setFromUnitVectors(from.normalize(), to.normalize()); if (k < 1) _iq[0].slerp(_iq[2].identity(), 1 - k);
+      b.getWorldQuaternion(_iq[1]); b.parent.getWorldQuaternion(_iq[2]);
+      b.quaternion.copy(_iq[2].invert().multiply(_iq[0]).multiply(_iq[1])); b.updateWorldMatrix(false, true);
+    }
+    function holdHands(k, br) {
+      if (!by.Hips || !by.LeftArm || !by.RightArm) return;
+      sage.updateMatrixWorld(true);
+      const hip = by.Hips.getWorldPosition(_iv[0]), Q = sage.getWorldQuaternion(_iq[0]).clone();
+      const toW = (a, out) => out.set(a[0], a[1], a[2]).applyQuaternion(Q);
+      for (const side of ["L", "R"]) {
+        const C = HOLDIK[side], P = side === "L" ? "Left" : "Right", A = by[P + "Arm"], F = by[P + "ForeArm"], H = by[P + "Hand"]; if (!A || !F || !H) continue;
+        const s = A.getWorldPosition(_iv[1]), e = F.getWorldPosition(_iv[2]), h = H.getWorldPosition(_iv[3]);
+        const a = s.distanceTo(e), b = e.distanceTo(h);
+        /* target: hips + offset (metres in her frame; the wrapper's scale is 1 on the site), a breath lifts the hands a few mm */
+        const t = toW(C.t, _iv[4]).add(_iv[5].set(0.003 * Math.sin(tAll * 0.31 + (side === "L" ? 0 : 1.7)), 0.004 * br, 0.003 * Math.sin(tAll * 0.23 + 0.6)).applyQuaternion(Q)).add(hip); /* a breath and a slow few-mm drift, never frozen */
+        t.lerp(h, 1 - k);                                                  /* blend from where the clip has the hand */
+        const dv = _iv[5].copy(t).sub(s); let d = dv.length(); const dmin = Math.abs(a - b) + 1e-3, dmax = (a + b) * 0.999;
+        d = Math.min(dmax, Math.max(dmin, d)); dv.normalize(); t.copy(s).addScaledVector(dv, d);
+        const x = (a * a - b * b + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, a * a - x * x));
+        const pd = toW(C.pole, _iv[6]); pd.addScaledVector(dv, -pd.dot(dv)).normalize();  /* elbow points out and back */
+        const e2 = _iv[7].copy(s).addScaledVector(dv, x).addScaledVector(pd, hh);
+        turnBoneWorld(A, _iv[5].copy(e).sub(s), e2.sub(s), 1);
+        F.getWorldPosition(e); H.getWorldPosition(h);
+        turnBoneWorld(F, _iv[5].copy(h).sub(e), _iv[6].copy(t).sub(e), 1);
+        H.getWorldPosition(h); HOLDIK.err[side] = h.distanceTo(t); HOLDIK.reach[side] = [+a.toFixed(3), +b.toFixed(3), +d.toFixed(3), +(Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - d * d) / (2 * a * b)))) * 57.3).toFixed(0)];
+        /* hand: fingers (bone +Y) turned toward fd, then the palm normal (bone +Z) rolled toward `up`, both by the blend weight */
+        const fy = _iv[5].set(0, 1, 0).applyQuaternion(H.getWorldQuaternion(_iq[1]));
+        turnBoneWorld(H, fy, toW(C.fd, _iv[6]), k * HOLDIK.hw);
+        const fz = _iv[5].set(0, 0, 1).applyQuaternion(H.getWorldQuaternion(_iq[1])), fdir = _iv[7].set(0, 1, 0).applyQuaternion(_iq[1]);
+        const upw = toW(C.up, _iv[6]); upw.addScaledVector(fdir, -upw.dot(fdir)); fz.addScaledVector(fdir, -fz.dot(fdir));
+        if (upw.lengthSq() > 1e-8 && fz.lengthSq() > 1e-8) turnBoneWorld(H, fz, upw, k * HOLDIK.hw);
+      }
+    }
     return {
-      T, by, solveArms,
+      T, by, solveArms, HOLDIK,
       restore() { if (saved) for (const [b, q] of base) b.quaternion.copy(q); },
       apply(dt, mode) {
         for (const b of used) { if (!base.has(b)) base.set(b, new THREE.Quaternion()); base.get(b).copy(b.quaternion); } saved = true;
@@ -2218,6 +2266,11 @@ async function boot() {
         if (sx > 0.001) { rot(by.Spine1, -0.10 * sx * T.ss, 0, 0); rot(by.Spine2, -0.09 * sx * T.ss, 0, 0); /* -x arches the back */
           rot(by.LeftArm, 0, 0, 0.30 * sx * T.sa); rot(by.RightArm, 0, 0.30 * sx * T.sa, 0); /* measured: these lift each arm out to the side */
           rot(by.LeftForeArm, 0.25 * sx, 0, 0); rot(by.RightForeArm, 0.25 * sx, 0, 0); }
+        /* standing hold: instead of arms hanging straight at her sides, her hands come together in front of her waist (left resting over right),
+           placed by a two-bone arm IK in her own frame, so the clip's shoulders, breathing and weight shift still carry through */
+        { const goal = ((standing && flags.hold !== "0" && !HOLDIK.off) ? 1 : 0) * (1 - Math.min(1, FW.stretch * 2)), step = HOLDIK.rate * dt; /* linear ramp + smoothstep: starts and lands gently at any frame rate */
+          HOLDIK.p += Math.max(-step, Math.min(step, goal - HOLDIK.p)); HOLDIK.w = HOLDIK.p * HOLDIK.p * (3 - 2 * HOLDIK.p); }
+        if (HOLDIK.w > 0.002) holdHands(HOLDIK.w, br); /* its own ramp, not the alive weight (that dips as soon as she turns to sit and would snap the hands) */
         for (const k in T.tweak) { const v = T.tweak[k]; rot(by[k], v[0] || 0, v[1] || 0, v[2] || 0); }
       },
       post() {
