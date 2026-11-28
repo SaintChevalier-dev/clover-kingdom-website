@@ -1625,38 +1625,120 @@ async function boot() {
   };
   let bookSide = 1; /* +1 her left, -1 her right */
   /* ---- open book: while she reads (or writes) the grimoire opens so plain pages show; closed while it floats beside her standing ----
-     Built from simple boxes in the book's own frame (spine along local Z at x = 0, page faces +Y), page texture drawn on a canvas: paper grain only, no text. */
+     Ornate procedural build in the book's own frame (spine along local Z at x = 0, page faces +Y), all small canvas textures, no text, no glyphs:
+     ivory leather covers (to match the closed grimoire) with gold edge rims, raised gold corner guards, a tooled gold frame and a stemless five-leaf
+     medallion (as on the closed grimoire) on the outer cover, a rounded spine with gold bands, page blocks whose tops arch up out of the gutter and ease down to the fore-edge
+     (stacked page-edge lines on the sides), and a ribbon bookmark lying in the gutter. ~1.6k tris, built once. */
   /* SageBook is a single mesh: while open, swap its geometry for an empty one so only the open pages show */
   const closedGeo = bookNode && bookNode.geometry ? bookNode.geometry : null;
   const emptyGeo = new THREE.BufferGeometry(); emptyGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(9), 3));
   let openBook = null, openT = 0;
   const OPEN_SCALE = 0.8, OPEN_FLIP = 0; /* OPEN_FLIP: spin about the spine if the pages face away (set from review shots) */
-  function buildOpenBook() {
-    const BW = 0.277, BL = 0.386, g = new THREE.Group(); g.name = "OpenBook";
-    const mk = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-    let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-    const pageTex = mk(256, 360, (x, w, h) => {
-      x.fillStyle = "#efe4c6"; x.fillRect(0, 0, w, h);
-      for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${150 + rnd() * 50 | 0},${120 + rnd() * 40 | 0},${70 + rnd() * 40 | 0},${0.025 + rnd() * 0.05})`; x.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1); }
-      const gr = x.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, "rgba(110,80,40,0.30)"); gr.addColorStop(0.16, "rgba(110,80,40,0)"); gr.addColorStop(0.9, "rgba(110,80,40,0)"); gr.addColorStop(1, "rgba(110,80,40,0.10)");
-      x.fillStyle = gr; x.fillRect(0, 0, w, h);
-    });
-    const edgeTex = mk(8, 64, (x, w, h) => { x.fillStyle = "#e3d5b0"; x.fillRect(0, 0, w, h); for (let i = 0; i < h; i += 3) { x.fillStyle = "rgba(120,90,50,0.35)"; x.fillRect(0, i, w, 1); } });
-    const page = new THREE.MeshStandardMaterial({ map: pageTex, roughness: 0.92, metalness: 0 });
-    const edge = new THREE.MeshStandardMaterial({ map: edgeTex, roughness: 0.95, metalness: 0 });
-    const leather = new THREE.MeshStandardMaterial({ color: 0x5a3a22, emissive: 0x2e1c0e, roughness: 0.6, metalness: 0.1 });
-    const gold = new THREE.MeshStandardMaterial({ color: 0xc9a24b, roughness: 0.35, metalness: 0.85 });
-    for (const sg of [1, -1]) {
-      const half = new THREE.Group(); half.rotation.z = sg * 0.13; /* outer edge up, gutter low */
-      const cover = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.012, 0.014, BL + 0.014), leather); cover.position.set(sg * BW / 2, -0.052, 0); half.add(cover);
-      const pages = new THREE.Mesh(new THREE.BoxGeometry(BW - 0.014, 0.062, BL - 0.016), [edge, edge, page, edge, edge, edge]); pages.position.set(sg * (BW / 2 - 0.002), -0.012, 0); half.add(pages);
-      for (const z of [-1, 1]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.014, 0.016, 0.008), gold); tr.position.set(sg * BW / 2, -0.052, z * (BL / 2 + 0.006)); half.add(tr); }
-      const tr2 = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.016, BL + 0.02), gold); tr2.position.set(sg * (BW + 0.004), -0.052, 0); half.add(tr2);
-      g.add(half);
+  const OB = { BW: 0.277, BL: 0.386, HINGE: 0.021, PX0: 0.002, PX1: 0.269, PZ: 0.185, PB: -0.043, CY: -0.052, CT: 0.012 };
+  /* page top height (page-half frame) at x: curls up out of the gutter, crests, eases down to the fore-edge */
+  const pageTop = (x) => { const u = Math.min(1, Math.max(0, (x - OB.PX0) / (OB.PX1 - OB.PX0))); return 0.003 + 0.0195 * (1 - Math.exp(-u * 13)) - 0.0055 * Math.pow(u, 1.5); };
+  /* stemless five-leaf crest (heart leaves, points to the centre, notches out), as Shapes; r = leaf length */
+  function crestShapes(r) {
+    const out = [];
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI / 2 + i * (Math.PI * 2 / 5), ca = Math.cos(a - Math.PI / 2), sa = Math.sin(a - Math.PI / 2);
+      const P = (x, y) => [x * ca - y * sa, x * sa + y * ca], s = new THREE.Shape(), off = 0.12 * r;
+      const m = (f, ...p) => { const q = []; for (let k = 0; k < p.length; k += 2) q.push(...P(p[k] * r, p[k + 1] * r + off)); s[f](...q); };
+      m("moveTo", 0, 0); m("bezierCurveTo", -0.5, 0.18, -0.66, 0.9, -0.28, 1.0); m("quadraticCurveTo", -0.07, 1.04, 0, 0.84);
+      m("quadraticCurveTo", 0.07, 1.04, 0.28, 1.0); m("bezierCurveTo", 0.66, 0.9, 0.5, 0.18, 0, 0);
+      out.push(s);
     }
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.016, BL + 0.014), leather); spine.position.set(0, -0.058, 0); g.add(spine);
+    return out;
+  }
+  /* the medallion, matching the one on the closed grimoire: a raised gold disc with a rim, the clover inset dark in its face */
+  function crestMesh(r, depth, gold, inset) {
+    const g = new THREE.Group();
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.45, r * 1.5, depth, 24), gold); disc.rotation.x = Math.PI / 2; disc.position.z = depth / 2; g.add(disc);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.47, r * 0.08, 3, 24), gold); ring.position.z = depth; g.add(ring);
+    const leaves = new THREE.Mesh(new THREE.ShapeGeometry(crestShapes(r), 3), inset); leaves.position.z = depth + 0.0003; g.add(leaves);
+    return g; /* lies in its XY plane, relief toward +Z */
+  }
+  function buildOpenBook() {
+    const { BW, BL, HINGE, PX0, PX1, PZ, PB, CY, CT } = OB, g = new THREE.Group(); g.name = "OpenBook";
+    const mk = (w, h, draw, rep) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
+    let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    /* parchment: warm base, soft mottling, fibre flecks, gutter shade (u = 0 is the gutter), a faint deckle shade at the fore-edge. Blank: no text, no rules. */
+    const pageTex = mk(256, 360, (x, w, h) => {
+      x.fillStyle = "#f1e6c9"; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 70; i++) { const cx = rnd() * w, cy = rnd() * h, r = 12 + rnd() * 40, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, `rgba(${170 + rnd() * 40 | 0},${135 + rnd() * 30 | 0},${80 + rnd() * 30 | 0},${0.035 + rnd() * 0.04})`); gr.addColorStop(1, "rgba(170,135,80,0)"); x.fillStyle = gr; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
+      for (let i = 0; i < 2200; i++) { x.fillStyle = `rgba(${140 + rnd() * 50 | 0},${110 + rnd() * 40 | 0},${70 + rnd() * 40 | 0},${0.02 + rnd() * 0.045})`; x.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1); }
+      const gr = x.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, "rgba(95,65,30,0.42)"); gr.addColorStop(0.07, "rgba(110,80,40,0.16)"); gr.addColorStop(0.2, "rgba(110,80,40,0)"); gr.addColorStop(0.93, "rgba(110,80,40,0)"); gr.addColorStop(1, "rgba(120,85,40,0.16)");
+      x.fillStyle = gr; x.fillRect(0, 0, w, h);
+      const gv = x.createLinearGradient(0, 0, 0, h); gv.addColorStop(0, "rgba(120,85,40,0.10)"); gv.addColorStop(0.05, "rgba(120,85,40,0)"); gv.addColorStop(0.95, "rgba(120,85,40,0)"); gv.addColorStop(1, "rgba(120,85,40,0.10)");
+      x.fillStyle = gv; x.fillRect(0, 0, w, h);
+    });
+    /* stacked page edges: many fine sheet lines along u (v = 0 bottom of the block, 1 the top sheet), slightly uneven */
+    const edgeTex = mk(32, 128, (x, w, h) => { x.fillStyle = "#e9dcb8"; x.fillRect(0, 0, w, h); for (let i = 0; i < h; i += 2) { x.fillStyle = `rgba(${115 + rnd() * 30 | 0},${88 + rnd() * 20 | 0},${50 + rnd() * 20 | 0},${0.14 + rnd() * 0.22})`; x.fillRect(0, i, w, 1); } const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(255,240,200,0.18)"); gr.addColorStop(1, "rgba(90,60,25,0.18)"); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
+    /* leather grain as a small tiling bump map */
+    const grainTex = mk(128, 128, (x, w, h) => { x.fillStyle = "#808080"; x.fillRect(0, 0, w, h); for (let i = 0; i < 1400; i++) { const v = 90 + rnd() * 80 | 0; x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.arc(rnd() * w, rnd() * h, 0.6 + rnd() * 1.6, 0, 6.283); x.fill(); } }, [3, 4]);
+    grainTex.colorSpace = THREE.NoColorSpace;
+    const page = new THREE.MeshStandardMaterial({ map: pageTex, roughness: 0.93, metalness: 0 });
+    const edge = new THREE.MeshStandardMaterial({ map: edgeTex, roughness: 0.9, metalness: 0 });
+    const leather = new THREE.MeshStandardMaterial({ color: 0xf1e7d2, emissive: 0x6e614a, roughness: 0.6, metalness: 0, bumpMap: grainTex, bumpScale: 0.6 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe0b85e, emissive: 0x6a4a16, emissiveIntensity: 0.75, roughness: 0.32, metalness: 0.7 });
+    const inset = new THREE.MeshStandardMaterial({ color: 0x4a2a14, emissive: 0x1a0d05, roughness: 0.7, metalness: 0 });
+    const ribbonM = new THREE.MeshStandardMaterial({ color: 0x2b3f8f, emissive: 0x0a1030, roughness: 0.38, metalness: 0.1, side: THREE.DoubleSide });
+    /* page block: arched top, flat bottom on the cover, fore-edge + head/tail faces carry the stacked-edge lines */
+    function pageBlock() {
+      const N = 18, xs = []; for (let i = 0; i <= N; i++) xs.push(PX0 + (PX1 - PX0) * i / N);
+      const pos = [], uv = [], idx = [], grp = []; let base = 0;
+      const quad = (a, b, c, d, ua, ub, uc, ud) => { pos.push(...a, ...b, ...c, ...d); uv.push(...ua, ...ub, ...uc, ...ud); idx.push(base, base + 1, base + 2, base, base + 2, base + 3); base += 4; };
+      const start = () => idx.length;
+      let s0 = start(); /* top (page material) */
+      for (let i = 0; i < N; i++) { const x0 = xs[i], x1 = xs[i + 1], u0 = i / N, u1 = (i + 1) / N; quad([x0, pageTop(x0), PZ], [x1, pageTop(x1), PZ], [x1, pageTop(x1), -PZ], [x0, pageTop(x0), -PZ], [u0, 0], [u1, 0], [u1, 1], [u0, 1]); }
+      grp.push([s0, idx.length - s0, 0]); s0 = start(); /* sides (edge material) */
+      for (const zs of [1, -1]) for (let i = 0; i < N; i++) { const x0 = xs[i], x1 = xs[i + 1], u0 = i / N, u1 = (i + 1) / N; const a = [x0, PB, zs * PZ], b = [x1, PB, zs * PZ], c = [x1, pageTop(x1), zs * PZ], d = [x0, pageTop(x0), zs * PZ];
+        if (zs > 0) quad(a, b, c, d, [u0, 0], [u1, 0], [u1, 1], [u0, 1]); else quad(b, a, d, c, [u1, 0], [u0, 0], [u0, 1], [u1, 1]); }
+      quad([PX1, PB, PZ], [PX1, PB, -PZ], [PX1, pageTop(PX1), -PZ], [PX1, pageTop(PX1), PZ], [0, 0], [1, 0], [1, 1], [0, 1]); /* fore-edge */
+      quad([PX0, PB, -PZ], [PX0, PB, PZ], [PX0, pageTop(PX0), PZ], [PX0, pageTop(PX0), -PZ], [0, 0], [1, 0], [1, 1], [0, 1]); /* gutter side (seen past the dip) */
+      grp.push([s0, idx.length - s0, 1]);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+      for (const [s, c, m] of grp) geo.addGroup(s, c, m); geo.computeVertexNormals();
+      return new THREE.Mesh(geo, [page, edge]);
+    }
+    /* raised corner guard: a gold triangle with a scalloped inner edge, wrapping the cover corner (corner at the origin, legs along -x and +z) */
+    const guardGeo = (() => { const a = 0.046, s = new THREE.Shape(); s.moveTo(0.002, 0.002); s.lineTo(-a, 0.002); s.quadraticCurveTo(-a * 0.42, a * 0.12, -a * 0.36, a * 0.36); s.quadraticCurveTo(-a * 0.12, a * 0.42, 0.002, a); s.lineTo(0.002, 0.002);
+      const geo = new THREE.ExtrudeGeometry(s, { depth: CT + 0.004, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelSegments: 1, curveSegments: 4 }); geo.rotateX(Math.PI / 2); geo.translate(0, (CT + 0.004) / 2, 0); return geo; })();
+    function half(sg) {
+      /* hinge group pivots at the page-top line over the gutter, so the right half and the page-turn sheet share one pivot; inner keeps the page-half frame */
+      const hinge = new THREE.Group(); hinge.position.set(0, HINGE, 0); hinge.rotation.z = sg * 0.13; /* outer edge up, gutter low */
+      const inner = new THREE.Group(); inner.position.set(0, -HINGE, 0); if (sg < 0) inner.scale.x = -1; hinge.add(inner);
+      const CW = BW + 0.008, CL = BL + 0.016, cx = CW / 2;
+      const cover = new THREE.Mesh(new THREE.BoxGeometry(CW, CT, CL), leather); cover.position.set(cx, CY, 0); inner.add(cover);
+      inner.add(pageBlock());
+      /* edge gilding: thin gold rims on the head, tail and fore-edge of the cover */
+      for (const z of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(CW - 0.03, CT + 0.002, 0.004), gold); r.position.set(cx, CY, z * (CL / 2 + 0.001)); inner.add(r); }
+      const rf = new THREE.Mesh(new THREE.BoxGeometry(0.004, CT + 0.002, CL - 0.03), gold); rf.position.set(CW + 0.001, CY, 0); inner.add(rf);
+      for (const z of [-1, 1]) { const gd = new THREE.Mesh(guardGeo, gold); gd.position.set(CW + 0.001, CY, z * (CL / 2 + 0.001)); gd.scale.z = -z; inner.add(gd); } /* legs run into the cover from each outer corner */
+      /* outer face: a tooled gold frame (inset) and, centred, the stemless five-leaf crest in gold relief */
+      const oy = CY - CT / 2 - 0.0006, fi = 0.022;
+      for (const z of [-1, 1]) { const f = new THREE.Mesh(new THREE.BoxGeometry(CW - fi * 2, 0.0012, 0.003), gold); f.position.set(cx, oy, z * (CL / 2 - fi)); inner.add(f); }
+      for (const x of [fi, CW - fi]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.0012, CL - fi * 2), gold); f.position.set(x, oy, 0); inner.add(f); }
+      const cr = crestMesh(0.03, 0.002, gold, inset); cr.rotation.x = Math.PI / 2; cr.position.set(cx, oy + 0.0002, 0); inner.add(cr); /* relief toward -Y, away from the pages */
+      return { hinge, inner };
+    }
+    const R = half(1), L = half(-1);
+    g.add(R.hinge); g.add(L.hinge);
+    /* rounded spine under the gutter with raised gold bands */
+    const SR = 0.026, SL = BL + 0.016;
+    const spGeo = new THREE.CylinderGeometry(SR, SR, SL, 12, 1, true, -Math.PI / 2, Math.PI); spGeo.rotateX(Math.PI / 2);
+    const spine = new THREE.Mesh(spGeo, leather); spine.position.set(0, CY + 0.006, 0); g.add(spine);
+    for (const z of [-0.15, -0.06, 0.06, 0.15]) { const bg = new THREE.CylinderGeometry(SR + 0.0025, SR + 0.0025, 0.007, 12, 1, true, -Math.PI / 2, Math.PI); bg.rotateX(Math.PI / 2); const b = new THREE.Mesh(bg, gold); b.position.set(0, CY + 0.006, z); g.add(b); }
+    /* ribbon bookmark: lies down the gutter of the right page and hangs out past the tail */
+    const rib = (() => { const pts = [], W = 0.0065; for (let i = 0; i <= 8; i++) { const z = -0.16 + (PZ + 0.002 + 0.16) * i / 8; const x = 0.016 + i * 0.0012; pts.push([x, pageTop(x) + 0.0012, z]); }
+      const hang = [[0.027, 0.008, PZ + 0.01], [0.029, -0.015, PZ + 0.02], [0.031, -0.04, PZ + 0.026], [0.034, -0.07, PZ + 0.027], [0.038, -0.1, PZ + 0.024], [0.043, -0.125, PZ + 0.018]]; pts.push(...hang); /* clears the tail rim, then drapes */
+      const pos = [], idx = []; for (let i = 0; i < pts.length; i++) { const [x, y, z] = pts[i]; pos.push(x - W, y, z, x + W, y, z); if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+      const n = pts.length - 1, [ex, ey, ez] = pts[n]; pos.push(ex, ey - 0.008, ez); idx.push(n * 2, n * 2 + 1, n * 2 + 2); /* swallow-tail notch: the tip point sits up between the two corners */
+      pos[(n * 2 + 2) * 3 + 1] = ey + 0.007; const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return new THREE.Mesh(geo, ribbonM); })();
+    R.inner.add(rib);
     g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
     g.rotation.z = OPEN_FLIP; const wrap = new THREE.Group(); wrap.name = "OpenBookWrap"; wrap.add(g); wrap.scale.setScalar(OPEN_SCALE);
+    wrap.userData = { g, right: R.inner, pageMat: page, gold };
     return wrap;
   }
   if (bookNode) { openBook = buildOpenBook(); openBook.visible = false; bookNode.add(openBook); }
@@ -1709,11 +1791,14 @@ async function boot() {
   const ROW_S = 1.35, ROWS = 9, LIFT_S = 0.22, TRAIL_S = 2.4;
   let quill = null, quillTrail = [], quillInk = null;
   function buildQuillTool() {
-    const half = openBook && openBook.children[0] && openBook.children[0].children[0]; if (!half) return;
+    const half = openBook && openBook.userData.right; if (!half) return;
     const ic = document.createElement("canvas"); ic.width = 256; ic.height = 360; const ctx = ic.getContext("2d"), tex = new THREE.CanvasTexture(ic); tex.colorSpace = THREE.SRGBColorSpace;
     quillInk = { ctx, tex };
-    const ink = new THREE.Mesh(new THREE.PlaneGeometry(PG.hw * 2 + 0.03, PG.hl * 2 + 0.03), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-    ink.rotation.x = -Math.PI / 2; ink.position.set(PG.cx, 0.0215, 0); ink.renderOrder = 4; ink.frustumCulled = false; half.add(ink);
+    /* the ink overlay follows the arched page top (a few mm over it), so trails sit on the paper */
+    const ig = new THREE.PlaneGeometry(PG.hw * 2 + 0.03, PG.hl * 2 + 0.03, 12, 1); ig.rotateX(-Math.PI / 2); ig.translate(PG.cx, 0, 0);
+    { const ip = ig.attributes.position; for (let i = 0; i < ip.count; i++) ip.setY(i, pageTop(ip.getX(i)) + 0.0009); ip.needsUpdate = true; }
+    const ink = new THREE.Mesh(ig, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    ink.renderOrder = 4; ink.frustumCulled = false; half.add(ink);
     quill = createSummonedTool({
       parent: half, glowSize: 0.1,
       build: (T) => {
@@ -1737,7 +1822,7 @@ async function boot() {
         const w = writing ? u / (1 - lf) : 1 - (u - (1 - lf)) / lf;
         const rz = -PG.hl + 0.03 + row * ((PG.hl * 2 - 0.06) / (ROWS - 1));
         const px = PG.cx - PG.hw + w * PG.hw * 2, pz = rz + Math.sin(w * 38 + row) * 0.006 + Math.sin(w * 13 + row * 2) * 0.004;
-        tool.root.position.set(px, 0.0215 + (writing ? 0.012 + Math.sin(clock * 9) * 0.0015 : 0.045), pz); /* barely over the paper while writing, a hop between rows */
+        tool.root.position.set(px, pageTop(px) + 0.001 + (writing ? 0.012 + Math.sin(clock * 9) * 0.0015 : 0.045), pz); /* barely over the paper while writing, a hop between rows */
         if (tool.on && writing && tool.alpha > 0.5) quillTrail.push({ x: px, z: pz, t: clock });
       }
     });
@@ -1761,12 +1846,12 @@ async function boot() {
   const BOOK_OPEN_MODES = { read: 1, seatwrite: 1, write: 1, standread: 1 };
   let pageFlip = null;
   function buildPageFlip() {
-    const g = openBook && openBook.children[0]; if (!g) return;
-    const half = g.children[0], pagesMesh = half && half.children.find((c) => Array.isArray(c.material)); if (!pagesMesh) return;
-    const mat = pagesMesh.material[2].clone(); mat.side = THREE.DoubleSide;
-    const geo = new THREE.PlaneGeometry(0.2765 - 0.018, 0.386 - 0.02, 8, 1); geo.rotateX(-Math.PI / 2); geo.translate((0.2765 - 0.018) / 2, 0, 0);
-    const pos = geo.attributes.position; pageFlip = { pivot: new THREE.Group(), mesh: new THREE.Mesh(geo, mat), base: Float32Array.from(pos.array) };
-    pageFlip.pivot.position.set(0, 0.021, 0); pageFlip.pivot.add(pageFlip.mesh); pageFlip.mesh.frustumCulled = false; pageFlip.pivot.visible = false; g.add(pageFlip.pivot);
+    const g = openBook && openBook.userData.g; if (!g) return;
+    const mat = openBook.userData.pageMat.clone(); mat.side = THREE.DoubleSide;
+    const SW = OB.PX1 - 0.002, geo = new THREE.PlaneGeometry(SW, OB.PZ * 2 - 0.004, 12, 1); geo.rotateX(-Math.PI / 2); geo.translate(SW / 2, 0, 0);
+    const pos = geo.attributes.position; pageFlip = { pivot: new THREE.Group(), mesh: new THREE.Mesh(geo, mat), base: Float32Array.from(pos.array), by: new Float32Array(pos.count) };
+    for (let i = 0; i < pos.count; i++) pageFlip.by[i] = pageTop(pos.getX(i)) + 0.0006 - OB.HINGE; /* the sheet starts on the arched right page */
+    pageFlip.pivot.position.set(0, OB.HINGE, 0); pageFlip.pivot.add(pageFlip.mesh); pageFlip.mesh.frustumCulled = false; pageFlip.pivot.visible = false; g.add(pageFlip.pivot);
   }
   function updatePageFlip(dt) {
     if (!pageFlip) { buildPageFlip(); if (!pageFlip) return; }
@@ -1775,7 +1860,8 @@ async function boot() {
     pageFlip.pivot.visible = true; pageFlip.pivot.rotation.z = 0.13 + e * (Math.PI - 0.26);
     /* the sheet bows as it turns: its free edge lags behind */
     const pos = pageFlip.mesh.geometry.attributes.position, b = pageFlip.base, bend = Math.sin(u * Math.PI) * 0.35;
-    for (let i = 0; i < pos.count; i++) { const x = b[i * 3], k = x / 0.26; pos.array[i * 3] = x * Math.cos(bend * k * k); pos.array[i * 3 + 1] = -x * Math.sin(bend * k * k); }
+    const cy = 1 - 2 * e; /* the arch flattens as the sheet lifts and lands mirrored on the left page */
+    for (let i = 0; i < pos.count; i++) { const x = b[i * 3], k = x / OB.PX1; pos.array[i * 3] = x * Math.cos(bend * k * k); pos.array[i * 3 + 1] = -x * Math.sin(bend * k * k) + pageFlip.by[i] * cy; }
     pos.needsUpdate = true;
     if (u >= 1) FW.flip = -1;
   }
