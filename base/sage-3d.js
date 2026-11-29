@@ -2446,7 +2446,11 @@ async function boot() {
         const useHang = !mocapIdle && !STANCE_OLD && !talking;
         if (useHang) { Object.assign(HOLDIK.L, HANG.L); Object.assign(HOLDIK.R, HANG.R); }
         else { Object.assign(HOLDIK.L, CLASSIC.L); Object.assign(HOLDIK.R, CLASSIC.R); }
-        { const goal = ((standing && !mocapIdle && flags.hold !== "0" && !HOLDIK.off && (STANCE_OLD || useHang)) ? 1 : 0) * (1 - Math.min(1, FW.stretch * 2)) * (talking && !STANCE_OLD ? 0 : 1);
+        /* With the library idle available (live default), the old waist clasp stays off on every standing clip: before, any
+           non-idle clip (talking) ramped the clasp to full and pulled both hands onto her stomach. Her hands now follow the clip
+           (talk gestures, then back at her sides). ?clasp=1 restores the old behaviour for comparison. */
+        const claspOff = /^Idle/.test(standingIdleClip()) && flags.clasp !== "1";
+        { const goal = ((standing && !mocapIdle && !claspOff && flags.hold !== "0" && !HOLDIK.off && (STANCE_OLD || useHang)) ? 1 : 0) * (1 - Math.min(1, FW.stretch * 2)) * (talking && !STANCE_OLD ? 0 : 1);
           const step = HOLDIK.rate * dt;
           HOLDIK.p += Math.max(-step, Math.min(step, goal - HOLDIK.p)); HOLDIK.w = HOLDIK.p * HOLDIK.p * (3 - 2 * HOLDIK.p); }
         if (HOLDIK.w > 0.002) holdHands(HOLDIK.w, br); /* its own ramp, not the alive weight (that dips as soon as she turns to sit and would snap the hands) */
@@ -2724,7 +2728,11 @@ async function boot() {
       D.standRead = (D.clock < (D.cmdReadUntil || 0) && !busy) || (!FW.self && !D.talk && !busy && idleS > 8 && D.clock - G.lastType > 8); /* nothing asked of her: she opens the book rather than stare */
       sage.position.x += (D.A.x - sage.position.x) * Math.min(1, dt * 4); sage.position.z += (D.A.z - sage.position.z) * Math.min(1, dt * 4);
       const wantTalk = D.talk && D.clock < D.talkUntil;
-      playClip(wantTalk ? "Talk_with_Hands_Open" : standingIdleClip(), true);
+      /* With the library idle available she keeps it while replying (hands relaxed at her sides; the face and head carry the talk).
+         The old talk clip held both forearms up in fists, and the waist clasp used to hide that by pulling her hands onto her stomach.
+         ?talkclip=1 compares. */
+      const talkClip = wantTalk && (!/^Idle/.test(standingIdleClip()) || flags.talkclip === "1");
+      playClip(talkClip ? "Talk_with_Hands_Open" : standingIdleClip(), true);
       if (D.talk && !wantTalk) { D.talk = false; if (D.onTalkDone) { const f = D.onTalkDone; D.onTalkDone = null; f(); } }
       const wantWrite = D.forceWrite || (busy && !D.talk && D.clock - D.busyClock > WRITE_AFTER_S) || (!D.talk && D.clock < D.noteUntil);
       if (wantWrite && !reduce.matches) { D.forceWrite = false; D.noteUntil = 0; rigGo("writing"); D.leaving = false; }
