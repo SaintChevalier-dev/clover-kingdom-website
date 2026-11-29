@@ -37,8 +37,17 @@
 }
 .sage-scroll input::placeholder, .sage-scroll textarea::placeholder { color: #d6cdb6; opacity: .85; }
 .sage-scroll .sage-form textarea {
-  resize: none; overflow-y: auto; min-height: 2.15em; max-height: min(12em, 36vh); line-height: 1.4;
-  field-sizing: content;
+  /* 1 line at rest, grow upward to 5 lines, then scroll inside. field-sizing:content was growing sideways and clipping text. */
+  resize: none; overflow-x: hidden; overflow-y: auto;
+  min-height: calc(1.4em + 17px);
+  max-height: calc(1.4em * 5 + 17px);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  min-width: 0;
+  max-width: 100%;
+  field-sizing: fixed;
 }
 .sage-scroll .sage-form .btn { background: transparent; color: #ffd98a; border: 1px solid rgba(232,200,119,.8); text-shadow: var(--ck-shadow); padding: 6px 12px; }
 .sage-scroll .sage-si-row { margin: 0; font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
@@ -80,6 +89,8 @@ body.sage-open #sage-scroll {
 .sage-scroll .msg-you { align-self: flex-end; }
 .sage-scroll .sage-form { display: flex; }
 .sage-scroll .sage-form input, .sage-scroll .sage-form textarea { flex: 1; min-width: 0; font: inherit; }
+/* font:inherit above would otherwise bring back the page line-height (1.5) and make a 5-line cap short. */
+.sage-scroll .sage-form textarea { line-height: 1.4; }
 .sage-scroll .btn { border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
 .sage-scroll .si-badge { display: inline-block; margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid #8f8a7c; color: #e6dfcb; vertical-align: middle; }
 .sage-scroll .si-badge.verified { border-color: #c9a44c; color: #0a0a0b; background: #c9a44c; font-weight: 700; }
