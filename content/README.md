@@ -14,12 +14,14 @@ If the JSON can't load, the page's static text stays.
   or a seat's name on the seats page (admin only).
 
 ## How a change happens
-1. Someone talks to Sage in her floating book. `edit login` (Jacob) or the SI toggle with a seat key (verified seats).
+1. Saint Chevalier logs into his own account on cloverkingdom.net, then talks to Sage. The Worker checks his sage-pass
+   against the owner list (Discord, email, and GitHub doors). Other members and visitors cannot edit the public site;
+   a member login opens that person's own webverse, not website editing.
 2. `edit: <what to change>`: Sage drafts a structured diff (file, field, old, new) and a plain summary.
 3. The Knight reviews it: injection and rule rewrites, clashes with the trusted digest, private info (emails, keys, paths,
    phone numbers, private Kingdom names), invented acronyms or name meanings, prices or claims not in the notes,
    impersonation, size limits. Blocked proposals are logged with the reason.
 4. Preview in the book with Approve / Discard.
-5. Approve: the Worker opens a pull request from a `sage-edits-<id>` branch. Jacob's session merges it; a seat's PR waits
-   for Jacob. Guests can only suggest; their words go to the untrusted holding pen.
+5. Approve: when the kill switch is live, the Worker opens a pull request from a `sage-edits-<id>` branch and Jacob's
+   session can merge it. The switch stays in dry run until he says otherwise: Approve shows the GitHub steps and sends nothing.
 6. Every step is in the Worker's audit log (who, when, diff, Knight verdict, PR link). Kill switch: `SAGE_EDITS`.
