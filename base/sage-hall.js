@@ -6,6 +6,8 @@
    - Two wall candles flanking the banner, with flickering flames and warm light pools on the stone.
    No new lights are added (the pools are additive glow cards), so phones keep their frame rate.
    - Lived in: bookcases in the recesses (spines only), a rug under the round table, a moonlight shaft across the floor.
+   - The passage: a door in the right recess, beyond the round table, into a dim next room. It opens (event "ckw:passage")
+     for a signed-in visitor who has asked Sage what comes next; everyone else sees the same closed door.
    ?hall=0 hides the hall; ?props=0 keeps the bare hall (no furniture) for comparison. */
 import * as THREE from "./vendor/three.module.min.js";
 
@@ -171,7 +173,18 @@ export function makeHall(opts = {}) {
   sTex.repeat.set((R * SPAN * 2) / 3, H / 3); /* 3 m tile: 0.375 m courses */
   /* phones: unlit stone with the light baked into the vertex colour (cheaper per pixel on a wall that fills the screen) */
   const Mat = LITE ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
-  const wall = new THREE.Mesh(wallGeo, new Mat({ map: sTex, vertexColors: true, side: THREE.BackSide }));
+  /* the passage: a lancet hole cut in the wall by an alpha map (its own UVs, not the stone repeat) */
+  const PASS_A = -0.53, PASS_W = 1.25, PASS_H = 2.7;
+  const holeTex = canvasTex(2048, 512, (g, w, h) => {
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    const u = (Math.PI + PASS_A - (Math.PI - SPAN)) / (2 * SPAN), pw = (PASS_W / (R * 2 * SPAN)) * w, ph = (PASS_H / H) * h;
+    const cx = u * w, r = pw * 0.95, spring = ph - Math.sqrt(r * r - (r - pw / 2) ** 2);
+    g.fillStyle = "#000"; g.beginPath();
+    g.moveTo(cx - pw / 2, h); g.lineTo(cx - pw / 2, h - spring);
+    g.quadraticCurveTo(cx - pw / 2, h - ph * 0.97, cx, h - ph); g.quadraticCurveTo(cx + pw / 2, h - ph * 0.97, cx + pw / 2, h - spring);
+    g.lineTo(cx + pw / 2, h); g.closePath(); g.fill();
+  }, false);
+  const wall = new THREE.Mesh(wallGeo, new Mat({ map: sTex, alphaMap: holeTex, alphaTest: 0.5, vertexColors: true, side: THREE.BackSide }));
   wall.position.y = H / 2;
   wall.receiveShadow = !LITE;
   hall.add(wall);
@@ -191,7 +204,7 @@ export function makeHall(opts = {}) {
   hall.add(pil);
 
   /* --- lancet windows: stone surround + moonlit leaded glass + a faint cool spill on the stone --- */
-  const WIN = [-0.53, 0.53]; /* the outer recesses (+-1.12) hold tall bookcases instead */
+  const WIN = [0.53]; /* the right recess (-0.53) is the passage to the next room; the outer recesses hold tall bookcases */
   const glow = glowTex();
   const frameGeo = boxUV(new THREE.ShapeGeometry(lancet(1.24, 2.9), LITE ? 3 : 8));
   const glassGeo = boxUV(new THREE.ShapeGeometry(lancet(0.94, 2.62), LITE ? 3 : 8));
@@ -258,6 +271,7 @@ export function makeHall(opts = {}) {
 
   /* Draw the hall after Sage, the table and the floor: the depth test then skips every wall pixel they already cover
      (the wall is the biggest surface on screen; drawn first, it would be shaded and then painted over). */
+  hall.add(makePassage(R, LITE, Mat, glow, sTex, PASS_A, PASS_W, PASS_H, reduce));
   const furniture = makeFurniture(R, LITE, Mat, glow);
   if (opts.props === false) furniture.visible = false;
   hall.add(furniture);
@@ -366,7 +380,7 @@ function makeFurniture(R, LITE, Mat, glow) {
     }
   }
   /* low cases under the two windows (the window sill is at ~0.75 m), tall cases filling the outer recesses */
-  [-0.53, 0.53].forEach((a) => bookcase(Math.PI + a, 1.2, 0.7, 0.3, 2));
+  [0.53].forEach((a) => bookcase(Math.PI + a, 1.2, 0.7, 0.3, 2)); /* under the window; the other recess is the passage */
   if (!LITE) [-1.11, 1.11].forEach((a) => bookcase(Math.PI + a, 2.2, 2.75, 0.34, 6));
   const boardMesh = new THREE.InstancedMesh(unit, new Mat({ color: LITE ? 0x2a1a10 : 0x6a4630 }), boards.length);
   boards.forEach((m, i) => boardMesh.setMatrixAt(i, m));
@@ -403,4 +417,89 @@ function makeFurniture(R, LITE, Mat, glow) {
     fur.add(beam);
   }
   return fur;
+}
+
+/* Oak planks with iron bands and studs (door). */
+function doorTex(w, h) {
+  return canvasTex(w, h, (g) => {
+    const n = 6, pw = w / n;
+    for (let k = 0; k < n; k++) {
+      const s = 58 + Math.floor(hn(k * 4.1) * 18);
+      g.fillStyle = `rgb(${s + 14},${s},${s - 16})`; g.fillRect(k * pw, 0, pw, h);
+      g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(k * pw, 0, Math.max(1, w / 256), h);
+      for (let j = 0; j < 14; j++) { g.fillStyle = `rgba(0,0,0,${0.05 + hn(k * 9 + j) * 0.08})`; g.fillRect(k * pw + hn(j * 3 + k) * pw, 0, 1, h); }
+    }
+    [0.18, 0.5, 0.8].forEach((y) => {
+      g.fillStyle = "#1c1916"; g.fillRect(0, h * (1 - y) - h * 0.018, w, h * 0.036);
+      for (let k = 0; k < n; k++) { g.beginPath(); g.arc((k + 0.5) * pw, h * (1 - y), w * 0.018, 0, Math.PI * 2); g.fillStyle = "#3a352e"; g.fill(); }
+    });
+  });
+}
+
+/* The passage beyond the round table: a lancet doorway in the right recess with a stone reveal, an oak door that swings
+   into the next room, and the next room itself, sketched dim (stone walls, a lantern on a stand, an empty plinth, a further
+   dark arch). Everything is unlit (baked) so it costs little; light spills onto the hall floor only while the door is open. */
+function makePassage(R, LITE, Mat, glow, sTex, A, W, Hh, reduce) {
+  const grp = new THREE.Group();
+  grp.name = "Passage";
+  const th = Math.PI + A;
+  onWall(grp, R, th, 0);
+  /* local frame: +z points into the hall, -z into the next room, x across, y up */
+  const stone = sTex.clone(); stone.needsUpdate = true; stone.wrapS = stone.wrapT = THREE.RepeatWrapping; stone.repeat.set(1, 1);
+  const room = new THREE.Group(); grp.add(room);
+  const RW = 3.0, RD = 4.2, RH = 3.0, z0 = -0.3;
+  const plane = (w, h, col, rep) => { const t = stone.clone(); t.needsUpdate = true; t.repeat.set(rep[0], rep[1]); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, color: col })); };
+  const floor = plane(RW, RD, 0x2a2622, [RW / 1.5, RD / 1.5]); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.003, z0 - RD / 2); room.add(floor);
+  const ceil = plane(RW, RD, 0x0c0b0a, [1, 1]); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, RH, z0 - RD / 2); room.add(ceil);
+  const left = plane(RD, RH, 0x34302a, [RD / 3, RH / 3]); left.rotation.y = Math.PI / 2; left.position.set(-RW / 2, RH / 2, z0 - RD / 2); room.add(left);
+  const right = plane(RD, RH, 0x34302a, [RD / 3, RH / 3]); right.rotation.y = -Math.PI / 2; right.position.set(RW / 2, RH / 2, z0 - RD / 2); room.add(right);
+  const back = plane(RW, RH, 0x3a342c, [1, 1]); back.position.set(0, RH / 2, z0 - RD); room.add(back);
+  /* a further dark arch in the back wall: the webverse goes on */
+  const far = new THREE.Mesh(boxUV(new THREE.ShapeGeometry(lancet(0.9, 2.1), LITE ? 3 : 8)), new THREE.MeshBasicMaterial({ color: 0x050505 }));
+  far.position.set(0.55, 0, z0 - RD + 0.01); room.add(far);
+  /* lantern on a stand and an empty plinth (sketched) */
+  const iron = new THREE.MeshBasicMaterial({ color: 0x141210 });
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 1.3, 8), iron); stand.position.set(-0.8, 0.65, z0 - 2.6); room.add(stand);
+  const cage = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.16), new THREE.MeshBasicMaterial({ color: 0x8a5a20 })); cage.position.set(-0.8, 1.41, z0 - 2.6); room.add(cage);
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.5), new THREE.MeshBasicMaterial({ color: 0x2c2822 })); plinth.position.set(0.3, 0.45, z0 - 2.2); room.add(plinth);
+  const lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffb35a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.0 }));
+  lampGlow.scale.set(1.6, 1.6, 1); lampGlow.position.set(-0.8, 1.42, z0 - 2.55); room.add(lampGlow);
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.4), new THREE.MeshBasicMaterial({ map: glow, color: 0xff9a40, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  wash.position.set(-0.4, 1.3, z0 - RD + 0.02); room.add(wash);
+  /* stone reveal (the wall's thickness) and a carved surround */
+  const jambMat = new Mat({ color: LITE ? 0x2e2924 : 0x6a6156 });
+  [-1, 1].forEach((sgn) => { const j = new THREE.Mesh(new THREE.BoxGeometry(0.16, Hh * 0.82, 0.6), jambMat); j.position.set(sgn * (W / 2 + 0.08), Hh * 0.41, 0); grp.add(j); });
+  const ringShape = lancet(W + 0.34, Hh + 0.17);
+  const inner = lancet(W, Hh); ringShape.holes.push(new THREE.Path(inner.getPoints(LITE ? 6 : 16)));
+  const surround = new THREE.Mesh(new THREE.ShapeGeometry(ringShape, LITE ? 3 : 8), new Mat({ color: LITE ? 0x3a352e : 0x8a8174 }));
+  surround.position.set(0, 0, 0.03); /* a carved stone surround proud of the wall around the opening */
+  grp.add(surround);
+  /* the door: hinged on the left jamb, swings into the next room */
+  const pivot = new THREE.Group(); pivot.position.set(-W / 2 + 0.01, 0, -0.05); grp.add(pivot);
+  const door = new THREE.Mesh(boxUV(new THREE.ShapeGeometry(lancet(W - 0.03, Hh - 0.02), LITE ? 3 : 8)), new Mat({ map: doorTex(LITE ? 128 : 256, LITE ? 256 : 512), side: THREE.DoubleSide, color: LITE ? 0x5a5550 : 0xffffff }));
+  door.position.set(W / 2 - 0.02, 0, 0); pivot.add(door);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 16), new THREE.MeshBasicMaterial({ color: 0x2a2520 })); ring.position.set(W - 0.2, 1.05, 0.03); pivot.add(ring);
+  /* warm spill on the hall floor while open */
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.6), new THREE.MeshBasicMaterial({ map: glow, color: 0xff9a45, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  spill.rotation.x = -Math.PI / 2; spill.position.set(0, 0.01, 0.9); grp.add(spill);
+
+  /* time-based (not per-frame) so a slow or throttled render loop still finishes the swing in ~1.6 s */
+  let target = window.CKW_PASSAGE_OPEN ? 1 : 0, cur = target, from = cur, t0 = 0;
+  const apply = () => {
+    const e = cur * cur * (3 - 2 * cur);
+    pivot.rotation.y = 1.75 * e;
+    lampGlow.material.opacity = 0.75 * e; wash.material.opacity = 0.32 * e; spill.material.opacity = 0.28 * e;
+    room.visible = cur > 0.001;
+  };
+  apply();
+  const setTarget = (open) => { const t = open ? 1 : 0; if (t === target) return; target = t; from = cur; t0 = performance.now(); if (reduce) { cur = target; apply(); } };
+  door.onBeforeRender = () => {
+    if (cur === target) return;
+    const k = Math.min(1, (performance.now() - t0) / 1600);
+    cur = k >= 1 ? target : from + (target - from) * k;
+    apply();
+  };
+  window.addEventListener("ckw:passage", (ev) => setTarget(!!(ev && ev.detail && ev.detail.open)));
+  grp.userData.passage = () => ({ target, cur });
+  return grp;
 }
