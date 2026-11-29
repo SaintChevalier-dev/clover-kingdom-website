@@ -20,7 +20,7 @@
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
   <link rel="modulepreload" href="/base/vendor/three.module.min.js">
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
-  <link rel="stylesheet" href="/base/base.css?v=22">
+  <link rel="stylesheet" href="/base/base.css?v=23">
   <link rel="stylesheet" href="/base/login-options.css?v=24">
   <link rel="stylesheet" href="/base/sage-book.css?v=16">
   <link rel="stylesheet" href="/base/sage-library.css?v=2">
@@ -47,6 +47,8 @@
     <section class="login" id="login" aria-label="Login">
       <p class="login-status" id="login-status">Login is optional. You can talk to Sage as a guest.</p>
       <button class="btn" id="login-btn" type="button" aria-expanded="false" aria-controls="login-options">Log in</button>
+      <button class="btn" id="join-membership-btn" type="button" hidden>Join for $33/month</button>
+      <button class="btn" id="manage-membership-btn" type="button" hidden>Manage membership</button>
       <div class="login-options" id="login-options" hidden>
         <form class="login-email" id="login-email-form" action="https://auth.cloverkingdom.net/auth/email" method="post">
           <label class="sr-only" for="login-email">Email</label>
@@ -127,7 +129,7 @@
     </footer>
   </main>
   <script src="/base/sage-actions.js?v=1" defer></script>
-  <script type="module" src="/base/base.js?v=30"></script>
+  <script type="module" src="/base/base.js?v=31"></script>
   <script src="/base/sage-book.js?v=9" defer></script>
   <script type="module" src="/base/sage-3d.js?v=50"></script>
   <script src="/base/essence-drop.js?v=21" defer></script>

@@ -1,0 +1,30 @@
+name = "ckw-auth"
+main = "index.js"
+compatibility_date = "2026-10-01"
+# Deploy target: auth.cloverkingdom.net ONLY. Never workers.dev (cookie would be cross-site).
+# Do not wrangler deploy this to production as live-chargeable. Preview / test-mode only until Jacob says yes.
+workers_dev = false
+routes = [{ pattern = "auth.cloverkingdom.net", custom_domain = true }]
+
+[vars]
+SITE_ORIGIN = "https://cloverkingdom.net"
+AUTH_ORIGIN = "https://auth.cloverkingdom.net"
+CKD_GUILD_ID = "1401040418690568294"
+DISCORD_CLIENT_ID = "1569761836360798308"
+# STRIPE_PRICE_ID is set per environment (test price in test, live price only at go-live).
+# STRIPE_LIVE_CHARGES must stay unset until Jacob types yes to go live.
+# Secrets (never commit): wrangler secret put
+#   DISCORD_CLIENT_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, RESEND_API_KEY, SAGE_PASS_KEY,
+#   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ckw-members"
+database_id = "df229f4d-f758-4e97-8c54-d2a5205878d0"
+
+[[ratelimits]]
+name = "AUTH_LIMITER"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 10
+  period = 60

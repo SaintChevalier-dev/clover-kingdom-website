@@ -252,3 +252,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   .ck-topbar-item, .foot-links a, .base-foot .privacy a { position: relative; }
   .ck-topbar-item::after, .foot-links a::after, .base-foot .privacy a::after { content: ""; position: absolute; inset: -12px -8px; }
 }
+
+#join-membership-btn, #manage-membership-btn { white-space: nowrap; }
+#join-membership-btn { background: transparent; color: #ffd98a; border: 1px solid rgba(232,200,119,.85); }

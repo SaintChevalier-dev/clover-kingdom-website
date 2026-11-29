@@ -196,6 +196,8 @@ function setGuestChrome() {
 const statusEl = document.getElementById("login-status");
 const loginBtn = document.getElementById("login-btn");
 const logoutBtn = document.getElementById("logout-btn");
+const joinMembershipBtn = document.getElementById("join-membership-btn");
+const manageMembershipBtn = document.getElementById("manage-membership-btn");
 
 const RETURN_KEY = "ckw_return";
 const HERE = location.pathname === "/" ? "/" : "/base/";
@@ -266,8 +268,16 @@ function setMemberLinks(on) {
   const el = document.getElementById("member-links");
   if (el) el.hidden = !on;
 }
+function setMembershipButtons(me) {
+  const signedIn = !!(me && me.signedIn !== false && me);
+  const webverse = !!(me && me.webverse);
+  const hasCustomer = !!(me && me.membershipStatus && me.membershipStatus !== "none");
+  if (joinMembershipBtn) joinMembershipBtn.hidden = !signedIn || webverse;
+  if (manageMembershipBtn) manageMembershipBtn.hidden = !signedIn || !hasCustomer;
+}
 function showSignedOut(msg) {
   session = null;
+  setMembershipButtons(null);
   if (!hasLogin) { setGuestChrome(); return; }
   setMemberLinks(false);
   if (statusEl) statusEl.textContent = msg || "";
@@ -278,16 +288,49 @@ function showSignedOut(msg) {
 }
 function showSignedIn(me) {
   session = me;
+  setMembershipButtons(me);
   if (!hasLogin) { setGuestChrome(); return; }
-  setMemberLinks(true);
-  if (statusEl) statusEl.textContent = "";
+  setMemberLinks(!!(me && me.webverse));
+  if (statusEl) {
+    if (me && me.webverse) statusEl.textContent = "";
+    else statusEl.textContent = "Your personal webverse opens with membership, $33 a month. Talking to Sage stays free.";
+  }
   loginBtn.hidden = true;
   logoutBtn.hidden = true;
   logoutBtn.dataset.signedin = "1";
   setGuestChrome();
 }
+function billingRedirectOk(url, kind) {
+  if (typeof url !== "string" || !url.startsWith("https://")) return false;
+  try {
+    const host = new URL(url).hostname;
+    if (kind === "portal") return host === "billing.stripe.com" || host.endsWith(".stripe.com");
+    return host === "checkout.stripe.com" || host.endsWith(".stripe.com");
+  } catch (_) { return false; }
+}
+function startBilling(path) {
+  const returnTo = location.pathname.indexOf("/classic") === 0 ? "/classic/" : "/";
+  return fetch(CKW_AUTH + path, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ returnTo }),
+  }).then((r) => r.json().catch(() => ({}))).then((d) => {
+    const kind = path.indexOf("portal") >= 0 ? "portal" : "checkout";
+    if (d && billingRedirectOk(d.url, kind)) { location.href = d.url; return; }
+    if (statusEl) {
+      if (d && (d.error === "live_charges_disabled" || d.error === "missing_stripe_key" || d.error === "missing_price_id")) {
+        statusEl.textContent = "Membership checkout is not open yet.";
+      } else if (d && d.error === "already_active") {
+        statusEl.textContent = "Your membership is already active.";
+      } else {
+        statusEl.textContent = "Membership could not be started just now. Please try again.";
+      }
+    }
+  }).catch(() => { if (statusEl) statusEl.textContent = "Membership could not be started just now. Please try again."; });
+}
 function checkLogin() {
-  fetch(CKW_AUTH + "/api/me", { credentials: "include" })
+  return fetch(CKW_AUTH + "/api/me", { credentials: "include" })
     .then((r) => r.json().catch(() => null))
     .then((me) => (me && me.signedIn ? showSignedIn(me) : showSignedOut(LOGIN_WHY[why])))
     .catch(() => showSignedOut("Login service could not be reached. You can still talk to Sage as a guest."));
@@ -296,7 +339,45 @@ if (logoutBtn) logoutBtn.addEventListener("click", () => {
   fetch(CKW_AUTH + "/auth/logout", { method: "POST", credentials: "include" }).finally(checkLogin);
 });
 setGuestChrome();
-if (hasLogin) checkLogin();
+if (joinMembershipBtn) joinMembershipBtn.addEventListener("click", () => startBilling("/auth/billing/checkout"));
+if (manageMembershipBtn) manageMembershipBtn.addEventListener("click", () => startBilling("/auth/billing/portal"));
+function handleBillingReturn() {
+  const params = new URLSearchParams(location.search);
+  const flag = params.get("billing");
+  if (!flag) return;
+  const sessionId = params.get("session_id") || "";
+  params.delete("billing");
+  params.delete("session_id");
+  const q = params.toString();
+  history.replaceState(null, "", location.pathname + (q ? "?" + q : "") + location.hash);
+  if (flag === "cancel") {
+    if (statusEl) statusEl.textContent = "Membership checkout was cancelled. You can try again whenever you are ready.";
+    return;
+  }
+  if (flag !== "success") return;
+  if (statusEl) statusEl.textContent = "Checking your membership...";
+  const sync = sessionId
+    ? fetch(CKW_AUTH + "/auth/billing/sync", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId }),
+      }).then((r) => r.json().catch(() => ({})))
+    : Promise.resolve({});
+  return sync.then(() => fetch(CKW_AUTH + "/api/me", { credentials: "include" })
+    .then((r) => r.json().catch(() => null))
+    .then((me) => {
+      if (me && me.signedIn) {
+        showSignedIn(me);
+        if (statusEl) statusEl.textContent = me.webverse
+          ? "Membership is active. Your personal webverse is open."
+          : "If you just paid, give it a few seconds and refresh. If it still is not open, we can check the payment.";
+      }
+    })
+    .catch(() => {}));
+}
+if (hasLogin) checkLogin().finally(handleBillingReturn);
+else handleBillingReturn();
 
 /* Email login without a page reload (2026-11-28). Before, Continue posted the form, the page reloaded signed out and
    the panel closed, which looked like "it reset". Now the panel stays open, says where the link went (Hotmail/Outlook
