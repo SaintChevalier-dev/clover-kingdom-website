@@ -9,6 +9,8 @@ const scroll = document.getElementById("sage-scroll");
 if (!book || !scroll) return;
 const input = document.getElementById("sage-input");
 const closeBtn = document.getElementById("sage-scroll-close");
+const globe = document.getElementById("sage-globe");
+const WIDE = window.matchMedia ? window.matchMedia("(min-width: 900px)") : { matches: true, addEventListener: function () {} };
 const POS_KEY = "ckw-sage-book-pos";
 const GAP = 10, EDGE = 8, DRAG_PX = 6;
 let pos = null, drag = null, suppressClick = false;
@@ -30,14 +32,40 @@ const reduceMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-mot
 const ROLL_MS = 520;
 let rollTimer = 0;
 function isOpen() { return document.body.classList.contains("sage-open"); }
+function hasYard() { return !!document.getElementById("ckw-yard-canvas"); }
+function useGlobe() { return isOpen() && !scroll.hidden && !WIDE.matches && hasYard(); }
+function syncGlobeClip() {
+  if (!globe || globe.hidden) return;
+  const r = globe.getBoundingClientRect();
+  const rad = Math.min(r.width, r.height) / 2;
+  if (rad < 4) return;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  document.documentElement.style.setProperty("--sage-globe-clip", "circle(" + rad + "px at " + cx + "px " + cy + "px)");
+}
+/* Compact screens: the crest is replaced by a live snow-globe of the same 3D Sage. Wide screens keep the docked seal. */
+function syncChatLayout() {
+  const on = useGlobe();
+  document.body.classList.toggle("sage-globe", on);
+  if (!on) document.body.classList.remove("sage-globe-out");
+  if (globe) {
+    globe.hidden = !on;
+    globe.setAttribute("aria-hidden", on ? "false" : "true");
+  }
+  if (on) {
+    syncGlobeClip();
+    requestAnimationFrame(syncGlobeClip);
+    setTimeout(syncGlobeClip, 480);
+  } else document.documentElement.style.removeProperty("--sage-globe-clip");
+}
 /* While the chat is open the crest is the scroll's wax seal: it docks on the scroll's top roller (not saved, the visitor's spot comes back on close). */
 function dock() {
+  if (document.body.classList.contains("sage-globe")) return;
   const r = scroll.getBoundingClientRect(), s = size();
   book.style.left = Math.round(r.left + r.width / 2 - s.w / 2) + "px";
   book.style.top = Math.round(r.top - s.h / 2 + 2) + "px";
 }
 function apply() {
-  if (isOpen() && !scroll.hidden) { dock(); return; }
+  if (isOpen() && !scroll.hidden) { syncChatLayout(); dock(); return; }
   pos = clampPos(pos || defaultPos());
   book.style.left = pos.x + "px";
   book.style.top = pos.y + "px";
@@ -47,7 +75,7 @@ function apply() {
 /* Put the scroll beside the book: right if it fits, else left; if neither, above or below. */
 function place() {
   if (scroll.hidden) return;
-  if (document.body.classList.contains("sage-open")) { scroll.removeAttribute("style"); scroll.setAttribute("data-side", "center"); dock(); return; } /* focus mode: CSS centers it */
+  if (document.body.classList.contains("sage-open")) { scroll.removeAttribute("style"); scroll.setAttribute("data-side", "center"); syncChatLayout(); dock(); return; } /* focus mode: CSS places it */
   const W = vw(), H = vh(), b = book.getBoundingClientRect();
   const sw = Math.min(360, W - 2 * EDGE);
   scroll.style.width = sw + "px";
@@ -86,15 +114,19 @@ function open() {
   if (!reduceMotion.matches) { scroll.classList.remove("sage-unrolling"); void scroll.offsetWidth; scroll.classList.add("sage-unrolling"); rollTimer = setTimeout(() => scroll.classList.remove("sage-unrolling"), ROLL_MS + 340); }
   book.setAttribute("aria-expanded", "true");
   document.body.classList.add("sage-open");
+  document.body.classList.remove("sage-globe-out");
+  syncChatLayout();
   if (window.CKWSageChat) window.CKWSageChat.start();
   place();
-  if (input) input.focus({ preventScroll: true });
+  if (input) { input.focus({ preventScroll: true }); input.dispatchEvent(new Event("input")); }
   if (first) book.classList.add("sage-book-used");
 }
 function finishClose() {
   scroll.hidden = true;
   scroll.classList.remove("sage-rolling-up", "sage-unrolling");
-  document.body.classList.remove("sage-open");
+  document.body.classList.remove("sage-open", "sage-globe", "sage-globe-out");
+  document.documentElement.style.removeProperty("--sage-globe-clip");
+  if (globe) { globe.hidden = true; globe.setAttribute("aria-hidden", "true"); }
   apply(); /* the seal goes back to the visitor's spot */
 }
 function close(focusBook) {
@@ -102,10 +134,12 @@ function close(focusBook) {
   book.setAttribute("aria-expanded", "false");
   clearTimeout(rollTimer);
   scroll.classList.remove("sage-unrolling");
+  const wasGlobe = document.body.classList.contains("sage-globe");
+  if (wasGlobe) document.body.classList.add("sage-globe-out"); /* the 3D view expands back out of the orb */
   /* the scroll rolls back up into the seal, then the seal returns */
   if (reduceMotion.matches) finishClose();
   else { scroll.classList.add("sage-rolling-up"); rollTimer = setTimeout(finishClose, ROLL_MS); }
-  if (focusBook) book.focus();
+  if (focusBook && !wasGlobe) book.focus();
 }
 
 book.addEventListener("pointerdown", (e) => {
@@ -156,11 +190,13 @@ if (window.ResizeObserver) new ResizeObserver(() => place()).observe(scroll);
 const log = document.getElementById("sage-log");
 if (log && window.MutationObserver) new MutationObserver(() => place()).observe(log, { childList: true });
 window.addEventListener("resize", () => apply());
+if (WIDE.addEventListener) WIDE.addEventListener("change", () => apply());
+else if (WIDE.addListener) WIDE.addListener(() => apply());
 
 pos = load();
 apply();
 book.hidden = false;
 /* deep link #talk or #sage-book opens the scroll */
 if (location.hash === "#talk") open();
-window.CKWSageBook = { open: open, close: close, moveTo: (x, y) => { pos = { x: x, y: y }; apply(); save(); }, place: place };
+window.CKWSageBook = { open: open, close: close, moveTo: (x, y) => { pos = { x: x, y: y }; apply(); save(); }, place: place, syncGlobeClip: syncGlobeClip };
 })();

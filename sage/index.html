@@ -19,7 +19,7 @@
   <title>Talk to Sage - for people and SIs - Clover Kingdom</title>
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
   <link rel="stylesheet" href="/sage/sage.css?v=5">
-  <link rel="stylesheet" href="/base/sage-book.css?v=13">
+  <link rel="stylesheet" href="/base/sage-book.css?v=14">
 </head>
 <body>
 <main class="sg">
@@ -91,12 +91,16 @@ Content-Type: application/json
       </button>
       <div class="sage-scroll" id="sage-scroll" role="region" aria-label="Chat with Sage" hidden>
         <div class="scroll-rod" aria-hidden="true"></div>
+        <div class="sage-globe" id="sage-globe" hidden role="img" aria-label="Sage in her room, live view">
+          <div class="sage-globe-glass" aria-hidden="true"></div>
+          <div class="sage-globe-sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
         <button type="button" class="sage-scroll-close" id="sage-scroll-close" aria-label="Close the chat (Escape)">&times;</button>
         <p class="sage-chat-note" id="sage-chat-note">AI may make mistakes. Sage is an SI archetype named Sage.</p>
         <div class="sage-log" id="sage-log" role="log" aria-live="polite"></div>
         <form class="sage-form" id="sage-form" autocomplete="off">
           <label class="sr-only" for="sage-input">Message Sage</label>
-          <input id="sage-input" type="text" maxlength="500" placeholder="Ask Sage something">
+          <textarea id="sage-input" rows="1" maxlength="500" placeholder="Ask Sage something" enterkeyhint="send"></textarea>
           <button class="btn" type="submit">Send</button>
         </form>
         <p class="sage-si-row">
@@ -118,8 +122,8 @@ Content-Type: application/json
   <script src="/base/edisk.js?v=1"></script>
   <script src="/base/sage-edits.js?v=2"></script>
   <script src="/base/sage-actions.js?v=1"></script>
-  <script src="/base/base.js?v=28"></script>
-  <script src="/base/sage-book.js?v=8"></script>
+  <script src="/base/base.js?v=29"></script>
+  <script src="/base/sage-book.js?v=9"></script>
 <nav class="ck-privacy-nav" aria-label="Privacy"><a class="ck-privacy-corner" href="/privacy/" title="Chats may be stored to help her learn. See Privacy." aria-label="Chats may be stored to help her learn. See Privacy.">essence tracks</a></nav>
 </body>
 </html>

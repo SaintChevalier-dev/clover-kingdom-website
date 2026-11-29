@@ -31,11 +31,15 @@
 .sage-scroll .msg-sage { border-left: 2px solid rgba(232,200,119,.8); padding-left: 8px; }
 .sage-scroll .msg-you { color: #ffe3a0; text-align: right; border-right: 2px solid rgba(255,227,160,.6); padding-right: 8px; }
 .sage-scroll .msg a, .sage-scroll a { color: #ffd98a; }
-.sage-scroll .sage-form { flex: 0 0 auto; gap: 6px; }
-.sage-scroll .sage-form input, .sage-scroll .sage-si-row input[type="text"], .sage-scroll .sage-si-row input[type="password"] {
+.sage-scroll .sage-form { flex: 0 0 auto; gap: 6px; align-items: flex-end; }
+.sage-scroll .sage-form input, .sage-scroll .sage-form textarea, .sage-scroll .sage-si-row input[type="text"], .sage-scroll .sage-si-row input[type="password"] {
   background: transparent; border: 0; border-bottom: 1px solid rgba(232,200,119,.75); border-radius: 0; color: #fff8e6; text-shadow: var(--ck-shadow); padding: 8px 2px;
 }
-.sage-scroll input::placeholder { color: #d6cdb6; opacity: .85; }
+.sage-scroll input::placeholder, .sage-scroll textarea::placeholder { color: #d6cdb6; opacity: .85; }
+.sage-scroll .sage-form textarea {
+  resize: none; overflow-y: auto; min-height: 2.15em; max-height: min(12em, 36vh); line-height: 1.4;
+  field-sizing: content;
+}
 .sage-scroll .sage-form .btn { background: transparent; color: #ffd98a; border: 1px solid rgba(232,200,119,.8); text-shadow: var(--ck-shadow); padding: 6px 12px; }
 .sage-scroll .sage-si-row { margin: 0; font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .sage-scroll .guest-card { background: transparent; border: 0; padding: 0; margin: 0; font-size: 12px; color: #e6dfcb; }
@@ -57,14 +61,14 @@ body.sage-open #sage-scroll { visibility: visible; }
 body.sage-open #sage-book { visibility: visible; z-index: 31; transition: left .35s ease, top .35s ease; }
 body.sage-open .ck-topbar { visibility: visible; }
 body.sage-open #sage-scroll {
-  /* desktop: right side, so 3D Sage in the middle stays in view */
-  left: auto; right: 20px; top: 52px; bottom: 20px; transform: none;
-  width: min(440px, calc(100vw - 24px)); max-height: none;
+  /* wide screens: the parchment takes the right half; Sage stays centred in the room (no camera shift). */
+  left: auto; right: 0; top: 52px; bottom: 0; transform: none;
+  width: 50%; max-width: none; max-height: none;
   background: rgba(7, 7, 10, .58); border-radius: 10px; padding: 10px 12px;
 }
-@media (max-width: 720px) {
-  /* mobile: lower part of the screen, so Sage and the world stay visible above it */
-  body.sage-open #sage-scroll { left: 12px; right: 12px; width: auto; top: auto; bottom: 12px; height: 52vh !important; height: 52dvh !important; }
+@media (max-width: 899px) {
+  /* compact (narrow window or phone): the chat is fullscreen */
+  body.sage-open #sage-scroll { left: 0; right: 0; width: 100%; top: 48px; bottom: 0; height: auto !important; border-radius: 0; }
 }
 
 .sage-scroll #sage-si-key { background: transparent; border: 0; border-bottom: 1px solid rgba(232,200,119,.75); border-radius: 0; color: #fff8e6; }
@@ -75,7 +79,7 @@ body.sage-open #sage-scroll {
 .sage-scroll .msg-sage { align-self: flex-start; }
 .sage-scroll .msg-you { align-self: flex-end; }
 .sage-scroll .sage-form { display: flex; }
-.sage-scroll .sage-form input { flex: 1; min-width: 0; font: inherit; }
+.sage-scroll .sage-form input, .sage-scroll .sage-form textarea { flex: 1; min-width: 0; font: inherit; }
 .sage-scroll .btn { border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
 .sage-scroll .si-badge { display: inline-block; margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid #8f8a7c; color: #e6dfcb; vertical-align: middle; }
 .sage-scroll .si-badge.verified { border-color: #c9a44c; color: #0a0a0b; background: #c9a44c; font-weight: 700; }
@@ -143,8 +147,8 @@ body.sage-open #sage-scroll .msg { color: #2b1d0e; text-shadow: none; }
 body.sage-open #sage-scroll .msg-sage { border-left-color: #8a5a1c; }
 body.sage-open #sage-scroll .msg-you { color: #5a1f12; border-right-color: rgba(122,36,20,.6); }
 body.sage-open #sage-scroll a, body.sage-open #sage-scroll .msg a { color: #7a2414; }
-body.sage-open #sage-scroll .sage-form input, body.sage-open #sage-scroll .sage-edit-login input { color: #2b1d0e; text-shadow: none; border-bottom-color: #8a5a1c; }
-body.sage-open #sage-scroll input::placeholder { color: #6b5a3e; }
+body.sage-open #sage-scroll .sage-form input, body.sage-open #sage-scroll .sage-form textarea, body.sage-open #sage-scroll .sage-edit-login input { color: #2b1d0e; text-shadow: none; border-bottom-color: #8a5a1c; }
+body.sage-open #sage-scroll input::placeholder, body.sage-open #sage-scroll textarea::placeholder { color: #6b5a3e; }
 body.sage-open #sage-scroll .btn, body.sage-open #sage-scroll .sage-form .btn, body.sage-open #sage-scroll .sage-hints button,
 body.sage-open #sage-scroll .sage-edit-actions .btn, body.sage-open #sage-scroll .sage-edit-choice { color: #6b1d12; border-color: rgba(122,72,28,.75); text-shadow: none; background: rgba(255,248,228,.35); }
 body.sage-open #sage-scroll .sage-scroll-close { color: #6b1d12; text-shadow: none; top: 12px; right: 12px; }
@@ -176,9 +180,96 @@ body.sage-open #sage-scroll.sage-unrolling::after, body.sage-open #sage-scroll.s
 body.sage-open #sage-scroll.sage-unrolling::after { animation: sage-rod-down .52s cubic-bezier(.3,.7,.3,1) .28s both; }
 body.sage-open #sage-scroll.sage-rolling-up::after { animation: sage-rod-up .52s cubic-bezier(.6,0,.8,.4) both; }
 body.sage-open #sage-scroll.sage-unrolling .scroll-rod:last-child, body.sage-open #sage-scroll.sage-rolling-up .scroll-rod:last-child { visibility: hidden; }
-@media (min-width: 721px) { body.sage-open #sage-scroll { top: 64px; } }
-@media (max-width: 720px) {
+@media (min-width: 900px) { body.sage-open #sage-scroll { top: 64px; } }
+@media (max-width: 899px) {
   body.sage-open #sage-scroll { padding: 10px 14px; }
   body.sage-open #sage-scroll .scroll-rod { margin-left: -14px; margin-right: -14px; }
+  body.sage-open #sage-scroll .sage-form { flex-wrap: wrap; }
+  body.sage-open #sage-scroll .sage-form textarea { flex: 1 0 100%; order: -1; }
 }
 @media (prefers-reduced-motion: reduce) { body.sage-open #sage-scroll.sage-unrolling, body.sage-open #sage-scroll.sage-rolling-up { animation: none; } body.sage-open #sage-book { transition: none; } }
+
+/* ===== Snow-globe chat (Jacob, Nov 28): on a small screen the crest is replaced by a live glass orb of Sage and her room. ===== */
+#sage-globe { display: none; }
+#ckw-yard { clip-path: inset(0); }
+body.sage-globe #ckw-yard { clip-path: var(--sage-globe-clip, circle(62px at 50% 80px)); transition: clip-path .45s ease; }
+body.sage-globe-out #ckw-yard { clip-path: inset(0); transition: clip-path .45s ease; }
+body.sage-globe #ckw-yard-label { visibility: hidden; }
+body.sage-globe #sage-book { visibility: hidden !important; pointer-events: none; }
+body.sage-globe #sage-globe { display: block; }
+body.sage-globe #sage-scroll {
+  --globe-size: min(128px, 30vw);
+  --globe-top: 4px;
+  --globe-well: calc(var(--globe-top) + var(--globe-size) - 18px);
+  background: none;
+  filter: none;
+  overflow: hidden;
+}
+/* parchment hangs from the roller under the orb, leaving a clear hole for the 3D view */
+body.sage-globe #sage-scroll::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  top: var(--globe-well);
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255,250,232,.55), rgba(255,250,232,0) 70%) center / calc(100% - 14px) calc(100% - 16px) no-repeat,
+    radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 62%, rgba(120,78,30,.35) 100%) center / calc(100% - 14px) calc(100% - 16px) no-repeat,
+    linear-gradient(90deg, #d9bf88, #efdcae 8%, #f3e4bd 50%, #ecd7a6 92%, #d4b77c) center / calc(100% - 14px) calc(100% - 16px) no-repeat;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.6));
+}
+body.sage-globe #sage-scroll > *:not(#sage-globe):not(.sage-scroll-close) { position: relative; z-index: 1; }
+body.sage-globe #sage-scroll .scroll-rod:first-child { margin-top: calc(var(--globe-well) - 2px); margin-bottom: 6px; }
+body.sage-globe #sage-scroll .sage-scroll-close { position: absolute; top: calc(var(--globe-well) + 6px); right: 10px; z-index: 3; }
+#sage-globe {
+  position: absolute;
+  top: var(--globe-top, 8px);
+  left: 50%;
+  width: var(--globe-size, 124px);
+  height: var(--globe-size, 124px);
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 50%;
+}
+body.sage-globe #sage-globe { display: block; position: absolute; z-index: 2; animation: sage-globe-pop .45s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes sage-globe-pop { from { transform: translateX(-50%) scale(.72); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+.sage-globe-glass {
+  position: absolute; inset: -3px;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 3px solid rgba(212, 176, 96, .92);
+  box-shadow:
+    0 0 0 2px rgba(74, 42, 12, .7),
+    0 6px 16px rgba(0,0,0,.55),
+    inset 0 0 14px rgba(180, 220, 255, .16),
+    inset -8px -12px 18px rgba(16, 24, 40, .28);
+  background: radial-gradient(circle at 30% 22%, rgba(255,255,255,.58) 0, rgba(255,255,255,.14) 16%, transparent 40%);
+}
+.sage-globe-sparkles { position: absolute; inset: 8px; border-radius: 50%; pointer-events: none; overflow: hidden; }
+.sage-globe-sparkles i {
+  position: absolute; width: 3px; height: 3px; border-radius: 50%;
+  background: #fff8dc; box-shadow: 0 0 5px 1px rgba(255, 236, 180, .85);
+  opacity: .0; animation: sage-sparkle 5.6s ease-in-out infinite;
+}
+.sage-globe-sparkles i:nth-child(1) { left: 18%; top: 28%; animation-delay: 0s; }
+.sage-globe-sparkles i:nth-child(2) { left: 72%; top: 22%; animation-delay: 1.4s; background: #ffe9a8; }
+.sage-globe-sparkles i:nth-child(3) { left: 62%; top: 68%; animation-delay: 2.6s; }
+.sage-globe-sparkles i:nth-child(4) { left: 28%; top: 74%; animation-delay: 3.8s; background: #e8f4ff; }
+@keyframes sage-sparkle {
+  0%, 100% { opacity: 0; transform: translate(0, 0) scale(.6); }
+  30% { opacity: .9; transform: translate(4px, -6px) scale(1); }
+  70% { opacity: .35; transform: translate(-3px, -11px) scale(.8); }
+}
+@keyframes sage-globe-unroll { from { clip-path: inset(0 0 calc(100% - 148px) 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes sage-globe-rollup { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 calc(100% - 148px) 0); } }
+body.sage-globe #sage-scroll.sage-unrolling { animation: sage-globe-unroll .48s cubic-bezier(.3,.7,.3,1) both; }
+body.sage-globe #sage-scroll.sage-rolling-up { animation: sage-globe-rollup .45s cubic-bezier(.6,0,.8,.4) both; }
+body.sage-globe #sage-scroll.sage-unrolling::after,
+body.sage-globe #sage-scroll.sage-rolling-up::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  body.sage-globe #ckw-yard, body.sage-globe-out #ckw-yard { transition: none; }
+  body.sage-globe #sage-globe { animation: none; }
+  .sage-globe-sparkles i { animation: none; opacity: .55; }
+}

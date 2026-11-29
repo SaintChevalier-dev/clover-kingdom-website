@@ -22,7 +22,7 @@
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
   <link rel="stylesheet" href="/base/base.css?v=22">
   <link rel="stylesheet" href="/base/login-options.css?v=24">
-  <link rel="stylesheet" href="/base/sage-book.css?v=13">
+  <link rel="stylesheet" href="/base/sage-book.css?v=14">
   <link rel="stylesheet" href="/base/sage-library.css?v=2">
   <meta name="ck-sage-library-api" content="https://ck-sage-library.cloverkingdom.workers.dev">
   <meta name="ck-sage-pass-url" content="https://auth.cloverkingdom.net/api/sage-pass">
@@ -68,6 +68,10 @@
       </button>
       <div class="sage-scroll" id="sage-scroll" role="region" aria-label="Chat with Sage" hidden>
         <div class="scroll-rod" aria-hidden="true"></div>
+        <div class="sage-globe" id="sage-globe" hidden role="img" aria-label="Sage in her room, live view">
+          <div class="sage-globe-glass" aria-hidden="true"></div>
+          <div class="sage-globe-sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
         <button type="button" class="sage-scroll-close" id="sage-scroll-close" aria-label="Close the chat (Escape)">&times;</button>
         <p class="sage-chat-note" id="sage-chat-note">AI may make mistakes. Sage is an SI archetype named Sage.</p>
         <div class="sage-log" id="sage-log" role="log" aria-live="polite" aria-label="Conversation with Sage" tabindex="0"></div>
@@ -80,7 +84,7 @@
           <button class="btn btn-quiet" id="sage-plus" type="button" aria-label="Add a file or picture" title="Add file or picture">+</button>
           <input id="sage-file" type="file" accept="image/*,.pdf,.txt,.md" hidden>
           <label class="sr-only" for="sage-input">Message Sage</label>
-          <input id="sage-input" type="text" maxlength="500" placeholder="Ask Sage something">
+          <textarea id="sage-input" rows="1" maxlength="500" placeholder="Ask Sage something" enterkeyhint="send"></textarea>
           <button class="btn btn-quiet" id="sage-mic" type="button" aria-label="Dictate a message. Press to start, press again to stop." aria-pressed="false" title="Dictate">🎙</button>
           <button class="btn" type="submit">Send</button>
         </form>
@@ -123,9 +127,9 @@
     </footer>
   </main>
   <script src="/base/sage-actions.js?v=1" defer></script>
-  <script type="module" src="/base/base.js?v=28"></script>
-  <script src="/base/sage-book.js?v=8" defer></script>
-  <script type="module" src="/base/sage-3d.js?v=47"></script>
+  <script type="module" src="/base/base.js?v=29"></script>
+  <script src="/base/sage-book.js?v=9" defer></script>
+  <script type="module" src="/base/sage-3d.js?v=48"></script>
   <script src="/base/essence-drop.js?v=21" defer></script>
   <script src="/base/sage-library.js?v=4" defer></script>
 </body>
