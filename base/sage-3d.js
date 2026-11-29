@@ -1546,6 +1546,7 @@ async function boot() {
     gazeBias: (y, p) => { G.biasY = y; G.biasP = p; },
     coll: (o) => { if (!COLL) return null; if (o && o.off != null) COLL.st.on = !o.off; return COLL.report(); },
     face: (n, d) => (FACE ? (n ? (n === "blink" ? null : FACE.cue(n, d || 3, true)) : FACE.state()) : null),
+    faceForce: (o) => (FACE ? (FACE.force(o), FACE.state()) : null),
     fw: (o) => { if (o) { if (o.act) { FW.next = 0; FW.force = o.act; } if (o.page) FW.nextPage = 0; } return { act: FW.act, self: FW.self, stretch: +FW.stretch.toFixed(2), flip: +FW.flip.toFixed(2), log: FW.log.slice(-8) }; },
     hold: (o) => { if (!ALIVE) return null; const H = ALIVE.HOLDIK; if (o) for (const k in o) { if ((k === "L" || k === "R") && typeof o[k] === "object") Object.assign(H[k], o[k]); else H[k] = o[k]; }
       const v = new THREE.Vector3(), qi = new THREE.Quaternion(); sage.updateMatrixWorld(true); sage.getWorldQuaternion(qi).invert(); const hp = ALIVE.by.Hips ? ALIVE.by.Hips.getWorldPosition(new THREE.Vector3()) : v.clone();
@@ -2374,14 +2375,59 @@ async function boot() {
     const idx = mesh.morphTargetDictionary, inf = mesh.morphTargetInfluences;
     const MAXW = { blink: LITE ? 0.8 : 1, smile: 1.5, think: 1.4, attentive: 1.4 }; /* >1 on purpose: the baked deltas are only a few mm */
     if (+flags.facegain > 0) { for (const k of ["smile", "think", "attentive"]) MAXW[k] *= +flags.facegain; }
+    /* Painted eyelids. The eyes are painted in the texture and the face is low-poly (~20 verts per eye), so the blink morph alone only squeezes
+       the painted iris into a slit that still shows blue. The lids are drawn in the skin shader instead: inside each painted eye (an ellipse in
+       her bind-pose mesh space, fitted from the texture: preview12/diag/eye_fit*.py) the upper lid comes down to the lower one, coloured from
+       the skin just above the eye (a flat colour per eye measured from the texture, shaded toward the lash line), with a soft lash line at its edge.
+       Desk mesh only: on the lite mesh the blink morph already pulls the brow skin over the whole eye, and its 1024 texture is too soft for a
+       clean lid (?lids=1 forces it on for review). Expressions also use them: thinking = heavy lids, smile = lower lids lift. */
+    const LIDS = (() => {
+      if (flags.lids === "0" || (LITE && flags.lids !== "1") || !mesh.material || !mesh.material.map || Array.isArray(mesh.material)) return null;
+      const u = { uLid: { value: new THREE.Vector4() } }, mat = mesh.material;
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uLid = u.uLid;
+        sh.vertexShader = "varying vec3 vEyeP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvEyeP = position;");
+        sh.fragmentShader = "varying vec3 vEyeP;\nuniform vec4 uLid;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+  if ( uLid.x + uLid.y + uLid.z + uLid.w > 0.002 && vEyeP.y > 1.512 && vEyeP.y < 1.548 && vEyeP.z > 0.104 && vEyeP.z < 0.142 && abs( vEyeP.x ) < 0.058 ) {
+    for ( int i = 0; i < 2; i ++ ) {
+      vec2 C = i == 0 ? vec2( -0.0352, 1.5290 ) : vec2( 0.0366, 1.5293 );
+      vec3 S = i == 0 ? vec3( 0.0157, 0.0080, -0.117 ) : vec3( 0.0133, 0.0078, 0.115 ); /* half width, half height, tilt (dy/dx) */
+      float up = i == 0 ? uLid.x : uLid.y, lo = i == 0 ? uLid.z : uLid.w;
+      vec3 skU = i == 0 ? vec3( 0.356, 0.238, 0.178 ) : vec3( 0.509, 0.314, 0.235 ), skL = i == 0 ? vec3( 0.366, 0.21, 0.154 ) : vec3( 0.34, 0.212, 0.159 ); /* linear skin just above / below each painted eye */
+      vec2 d = vEyeP.xy - C; d.y -= S.z * d.x;
+      float q = d.x / S.x;
+      if ( abs( q ) > 1.15 || up + lo < 0.001 ) continue;
+      float arc = sqrt( max( 0.0, 1.0 - min( q * q, 1.0 ) ) ), top = S.y * arc + 0.0008, bot = -S.y * arc - 0.0008, span = top - bot;
+      float eu = top - up * span, el = bot + lo * span, f = 0.0005, fl = 0.0012, side = 1.0 - smoothstep( 0.9, 1.15, abs( q ) );
+      float cu = smoothstep( eu - f, eu + f, d.y ) * ( 1.0 - smoothstep( top, top + 0.0016, d.y ) ) * step( 0.001, up );
+      float cl = ( 1.0 - smoothstep( el - fl, el + fl, d.y ) ) * smoothstep( bot - 0.0016, bot, d.y ) * step( 0.001, lo ) * 0.85;
+      float cover = max( cu, cl ) * side;
+      if ( cover < 0.002 ) continue;
+      /* flat skin colour with a soft shade toward the lash line (a per-triangle texture lookup showed every facet of this low-poly lid) */
+      vec3 lid = cu >= cl ? skU * ( 0.84 + 0.16 * smoothstep( 0.0, 0.005, d.y - eu ) ) : skL * ( 0.9 + 0.1 * smoothstep( 0.0, 0.004, el - d.y ) );
+      float lash = ( 1.0 - smoothstep( 0.00025, 0.0009, abs( d.y - eu ) ) ) * smoothstep( 0.04, 0.2, up ) * side;
+      sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb, lid, cover );
+      sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb, vec3( 0.045, 0.028, 0.02 ), lash * 0.7 );
+    }
+  }
+  diffuseColor *= sampledDiffuseColor;
+#endif`);
+      };
+      mat.customProgramCacheKey = () => "sage-lids-1";
+      mat.needsUpdate = true;
+      return u.uLid.value;
+    })();
+    let force = null; /* debug: hold exact weights (faceForce) */
     const cur = { smile: 0, think: 0, attentive: 0 }, until = { smile: 0, think: 0, attentive: 0 }, cool = { smile: 0, think: 0, attentive: 0 };
     let nextBlink = 1.5 + Math.random() * 3, blinkT = -1, dbl = false, nextThink = 12 + Math.random() * 15, busyThink = false, wasBusy = false;
     const api = {
       cur,
       cue(name, dur, force) { if (!(name in cur)) return false; if (!force && D.clock < cool[name]) return false; until[name] = D.clock + dur; cool[name] = D.clock + dur + (name === "attentive" ? 8 : 6); return true; },
-      state: () => ({ blink: +inf[idx.blink].toFixed(2), smile: +cur.smile.toFixed(2), think: +cur.think.toFixed(2), attentive: +cur.attentive.toFixed(2) }),
+      state: () => ({ blink: +inf[idx.blink].toFixed(2), smile: +cur.smile.toFixed(2), think: +cur.think.toFixed(2), attentive: +cur.attentive.toFixed(2), lids: LIDS ? LIDS.toArray().map((v) => +v.toFixed(2)) : null }),
+      force(o) { force = o ? { blink: 0, smile: 0, think: 0, attentive: 0, ...o } : null; },
       update(dt) {
-        if (reduce.matches) { for (const k in idx) inf[idx[k]] = 0; return; }
+        if (reduce.matches) { for (const k in idx) inf[idx[k]] = 0; if (LIDS) LIDS.set(0, 0, 0, 0); return; }
         /* blink: quick close, slower open; sometimes a double blink */
         nextBlink -= dt;
         if (blinkT < 0 && nextBlink <= 0) { blinkT = 0; dbl = Math.random() < 0.15; nextBlink = 2.2 + Math.random() * 4.5; }
@@ -2399,6 +2445,9 @@ async function boot() {
           cur[k] += (goal - cur[k]) * Math.min(1, dt * (goal > cur[k] ? 5 : 2.5));
           inf[idx[k]] = cur[k] * MAXW[k];
         }
+        if (force) { for (const k in idx) inf[idx[k]] = (force[k] || 0) * (MAXW[k] || 1); b = force.blink; for (const k in cur) cur[k] = force[k] || 0; }
+        /* the lids: a blink closes them fully; thinking lowers them (a touch more on her right lid); a smile lifts the lower lids */
+        if (LIDS) LIDS.set(Math.min(1, b + 0.42 * cur.think + 0.08 * cur.smile), Math.min(1, b + 0.34 * cur.think + 0.08 * cur.smile), 0.24 * cur.smile + 0.05 * cur.think, 0.24 * cur.smile + 0.05 * cur.think);
       }
     };
     return api;
