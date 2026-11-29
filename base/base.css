@@ -264,3 +264,24 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   .base > .login { padding-top: 6px; }
   .base > .base-foot { max-width: min(640px, calc(100vw - 260px)); }
 }
+
+/* The member's study (desire 7, first layer): real text laid over the 3D room by base.js; nothing is painted into a texture. */
+.study-enter { position: fixed; left: 0; top: 0; z-index: 20; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(201,164,76,.85);
+  background: rgba(16,12,8,.78); color: #f0d898; font: inherit; font-size: 13px; font-weight: 600; letter-spacing: .02em; cursor: pointer;
+  box-shadow: 0 0 18px rgba(255,170,80,.25); white-space: nowrap; transition: opacity .3s ease; }
+.study-enter:hover, .study-enter:focus-visible { background: rgba(40,28,14,.9); outline: 2px solid #c9a44c; outline-offset: 2px; }
+.study-enter[hidden], .study-ui[hidden] { display: none; }
+.study-ui { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.study-ui .study-vessel, .study-ui .study-notes li { position: fixed; left: 0; top: 0; margin: 0; transition: opacity .4s ease; }
+.study-ui .study-vessel { text-align: center; color: #f6dc9a; text-shadow: 0 1px 3px #000, 0 0 12px rgba(0,0,0,.8); line-height: 1.15; width: 150px; }
+.study-ui .study-n { font-size: 28px; font-weight: 700; }
+.study-ui .study-unit { font-size: 15px; font-weight: 600; letter-spacing: .04em; }
+.study-ui .study-vessel small { display: block; font-size: 11px; color: #e8d8b0; opacity: .9; }
+.study-ui .study-notes { list-style: none; margin: 0; padding: 0; }
+.study-ui .study-notes li { width: 96px; text-align: center; font-size: 11.5px; line-height: 1.2; font-weight: 600; color: #3a2512; }
+.study-back { position: fixed; top: 40px; left: 14px; pointer-events: auto; padding: 8px 14px; border-radius: 6px; border: 1px solid #c9a44c;
+  background: rgba(16,12,8,.82); color: #f0d898; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.study-back:hover, .study-back:focus-visible { background: rgba(40,28,14,.92); outline: 2px solid #c9a44c; outline-offset: 2px; }
+body.ckw-in-study .login, body.ckw-in-study .base-foot { visibility: hidden; }
+@media (min-width: 1500px) { .study-ui .study-notes li { width: 120px; font-size: 13px; } }
+@media (max-width: 600px) { .study-ui .study-notes li { width: 84px; font-size: 11px; } }

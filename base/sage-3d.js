@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=5";
+import { makeHall } from "./sage-hall.js?v=6";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -858,6 +858,51 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 40);
   /* A second camera only: the same scene and model, re-framed into the snow-globe. The room camera never moves for this. */
   const globeCam = new THREE.PerspectiveCamera(32, 1, 0.1, 40);
+  /* The member's study beyond the passage (desire 7, first layer): a separate camera flies from the room view through the
+     door into the study and back. The room camera, the chat view offset and the snow globe are untouched. Only a signed-in
+     member whose passage is open can enter (window.CKW_MEMBER and window.CKW_PASSAGE_OPEN, both set by base.js). */
+  const studyCam = new THREE.PerspectiveCamera(50, 1, 0.05, 40);
+  const SD = { want: false, t: 0, from: 0, to: 0, t0: 0, ms: 2600 };
+  const _sv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const passageGrp = () => scene.getObjectByName("Passage");
+  const studyChatOpen = () => { const el = document.getElementById("sage-book"); return !!el && el.getAttribute("aria-expanded") === "true"; };
+  function setStudy(on) {
+    on = !!on && !!window.CKW_PASSAGE_OPEN && !!window.CKW_MEMBER;
+    if (SD.want === on) return;
+    SD.want = on; SD.from = SD.t; SD.to = on ? 1 : 0; SD.t0 = performance.now();
+    if (reduce.matches) SD.t = SD.to;
+    document.body.classList.toggle("ckw-in-study", on);
+    if (on && studyChatOpen()) { const c = document.getElementById("sage-scroll-close"); if (c) c.click(); }
+    window.dispatchEvent(new CustomEvent("ckw:study-state", { detail: { in: on } }));
+  }
+  window.addEventListener("ckw:study", (ev) => setStudy(!!(ev && ev.detail && ev.detail.enter)));
+  window.addEventListener("ckw:passage", (ev) => { if (!(ev && ev.detail && ev.detail.open)) setStudy(false); });
+  function studyStep() {
+    if (SD.want && (studyChatOpen() || !window.CKW_PASSAGE_OPEN || !window.CKW_MEMBER)) setStudy(false);
+    if (SD.t !== SD.to) {
+      const k = Math.min(1, (performance.now() - SD.t0) / (SD.ms * Math.max(0.35, Math.abs(SD.to - SD.from))));
+      SD.t = k >= 1 ? SD.to : SD.from + (SD.to - SD.from) * k;
+    }
+    return SD.t;
+  }
+  function poseStudyCam() {
+    const g = passageGrp(); if (!g || !g.userData.study) return false;
+    const P = g.userData.study.poses(window.innerHeight > window.innerWidth);
+    const e = SD.t * SD.t * (3 - 2 * SD.t), S = 0.45;
+    const l0 = camera.getWorldDirection(_sv[0]).multiplyScalar(4).add(camera.position);
+    if (e < S) { const k = e / S; studyCam.position.lerpVectors(camera.position, P.door.eye, k); _sv[1].lerpVectors(l0, P.door.look, k); }
+    else { const k = (e - S) / (1 - S); studyCam.position.lerpVectors(P.door.eye, P.in.eye, k); _sv[1].lerpVectors(P.door.look, P.in.look, k); }
+    studyCam.up.set(0, 1, 0); studyCam.lookAt(_sv[1]);
+    studyCam.fov = camera.fov + (P.fov - camera.fov) * e; studyCam.aspect = camera.aspect;
+    if (camera.view && camera.view.enabled) { const v = camera.view; studyCam.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX * (1 - e), 0, v.width, v.height); }
+    else if (studyCam.view) studyCam.clearViewOffset();
+    studyCam.updateProjectionMatrix(); studyCam.updateMatrixWorld();
+    return true;
+  }
+  function screenOf(v, cam) {
+    const r = renderer.domElement.getBoundingClientRect(); const p = _sv[2].copy(v).project(cam);
+    return { x: Math.round(r.left + (p.x + 1) / 2 * r.width), y: Math.round(r.top + (1 - p.y) / 2 * r.height), vis: p.z < 1 && p.z > -1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05 };
+  }
   let globeBlend = 0;
   let chatViewT = 0; /* 0 = room centred, 1 = centred in the left half (wide chat) */
   const CHAT_VIEW_S = 0.4;
@@ -1512,8 +1557,15 @@ async function boot() {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+    if (SD.want) { dragged = false; return; } /* in the study the room behind is not tappable */
     const hit = ray.intersectObject(sage, true).find((h) => h.object.visible && !(h.object.isSprite) && !(h.object.isPoints));
     if (dragged) { dragged = false; return; } /* a drag turns her; it isn't a tap */
+    /* a tap on the open door (or the study seen through it) walks a member in */
+    if (window.CKW_PASSAGE_OPEN && window.CKW_MEMBER) {
+      const g = passageGrp(), st = g && g.getObjectByName("Study");
+      const ph = g && g.userData.hitMeshes ? ray.intersectObjects(g.userData.hitMeshes.concat(st ? [st] : []), true).filter((h) => !h.object.isSprite) : [];
+      if (ph.length && (!hit || ph[0].distance < hit.distance)) { setStudy(true); return; }
+    }
     if (RIG) { if (hit) { noteActive(); let o = hit.object; while (o && o !== sage) { if (o === bookNode) { window.dispatchEvent(new CustomEvent("ckw:sage-book-tap")); break; } o = o.parent; } } return; }
     if (hit) reactTo(partOf(hit.object));
   });
@@ -1551,6 +1603,14 @@ async function boot() {
   yard.hidden = false;
   if (window.__sageSprite && typeof window.__sageSprite.stop === "function") window.__sageSprite.stop();
   window.__CKW_SAGE3D = {
+    study: () => { const g = passageGrp(); return { want: SD.want, t: +SD.t.toFixed(3), room: g && g.userData.study ? g.userData.study.state() : null }; },
+    /* overlay anchors (screen px): "door" with the room camera while outside, "study" with the study camera once inside */
+    anchors: (which) => {
+      const g = passageGrp(); if (!g || !g.userData.study) return null;
+      if (which === "door") { if (SD.t > 0.001) return null; return screenOf(g.userData.study.doorAnchor(), camera); }
+      if (SD.t < 0.97) return null;
+      return g.userData.study.anchors().map((a) => Object.assign({ key: a.key }, screenOf(a.p, studyCam)));
+    },
     state: () => state,
     usingGLB: () => usingGLB,
     layers: () => unlocked,
@@ -2874,6 +2934,7 @@ async function boot() {
   }
   function renderSageView(dt) {
     updateChatViewOffset(dt || 0);
+    if (document.body.classList.contains("sage-globe") && !SD.want) { SD.t = SD.to = 0; }
     const el = document.getElementById("sage-globe");
     const want = !!(document.body.classList.contains("sage-globe") && !document.body.classList.contains("sage-globe-out") && el && !el.hidden);
     const target = want ? 1 : 0;
@@ -2920,6 +2981,7 @@ async function boot() {
       renderer.render(scene, globeCam);
       return;
     }
+    if (studyStep() > 0.001 && poseStudyCam()) { renderer.render(scene, studyCam); return; }
     renderer.render(scene, camera);
   }
   function tick() {

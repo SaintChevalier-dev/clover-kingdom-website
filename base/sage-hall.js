@@ -436,6 +436,128 @@ function doorTex(w, h) {
   });
 }
 
+/* Parchment note: blank paper (no writing; the real words are HTML over it), soft edges and a fold shadow. */
+function noteTex() {
+  return canvasTex(64, 48, (g, w, h) => {
+    g.fillStyle = "#e4d3ab"; g.fillRect(0, 0, w, h);
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const k = (hn(i * 0.37) - 0.5) * 14; d[i] += k; d[i + 1] += k; d[i + 2] += k * 0.8; }
+    g.putImageData(img, 0, 0);
+    const vg = g.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, w * 0.62);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(90,60,20,0.45)");
+    g.fillStyle = vg; g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgba(80,55,25,0.12)"; g.fillRect(w * 0.5, 0, 1, h);
+  });
+}
+function corkTex() {
+  return canvasTex(64, 64, (g, w, h) => {
+    g.fillStyle = "#6a4a2c"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 700; i++) { g.fillStyle = hn(i) > 0.5 ? "rgba(40,24,12,0.35)" : "rgba(150,110,70,0.3)"; g.fillRect(hn(i * 3.1) * w, hn(i * 7.7) * h, 1 + hn(i * 1.3) * 1.5, 1); }
+  });
+}
+
+/* The member's study (desire 7, first layer): warm, unlit (baked colours plus additive glow cards, no new lights).
+   A desk under a pinboard of parchment notes (one per saved step), and an essence vessel whose gold fill and glow grow
+   with the member's essence. The words for both are real HTML laid over these objects by base.js; nothing is written
+   into a texture. A small crest banner and a lantern keep the Clover Kingdom look; a further dark arch says the webverse goes on. */
+function makeStudy(room, o) {
+  const { RW, RD, RH, z0, ZB, LITE, stone, glow, reduce } = o;
+  const B = (c) => new THREE.MeshBasicMaterial({ color: c });
+  const plane = (w, h, col, rep) => { const t = stone.clone(); t.needsUpdate = true; t.repeat.set(rep[0], rep[1]); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, color: col })); };
+  const floor = plane(RW, RD, 0x3c2e22, [RW / 1.2, RD / 1.2]); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.003, z0 - RD / 2); room.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(RW, RD), B(0x120d09)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, RH, z0 - RD / 2); room.add(ceil);
+  const left = plane(RD, RH, 0x5a4634, [RD / 3, RH / 3]); left.rotation.y = Math.PI / 2; left.position.set(-RW / 2, RH / 2, z0 - RD / 2); room.add(left);
+  const right = plane(RD, RH, 0x52402f, [RD / 3, RH / 3]); right.rotation.y = -Math.PI / 2; right.position.set(RW / 2, RH / 2, z0 - RD / 2); room.add(right);
+  const back = plane(RW, RH, 0x6a5440, [1, 1]); back.position.set(0, RH / 2, ZB); room.add(back);
+  /* rug */
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(0.95, LITE ? 20 : 40), new THREE.MeshBasicMaterial({ map: rugTex(LITE ? 128 : 256), color: 0xb09a88 }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.006, ZB + 1.7); room.add(rug);
+  /* a further dark arch in the right wall: the webverse goes on */
+  const far = new THREE.Mesh(boxUV(new THREE.ShapeGeometry(lancet(0.85, 2.0), LITE ? 3 : 8)), B(0x070605));
+  far.rotation.y = -Math.PI / 2; far.position.set(RW / 2 - 0.01, 0, ZB + 1.3); room.add(far);
+  /* desk */
+  const wood = B(0x4a2c18), woodDark = B(0x2e1a0e);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.05, 0.6), wood); top.position.set(-0.15, 0.76, ZB + 0.36); room.add(top);
+  [[-0.82, 0.1], [0.52, 0.1], [-0.82, 0.62], [0.52, 0.62]].forEach(([x, dz]) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.74, 0.06), woodDark); l.position.set(x, 0.37, ZB + dz); room.add(l); });
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.12, 0.02), woodDark); apron.position.set(-0.15, 0.68, ZB + 0.66); room.add(apron);
+  /* a closed book and a candle on the desk */
+  const bk = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.2), B(0x5a1418)); bk.position.set(-0.55, 0.81, ZB + 0.4); bk.rotation.y = 0.25; room.add(bk);
+  const bk2 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.18), B(0x1e2430)); bk2.position.set(-0.53, 0.855, ZB + 0.4); bk2.rotation.y = 0.1; room.add(bk2);
+  const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 8), B(0xe8dcc0)); candle.position.set(-0.78, 0.845, ZB + 0.25); room.add(candle);
+  const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffc070, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  flame.scale.set(0.08, 0.14, 1); flame.position.set(-0.78, 0.94, ZB + 0.25); room.add(flame);
+  /* pinboard of parchment notes on the back wall, one note per saved step (up to 6) */
+  const BX = -0.25, BY = 1.62, BW = 1.4, BH = 0.86;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.08, BH + 0.08, 0.03), woodDark); frame.position.set(BX, BY, ZB + 0.016); room.add(frame);
+  const cork = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: corkTex(), color: 0xd8c0a0 })); cork.position.set(BX, BY, ZB + 0.033); room.add(cork);
+  const nMat = new THREE.MeshBasicMaterial({ map: noteTex(), color: 0xfff4e0 }), pinMat = B(0x9a1a1e), nGeo = new THREE.PlaneGeometry(0.4, 0.3), pGeo = new THREE.SphereGeometry(0.016, 6, 4);
+  const notes = [];
+  for (let k = 0; k < 6; k++) {
+    const c = k % 3, r = Math.floor(k / 3);
+    const g = new THREE.Group(); g.position.set(BX - 0.45 + c * 0.45, BY + 0.19 - r * 0.38, ZB + 0.04); g.rotation.z = (hn(k * 5.3) - 0.5) * 0.09;
+    const n = new THREE.Mesh(nGeo, nMat); g.add(n);
+    const pin = new THREE.Mesh(pGeo, pinMat); pin.position.set(0, 0.12, 0.012); g.add(pin);
+    g.visible = false; room.add(g); notes.push(g);
+  }
+  /* a small crest banner (the official emblem) and a lantern */
+  const ban = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.0), new THREE.MeshBasicMaterial({ map: bannerTex(LITE ? 128 : 256, LITE ? 256 : 512), transparent: true, alphaTest: 0.5, color: 0xd8c8c0 }));
+  ban.position.set(0.95, 1.75, ZB + 0.02); room.add(ban);
+  const iron = B(0x141210);
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 1.3, 8), iron); stand.position.set(1.05, 0.65, ZB + 1.0); room.add(stand);
+  /* lantern: a dark iron cage (four posts, cap and base) around a warm core, so it reads as a lantern, not a lit box */
+  const cage = new THREE.Group(); cage.position.set(1.05, 1.41, ZB + 1.0); room.add(cage);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 8), B(0xffb24a)); cage.add(core);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, c]) => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.2, 0.012), iron); post.position.set(a * 0.065, 0, c * 0.065); cage.add(post); });
+  [0.11, -0.11].forEach((y) => { const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.16), iron); cap.position.y = y; cage.add(cap); });
+  const lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffb35a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.0 }));
+  lampGlow.scale.set(1.6, 1.6, 1); lampGlow.position.set(1.05, 1.42, ZB + 1.05); room.add(lampGlow);
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 2.6), new THREE.MeshBasicMaterial({ map: glow, color: 0xff9a40, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  wash.position.set(0.1, 1.35, ZB + 0.05); room.add(wash);
+  /* essence vessel: a glass flask on a gold foot, gold essence inside, a glow that grows with the member's essence */
+  const VX = 0.32, VY = 0.785, VZ = ZB + 0.38;
+  const prof = [[0, 0], [0.06, 0], [0.07, 0.02], [0.105, 0.09], [0.11, 0.15], [0.09, 0.22], [0.04, 0.27], [0.035, 0.32], [0.045, 0.34]].map(([x, y]) => new THREE.Vector2(x, y));
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.03, 16), B(0x9a7a34)); foot.position.set(VX, VY + 0.015, VZ); room.add(foot);
+  /* the essence: a tapered gold column from the flask's floor; its height scales with the fill */
+  const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.066, 0.17, LITE ? 12 : 20), new THREE.MeshBasicMaterial({ color: 0xf0b048 }));
+  const lq = new THREE.Group(); lq.position.set(VX, VY + 0.035, VZ); liquid.position.y = 0.085; lq.add(liquid); room.add(lq);
+  const glass = new THREE.Mesh(new THREE.LatheGeometry(prof, LITE ? 14 : 28), new THREE.MeshBasicMaterial({ color: 0xcfe4dc, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+  glass.position.set(VX, VY + 0.03, VZ); room.add(glass);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffc860, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.2 }));
+  halo.scale.set(0.7, 0.7, 1); halo.position.set(VX, VY + 0.16, VZ + 0.02); room.add(halo);
+  let fill = 0.05, nSteps = 0;
+  const setFill = () => {
+    const f = Math.max(0.05, Math.min(1, fill));
+    lq.scale.set(1, f, 1); /* the column keeps its base on the flask floor; scaling y fills it upward */
+    liquid.visible = f > 0.051;
+    halo.material.opacity = 0.18 + 0.55 * f;
+  };
+  setFill();
+  const applyEssence = (d) => {
+    d = d || {};
+    const turns = Math.max(0, +d.turns || 0);
+    fill = turns > 0 ? 0.15 + 0.85 * (1 - Math.exp(-turns / 25)) : 0.05;
+    nSteps = Math.max(0, Math.min(notes.length, +d.steps || 0));
+    notes.forEach((n, k) => { n.visible = k < nSteps; });
+    setFill();
+  };
+  window.addEventListener("ckw:essence", (ev) => applyEssence(ev && ev.detail));
+  applyEssence(window.CKW_ESSENCE); /* the page may have published before this room was built */
+  if (!reduce) {
+    const t0 = performance.now();
+    halo.onBeforeRender = () => {
+      const t = (performance.now() - t0) / 1000;
+      const f = Math.max(0.05, Math.min(1, fill));
+      halo.material.opacity = (0.18 + 0.55 * f) * (0.88 + 0.12 * Math.sin(t * 1.3));
+      flame.scale.set(0.08, 0.14 * (1 + 0.08 * Math.sin(t * 11) + 0.05 * Math.sin(t * 23)), 1);
+    };
+  }
+  return {
+    lampGlow, wash,
+    anchors: () => [{ key: "vessel", p: new THREE.Vector3(VX, VY + 0.42, VZ) }].concat(notes.filter((n) => n.visible).map((n, k) => ({ key: "note" + k, p: n.position.clone() }))),
+    state: () => ({ fill: +fill.toFixed(3), steps: nSteps })
+  };
+}
+
 /* The passage beyond the round table: a lancet doorway in the right recess with a stone reveal, an oak door that swings
    into the next room, and the next room itself, sketched dim (stone walls, a lantern on a stand, an empty plinth, a further
    dark arch). Everything is unlit (baked) so it costs little; light spills onto the hall floor only while the door is open. */
@@ -446,26 +568,10 @@ function makePassage(R, LITE, Mat, glow, sTex, A, W, Hh, reduce) {
   onWall(grp, R, th, 0);
   /* local frame: +z points into the hall, -z into the next room, x across, y up */
   const stone = sTex.clone(); stone.needsUpdate = true; stone.wrapS = stone.wrapT = THREE.RepeatWrapping; stone.repeat.set(1, 1);
-  const room = new THREE.Group(); grp.add(room);
-  const RW = 3.0, RD = 4.2, RH = 3.0, z0 = -0.3;
-  const plane = (w, h, col, rep) => { const t = stone.clone(); t.needsUpdate = true; t.repeat.set(rep[0], rep[1]); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, color: col })); };
-  const floor = plane(RW, RD, 0x2a2622, [RW / 1.5, RD / 1.5]); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.003, z0 - RD / 2); room.add(floor);
-  const ceil = plane(RW, RD, 0x0c0b0a, [1, 1]); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, RH, z0 - RD / 2); room.add(ceil);
-  const left = plane(RD, RH, 0x34302a, [RD / 3, RH / 3]); left.rotation.y = Math.PI / 2; left.position.set(-RW / 2, RH / 2, z0 - RD / 2); room.add(left);
-  const right = plane(RD, RH, 0x34302a, [RD / 3, RH / 3]); right.rotation.y = -Math.PI / 2; right.position.set(RW / 2, RH / 2, z0 - RD / 2); room.add(right);
-  const back = plane(RW, RH, 0x3a342c, [1, 1]); back.position.set(0, RH / 2, z0 - RD); room.add(back);
-  /* a further dark arch in the back wall: the webverse goes on */
-  const far = new THREE.Mesh(boxUV(new THREE.ShapeGeometry(lancet(0.9, 2.1), LITE ? 3 : 8)), new THREE.MeshBasicMaterial({ color: 0x050505 }));
-  far.position.set(0.55, 0, z0 - RD + 0.01); room.add(far);
-  /* lantern on a stand and an empty plinth (sketched) */
-  const iron = new THREE.MeshBasicMaterial({ color: 0x141210 });
-  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 1.3, 8), iron); stand.position.set(-0.8, 0.65, z0 - 2.6); room.add(stand);
-  const cage = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.16), new THREE.MeshBasicMaterial({ color: 0x8a5a20 })); cage.position.set(-0.8, 1.41, z0 - 2.6); room.add(cage);
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.5), new THREE.MeshBasicMaterial({ color: 0x2c2822 })); plinth.position.set(0.3, 0.45, z0 - 2.2); room.add(plinth);
-  const lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffb35a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.0 }));
-  lampGlow.scale.set(1.6, 1.6, 1); lampGlow.position.set(-0.8, 1.42, z0 - 2.55); room.add(lampGlow);
-  const wash = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.4), new THREE.MeshBasicMaterial({ map: glow, color: 0xff9a40, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  wash.position.set(-0.4, 1.3, z0 - RD + 0.02); room.add(wash);
+  const room = new THREE.Group(); room.name = "Study"; grp.add(room);
+  const RW = 3.0, RD = 4.2, RH = 3.0, z0 = -0.3, ZB = z0 - RD;
+  const study = makeStudy(room, { RW, RD, RH, z0, ZB, LITE, stone, glow, reduce });
+  const lampGlow = study.lampGlow, wash = study.wash;
   /* stone reveal (the wall's thickness) and a carved surround */
   const jambMat = new Mat({ color: LITE ? 0x2e2924 : 0x6a6156 });
   [-1, 1].forEach((sgn) => { const j = new THREE.Mesh(new THREE.BoxGeometry(0.16, Hh * 0.82, 0.6), jambMat); j.position.set(sgn * (W / 2 + 0.08), Hh * 0.41, 0); grp.add(j); });
@@ -501,5 +607,18 @@ function makePassage(R, LITE, Mat, glow, sTex, A, W, Hh, reduce) {
   };
   window.addEventListener("ckw:passage", (ev) => setTarget(!!(ev && ev.detail && ev.detail.open)));
   grp.userData.passage = () => ({ target, cur });
+  grp.userData.hitMeshes = [door, surround];
+  /* study camera poses and overlay anchors, in world space (sage-3d.js drives the camera, base.js draws the text) */
+  const _v = (x, y, z) => grp.localToWorld(new THREE.Vector3(x, y, z));
+  grp.userData.study = {
+    poses: (portrait) => ({
+      door: { eye: _v(0, 1.5, 1.5), look: _v(0, 1.35, -3) },
+      in: portrait ? { eye: _v(-0.08, 1.46, -1.55), look: _v(-0.14, 1.36, ZB) } : { eye: _v(0.05, 1.48, -1.2), look: _v(-0.02, 1.3, ZB) },
+      fov: portrait ? 72 : 50
+    }),
+    doorAnchor: () => _v(0, Hh * 0.62, 0.1),
+    anchors: () => study.anchors().map((a) => ({ key: a.key, p: room.localToWorld(a.p.clone()) })),
+    state: () => study.state()
+  };
   return grp;
 }
