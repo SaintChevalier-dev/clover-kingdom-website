@@ -2160,7 +2160,8 @@ async function boot() {
       "LeftHandThumb1", "LeftHandThumb2", "LeftHandThumb3", "LeftHandThumb4",
       "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]) if (by[k] && k !== "Neck" && k !== "Head") used.add(by[k]);
     const base = new Map(); const basePos = new Map(); let saved = false;
-    const STANCE_OLD = flags.stance === "old"; /* ?stance=old keeps the previous braced Stand_Wait + clasped-hands hold */
+    /* Live default is the pre-v50 Stand_Wait + clasped-hands hold (the pose that was accepted before the hanging-hands experiment). ?stance=hang (or ?stance=new) compares the experimental hang. ?stance=old is kept as an alias for the default. */
+    const STANCE_OLD = flags.stance !== "hang" && flags.stance !== "new";
     const T = { ss: 1, sh: 1, sa: 1, tweak: {}, off: flags.alive === "0", nolimit: flags.armfix === "0", w: 0, stand: 0 };
     const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), Y = new THREE.Vector3(0, 1, 0);
     function clampBone(b, maxSwing, maxTwist) {
