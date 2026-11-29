@@ -2476,6 +2476,9 @@ async function boot() {
           const cu = (0.18 + 0.08 * Math.sin(t * 0.6)) * w;
           for (const f of ["Index", "Middle", "Ring", "Pinky"]) { rot(by["LeftHand" + f + "1"], 0, 0, cu); rot(by["LeftHand" + f + "2"], 0, 0, cu * 0.8); }
         }
+        /* right mitten under the standing mocap idle (the clip hangs it straight with the fused fingers splayed): tuck the wrist in toward the thigh
+           so it reads as a relaxed, closed hand, with a slow drift. No re-rig; ?rhand=0 compares. Close-ups: ~0.2 rad, past ~0.3 the fingertips sink behind the thigh plate. */
+        if (mocapIdle && standing && flags.rhand !== "0") { const k = st * w; rot(by.RightHand, (0.17 + 0.03 * Math.sin(t * 0.41 + 0.9)) * k, (-0.04 + 0.02 * Math.sin(t * 0.27)) * k, 0); }
         for (const k in T.tweak) { const v = T.tweak[k]; rot(by[k], v[0] || 0, v[1] || 0, v[2] || 0); }
       },
       post() {
