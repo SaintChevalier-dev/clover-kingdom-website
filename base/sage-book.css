@@ -61,7 +61,7 @@ body.sage-open #sage-scroll { visibility: visible; }
 body.sage-open #sage-book { visibility: visible; z-index: 31; transition: left .35s ease, top .35s ease; }
 body.sage-open .ck-topbar { visibility: visible; }
 body.sage-open #sage-scroll {
-  /* wide screens: the parchment takes the right half; Sage stays centred in the room (no camera shift). */
+  /* wide screens: the parchment takes the right half; sage-3d.js eases Sage and the table into the centre of the left half (camera view-offset, ~0.4s). */
   left: auto; right: 0; top: 52px; bottom: 0; transform: none;
   width: 50%; max-width: none; max-height: none;
   background: rgba(7, 7, 10, .58); border-radius: 10px; padding: 10px 12px;

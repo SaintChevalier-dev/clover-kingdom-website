@@ -783,14 +783,8 @@ function layoutYard(yard, camera, renderer) {
     renderer.setSize(Math.max(1, w), Math.max(1, h), false);
     if (camera) {
       camera.aspect = w / Math.max(1, h);
-      /* Wide screens: the chat card sits in the middle, so slide the courtyard to the
-         right of it (a view offset, not a camera move) and Sage stays visible. */
-      const card = null; /* v12: no centre card any more; Sage stays centred */
-      if (card && w - card.right > 220) {
-        const shift = Math.min(w * 0.36, (card.right + (w - card.right) / 2) - w / 2);
-        camera.fov = 44;
-        camera.setViewOffset(w, h, -shift, 0, w, h);
-      } else if (camera.view) camera.clearViewOffset();
+      /* Chat view-offset (Sage + table centred in the left half) is applied in
+         updateChatViewOffset; do not clear it here or a resize would snap her back. */
       camera.updateProjectionMatrix();
     }
   }
@@ -856,6 +850,9 @@ async function boot() {
   /* A second camera only: the same scene and model, re-framed into the snow-globe. The room camera never moves for this. */
   const globeCam = new THREE.PerspectiveCamera(32, 1, 0.1, 40);
   let globeBlend = 0;
+  let chatViewT = 0; /* 0 = room centred, 1 = centred in the left half (wide chat) */
+  const CHAT_VIEW_S = 0.4;
+  const CHAT_WIDE = window.matchMedia ? window.matchMedia("(min-width: 900px)") : { matches: true };
   const _gLook = new THREE.Vector3(), _gDir = new THREE.Vector3(), _gBook = new THREE.Vector3();
   let narrow = layoutYard(yard, camera, renderer);
 
@@ -1461,6 +1458,7 @@ async function boot() {
     narrow = layoutYard(yard, camera, renderer);
     closeCam();
     renderer.setPixelRatio(Math.min(LITE ? 1 : 1.5, window.devicePixelRatio || 1));
+    updateChatViewOffset(0);
   }
   window.addEventListener("resize", onResize);
 
@@ -1599,6 +1597,7 @@ async function boot() {
       };
     })(),
     cam: (x, y, z, lx, ly, lz) => { camera.clearViewOffset(); camera.position.set(x, y, z); camera.lookAt(lx, ly, lz); camera.fov = 32; camera.updateProjectionMatrix(); }, /* review shots only */
+    chatView: () => ({ t: +chatViewT.toFixed(3), shift: camera.view && camera.view.enabled ? camera.view.offsetX : 0, wide: !!(CHAT_WIDE && CHAT_WIDE.matches), open: chatOpen(), w: window.innerWidth, h: window.innerHeight }),
     interactables: () => [...interactables.values()].map((e) => ({ id: e.id, kind: e.kind, busy: e.busy, points: e.points.map((q) => ({ name: q.name, blocked: !!q.blocked })) })),
     register,
     use: (id, pointName) => useById(id, pointName),
@@ -2604,8 +2603,33 @@ async function boot() {
     }, { passive: true });
   }
 
+  /* Wide chat (min-width 900px, half-right scroll): ease Sage and the round table into
+     the centre of the left half with a camera view-offset. The camera does not move.
+     Ease ~0.4s in and out. Cleared at once when the width drops below 900px or the
+     snow-globe is running, so the globe's own camera is never shifted. */
+  function wideChatOpen() {
+    return !!(CHAT_WIDE.matches && chatOpen());
+  }
+  function applyChatViewOffset() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const e = chatViewT * chatViewT * (3 - 2 * chatViewT);
+    const shift = w * 0.25 * e;
+    if (shift > 0.5) camera.setViewOffset(w, h, shift, 0, w, h);
+    else if (camera.view) camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  }
+  function updateChatViewOffset(dt) {
+    const globeOn = document.body.classList.contains("sage-globe") || globeBlend > 0.02;
+    const want = (!globeOn && wideChatOpen()) ? 1 : 0;
+    if (globeOn || !CHAT_WIDE.matches) chatViewT = 0;
+    else if (reduce.matches) chatViewT = want;
+    else if (chatViewT < want) chatViewT = Math.min(want, chatViewT + (dt || 0) / CHAT_VIEW_S);
+    else if (chatViewT > want) chatViewT = Math.max(want, chatViewT - (dt || 0) / CHAT_VIEW_S);
+    applyChatViewOffset();
+  }
   function frameGlobeCamera(el) {
     if (!sage) return false;
+    if (globeCam.view) globeCam.clearViewOffset();
     const seated = !!(RIG && D && (D.mode === "seated" || D.mode === "sitting"));
     _gLook.set(sage.position.x, seated ? 1.02 : 1.22, sage.position.z);
     if (bookNode && bookNode.visible) {
@@ -2629,6 +2653,7 @@ async function boot() {
     return r.width >= 8 && r.height >= 8 ? r : null;
   }
   function renderSageView(dt) {
+    updateChatViewOffset(dt || 0);
     const el = document.getElementById("sage-globe");
     const want = !!(document.body.classList.contains("sage-globe") && !document.body.classList.contains("sage-globe-out") && el && !el.hidden);
     const target = want ? 1 : 0;
