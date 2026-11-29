@@ -268,6 +268,7 @@ function setMemberLinks(on) {
 }
 function showSignedOut(msg) {
   session = null;
+  setPassage(false);
   if (!hasLogin) { setGuestChrome(); return; }
   setMemberLinks(false);
   if (statusEl) statusEl.textContent = msg || "";
@@ -276,8 +277,43 @@ function showSignedOut(msg) {
   if (loginOptions) loginOptions.hidden = true;
   setGuestChrome();
 }
+/* Webverse progress (local only for now). Guests: this tab's session only, so it resets when they leave; Sage tells them
+   to log in or make an account to keep it. Signed in: kept in this browser under their account. Server-side keeping on the
+   account is the next build. The passage beyond the round table opens (sage-hall.js, event "ckw:passage") for a signed-in
+   visitor who has asked Sage what comes next. Nothing here changes login, sessions or edit rights. */
+const PROGRESS_GUEST = "ckw-webverse-guest";
+function memberProgressKey() {
+  if (!session) return null;
+  const id = String(session.name || "") + "|" + String(session.avatarUrl || "");
+  let h = 2166136261; for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return "ckw-webverse-member-" + (h >>> 0).toString(36);
+}
+function loadProgress() {
+  try { const k = memberProgressKey(); const v = JSON.parse((k ? localStorage.getItem(k) : sessionStorage.getItem(PROGRESS_GUEST)) || "null"); return v && typeof v === "object" ? v : {}; } catch (_) { return {}; }
+}
+function saveProgress(p) {
+  try { const k = memberProgressKey(), v = JSON.stringify(p); if (k) localStorage.setItem(k, v); else sessionStorage.setItem(PROGRESS_GUEST, v); } catch (_) {}
+}
+function setPassage(open) {
+  window.CKW_PASSAGE_OPEN = !!open;
+  try { window.dispatchEvent(new CustomEvent("ckw:passage", { detail: { open: !!open } })); } catch (_) {}
+}
+const NEXT_RE = /\b(what'?s next|what is next|what comes next|what now|what else (?:can|could) (?:i|we) do|what (?:can|could) (?:i|we) do(?: here| in (?:the )?webverse)?|next (?:steps?|things?|room)|where (?:does|do) (?:that|the|this) (?:door|passage|arch|archway) (?:go|lead)|what'?s (?:behind|beyond|through) (?:the|that|this) (?:door|passage|arch|archway)|open (?:the |that )?(?:door|passage))\b/i;
+const NEXT_MEMBER = "Next in the webverse: the passage behind me leads to the next room, and that's where your own webverse begins. The round table stays where we learn together. From now on I keep track of your steps here, in this browser for now, and keeping them on your account is being built next. I've opened the way for you.";
+const NEXT_GUEST = "The next room is through that door behind me, and it opens once you log in. As a guest, what we do here resets when you leave. Log in or make an account to keep your essence and step through. The round table is open to everyone, so we can keep learning right here.";
+function nextReply() {
+  const p = loadProgress();
+  p.turns = (p.turns || 0) + 1;
+  p.askedNextAt = p.askedNextAt || new Date().toISOString();
+  if (session) { p.passage = true; saveProgress(p); setPassage(true); return NEXT_MEMBER; }
+  saveProgress(p);
+  return NEXT_GUEST;
+}
+function countTurn() { const p = loadProgress(); p.turns = (p.turns || 0) + 1; saveProgress(p); }
+
 function showSignedIn(me) {
   session = me;
+  setPassage(!!loadProgress().passage);
   if (!hasLogin) { setGuestChrome(); return; }
   setMemberLinks(true);
   if (statusEl) statusEl.textContent = "";
@@ -546,6 +582,17 @@ if (form) form.addEventListener("submit", async (e) => {
     busy = false;
     return;
   }
+  /* "What's next?": Sage answers about the next webverse step; a signed-in visitor's passage opens (local tracking only). */
+  if (!who && !CRISIS_RE.test(q) && NEXT_RE.test(q) && q.split(/\s+/).length <= 20) {
+    const line = nextReply();
+    const last = say("sage", line);
+    if (last) last.setAttribute("data-source", "next");
+    act("nod");
+    silentWrite(q, line);
+    busy = false;
+    return;
+  }
+  countTurn();
   act("think");
   const p = document.createElement("p");
   p.className = "msg msg-sage msg-thinking";
