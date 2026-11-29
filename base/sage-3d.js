@@ -1012,6 +1012,20 @@ async function boot() {
     currentClip = clip.name;
     return true;
   }
+  /* Meshy 0-credit idle clips copied onto this rig (Idle, Idle_4, Idle_9). ?idle=old keeps Stand_Wait + the clasped hold. */
+  function standingIdleClip() {
+    const want = flags.idle;
+    if (want === "old" || want === "stand_wait") return "Stand_Wait";
+    if (want && clips[want]) return want;
+    if (clips.Idle_4) return "Idle_4";
+    if (clips.Idle_9) return "Idle_9";
+    if (clips.Idle) return "Idle";
+    return "Stand_Wait";
+  }
+  function usingMocapIdle() {
+    const n = currentClip || standingIdleClip();
+    return n !== "Stand_Wait" && /^Idle/.test(n);
+  }
 
   const lerp = THREE.MathUtils.lerp;
   function ease(o, axis, v, k) { o.rotation[axis] = lerp(o.rotation[axis] || 0, v, k); }
@@ -2186,6 +2200,46 @@ async function boot() {
         const b = by[k]; if (!b) continue; const tr = sw.tracks.find((t) => t.name === b.name + ".quaternion"); if (!tr) continue;
         HOLD.set(k, new THREE.Quaternion().fromArray(tr.values, 0)); } }
     const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    /* Meshy library idles leave her left upper arm abducted on this rig (confirmed in three.js, not only the Meshy viewer).
+       ?idlefix=0 keeps the raw clip. Default mirrors the right arm chain onto the left (bind-relative, YZ plane).
+       ?idlefix=mirror2 tries the other quaternion sign convention; ?idlefix=calm slerps both arms toward Stand_Wait. */
+    function fixMocapArms(br) {
+      if (!usingMocapIdle()) return;
+      const mode = flags.idlefix || "hang";
+      if (mode === "0" || mode === "off" || mode === "raw") return;
+      if (mode === "calm" || mode === "hold") {
+        for (const k of ["LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"]) {
+          const b = by[k], q = HOLD.get(k); if (b && q) b.quaternion.slerp(q, 0.85);
+        }
+        return;
+      }
+      if (mode === "hang" || mode === "hangL") {
+        Object.assign(HOLDIK.L, HANG.L); Object.assign(HOLDIK.R, HANG.R);
+        /* Both-arm hang, or left-only: the library clips abduct the left upper arm. No post-IK wrist droop. */
+        if (mode === "hangL") {
+          const savedR = { t: HOLDIK.R.t, pole: HOLDIK.R.pole, fd: HOLDIK.R.fd, up: HOLDIK.R.up };
+          holdHands(1, br || 0);
+          /* holdHands solved both; restore the right arm from the just-saved mixer pose in `base` if we only want left.
+             Simpler: run a one-side solve by temporarily copying the right hand back. Re-apply right from `base`. */
+          for (const k of ["RightArm", "RightForeArm", "RightHand"]) {
+            const b = by[k]; if (b && base.has(b)) b.quaternion.copy(base.get(b));
+          }
+        } else {
+          holdHands(1, br || 0);
+        }
+        return;
+      }
+      const flip = (mode === "mirror2")
+        ? (d, o) => o.set(d.x, -d.y, -d.z, d.w)
+        : (d, o) => o.set(-d.x, d.y, d.z, -d.w);
+      for (const [L, R] of [["LeftShoulder", "RightShoulder"], ["LeftArm", "RightArm"], ["LeftForeArm", "RightForeArm"], ["LeftHand", "RightHand"]]) {
+        const lb = by[L], rb = by[R]; if (!lb || !rb) continue;
+        const bindL = rest.get(lb), bindR = rest.get(rb); if (!bindL || !bindR) continue;
+        _q.copy(bindR).invert().multiply(rb.quaternion);
+        flip(_q, _q2);
+        lb.quaternion.copy(bindL).multiply(_q2);
+      }
+    }
     const ARMW = { Right: { arm: 1, hand: 1 }, Left: { arm: 0.6, hand: 1 } };
     function solveArms() {
       if (flags.armsolve === "0" || !action || !HOLD.size) return;
@@ -2346,26 +2400,30 @@ async function boot() {
         saved = true;
         if (T.off) return;
         const standing = mode === "standing" || mode === "writing", seated = mode === "seated", moving = mode === "sitting" || mode === "rising" || mode === "sit_turn";
+        const mocapIdle = usingMocapIdle();
         T.stand += ((standing ? 1 : 0) - T.stand) * Math.min(1, dt * 1.5);
         T.w += ((moving ? 0.3 : 1) - T.w) * Math.min(1, dt * 3);
         const t = tAll, w = T.w, st = T.stand;
-        /* breathing ~14/min: chest rises, shoulders lift a hair */
+        /* breathing ~14/min: chest rises, shoulders lift a hair. Skip when a mocap idle already carries breath and weight. */
         const br = Math.sin(t * 1.47) * w;
-        rot(by.Spine1, -0.010 * br, 0, 0); rot(by.Spine2, -0.014 * br, 0, 0);
-        rot(by.LeftShoulder, 0, 0, 0.012 * br); rot(by.RightShoulder, 0, 0, -0.012 * br);
+        if (!mocapIdle) {
+          rot(by.Spine1, -0.010 * br, 0, 0); rot(by.Spine2, -0.014 * br, 0, 0);
+          rot(by.LeftShoulder, 0, 0, 0.012 * br); rot(by.RightShoulder, 0, 0, -0.012 * br);
+        }
         /* weight shift: the old path is a slow continuous hip roll; the natural stance (applyStance) plants the feet and eases weight every 8–15 s */
         shiftPh += dt * (0.55 + 0.15 * Math.sin(t * 0.13));
-        const sh = STANCE_OLD ? Math.sin(shiftPh * 0.5) * st * w : 0;
-        if (STANCE_OLD) { rot(by.Hips, 0, 0.03 * sh, 0.035 * sh); rot(by.Spine, 0, 0, -0.022 * sh); rot(by.Spine1, 0, 0, -0.013 * sh); }
+        const sh = (!mocapIdle && STANCE_OLD) ? Math.sin(shiftPh * 0.5) * st * w : 0;
+        if (!mocapIdle && STANCE_OLD) { rot(by.Hips, 0, 0.03 * sh, 0.035 * sh); rot(by.Spine, 0, 0, -0.022 * sh); rot(by.Spine1, 0, 0, -0.013 * sh); }
         /* an occasional slight head tilt (curious / attentive), not constant */
         nextTilt -= dt; if (nextTilt <= 0) { tiltGoal = Math.random() < 0.45 ? (Math.random() < 0.5 ? -1 : 1) * (0.05 + Math.random() * 0.06) : 0; nextTilt = 3 + Math.random() * 6; }
         tiltV += (tiltGoal - tiltV) * Math.min(1, dt * 1.6);
         /* softer hanging arms (old path only): the natural stance places the hands with the hang IK instead */
         const hs = Math.sin(t * 0.9) * 0.5 + Math.sin(t * 0.37 + 1) * 0.5;
-        if (STANCE_OLD) {
+        if (!mocapIdle && STANCE_OLD) {
           rot(by.LeftForeArm, (0.14 * st + 0.04 * hs) * w, 0, 0); rot(by.RightForeArm, (0.14 * st - 0.04 * hs) * w, 0, 0);
           rot(by.LeftHand, 0.05 * Math.sin(t * 0.7) * w, 0, 0.04 * hs * w); rot(by.RightHand, 0.05 * Math.sin(t * 0.8 + 2) * w, 0, -0.04 * hs * w);
         }
+        if (mocapIdle && standing) fixMocapArms(br);
         /* left fingers: a mild even curl here as a fallback (the natural hang applies a stronger cascade after the arm IK, so it is not wiped). */
         /* a stretch when she stands on her own: chest opens, shoulders roll back, arms ease outward */
         const sx = FW.stretch * w;
@@ -2374,12 +2432,12 @@ async function boot() {
           rot(by.LeftForeArm, 0.25 * sx, 0, 0); rot(by.RightForeArm, 0.25 * sx, 0, 0); }
         /* standing hold: old path clasps the hands in front of the waist; the natural stance hangs them relaxed at the upper thighs (this rig's arms are short).
            Yields to a stretch and to talking gestures. */
-        applyStance(dt, standing, moving, w, br);
+        if (!mocapIdle) applyStance(dt, standing, moving, w, br);
         const talking = !!(D && (D.talk || currentClip === "Talk_with_Hands_Open"));
-        const useHang = !STANCE_OLD && !talking;
+        const useHang = !mocapIdle && !STANCE_OLD && !talking;
         if (useHang) { Object.assign(HOLDIK.L, HANG.L); Object.assign(HOLDIK.R, HANG.R); }
         else { Object.assign(HOLDIK.L, CLASSIC.L); Object.assign(HOLDIK.R, CLASSIC.R); }
-        { const goal = ((standing && flags.hold !== "0" && !HOLDIK.off && (STANCE_OLD || useHang)) ? 1 : 0) * (1 - Math.min(1, FW.stretch * 2)) * (talking && !STANCE_OLD ? 0 : 1);
+        { const goal = ((standing && !mocapIdle && flags.hold !== "0" && !HOLDIK.off && (STANCE_OLD || useHang)) ? 1 : 0) * (1 - Math.min(1, FW.stretch * 2)) * (talking && !STANCE_OLD ? 0 : 1);
           const step = HOLDIK.rate * dt;
           HOLDIK.p += Math.max(-step, Math.min(step, goal - HOLDIK.p)); HOLDIK.w = HOLDIK.p * HOLDIK.p * (3 - 2 * HOLDIK.p); }
         if (HOLDIK.w > 0.002) holdHands(HOLDIK.w, br); /* its own ramp, not the alive weight (that dips as soon as she turns to sit and would snap the hands) */
@@ -2617,9 +2675,9 @@ async function boot() {
     D.scootDir = { x: dx / dl, z: dz / dl };
     const ax = D.A.x - D.tb.position.x, az = D.A.z - D.tb.position.z, al = Math.hypot(ax, az) || 1;
     D.writeP = { x: D.tb.position.x + ax / al * 0.66, z: D.tb.position.z + az / al * 0.66 };
-    if (flags.start === "stand" || !D.auto && flags.start !== "sit") { sage.position.set(D.A.x, 0, D.A.z); yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip("Stand_Wait", true); }
+    if (flags.start === "stand" || !D.auto && flags.start !== "sit") { sage.position.set(D.A.x, 0, D.A.z); yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip(standingIdleClip(), true); }
     else if (CAN_SIT) { yaw = D.A.yaw; sage.rotation.y = yaw; sage.position.set(D.A.x, 0, D.A.z); setScootPos(1); rigGo("seated"); D.t = 1.0; playClip("Sit_Idle", true); }
-    else { sage.position.set(D.A.x, 0, D.A.z); yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip("Stand_Wait", true); }
+    else { sage.position.set(D.A.x, 0, D.A.z); yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip(standingIdleClip(), true); }
     { /* the reading book floats on her side away from the camera, so it never covers her face */
       const c = camera.position.clone(), s = new THREE.Vector3(Math.sin(D.A.yaw), 0, Math.cos(D.A.yaw)), l = new THREE.Vector3(s.z, 0, -s.x);
       c.sub(new THREE.Vector3(D.A.x, 0, D.A.z)); bookSide = c.dot(l) > 0 ? -1 : 1; }
@@ -2634,7 +2692,7 @@ async function boot() {
     if (D.mode === "boot") {
       D.bootT += dt;
       if (registeredProps && rigInit()) return;
-      if (D.bootT > 8) { sage.position.set(tx, 0, tz); sage.visible = true; yaw = camYaw(); sage.rotation.y = yaw; playClip("Stand_Wait", true); rigGo("fallback"); }
+      if (D.bootT > 8) { sage.position.set(tx, 0, tz); sage.visible = true; yaw = camYaw(); sage.rotation.y = yaw; playClip(standingIdleClip(), true); rigGo("fallback"); }
       return;
     }
     if (D.mode === "fallback") { turnTo(camYaw(), dt, 1.5); updateBook(dt); return; }
@@ -2654,7 +2712,7 @@ async function boot() {
       D.standRead = (D.clock < (D.cmdReadUntil || 0) && !busy) || (!FW.self && !D.talk && !busy && idleS > 8 && D.clock - G.lastType > 8); /* nothing asked of her: she opens the book rather than stare */
       sage.position.x += (D.A.x - sage.position.x) * Math.min(1, dt * 4); sage.position.z += (D.A.z - sage.position.z) * Math.min(1, dt * 4);
       const wantTalk = D.talk && D.clock < D.talkUntil;
-      playClip(wantTalk ? "Talk_with_Hands_Open" : "Stand_Wait", true);
+      playClip(wantTalk ? "Talk_with_Hands_Open" : standingIdleClip(), true);
       if (D.talk && !wantTalk) { D.talk = false; if (D.onTalkDone) { const f = D.onTalkDone; D.onTalkDone = null; f(); } }
       const wantWrite = D.forceWrite || (busy && !D.talk && D.clock - D.busyClock > WRITE_AFTER_S) || (!D.talk && D.clock < D.noteUntil);
       if (wantWrite && !reduce.matches) { D.forceWrite = false; D.noteUntil = 0; rigGo("writing"); D.leaving = false; }
@@ -2687,11 +2745,11 @@ async function boot() {
       if (cur !== tgt) { const st = dt / SCOOT_T; setScootPos(Math.abs(tgt - cur) <= st ? tgt : cur + Math.sign(tgt - cur) * st); }
       if (goOut && D.scootV === 0) { D.wantStand = false; D.forceStand = false; rigGo("rising"); playT("Stand_Up"); D.dur = clipDur("Stand_Up"); }
     } else if (m === "rising") {
-      if (D.t >= D.dur - 0.05) { D.lastActive = Math.max(D.lastActive, D.clock - 10); rigGo("standing"); playClip("Stand_Wait", true); if (FACE && !FW.self && Math.random() < 0.8) FACE.cue("smile", 2.2); } /* a small smile as she greets you */ /* stay up at least ~15 s after rising */
+      if (D.t >= D.dur - 0.05) { D.lastActive = Math.max(D.lastActive, D.clock - 10); rigGo("standing"); playClip(standingIdleClip(), true); if (FACE && !FW.self && Math.random() < 0.8) FACE.cue("smile", 2.2); } /* a small smile as she greets you */ /* stay up at least ~15 s after rising */
     } else if (m === "writing") { /* standing, mind-quill: she stays up facing the visitor, arms at rest, the open book floats in front and the quill writes itself */
       turnTo(camYaw(), dt, 2.2);
       sage.position.x += (D.A.x - sage.position.x) * Math.min(1, dt * 4); sage.position.z += (D.A.z - sage.position.z) * Math.min(1, dt * 4);
-      playClip("Stand_Wait", true);
+      playClip(standingIdleClip(), true);
       if ((!busy && D.t > 2.4 && D.clock >= D.noteUntil) || (D.talk && D.clock < D.talkUntil) || D.leaving) { D.leaving = false; rigGo("standing"); }
     }
     if (FW.pageReq && FW.flip < 0 && openT > 0.95 && (D.bookMode === "read" || D.bookMode === "standread")) { FW.pageReq = false; FW.flip = 0; fwLog("page_asked"); }
