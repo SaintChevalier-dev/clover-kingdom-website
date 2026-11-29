@@ -515,6 +515,7 @@ const studyUI = (() => {
    The shelf Sage drew from glows in 3D (sage-hall.js) and its label lights with it. Hidden in the study and the snow globe;
    with the wide chat open only labels in the visible left half show. */
 const libraryUI = (() => {
+  if (location.pathname.indexOf("/sage") === 0) return null; /* /sage has no hall (and no base.css) */
   const NAMES = { intel: "Kingdom Intel", research: "Research", web: "The Web" };
   const wrap = document.createElement("div");
   wrap.className = "library-ui"; wrap.setAttribute("aria-hidden", "true");
