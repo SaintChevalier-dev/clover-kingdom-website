@@ -359,16 +359,58 @@ const log = document.getElementById("sage-log");
 const form = document.getElementById("sage-form");
 const input = document.getElementById("sage-input");
 
-/* The message box grows upward as you type (a textarea), then scrolls inside if it hits the cap. Enter sends; Shift+Enter is a new line. */
+/* The message box grows upward as you type, from 1 line to 5, then scrolls inside itself.
+   Text wraps (never clips sideways). Enter sends; Shift+Enter is a new line. */
+const SAGE_INPUT_LINES = 5;
+function sageInputLineBox() {
+  const cs = window.getComputedStyle(input);
+  let lh = parseFloat(cs.lineHeight);
+  if (!isFinite(lh) || cs.lineHeight === "normal") lh = (parseFloat(cs.fontSize) || 16) * 1.4;
+  const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const bd = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+  return { lh, chrome: pad + bd };
+}
+function sageInputCap() {
+  const { lh, chrome } = sageInputLineBox();
+  return Math.round(lh * SAGE_INPUT_LINES + chrome);
+}
+function keepSageCaretInView() {
+  if (input.scrollHeight <= input.clientHeight + 1) return;
+  const pos = input.selectionEnd;
+  if (pos == null || pos >= input.value.length) { input.scrollTop = input.scrollHeight; return; }
+  try {
+    const cs = getComputedStyle(input);
+    const mirror = document.createElement("div");
+    const copy = ["font", "letterSpacing", "textTransform", "wordSpacing", "textIndent", "lineHeight", "padding", "border", "boxSizing", "width", "wordBreak", "overflowWrap"];
+    for (const k of copy) mirror.style[k] = cs[k];
+    mirror.style.cssText += "position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:break-word;";
+    mirror.style.width = input.clientWidth + "px";
+    mirror.textContent = input.value.slice(0, pos);
+    const mark = document.createElement("span");
+    mark.textContent = "​";
+    mirror.appendChild(mark);
+    document.body.appendChild(mirror);
+    const y = mark.offsetTop;
+    mirror.remove();
+    const { lh } = sageInputLineBox();
+    const viewTop = input.scrollTop;
+    const viewBot = viewTop + input.clientHeight;
+    if (y < viewTop) input.scrollTop = y;
+    else if (y + lh > viewBot) input.scrollTop = y + lh - input.clientHeight;
+  } catch (_) {
+    input.scrollTop = input.scrollHeight;
+  }
+}
 function growSageInput() {
   if (!input || input.tagName !== "TEXTAREA") return;
   input.style.height = "auto";
-  const cap = Math.min(180, Math.round((window.innerHeight || 600) * 0.36));
-  const next = Math.min(input.scrollHeight, cap);
+  const next = Math.min(input.scrollHeight, sageInputCap());
   input.style.height = next + "px";
+  keepSageCaretInView();
 }
 if (input) {
   input.addEventListener("input", growSageInput);
+  input.addEventListener("paste", () => { requestAnimationFrame(growSageInput); });
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
