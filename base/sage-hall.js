@@ -5,7 +5,8 @@
    - A crimson banner with the black five-leaf stemless clover embroidered on it; gold only on the trim.
    - Two wall candles flanking the banner, with flickering flames and warm light pools on the stone.
    No new lights are added (the pools are additive glow cards), so phones keep their frame rate.
-   ?hall=0 hides the hall for comparison. */
+   - Lived in: bookcases in the recesses (spines only), a rug under the round table, a moonlight shaft across the floor.
+   ?hall=0 hides the hall; ?props=0 keeps the bare hall (no furniture) for comparison. */
 import * as THREE from "./vendor/three.module.min.js";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -165,7 +166,7 @@ export function makeHall(opts = {}) {
     col[i * 3] = f; col[i * 3 + 1] = f * 0.97; col[i * 3 + 2] = f * 0.95;
   }
   wallGeo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const sTex = stoneTex(LITE ? 256 : 512);
+  const sTex = stoneTex(LITE ? 128 : 512); /* phones: 128 px tile (a quarter of the texels of 256) */
   sTex.wrapS = sTex.wrapT = THREE.RepeatWrapping;
   sTex.repeat.set((R * SPAN * 2) / 3, H / 3); /* 3 m tile: 0.375 m courses */
   /* phones: unlit stone with the light baked into the vertex colour (cheaper per pixel on a wall that fills the screen) */
@@ -190,10 +191,10 @@ export function makeHall(opts = {}) {
   hall.add(pil);
 
   /* --- lancet windows: stone surround + moonlit leaded glass + a faint cool spill on the stone --- */
-  const WIN = [-1.12, -0.53, 0.53, 1.12];
+  const WIN = [-0.53, 0.53]; /* the outer recesses (+-1.12) hold tall bookcases instead */
   const glow = glowTex();
-  const frameGeo = boxUV(new THREE.ShapeGeometry(lancet(1.24, 2.9), 8));
-  const glassGeo = boxUV(new THREE.ShapeGeometry(lancet(0.94, 2.62), 8));
+  const frameGeo = boxUV(new THREE.ShapeGeometry(lancet(1.24, 2.9), LITE ? 3 : 8));
+  const glassGeo = boxUV(new THREE.ShapeGeometry(lancet(0.94, 2.62), LITE ? 3 : 8));
   const frameMat = new Mat({ color: LITE ? 0x3a352e : 0x8a8174 });
   const glassMat = new THREE.MeshBasicMaterial({ map: glassTex(LITE ? 128 : 256, LITE ? 256 : 512), color: 0x7884a0 });
   const spillMat = new THREE.MeshBasicMaterial({ map: glow, color: 0x5d78b0, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -257,7 +258,149 @@ export function makeHall(opts = {}) {
 
   /* Draw the hall after Sage, the table and the floor: the depth test then skips every wall pixel they already cover
      (the wall is the biggest surface on screen; drawn first, it would be shaded and then painted over). */
+  const furniture = makeFurniture(R, LITE, Mat, glow);
+  if (opts.props === false) furniture.visible = false;
+  hall.add(furniture);
   hall.traverse((o) => { if (o.isMesh || o.isSprite) o.renderOrder = 1; });
   if (opts.hidden) hall.visible = false;
   return hall;
+}
+
+/* Leather spine: a light base (the instance colour tints it) with two raised ribs and thin tooling lines. No lettering. */
+function spineTex() {
+  return canvasTex(32, 128, (g, w, h) => {
+    g.fillStyle = "#d8d2c8"; g.fillRect(0, 0, w, h);
+    [0.14, 0.86].forEach((y) => { g.fillStyle = "#a89c86"; g.fillRect(0, h * y - 3, w, 6); g.fillStyle = "#f2e2b0"; g.fillRect(0, h * y - 5, w, 1); g.fillRect(0, h * y + 4, w, 1); });
+    [0.32, 0.5, 0.68].forEach((y) => { g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(0, h * y, w, 3); g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(0, h * y - 1, w, 1); });
+    const sh = g.createLinearGradient(0, 0, w, 0); sh.addColorStop(0, "rgba(0,0,0,0.35)"); sh.addColorStop(0.5, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,0,0.35)");
+    g.fillStyle = sh; g.fillRect(0, 0, w, h);
+  });
+}
+
+/* Round rug: worn crimson border with a diamond band, indigo field, a geometric eight-point medallion. No text, no faces. */
+function rugTex(size) {
+  return canvasTex(size, size, (g, w) => {
+    const c = w / 2, R = w / 2;
+    const ring = (r, col) => { g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.fillStyle = col; g.fill(); };
+    ring(R, "#2e100c"); ring(R * 0.97, "#6e5a30"); ring(R * 0.95, "#43140f"); ring(R * 0.8, "#6e5a30"); ring(R * 0.785, "#141826");
+    /* diamond band in the border */
+    const n = 36;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2, rm = R * 0.875, d = R * 0.06;
+      g.save(); g.translate(c + Math.cos(a) * rm, c + Math.sin(a) * rm); g.rotate(a);
+      g.beginPath(); g.moveTo(-d, 0); g.lineTo(0, -d * 0.8); g.lineTo(d, 0); g.lineTo(0, d * 0.8); g.closePath();
+      g.fillStyle = k % 2 ? "#75603a" : "#1e130d"; g.fill(); g.restore();
+    }
+    /* field lattice */
+    g.save(); g.beginPath(); g.arc(c, c, R * 0.78, 0, Math.PI * 2); g.clip();
+    g.strokeStyle = "rgba(110,100,130,0.16)"; g.lineWidth = Math.max(1, w / 256);
+    for (let k = -w; k < w * 2; k += w / 14) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + w, w); g.stroke(); g.beginPath(); g.moveTo(k, 0); g.lineTo(k - w, w); g.stroke(); }
+    g.restore();
+    /* eight-point medallion */
+    const star = (r1, r2, col) => { g.beginPath(); for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, r = k % 2 ? r2 : r1; g.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r); } g.closePath(); g.fillStyle = col; g.fill(); };
+    star(R * 0.4, R * 0.29, "#3e1410"); star(R * 0.35, R * 0.25, "#5e4c2c"); star(R * 0.32, R * 0.225, "#1e1620"); ring(R * 0.1, "#5e4c2c"); ring(R * 0.075, "#3e1410");
+    /* wear and pile */
+    const img = g.getImageData(0, 0, w, w), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const k = (hn(i * 0.19) - 0.5) * 26; d[i] += k; d[i + 1] += k; d[i + 2] += k; }
+    g.putImageData(img, 0, 0);
+    const vg = g.createRadialGradient(c, c, R * 0.2, c, c, R);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.5)");
+    g.fillStyle = vg; g.fillRect(0, 0, w, w);
+  });
+}
+
+/* Moonlight on the floor: the window's lancet shape with its mullion, transom and lattice as soft shadow lines.
+   Drawn small so linear filtering blurs the edges for free. */
+function moonPatchTex() {
+  return canvasTex(64, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.save(); g.translate(0, h); g.scale(1, -1); /* v=0 is the near (window) end */
+    g.beginPath(); g.moveTo(4, 2); g.lineTo(w - 4, 2); g.lineTo(w - 4, h * 0.72);
+    g.quadraticCurveTo(w - 6, h * 0.9, w / 2, h - 3); g.quadraticCurveTo(6, h * 0.9, 4, h * 0.72); g.closePath();
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(255,255,255,0.95)"); gr.addColorStop(1, "rgba(255,255,255,0.55)");
+    g.fillStyle = gr; g.fill(); g.clip();
+    g.strokeStyle = "rgba(0,0,0,0.75)"; g.lineWidth = 1.5;
+    for (let k = -h; k < w + h; k += w / 4) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + h * 0.35, h); g.stroke(); g.beginPath(); g.moveTo(k, 0); g.lineTo(k - h * 0.35, h); g.stroke(); }
+    g.fillStyle = "rgba(0,0,0,0.9)"; g.fillRect(w / 2 - 2, 0, 4, h); g.fillRect(0, h * 0.42, w, 3);
+    g.restore();
+  }, false);
+}
+
+function makeFurniture(R, LITE, Mat, glow) {
+  const fur = new THREE.Group();
+  fur.name = "HallFurniture";
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const boards = [], books = [], bookCols = [];
+  const M = new THREE.Matrix4(), L = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  const LEATHER = [0x6a2018, 0x2f4a2c, 0x4a3220, 0x24324e, 0x7a5524, 0x55223a, 0x2e2a26, 0x5e4a36, 0x3c1e14];
+  let seed = 1;
+  const rnd = () => hn(seed++ * 1.37);
+  function box(list, x, y, z, sx, sy, sz, rz = 0) {
+    e.set(0, 0, rz); q.setFromEuler(e); L.compose(v.set(x, y, z), q, sc.set(sx, sy, sz));
+    list.push(new THREE.Matrix4().multiplyMatrices(M, L));
+  }
+  /* A bookcase standing in a recess, its back against the wall at angle th. Local: x across, y up, z out from the wall. */
+  function bookcase(th, w, h, d, rows) {
+    const rb = R - 0.035;
+    e.set(0, th + Math.PI, 0); q.setFromEuler(e); M.compose(v.set(rb * Math.sin(th), 0, rb * Math.cos(th)), q, sc.set(1, 1, 1));
+    const t = 0.035, gap = (h - t * (rows + 1) - 0.06) / rows;
+    box(boards, -w / 2 + t / 2, h / 2, d / 2, t, h, d); box(boards, w / 2 - t / 2, h / 2, d / 2, t, h, d); /* sides */
+    box(boards, 0, h / 2, 0.01, w, h, 0.02); /* back */
+    box(boards, 0, 0.03, d / 2, w - t, 0.06, d); /* plinth */
+    for (let r = 0; r <= rows; r++) box(boards, 0, 0.06 + r * (gap + t) + t / 2, d / 2, w - t * 2, t, d - 0.01);
+    box(boards, 0, h + 0.03, d / 2 + 0.01, w + 0.04, 0.06, d + 0.03); /* cornice */
+    for (let r = 0; r < rows; r++) {
+      const y0 = 0.06 + t + r * (gap + t);
+      let x = -w / 2 + t + 0.01;
+      const xEnd = w / 2 - t - 0.01;
+      while (x < xEnd - 0.03) {
+        if (rnd() < 0.05) { x += 0.04 + rnd() * 0.08; continue; } /* a gap where a book is out */
+        const bw = 0.022 + rnd() * 0.04, bh = gap * (0.62 + rnd() * 0.32), bd = Math.min(d - 0.04, 0.16 + rnd() * 0.08);
+        if (x + bw > xEnd) break;
+        const lean = x + bw + 0.06 > xEnd && rnd() < 0.6 ? -0.18 : 0;
+        box(books, x + bw / 2 + (lean ? bh * 0.08 : 0), y0 + bh / 2 - (lean ? bh * 0.01 : 0), d - bd / 2 - 0.015, bw, bh, bd, lean);
+        const c = new THREE.Color(LEATHER[Math.floor(rnd() * LEATHER.length)]).multiplyScalar(1.3 + rnd() * 0.8); /* the wall is dim: spines need a lift to read */
+        bookCols.push(LITE ? c.multiplyScalar(0.42) : c);
+        x += bw + 0.002;
+      }
+    }
+  }
+  /* low cases under the two windows (the window sill is at ~0.75 m), tall cases filling the outer recesses */
+  [-0.53, 0.53].forEach((a) => bookcase(Math.PI + a, 1.2, 0.7, 0.3, 2));
+  if (!LITE) [-1.11, 1.11].forEach((a) => bookcase(Math.PI + a, 2.2, 2.75, 0.34, 6));
+  const boardMesh = new THREE.InstancedMesh(unit, new Mat({ color: LITE ? 0x2a1a10 : 0x6a4630 }), boards.length);
+  boards.forEach((m, i) => boardMesh.setMatrixAt(i, m));
+  fur.add(boardMesh);
+  const bookMesh = new THREE.InstancedMesh(unit, new Mat({ map: spineTex(), color: 0xffffff }), books.length);
+  books.forEach((m, i) => { bookMesh.setMatrixAt(i, m); bookMesh.setColorAt(i, bookCols[i]); });
+  fur.add(bookMesh);
+
+  /* rug under the round table and chair (the table stands at the origin, the chair back-right) */
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.35, LITE ? 32 : 64), new THREE.MeshLambertMaterial({ map: rugTex(LITE ? 256 : 512), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(0.35, 0.004, -0.35);
+  rug.receiveShadow = !LITE;
+  fur.add(rug);
+
+  /* moonlight: the left window's shape thrown across the floor toward the table, along the moon rim light's direction */
+  const th = Math.PI + 0.53, wx = R * Math.sin(th), wz = R * Math.cos(th);
+  const dir = new THREE.Vector2(0.7071, 0.7071); /* (x, z) */
+  const near = 0.98, far = 3.85; /* window sill and arch top (0.89 m and 3.5 m) projected by the light's slope */
+  const len = far - near, cx = wx + dir.x * (near + len / 2), cz = wz + dir.y * (near + len / 2);
+  const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.95, len), new THREE.MeshBasicMaterial({ map: moonPatchTex(), color: 0x6f8fd0, transparent: true, opacity: LITE ? 0.42 : 0.34, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  patch.rotation.set(-Math.PI / 2, 0, 0); patch.rotateZ(Math.atan2(dir.x, dir.y) + Math.PI);
+  patch.position.set(cx, 0.008, cz);
+  fur.add(patch);
+  if (!LITE) {
+    /* the shaft in the air: a faint sheet from the window down to the patch (desktop only; it covers a lot of screen) */
+    const g = new THREE.BufferGeometry();
+    const sx = wx + dir.x * 0.05, sz = wz + dir.y * 0.05;
+    const P = [sx, 3.5, sz, sx, 0.89, sz, wx + dir.x * near, 0.01, wz + dir.y * near, wx + dir.x * far, 0.01, wz + dir.y * far];
+    g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 1, 1], 2));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const beamTex = canvasTex(4, 64, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(1, "rgba(255,255,255,0.15)"); c.fillStyle = gr; c.fillRect(0, 0, w, h); }, false);
+    const beam = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: beamTex, color: 0x5873b0, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    fur.add(beam);
+  }
+  return fur;
 }
