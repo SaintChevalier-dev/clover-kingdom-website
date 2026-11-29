@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=9";
+import { makeHall } from "./sage-hall.js?v=10";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -950,7 +950,7 @@ async function boot() {
   let hallGrp = null;
   try { hallGrp = makeHall({ lite: LITE, hidden: flags.hall === "0", props: flags.props !== "0" }); scene.add(hallGrp); } catch (e) { console.warn("hall failed", e && e.message); }
   /* the Library's source shelves: base.js says which shelf Sage drew from (from the live reply), the shelf glows */
-  window.addEventListener("ckw:shelf", (ev) => { const id = ev && ev.detail && ev.detail.shelf; if (hallGrp && hallGrp.userData.shelves && id) hallGrp.userData.shelves.light(id); });
+  window.addEventListener("ckw:shelf", (ev) => { const d = ev && ev.detail; const ids = d ? (Array.isArray(d.shelves) && d.shelves.length ? d.shelves : d.shelf ? [d.shelf] : []) : []; if (hallGrp && hallGrp.userData.shelves && ids.length) hallGrp.userData.shelves.light(ids); });
   /* Scene is only: floor, sky, a realistic round table, one chair, Sage. Table and chair are CC0 Poly Haven
      models (see docs/SCENE_ASSETS.md), plain GLB + external same-origin JPEGs (CSP script-src 'self'). */
   const table = new THREE.Group();

@@ -805,18 +805,23 @@ async function askLive(userText, who, pageEvent) {
   } finally { clearTimeout(t); }
 }
 
-/* The Clover Kingdom Library: which source shelf Sage's live reply drew from. The live service adds this field (any of
-   shelf / sourceShelf / source_shelf / source.shelf); until it does, nothing glows. Only the three shelves are recognised. */
+/* The Clover Kingdom Library: which source shelves Sage's live reply drew from. ck-sage-live sends shelves: ["Kingdom Intel",
+   "Research", "Web"] (any subset); a missing or empty list means none, and nothing glows. A single shelf field is accepted too. */
 let data_last = null;
-function sourceShelf(d) {
-  if (!d) return null;
-  const v = d.shelf || d.sourceShelf || d.source_shelf || (d.source && typeof d.source === "object" ? d.source.shelf : null);
+function shelfId(v) {
   if (typeof v !== "string") return null;
   const k = v.toLowerCase();
-  if (/intel|kingdom|gcki|paragon/.test(k)) return "intel";
+  if (/intel|kingdom/.test(k)) return "intel";
   if (/research/.test(k)) return "research";
   if (/web|internet|online/.test(k)) return "web";
   return null;
+}
+function sourceShelves(d) {
+  if (!d) return [];
+  let list = Array.isArray(d.shelves) ? d.shelves : [d.shelf || d.sourceShelf || d.source_shelf];
+  const out = [];
+  list.slice(0, 3).forEach((v) => { const id = shelfId(v); if (id && out.indexOf(id) < 0) out.push(id); });
+  return out;
 }
 async function answer(q, pageEvent) {
   data_last = null;
@@ -829,9 +834,9 @@ async function answer(q, pageEvent) {
     if (data && data.limited) reply = data.reply + " " + written;
   }
   try { window.dispatchEvent(new CustomEvent("ckw:chat-turn", { detail: { kind: who ? "si" : "human", live: live, name: who ? who.name : "" } })); } catch (_) {}
-  const shelf = live ? sourceShelf(data_last) : null;
-  if (shelf) try { window.dispatchEvent(new CustomEvent("ckw:shelf", { detail: { shelf: shelf } })); } catch (_) {}
-  return { reply, live, written, to, verified, noted, shelf };
+  const shelves = live ? sourceShelves(data_last) : [];
+  if (shelves.length) try { window.dispatchEvent(new CustomEvent("ckw:shelf", { detail: { shelves: shelves, shelf: shelves[0] } })); } catch (_) {}
+  return { reply, live, written, to, verified, noted, shelves };
 }
 
 /* Sage's moves (sage-3d.js listens): listen, think, teach, nod, pulse. */
