@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=6";
+import { makeHall } from "./sage-hall.js?v=7";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -901,7 +901,7 @@ async function boot() {
   }
   function screenOf(v, cam) {
     const r = renderer.domElement.getBoundingClientRect(); const p = _sv[2].copy(v).project(cam);
-    return { x: Math.round(r.left + (p.x + 1) / 2 * r.width), y: Math.round(r.top + (1 - p.y) / 2 * r.height), vis: p.z < 1 && p.z > -1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05 };
+    return { x: Math.round(r.left + (p.x + 1) / 2 * r.width), y: Math.round(r.top + (1 - p.y) / 2 * r.height), vis: p.z < 1 && p.z > -1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05, front: p.z < 1 && p.z > -1 };
   }
   let globeBlend = 0;
   let chatViewT = 0; /* 0 = room centred, 1 = centred in the left half (wide chat) */
