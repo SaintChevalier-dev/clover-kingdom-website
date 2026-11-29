@@ -799,6 +799,8 @@ const liveHistory = []; // last 6 turns, this page only
    The page never sends a tier; ck-sage-live verifies the pass server-side. */
 let sagePass = null, sagePassUntil = 0;
 async function getSagePass() {
+  /* used by sage-lease.js */
+
   if (!session) { sagePass = null; sagePassUntil = 0; return null; }
   if (sagePass && Date.now() < sagePassUntil) return sagePass;
   try {
@@ -808,6 +810,7 @@ async function getSagePass() {
   } catch (_) {}
   sagePass = null; return null;
 }
+try { window.CKWGetSagePass = getSagePass; } catch (_) {}
 async function askLive(userText, who, pageEvent) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 15000);
@@ -815,11 +818,14 @@ async function askLive(userText, who, pageEvent) {
     const body = { message: String(userText).slice(0, 500), history: liveHistory.slice(-6), session: PAGE_SESSION, page: location.pathname.indexOf("/sage") === 0 ? "sage" : "base" };
     if (who) body.visitor = who;
     if (pageEvent) body.pageEvent = pageEvent;
+    try { if (window.CKWSageLease) window.CKWSageLease.attach(body); } catch (_) {}
     const headers = { "Content-Type": "application/json" };
     const pass = await getSagePass();
     if (pass) headers.Authorization = "Bearer " + pass;
     const r = await fetch(SAGE_LIVE_URL, { method: "POST", headers, body: JSON.stringify(body), signal: ctl.signal });
     const data = await r.json().catch(() => null);
+    try { if (window.CKWSageLease) window.CKWSageLease.handle(data, r.status); } catch (_) {}
+    if (r.status === 409 && data && data.error === "lease_elsewhere") return data;
     if (!data || typeof data.reply !== "string" || data.fallback || (r.status >= 400 && r.status !== 429)) return null;
     if (data.live && !data.limited) {
       liveHistory.push({ role: "user", content: String(userText).slice(0, 600) }, { role: "assistant", content: data.reply.slice(0, 600) });
@@ -888,7 +894,7 @@ async function answer(q, pageEvent) {
   if (!CRISIS_RE.test(q)) {
     const data = await askLive(q, who, pageEvent); data_last = data;
     if (data && data.reply) { reply = data.reply; live = !!data.live && !data.limited; to = data.to || to; verified = data.verified === true; noted = data.noted === true; }
-    if (data && data.limited) reply = data.reply + " " + written;
+    if (data && data.limited && data.limited !== "lease") reply = data.reply + " " + written;
   }
   try { window.dispatchEvent(new CustomEvent("ckw:chat-turn", { detail: { kind: who ? "si" : "human", live: live, name: who ? who.name : "" } })); } catch (_) {}
   const shelves = live ? sourceShelves(data_last) : [];
@@ -905,6 +911,7 @@ let started = false;
 function start() {
   if (started) return;
   started = true;
+  try { if (window.CKWSageLease) window.CKWSageLease.acquire({ session: PAGE_SESSION }); } catch (_) {}
   const g = returnGreeting || GREETING; returnGreeting = "";
   say("sage", g);
   silentWrite("", g);
