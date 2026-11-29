@@ -277,9 +277,10 @@ function showSignedOut(msg) {
   if (loginOptions) loginOptions.hidden = true;
   setGuestChrome();
 }
-/* Webverse progress (local only for now). Guests: this tab's session only, so it resets when they leave; Sage tells them
-   to log in or make an account to keep it. Signed in: kept in this browser under their account. Server-side keeping on the
-   account is the next build. The passage beyond the round table opens (sage-hall.js, event "ckw:passage") for a signed-in
+/* Webverse progress. Guests: this tab's session only, so it resets when they leave; Sage tells them to log in or make an
+   account to keep it. Signed in: kept on their account by the login worker (GET/POST /api/essence, the member's own row
+   only, progress only ratchets forward), with this browser as a cache. A guest's steps from this tab carry into the
+   account when they log in. The passage beyond the round table opens (sage-hall.js, event "ckw:passage") for a signed-in
    visitor who has asked Sage what comes next. Nothing here changes login, sessions or edit rights. */
 const PROGRESS_GUEST = "ckw-webverse-guest";
 function memberProgressKey() {
@@ -294,26 +295,60 @@ function loadProgress() {
 function saveProgress(p) {
   try { const k = memberProgressKey(), v = JSON.stringify(p); if (k) localStorage.setItem(k, v); else sessionStorage.setItem(PROGRESS_GUEST, v); } catch (_) {}
 }
+/* Account sync: read the member's saved essence, merge it with this browser's cache (and any guest steps from this tab),
+   write back only if the browser knew something the account didn't. Failures keep the cache; the next sign-in retries. */
+function mergeProgress(a, b) {
+  a = a || {}; b = b || {}; const o = {};
+  if (a.passage || b.passage) o.passage = true;
+  const t = Math.max(+a.turns || 0, +b.turns || 0); if (t) o.turns = t;
+  const asked = [a.askedNextAt, b.askedNextAt].filter((x) => typeof x === "string").sort()[0]; if (asked) o.askedNextAt = asked;
+  return o;
+}
+function pushEssence(p) {
+  if (!session) return Promise.resolve(null);
+  const body = { progress: { passage: !!p.passage, turns: +p.turns || 0 } };
+  if (p.askedNextAt) body.progress.askedNextAt = p.askedNextAt;
+  return fetch(CKW_AUTH + "/api/essence", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+}
+function syncEssence() {
+  const me = session;
+  fetch(CKW_AUTH + "/api/essence", { credentials: "include" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (!d || session !== me) return;
+      let guest = {};
+      try { guest = JSON.parse(sessionStorage.getItem(PROGRESS_GUEST) || "null") || {}; } catch (_) {}
+      const local = mergeProgress(loadProgress(), { turns: guest.turns, askedNextAt: guest.askedNextAt });
+      const merged = mergeProgress(d.progress, local);
+      saveProgress(merged);
+      try { sessionStorage.removeItem(PROGRESS_GUEST); } catch (_) {}
+      if (JSON.stringify(mergeProgress(d.progress, {})) !== JSON.stringify(merged)) pushEssence(merged);
+      setPassage(!!merged.passage);
+    })
+    .catch(() => {});
+}
 function setPassage(open) {
   window.CKW_PASSAGE_OPEN = !!open;
   try { window.dispatchEvent(new CustomEvent("ckw:passage", { detail: { open: !!open } })); } catch (_) {}
 }
 const NEXT_RE = /\b(what'?s next|what is next|what comes next|what now|what else (?:can|could) (?:i|we) do|what (?:can|could) (?:i|we) do(?: here| in (?:the )?webverse)?|next (?:steps?|things?|room)|where (?:does|do) (?:that|the|this) (?:door|passage|arch|archway) (?:go|lead)|what'?s (?:behind|beyond|through) (?:the|that|this) (?:door|passage|arch|archway)|open (?:the |that )?(?:door|passage))\b/i;
-const NEXT_MEMBER = "Next in the webverse: the passage behind me leads to the next room, and that's where your own webverse begins. The round table stays where we learn together. From now on I keep track of your steps here, in this browser for now, and keeping them on your account is being built next. I've opened the way for you.";
+const NEXT_MEMBER = "Next in the webverse: the passage behind me leads to the next room, and that's where your own webverse begins. The round table stays where we learn together. From now on your steps are kept on your account, so they don't reset and they're here whenever you log in, on any device. I've opened the way for you.";
 const NEXT_GUEST = "The next room is through that door behind me, and it opens once you log in. As a guest, what we do here resets when you leave. Log in or make an account to keep your essence and step through. The round table is open to everyone, so we can keep learning right here.";
 function nextReply() {
   const p = loadProgress();
   p.turns = (p.turns || 0) + 1;
   p.askedNextAt = p.askedNextAt || new Date().toISOString();
-  if (session) { p.passage = true; saveProgress(p); setPassage(true); return NEXT_MEMBER; }
+  if (session) { p.passage = true; saveProgress(p); setPassage(true); pushEssence(p); return NEXT_MEMBER; }
   saveProgress(p);
   return NEXT_GUEST;
 }
-function countTurn() { const p = loadProgress(); p.turns = (p.turns || 0) + 1; saveProgress(p); }
+function countTurn() { const p = loadProgress(); p.turns = (p.turns || 0) + 1; saveProgress(p); if (session && p.turns % 5 === 0) pushEssence(p); }
 
 function showSignedIn(me) {
   session = me;
   setPassage(!!loadProgress().passage);
+  syncEssence();
   if (!hasLogin) { setGuestChrome(); return; }
   setMemberLinks(true);
   if (statusEl) statusEl.textContent = "";
