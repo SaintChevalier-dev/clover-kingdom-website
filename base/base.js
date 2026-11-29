@@ -268,7 +268,9 @@ function setMemberLinks(on) {
 }
 function showSignedOut(msg) {
   session = null;
+  window.CKW_MEMBER = false;
   setPassage(false);
+  publishEssence();
   if (!hasLogin) { setGuestChrome(); return; }
   setMemberLinks(false);
   if (statusEl) statusEl.textContent = msg || "";
@@ -325,6 +327,7 @@ function syncEssence() {
       try { sessionStorage.removeItem(PROGRESS_GUEST); } catch (_) {}
       if (JSON.stringify(mergeProgress(d.progress, {})) !== JSON.stringify(merged)) pushEssence(merged);
       setPassage(!!merged.passage);
+      publishEssence();
     })
     .catch(() => {});
 }
@@ -333,21 +336,97 @@ function setPassage(open) {
   try { window.dispatchEvent(new CustomEvent("ckw:passage", { detail: { open: !!open } })); } catch (_) {}
 }
 const NEXT_RE = /\b(what'?s next|what is next|what comes next|what now|what else (?:can|could) (?:i|we) do|what (?:can|could) (?:i|we) do(?: here| in (?:the )?webverse)?|next (?:steps?|things?|room)|where (?:does|do) (?:that|the|this) (?:door|passage|arch|archway) (?:go|lead)|what'?s (?:behind|beyond|through) (?:the|that|this) (?:door|passage|arch|archway)|open (?:the |that )?(?:door|passage))\b/i;
-const NEXT_MEMBER = "Next in the webverse: the passage behind me leads to the next room, and that's where your own webverse begins. The round table stays where we learn together. From now on your steps are kept on your account, so they don't reset and they're here whenever you log in, on any device. I've opened the way for you.";
+const NEXT_MEMBER = "Next in the webverse: the passage behind me leads to the next room, and that's where your own webverse begins. The round table stays where we learn together. From now on your steps are kept on your account, so they don't reset and they're here whenever you log in, on any device. I've opened the way for you: tap the door to step into your study.";
 const NEXT_GUEST = "The next room is through that door behind me, and it opens once you log in. As a guest, what we do here resets when you leave. Log in or make an account to keep your essence and step through. The round table is open to everyone, so we can keep learning right here.";
 function nextReply() {
   const p = loadProgress();
   p.turns = (p.turns || 0) + 1;
   p.askedNextAt = p.askedNextAt || new Date().toISOString();
-  if (session) { p.passage = true; saveProgress(p); setPassage(true); pushEssence(p); return NEXT_MEMBER; }
+  if (session) { p.passage = true; saveProgress(p); setPassage(true); pushEssence(p); publishEssence(); return NEXT_MEMBER; }
   saveProgress(p);
   return NEXT_GUEST;
 }
-function countTurn() { const p = loadProgress(); p.turns = (p.turns || 0) + 1; saveProgress(p); if (session && p.turns % 5 === 0) pushEssence(p); }
+function countTurn() { const p = loadProgress(); p.turns = (p.turns || 0) + 1; saveProgress(p); if (session && p.turns % 5 === 0) pushEssence(p); if (session) publishEssence(); }
+
+/* The member's study beyond the passage (desire 7, first layer). sage-3d.js flies the camera in and out and sage-hall.js
+   draws the room; this is the real text over it: "Enter your study" by the open door, the essence count by the vessel,
+   one line per saved step on the pinned notes, and the way back to the round table. Guests never get the door or the room. */
+window.CKW_MEMBER = false;
+function studySteps(p) {
+  const out = [];
+  if (!session) return out;
+  out.push("You made your account");
+  if ((+p.turns || 0) > 0) out.push("First talk with Sage");
+  if (p.askedNextAt) { let d = ""; try { d = new Date(p.askedNextAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }); } catch (_) {} out.push("Asked Sage what's next" + (d ? " · " + d : "")); }
+  if (p.passage) out.push("Opened the passage");
+  return out;
+}
+const studyUI = (() => {
+  const enter = document.createElement("button");
+  enter.type = "button"; enter.className = "study-enter"; enter.textContent = "Enter your study"; enter.hidden = true;
+  const wrap = document.createElement("section");
+  wrap.className = "study-ui"; wrap.hidden = true; wrap.setAttribute("aria-label", "Your study");
+  wrap.innerHTML = '<h2 class="sr-only">Your study</h2><p class="study-vessel"><span class="study-n">0</span> <span class="study-unit">essence</span><small>one for each turn you’ve talked with Sage</small></p><ol class="study-notes" aria-label="Your saved steps"></ol><button type="button" class="study-back">Back to the round table</button>';
+  document.body.append(enter, wrap);
+  const nEl = wrap.querySelector(".study-n"), notesEl = wrap.querySelector(".study-notes"), vEl = wrap.querySelector(".study-vessel"), back = wrap.querySelector(".study-back");
+  let inStudy = false, raf = 0;
+  const go = (on) => window.dispatchEvent(new CustomEvent("ckw:study", { detail: { enter: on } }));
+  enter.addEventListener("click", () => { go(true); const p = loadProgress(); if (session) pushEssence(p); });
+  back.addEventListener("click", () => go(false));
+  document.addEventListener("keydown", (e) => { if (inStudy && e.key === "Escape") go(false); });
+  const chatIsOpen = () => { const b = document.getElementById("sage-book"); return !!b && b.getAttribute("aria-expanded") === "true"; };
+  const place = (el, a, dy) => { if (!a || !a.vis) { el.style.opacity = "0"; return; } el.style.opacity = "1"; el.style.transform = `translate(${a.x}px, ${a.y + (dy || 0)}px) translate(-50%, -50%)`; };
+  function frame() {
+    raf = 0;
+    const api = window.__CKW_SAGE3D;
+    if (!(session && window.CKW_PASSAGE_OPEN)) { enter.hidden = true; return; }
+    if (!api || !api.anchors) { raf = requestAnimationFrame(frame); return; } /* the 3D view is still loading */
+    if (!inStudy) {
+      const a = chatIsOpen() ? null : api.anchors("door");
+      enter.hidden = !a;
+      if (a) { /* keep the whole label on screen (the door sits near the right edge on phones) */
+        const half = (enter.offsetWidth || 150) / 2 + 8, W = window.innerWidth;
+        place(enter, { vis: a.vis, x: Math.min(Math.max(a.x, half), W - half), y: a.y });
+      }
+    } else {
+      enter.hidden = true;
+      const list = api.anchors("study") || [];
+      const v = list.find((x) => x.key === "vessel");
+      place(vEl, v, 0);
+      [...notesEl.children].forEach((li, k) => place(li, list.find((x) => x.key === "note" + k), 0));
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  window.addEventListener("ckw:passage", kick);
+  window.addEventListener("ckw:study-state", (ev) => {
+    inStudy = !!(ev && ev.detail && ev.detail.in);
+    wrap.hidden = !inStudy;
+    if (inStudy) { vEl.style.opacity = "0"; [...notesEl.children].forEach((li) => { li.style.opacity = "0"; }); setTimeout(() => back.focus({ preventScroll: true }), 50); }
+    kick();
+  });
+  return {
+    render(p) {
+      nEl.textContent = String(+p.turns || 0);
+      const steps = studySteps(p);
+      notesEl.replaceChildren(...steps.map((t) => { const li = document.createElement("li"); li.textContent = t; li.style.opacity = "0"; return li; }));
+      kick();
+    }
+  };
+})();
+function publishEssence() {
+  const p = session ? loadProgress() : {};
+  window.CKW_MEMBER = !!session;
+  window.CKW_ESSENCE = { turns: +p.turns || 0, steps: session ? studySteps(p).length : 0 };
+  window.dispatchEvent(new CustomEvent("ckw:essence", { detail: window.CKW_ESSENCE }));
+  studyUI.render(p);
+}
 
 function showSignedIn(me) {
   session = me;
+  window.CKW_MEMBER = true;
   setPassage(!!loadProgress().passage);
+  publishEssence();
   syncEssence();
   if (!hasLogin) { setGuestChrome(); return; }
   setMemberLinks(true);
