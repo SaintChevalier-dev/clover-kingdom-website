@@ -716,6 +716,19 @@ function visitor() {
 }
 
 const liveHistory = []; // last 6 turns, this page only
+/* Sage-pass for the members library: fetched from auth with the session cookie, sent as Bearer.
+   The page never sends a tier; ck-sage-live verifies the pass server-side. */
+let sagePass = null, sagePassUntil = 0;
+async function getSagePass() {
+  if (!session) { sagePass = null; sagePassUntil = 0; return null; }
+  if (sagePass && Date.now() < sagePassUntil) return sagePass;
+  try {
+    const r = await fetch(CKW_AUTH + "/api/sage-pass", { credentials: "include" });
+    const j = await r.json().catch(() => null);
+    if (j && j.pass) { sagePass = j.pass; sagePassUntil = Date.now() + 8 * 60 * 1000; return sagePass; }
+  } catch (_) {}
+  sagePass = null; return null;
+}
 async function askLive(userText, who, pageEvent) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 15000);
@@ -723,7 +736,10 @@ async function askLive(userText, who, pageEvent) {
     const body = { message: String(userText).slice(0, 500), history: liveHistory.slice(-6), session: PAGE_SESSION, page: location.pathname.indexOf("/sage") === 0 ? "sage" : "base" };
     if (who) body.visitor = who;
     if (pageEvent) body.pageEvent = pageEvent;
-    const r = await fetch(SAGE_LIVE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+    const headers = { "Content-Type": "application/json" };
+    const pass = await getSagePass();
+    if (pass) headers.Authorization = "Bearer " + pass;
+    const r = await fetch(SAGE_LIVE_URL, { method: "POST", headers, body: JSON.stringify(body), signal: ctl.signal });
     const data = await r.json().catch(() => null);
     if (!data || typeof data.reply !== "string" || data.fallback || (r.status >= 400 && r.status !== 429)) return null;
     if (data.live && !data.limited) {
