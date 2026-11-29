@@ -359,6 +359,25 @@ const log = document.getElementById("sage-log");
 const form = document.getElementById("sage-form");
 const input = document.getElementById("sage-input");
 
+/* The message box grows upward as you type (a textarea), then scrolls inside if it hits the cap. Enter sends; Shift+Enter is a new line. */
+function growSageInput() {
+  if (!input || input.tagName !== "TEXTAREA") return;
+  input.style.height = "auto";
+  const cap = Math.min(180, Math.round((window.innerHeight || 600) * 0.36));
+  const next = Math.min(input.scrollHeight, cap);
+  input.style.height = next + "px";
+}
+if (input) {
+  input.addEventListener("input", growSageInput);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (form) form.requestSubmit();
+    }
+  });
+  window.addEventListener("resize", growSageInput);
+}
+
 function say(who, text, link) {
   if (!log) return;
   const p = document.createElement("p");
@@ -470,6 +489,7 @@ if (form) form.addEventListener("submit", async (e) => {
   if (busy) return;
   busy = true;
   input.value = "";
+  growSageInput();
   const who = visitor();
   const mine = say("you", q);
   /* Allowed actions by talking (sage-actions.js): a short ask for a whitelisted move is answered here and performed, so her words
@@ -529,6 +549,7 @@ if (form) form.addEventListener("submit", async (e) => {
     const btn = e.target.closest("[data-q]");
     if (!btn) return;
     input.value = btn.getAttribute("data-q") || "";
+    growSageInput();
     input.focus();
   });
 })();
@@ -581,9 +602,10 @@ if (form) form.addEventListener("submit", async (e) => {
       else interim += t;
     }
     input.value = (finalText + (interim ? " " + interim : "")).trim();
+    growSageInput();
   };
 
-  rec.onend = () => { setListening(false); input.focus(); };
+  rec.onend = () => { setListening(false); growSageInput(); input.focus(); };
   rec.onerror = () => setListening(false);
 })();
 

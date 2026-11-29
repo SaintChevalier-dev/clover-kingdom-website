@@ -853,6 +853,10 @@ async function boot() {
   if (!LITE) { try { scene.environment = makeEnvironment(renderer); scene.environmentIntensity = 0.8; } catch (e) {} }
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 40);
+  /* A second camera only: the same scene and model, re-framed into the snow-globe. The room camera never moves for this. */
+  const globeCam = new THREE.PerspectiveCamera(32, 1, 0.1, 40);
+  let globeBlend = 0;
+  const _gLook = new THREE.Vector3(), _gDir = new THREE.Vector3(), _gBook = new THREE.Vector3();
   let narrow = layoutYard(yard, camera, renderer);
 
   scene.add(new THREE.HemisphereLight(0x3a3f55, 0x1f160b, LITE ? 1.35 : 1.1));
@@ -2600,6 +2604,79 @@ async function boot() {
     }, { passive: true });
   }
 
+  function frameGlobeCamera(el) {
+    if (!sage) return false;
+    const seated = !!(RIG && D && (D.mode === "seated" || D.mode === "sitting"));
+    _gLook.set(sage.position.x, seated ? 1.02 : 1.22, sage.position.z);
+    if (bookNode && bookNode.visible) {
+      bookNode.getWorldPosition(_gBook);
+      _gLook.lerp(_gBook, 0.12);
+      _gLook.y = seated ? 1.02 : 1.2;
+    }
+    _gDir.set(camera.position.x - _gLook.x, 0, camera.position.z - _gLook.z);
+    if (_gDir.lengthSq() < 1e-4) _gDir.set(0, 0, 1);
+    _gDir.normalize();
+    const dist = seated ? 1.85 : 2.05;
+    globeCam.position.set(_gLook.x + _gDir.x * dist, _gLook.y + (seated ? 0.28 : 0.38), _gLook.z + _gDir.z * dist);
+    globeCam.up.set(0, 1, 0);
+    globeCam.lookAt(_gLook);
+    const r = el.getBoundingClientRect();
+    globeCam.aspect = Math.max(0.5, r.width) / Math.max(0.5, r.height);
+    globeCam.fov = 28;
+    globeCam.near = 0.1;
+    globeCam.far = 40;
+    globeCam.updateProjectionMatrix();
+    return r.width >= 8 && r.height >= 8 ? r : null;
+  }
+  function renderSageView(dt) {
+    const el = document.getElementById("sage-globe");
+    const want = !!(document.body.classList.contains("sage-globe") && !document.body.classList.contains("sage-globe-out") && el && !el.hidden);
+    const target = want ? 1 : 0;
+    if (reduce.matches) globeBlend = target;
+    else {
+      const k = 1 - Math.exp(-(dt || 0.016) * 7);
+      globeBlend += (target - globeBlend) * k;
+      if (Math.abs(globeBlend - target) < 0.01) globeBlend = target;
+    }
+    const r = (want || globeBlend > 0.02) && el ? frameGlobeCamera(el) : null;
+    if (r && window.CKWSageBook && CKWSageBook.syncGlobeClip) CKWSageBook.syncGlobeClip();
+    if (globeBlend >= 0.995 && r) {
+      const dpr = renderer.getPixelRatio();
+      const x = Math.round(r.left * dpr);
+      const y = Math.round((renderer.domElement.clientHeight - r.bottom) * dpr);
+      const w = Math.max(1, Math.round(r.width * dpr));
+      const h = Math.max(1, Math.round(r.height * dpr));
+      const cw = renderer.domElement.width, ch = renderer.domElement.height;
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, cw, ch);
+      renderer.setClearColor(scene.background, 1);
+      renderer.clear();
+      renderer.setScissorTest(true);
+      renderer.setViewport(x, y, w, h);
+      renderer.setScissor(x, y, w, h);
+      renderer.render(scene, globeCam);
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, cw, ch);
+      return;
+    }
+    renderer.setScissorTest(false);
+    if (globeBlend > 0.02 && r) {
+      /* mid-open / mid-close: lerp the view toward the orb framing, without moving the room camera */
+      const t = globeBlend * globeBlend * (3 - 2 * globeBlend);
+      globeCam.position.lerpVectors(camera.position, globeCam.position, t);
+      const lookFrom = new THREE.Vector3();
+      camera.getWorldDirection(lookFrom);
+      lookFrom.multiplyScalar(3).add(camera.position);
+      globeCam.up.copy(camera.up);
+      globeCam.lookAt(lookFrom.lerp(_gLook, t));
+      globeCam.fov = camera.fov + (28 - camera.fov) * t;
+      globeCam.aspect = camera.aspect + ((r.width / Math.max(0.5, r.height)) - camera.aspect) * t;
+      globeCam.updateProjectionMatrix();
+      renderer.render(scene, globeCam);
+      return;
+    }
+    renderer.render(scene, camera);
+  }
   function tick() {
     requestAnimationFrame(tick);
     if (hidden) return; /* paused only while the tab is hidden; the 3D world keeps running while Sage's chat is open */
@@ -2615,7 +2692,7 @@ async function boot() {
     applyWingTuck(dt);
     if (COLL) { COLL.wings(dt); COLL.root(D.mode); }
 
-    if (RIG) { key.target.position.set(sage.position.x, 1.0, sage.position.z); renderer.render(scene, camera); return; }
+    if (RIG) { key.target.position.set(sage.position.x, 1.0, sage.position.z); renderSageView(dt); return; }
     if (!NO_PACING && !posed && !busy && !quietRoom && !reduce.matches && !staticModel && !ix && flags.nofree !== "1") {
       nextAt -= dt;
       if (nextAt <= 0 && state !== "walk") {
@@ -2685,7 +2762,7 @@ async function boot() {
       mp.needsUpdate = true;
     }
 
-    renderer.render(scene, camera);
+    renderSageView(dt);
   }
   tick();
 }
