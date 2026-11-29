@@ -1633,7 +1633,7 @@ async function boot() {
     face: (n, d) => (FACE ? (n ? (n === "blink" ? null : FACE.cue(n, d || 3, true)) : FACE.state()) : null),
     faceForce: (o) => (FACE ? (FACE.force(o), FACE.state()) : null),
     fw: (o) => { if (o) { if (o.act) { FW.next = 0; FW.force = o.act; } if (o.page) FW.nextPage = 0; } return { act: FW.act, self: FW.self, stretch: +FW.stretch.toFixed(2), flip: +FW.flip.toFixed(2), log: FW.log.slice(-8) }; },
-    hold: (o) => { if (!ALIVE) return null; const H = ALIVE.HOLDIK; if (o) for (const k in o) { if ((k === "L" || k === "R") && typeof o[k] === "object") Object.assign(H[k], o[k]); else H[k] = o[k]; }
+    hold: (o) => { if (!ALIVE) return null; const H = ALIVE.HOLDIK; if (o) for (const k in o) { if (k === "hang" && ALIVE.HANG) { for (const sd of ["L", "R"]) if (o.hang[sd]) Object.assign(ALIVE.HANG[sd], o.hang[sd]); } else if ((k === "L" || k === "R") && typeof o[k] === "object") Object.assign(H[k], o[k]); else H[k] = o[k]; }
       const v = new THREE.Vector3(), qi = new THREE.Quaternion(); sage.updateMatrixWorld(true); sage.getWorldQuaternion(qi).invert(); const hp = ALIVE.by.Hips ? ALIVE.by.Hips.getWorldPosition(new THREE.Vector3()) : v.clone();
       const pos = (n) => { const b = ALIVE.by[n]; if (!b) return null; b.getWorldPosition(v).sub(hp).applyQuaternion(qi); return [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)]; };
       return { w: +H.w.toFixed(2), off: H.off, err: { L: +H.err.L.toFixed(3), R: +H.err.R.toFixed(3) }, reach: H.reach, L: H.L, R: H.R, hand: { L: pos("LeftHand"), R: pos("RightHand") }, elbow: { L: pos("LeftForeArm"), R: pos("RightForeArm") }, shoulder: { L: pos("LeftArm"), R: pos("RightArm") }, hips: [+hp.x.toFixed(3), +hp.y.toFixed(3), +hp.z.toFixed(3)] }; },
@@ -2333,9 +2333,17 @@ async function boot() {
       R: { t: [-0.05, 0.035, 0.19], pole: [-0.8, -0.3, -0.3], fd: [0.75, -0.62, 0.05], up: [0, 0.1, -1] },
       hw: 1, err: { L: 0, R: 0 }, reach: { L: null, R: null } };
     /* Natural hang: short arms on this rig only reach the upper thigh (shoulder-to-wrist ~0.42 m). Elbows slightly bent, palms inward, fingers down. */
-    const HANG = {
+    /* Nov 29 (Jacob: "holding too close to her sides"): the old targets hung the wrists straight under the shoulders (elbows 175 deg,
+       hands flat on the thigh plates). Now the wrists sit ~7 cm out and ~12 cm forward of the shoulder line, so the upper arm angles
+       out past the hip armour, the elbow softens to ~150 deg (pole back and a little out) and the forearm hangs slightly forward.
+       Palm axis measured on this rig: up = [0,0,-1] turns the palms to face the thighs (edge-on from the front); a little +x/-x turns
+       them further in. ?hang=old compares the previous targets. */
+    const HANG = flags.hang === "old" ? {
       L: { t: [0.21, -0.13, 0.06], pole: [0.85, -0.1, -0.15], fd: [0.12, -0.94, 0.32], up: [-0.55, 0.05, -0.83] },
       R: { t: [-0.20, -0.12, 0.05], pole: [-0.85, -0.1, -0.15], fd: [-0.10, -0.94, 0.30], up: [0.55, 0.05, -0.83] }
+    } : {
+      L: { t: [0.275, -0.045, 0.085], pole: [0.45, 0, -0.9], fd: [-0.05, -0.93, 0.36], up: [0.25, 0, -0.97] },
+      R: { t: [-0.27, -0.035, 0.08], pole: [-0.45, 0, -0.9], fd: [0.05, -0.93, 0.36], up: [-0.25, 0, -0.97] }
     };
     const CLASSIC = { L: { ...HOLDIK.L }, R: { ...HOLDIK.R } };
     /* Stance plants are in the Sage wrapper's frame (not the hips, so the hips can shift over planted feet). */
@@ -2461,7 +2469,7 @@ async function boot() {
       return k;
     }
     return {
-      T, by, solveArms, HOLDIK, ST, STANCE_OLD,
+      T, by, solveArms, HOLDIK, HANG, ST, STANCE_OLD,
       restore() { if (saved) { for (const [b, q] of base) b.quaternion.copy(q); for (const [b, p] of basePos) b.position.copy(p); } },
       apply(dt, mode) {
         for (const b of used) { if (!base.has(b)) base.set(b, new THREE.Quaternion()); base.get(b).copy(b.quaternion); }
@@ -2544,6 +2552,15 @@ async function boot() {
             (0.16 + 0.05 * Math.sin(t * 0.43 + 1.1)) * hk,
             (-0.10 + 0.04 * Math.sin(t * 0.27)) * hk,
             (-0.07 + 0.035 * Math.sin(t * 0.35 + 0.7)) * hk);
+        } else if (mocapIdle && standing && flags.hang !== "old") {
+          /* relaxed hanging hand under the library idle: a soft cascade (pinky curls most), thumb eased in, slow per-finger drift */
+          const k = st * w, curl = { Index: 0.40, Middle: 0.50, Ring: 0.60, Pinky: 0.72 }, phase = { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 };
+          for (const f of ["Index", "Middle", "Ring", "Pinky"]) {
+            const a = (curl[f] + 0.05 * Math.sin(t * 0.43 + phase[f])) * k;
+            rot(by["LeftHand" + f + "1"], 0, 0, a); rot(by["LeftHand" + f + "2"], 0, 0, a * 0.85); rot(by["LeftHand" + f + "3"], 0, 0, a * 0.55);
+          }
+          const th = (0.18 + 0.04 * Math.sin(t * 0.37 + 0.4)) * k;
+          rot(by.LeftHandThumb1, 0.1 * k, 0.15 * k, th); rot(by.LeftHandThumb2, 0.12 * k, 0, th * 0.7);
         } else {
           const cu = (0.18 + 0.08 * Math.sin(t * 0.6)) * w;
           for (const f of ["Index", "Middle", "Ring", "Pinky"]) { rot(by["LeftHand" + f + "1"], 0, 0, cu); rot(by["LeftHand" + f + "2"], 0, 0, cu * 0.8); }
