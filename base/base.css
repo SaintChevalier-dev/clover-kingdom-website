@@ -305,3 +305,11 @@ body.ckw-in-study .login, body.ckw-in-study .base-foot { visibility: hidden; }
 .study-ui .study-card-x:focus-visible { outline: 2px solid #8a6a30; outline-offset: 2px; }
 .study-ui .study-arch.is-edge::after { content: " →"; }
 @media (max-width: 600px) { .study-ui .study-objs button { font-size: 10px; padding: 2px 7px; } }
+/* The Clover Kingdom Library (Nov 29): the round table room's name and its three source-shelf labels, real HTML over the 3D */
+.library-ui { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.library-ui .library-title { position: fixed; top: 34px; left: 50%; transform: translateX(-50%); margin: 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #d8bd7a; text-shadow: 0 1px 3px #000; transition: opacity .5s ease; white-space: nowrap; }
+.library-ui .library-shelf { position: fixed; left: 0; top: 0; opacity: 0; padding: 3px 10px; border-radius: 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; color: #e8d29a;
+  background: rgba(20,14,8,.66); border: 1px solid rgba(201,164,76,.45); white-space: nowrap; transition: opacity .5s ease, box-shadow .6s ease, color .6s ease, background .6s ease; }
+.library-ui .library-shelf.is-lit { color: #fff2c8; background: rgba(60,40,12,.85); border-color: #e8c060; box-shadow: 0 0 14px rgba(255,196,90,.65); }
+body.ckw-in-study .library-ui { display: none; }
+@media (max-width: 600px) { .library-ui .library-shelf { font-size: 10.5px; padding: 2px 8px; } .library-ui .library-title { font-size: 10.5px; top: 36px; } }

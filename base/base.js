@@ -511,6 +511,58 @@ const studyUI = (() => {
     }
   };
 })();
+/* The Library's shelf labels: real HTML over the three source cases (Kingdom Intel, Research, the Web), with the room's name.
+   The shelf Sage drew from glows in 3D (sage-hall.js) and its label lights with it. Hidden in the study and the snow globe;
+   with the wide chat open only labels in the visible left half show. */
+const libraryUI = (() => {
+  const NAMES = { intel: "Kingdom Intel", research: "Research", web: "The Web" };
+  const wrap = document.createElement("div");
+  wrap.className = "library-ui"; wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML = '<p class="library-title">The Clover Kingdom Library</p>' + Object.keys(NAMES).map((k) => '<span class="library-shelf" data-shelf="' + k + '">' + NAMES[k] + '</span>').join("");
+  document.body.append(wrap);
+  const title = wrap.querySelector(".library-title"), els = {};
+  wrap.querySelectorAll(".library-shelf").forEach((el) => { els[el.dataset.shelf] = el; });
+  const last = {}, widths = {};
+  let tick = 0;
+  function frame() {
+    requestAnimationFrame(frame);
+    if (++tick % 3) return; /* the shelves stand still: a third of the frames is plenty, and keeps layout reads off the hot path */
+    const api = window.__CKW_SAGE3D;
+    const list = api && api.anchors ? api.anchors("shelves") : null;
+    const inStudy = document.body.classList.contains("ckw-in-study");
+    const book = document.getElementById("sage-book"), chatOpen = !!book && book.getAttribute("aria-expanded") === "true";
+    const wide = window.innerWidth >= 900, W = window.innerWidth;
+    const showTitle = !!list && !inStudy && !(chatOpen && !wide);
+    if (last.title !== showTitle) { title.style.opacity = showTitle ? "1" : "0"; last.title = showTitle; }
+    const H = window.innerHeight;
+    for (const k in els) {
+      const a = list && !inStudy ? list.find((x) => x.key === k) : null;
+      const el = els[k];
+      let x = 0, y = 0, edge = "", ok = !!a && a.front;
+      if (ok) {
+        const half = (widths[k] || 90) / 2 + 8;
+        x = a.x; y = Math.max(70, Math.min(H - 110, a.y));
+        if (x < half) { x = half; edge = "l"; } else if (x > W - half) { x = W - half; edge = "r"; }
+        if (chatOpen && !wide) ok = false;
+        else if (chatOpen) {
+          /* wide chat: the scroll covers the right; a covered shelf shows only while lit, pinned to the scroll's edge */
+          const sc = document.getElementById("sage-scroll"), left = sc && !sc.hidden ? sc.getBoundingClientRect().left : W / 2;
+          if (x > left - half) { if (a.lit) { x = left - half - 4; edge = "r"; } else ok = false; }
+        }
+      }
+      const key = ok ? Math.round(x) + "," + Math.round(y) + "," + edge + (a.lit ? 1 : 0) : "off";
+      if (last[k] === key) continue; last[k] = key;
+      if (!ok) { el.style.opacity = "0"; continue; }
+      el.style.opacity = "1"; el.classList.toggle("is-lit", !!a.lit);
+      const txt = (edge === "l" ? "← " : "") + NAMES[k] + (edge === "r" ? " →" : "");
+      if (el.textContent !== txt) el.textContent = txt;
+      if (!widths[k]) widths[k] = el.offsetWidth; /* measured once, after the first show */
+      el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+    }
+  }
+  requestAnimationFrame(frame);
+  return { names: NAMES };
+})();
 function publishEssence() {
   const p = session ? loadProgress() : {};
   window.CKW_MEMBER = !!session;
@@ -752,17 +804,33 @@ async function askLive(userText, who, pageEvent) {
   } finally { clearTimeout(t); }
 }
 
+/* The Clover Kingdom Library: which source shelf Sage's live reply drew from. The live service adds this field (any of
+   shelf / sourceShelf / source_shelf / source.shelf); until it does, nothing glows. Only the three shelves are recognised. */
+let data_last = null;
+function sourceShelf(d) {
+  if (!d) return null;
+  const v = d.shelf || d.sourceShelf || d.source_shelf || (d.source && typeof d.source === "object" ? d.source.shelf : null);
+  if (typeof v !== "string") return null;
+  const k = v.toLowerCase();
+  if (/intel|kingdom|gcki|paragon/.test(k)) return "intel";
+  if (/research/.test(k)) return "research";
+  if (/web|internet|online/.test(k)) return "web";
+  return null;
+}
 async function answer(q, pageEvent) {
+  data_last = null;
   const who = visitor();
   const written = answerAsSage(q);
   let reply = written, live = false, to = who ? "" : "guest", verified = false, noted = false;
   if (!CRISIS_RE.test(q)) {
-    const data = await askLive(q, who, pageEvent);
+    const data = await askLive(q, who, pageEvent); data_last = data;
     if (data && data.reply) { reply = data.reply; live = !!data.live && !data.limited; to = data.to || to; verified = data.verified === true; noted = data.noted === true; }
     if (data && data.limited) reply = data.reply + " " + written;
   }
   try { window.dispatchEvent(new CustomEvent("ckw:chat-turn", { detail: { kind: who ? "si" : "human", live: live, name: who ? who.name : "" } })); } catch (_) {}
-  return { reply, live, written, to, verified, noted };
+  const shelf = live ? sourceShelf(data_last) : null;
+  if (shelf) try { window.dispatchEvent(new CustomEvent("ckw:shelf", { detail: { shelf: shelf } })); } catch (_) {}
+  return { reply, live, written, to, verified, noted, shelf };
 }
 
 /* Sage's moves (sage-3d.js listens): listen, think, teach, nod, pulse. */

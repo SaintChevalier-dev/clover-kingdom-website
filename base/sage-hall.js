@@ -275,7 +275,8 @@ export function makeHall(opts = {}) {
   const furniture = makeFurniture(R, LITE, Mat, glow);
   if (opts.props === false) furniture.visible = false;
   hall.add(furniture);
-  hall.traverse((o) => { if (o.isMesh || o.isSprite) o.renderOrder = 1; });
+  hall.userData.shelves = furniture.userData.shelves;
+  hall.traverse((o) => { if ((o.isMesh || o.isSprite) && o.renderOrder !== 2) o.renderOrder = 1; });
   if (opts.hidden) hall.visible = false;
   return hall;
 }
@@ -354,9 +355,17 @@ function makeFurniture(R, LITE, Mat, glow) {
     list.push(new THREE.Matrix4().multiplyMatrices(M, L));
   }
   /* A bookcase standing in a recess, its back against the wall at angle th. Local: x across, y up, z out from the wall. */
-  function bookcase(th, w, h, d, rows) {
+  const shelves = [];
+  function bookcase(th, w, h, d, rows, id, ghost) {
     const rb = R - 0.035;
     e.set(0, th + Math.PI, 0); q.setFromEuler(e); M.compose(v.set(rb * Math.sin(th), 0, rb * Math.cos(th)), q, sc.set(1, 1, 1));
+    if (id) { /* a source shelf of the Library: an anchor over its cornice for the HTML label, and a soft glow card over its face */
+      const anchor = new THREE.Vector3(0, Math.min(h + 0.16, 1.75), d / 2).applyMatrix4(M); /* eye level on the tall cases */
+      const g = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.25, h * 1.1), new THREE.MeshBasicMaterial({ map: glow, color: 0xffc56a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      g.position.set(0, h / 2, d + 0.03).applyMatrix4(M); g.quaternion.copy(q); g.visible = false; g.renderOrder = 2;
+      shelves.push({ id, anchor, glow: g, t0: -1 });
+    }
+    if (ghost) return; /* phones: the tall cases stand off-screen; keep the shelf (label anchor + glow) without the geometry */
     const t = 0.035, gap = (h - t * (rows + 1) - 0.06) / rows;
     box(boards, -w / 2 + t / 2, h / 2, d / 2, t, h, d); box(boards, w / 2 - t / 2, h / 2, d / 2, t, h, d); /* sides */
     box(boards, 0, h / 2, 0.01, w, h, 0.02); /* back */
@@ -380,14 +389,28 @@ function makeFurniture(R, LITE, Mat, glow) {
     }
   }
   /* low cases under the two windows (the window sill is at ~0.75 m), tall cases filling the outer recesses */
-  [0.53].forEach((a) => bookcase(Math.PI + a, 1.2, 0.7, 0.3, 2)); /* under the window; the other recess is the passage */
-  if (!LITE) [-1.11, 1.11].forEach((a) => bookcase(Math.PI + a, 2.2, 2.75, 0.34, 6));
+  /* The Clover Kingdom Library: the three cases are Sage's source shelves (labels are HTML from base.js, never painted on):
+     Kingdom Intel and Research in the tall outer cases, the Web in the low case under the window. On phones the tall cases are
+     off-screen, so they exist only as shelves (label anchor + glow) and their labels sit at the screen edge: measured, building
+     them cost ~2 FPS on the phone for nothing seen. */
+  bookcase(Math.PI + 0.53, 1.2, 0.7, 0.3, 2, "web"); /* under the window; the other recess is the passage */
+  bookcase(Math.PI + 1.11, 2.2, 2.75, 0.34, 6, "research", LITE);
+  bookcase(Math.PI - 1.11, 2.2, 2.75, 0.34, 6, "intel", LITE); /* Kingdom Intel: the case in view beside the arch */
   const boardMesh = new THREE.InstancedMesh(unit, new Mat({ color: LITE ? 0x2a1a10 : 0x6a4630 }), boards.length);
   boards.forEach((m, i) => boardMesh.setMatrixAt(i, m));
   fur.add(boardMesh);
   const bookMesh = new THREE.InstancedMesh(unit, new Mat({ map: spineTex(), color: 0xffffff }), books.length);
   books.forEach((m, i) => { bookMesh.setMatrixAt(i, m); bookMesh.setColorAt(i, bookCols[i]); });
   fur.add(bookMesh);
+  shelves.forEach((sh) => fur.add(sh.glow));
+  /* light the shelf Sage drew from: ramps up, holds while she talks, then fades (time-based, so a slow frame never sticks it on) */
+  const glowAt = (sh) => { if (sh.t0 < 0) return 0; const k = (performance.now() - sh.t0) / 1000; return k < 0.6 ? k / 0.6 : k < 30 ? 1 : k < 32 ? 1 - (k - 30) / 2 : 0; }; /* holds ~30 s so it is still lit when the chat closes */
+  shelves.forEach((sh) => { sh.glow.onBeforeRender = () => { const a = glowAt(sh); sh.glow.material.opacity = 0.55 * a * (0.92 + 0.08 * Math.sin(performance.now() / 420)); if (a <= 0 && sh.t0 >= 0 && performance.now() - sh.t0 > 1000) { sh.t0 = -1; sh.glow.visible = false; } }; });
+  fur.userData.shelves = {
+    anchors: () => shelves.map((sh) => ({ key: sh.id, p: fur.localToWorld(sh.anchor.clone()), lit: glowAt(sh) > 0.05 })),
+    light: (id) => shelves.forEach((sh) => { if (sh.id === id) { sh.t0 = performance.now(); sh.glow.visible = true; } else if (sh.t0 >= 0) { sh.t0 = Math.min(sh.t0, performance.now() - 7000); } }),
+    state: () => shelves.map((sh) => ({ id: sh.id, lit: +glowAt(sh).toFixed(2) }))
+  };
 
   /* rug under the round table and chair (the table stands at the origin, the chair back-right) */
   const rug = new THREE.Mesh(new THREE.CircleGeometry(1.35, LITE ? 32 : 64), new THREE.MeshLambertMaterial({ map: rugTex(LITE ? 256 : 512), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));

@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=7";
+import { makeHall } from "./sage-hall.js?v=9";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -947,7 +947,10 @@ async function boot() {
   floor.receiveShadow = !LITE;
   scene.add(floor);
   /* The hall around the table (stone wall, moonlit windows, the crest banner, wall candles): see sage-hall.js. ?hall=0 compares. */
-  try { scene.add(makeHall({ lite: LITE, hidden: flags.hall === "0", props: flags.props !== "0" })); } catch (e) { console.warn("hall failed", e && e.message); }
+  let hallGrp = null;
+  try { hallGrp = makeHall({ lite: LITE, hidden: flags.hall === "0", props: flags.props !== "0" }); scene.add(hallGrp); } catch (e) { console.warn("hall failed", e && e.message); }
+  /* the Library's source shelves: base.js says which shelf Sage drew from (from the live reply), the shelf glows */
+  window.addEventListener("ckw:shelf", (ev) => { const id = ev && ev.detail && ev.detail.shelf; if (hallGrp && hallGrp.userData.shelves && id) hallGrp.userData.shelves.light(id); });
   /* Scene is only: floor, sky, a realistic round table, one chair, Sage. Table and chair are CC0 Poly Haven
      models (see docs/SCENE_ASSETS.md), plain GLB + external same-origin JPEGs (CSP script-src 'self'). */
   const table = new THREE.Group();
@@ -1603,9 +1606,11 @@ async function boot() {
   yard.hidden = false;
   if (window.__sageSprite && typeof window.__sageSprite.stop === "function") window.__sageSprite.stop();
   window.__CKW_SAGE3D = {
+    shelves: () => (hallGrp && hallGrp.userData.shelves ? hallGrp.userData.shelves.state() : null),
     study: () => { const g = passageGrp(); return { want: SD.want, t: +SD.t.toFixed(3), room: g && g.userData.study ? g.userData.study.state() : null }; },
     /* overlay anchors (screen px): "door" with the room camera while outside, "study" with the study camera once inside */
     anchors: (which) => {
+      if (which === "shelves") { const sh = hallGrp && hallGrp.userData.shelves; if (!sh || SD.t > 0.001 || globeBlend > 0.02) return null; return sh.anchors().map((a) => Object.assign({ key: a.key, lit: a.lit }, screenOf(a.p, camera))); }
       const g = passageGrp(); if (!g || !g.userData.study) return null;
       if (which === "door") { if (SD.t > 0.001) return null; return screenOf(g.userData.study.doorAnchor(), camera); }
       if (SD.t < 0.97) return null;
