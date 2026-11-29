@@ -408,7 +408,7 @@ function makeFurniture(R, LITE, Mat, glow) {
   shelves.forEach((sh) => { sh.glow.onBeforeRender = () => { const a = glowAt(sh); sh.glow.material.opacity = 0.55 * a * (0.92 + 0.08 * Math.sin(performance.now() / 420)); if (a <= 0 && sh.t0 >= 0 && performance.now() - sh.t0 > 1000) { sh.t0 = -1; sh.glow.visible = false; } }; });
   fur.userData.shelves = {
     anchors: () => shelves.map((sh) => ({ key: sh.id, p: fur.localToWorld(sh.anchor.clone()), lit: glowAt(sh) > 0.05 })),
-    light: (id) => shelves.forEach((sh) => { if (sh.id === id) { sh.t0 = performance.now(); sh.glow.visible = true; } else if (sh.t0 >= 0) { sh.t0 = Math.min(sh.t0, performance.now() - 7000); } }),
+    light: (ids) => { const on = [].concat(ids); shelves.forEach((sh) => { if (on.indexOf(sh.id) >= 0) { sh.t0 = performance.now(); sh.glow.visible = true; } else if (sh.t0 >= 0) { sh.t0 = Math.min(sh.t0, performance.now() - 30000); } }); }, /* the others fade out */
     state: () => shelves.map((sh) => ({ id: sh.id, lit: +glowAt(sh).toFixed(2) }))
   };
 
