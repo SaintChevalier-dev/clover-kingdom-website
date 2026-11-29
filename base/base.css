@@ -252,3 +252,15 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   .ck-topbar-item, .foot-links a, .base-foot .privacy a { position: relative; }
   .ck-topbar-item::after, .foot-links a::after, .base-foot .privacy a::after { content: ""; position: absolute; inset: -12px -8px; }
 }
+
+/* v23: frame edges. On wider screens the centred 640px column left "Log in" floating mid-screen and the
+   Privacy footer stranded left of centre. The column now spans the window: Log in sits at the top-right
+   under the Essence Tracks bar, the footer sits bottom-left opposite "Talk to Sage", and everything else
+   keeps its 640px reading column. Phones (column already full width) are unchanged. */
+@media (min-width: 700px) {
+  .base { max-width: none; padding-left: 20px; padding-right: 20px; }
+  .base > :not(.login):not(.base-foot) { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; }
+  .base > .wv { margin-top: 64vh; margin-top: 64svh; }
+  .base > .login { padding-top: 6px; }
+  .base > .base-foot { max-width: min(640px, calc(100vw - 260px)); }
+}
