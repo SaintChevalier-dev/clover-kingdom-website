@@ -285,3 +285,23 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 body.ckw-in-study .login, body.ckw-in-study .base-foot { visibility: hidden; }
 @media (min-width: 1500px) { .study-ui .study-notes li { width: 120px; font-size: 13px; } }
 @media (max-width: 600px) { .study-ui .study-notes li { width: 84px; font-size: 11px; } }
+/* study, interactive (Nov 29): notes and object labels are buttons that open a card with the step's date and what it unlocked */
+.study-ui .study-notes li button { all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 52px; padding: 6px 2px; cursor: pointer; pointer-events: auto; text-align: center; border-radius: 3px; }
+.study-ui .study-notes li button:hover, .study-ui .study-notes li button:focus-visible { outline: 2px solid #c9a44c; outline-offset: 2px; background: rgba(255,240,200,.18); }
+.study-ui .study-notes li.is-next { font-style: italic; color: #5a3010; }
+.study-ui .study-objs { list-style: none; margin: 0; padding: 0; }
+.study-ui .study-objs li { position: fixed; left: 0; top: 0; transition: opacity .4s ease; }
+.study-ui .study-objs button, .study-ui .study-arch { pointer-events: auto; cursor: pointer; font-family: inherit; font-weight: 600; font-size: 11px; line-height: 1.2; color: #f6dc9a; background: rgba(20,14,8,.72); border: 1px solid rgba(201,164,76,.7); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.study-ui .study-arch { position: fixed; left: 0; top: 0; border-radius: 6px; padding: 5px 10px; text-align: center; transition: opacity .4s ease; }
+.study-ui .study-arch small { display: block; font-weight: 400; font-size: 10px; color: #d8c8a0; }
+.study-ui .study-objs button:hover, .study-ui .study-objs button:focus-visible, .study-ui .study-arch:hover, .study-ui .study-arch:focus-visible { outline: 2px solid #c9a44c; outline-offset: 2px; background: rgba(40,28,14,.92); }
+.study-ui .study-card { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(360px, calc(100vw - 32px)); pointer-events: auto; z-index: 21;
+  background: #ecdcb4; color: #2e1c0c; border: 1px solid #8a6a30; border-radius: 6px; box-shadow: 0 8px 30px rgba(0,0,0,.6); padding: 14px 16px 12px; }
+.study-ui .study-card[hidden] { display: none; }
+.study-ui .study-card h3 { margin: 0 0 6px; font-size: 16px; }
+.study-ui .study-card p { margin: 0 0 6px; font-size: 13.5px; line-height: 1.35; }
+.study-ui .study-card .study-when { color: #6a4a22; font-size: 12.5px; }
+.study-ui .study-card-x { margin-top: 4px; padding: 5px 12px; border-radius: 5px; border: 1px solid #8a6a30; background: #2e1c0c; color: #f6dc9a; cursor: pointer; font: inherit; font-size: 13px; }
+.study-ui .study-card-x:focus-visible { outline: 2px solid #8a6a30; outline-offset: 2px; }
+.study-ui .study-arch.is-edge::after { content: " →"; }
+@media (max-width: 600px) { .study-ui .study-objs button { font-size: 10px; padding: 2px 7px; } }

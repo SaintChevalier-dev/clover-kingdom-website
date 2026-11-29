@@ -304,13 +304,22 @@ function mergeProgress(a, b) {
   if (a.passage || b.passage) o.passage = true;
   const t = Math.max(+a.turns || 0, +b.turns || 0); if (t) o.turns = t;
   const asked = [a.askedNextAt, b.askedNextAt].filter((x) => typeof x === "string").sort()[0]; if (asked) o.askedNextAt = asked;
+  for (const f of ["firstTalkAt", "passageAt"]) { const v = firstIso(a[f], b[f]); if (v) o[f] = v; }
+  const st = {};
+  for (const id of STEP_IDS) {
+    const x = (a.steps || {})[id], y = (b.steps || {})[id]; if (!x && !y) continue;
+    const one = {}, of = firstIso((x || {}).offeredAt, (y || {}).offeredAt), tk = firstIso((x || {}).takenAt, (y || {}).takenAt);
+    if (of) one.offeredAt = of; if (tk) one.takenAt = tk; st[id] = one;
+  }
+  if (Object.keys(st).length) o.steps = st;
   return o;
 }
+const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+function firstIso(...xs) { return xs.filter((x) => typeof x === "string" && ISO_RE.test(x)).sort()[0]; }
 function pushEssence(p) {
   if (!session) return Promise.resolve(null);
-  const body = { progress: { passage: !!p.passage, turns: +p.turns || 0 } };
-  if (p.askedNextAt) body.progress.askedNextAt = p.askedNextAt;
-  return fetch(CKW_AUTH + "/api/essence", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+  const body = { progress: Object.assign(mergeProgress(p, {}), { passage: !!p.passage, turns: +p.turns || 0 }) };
+  return fetch(CKW_AUTH + "/api/essence", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null);
 }
 function syncEssence() {
@@ -321,8 +330,12 @@ function syncEssence() {
       if (!d || session !== me) return;
       let guest = {};
       try { guest = JSON.parse(sessionStorage.getItem(PROGRESS_GUEST) || "null") || {}; } catch (_) {}
-      const local = mergeProgress(loadProgress(), { turns: guest.turns, askedNextAt: guest.askedNextAt });
+      essenceMeta = { joinedAt: typeof d.joinedAt === "string" ? d.joinedAt : null, lastSavedAt: typeof d.updatedAt === "string" ? d.updatedAt : null };
+      const local = mergeProgress(loadProgress(), { turns: guest.turns, askedNextAt: guest.askedNextAt, firstTalkAt: guest.firstTalkAt });
       const merged = mergeProgress(d.progress, local);
+      /* "come back another day": taken when they're here on a later calendar day than the day Sage offered it */
+      const ret = (merged.steps || {}).return;
+      if (ret && ret.offeredAt && !ret.takenAt && dayKey(new Date()) !== dayKey(new Date(ret.offeredAt)) && Date.now() > Date.parse(ret.offeredAt)) ret.takenAt = new Date().toISOString();
       saveProgress(merged);
       try { sessionStorage.removeItem(PROGRESS_GUEST); } catch (_) {}
       if (JSON.stringify(mergeProgress(d.progress, {})) !== JSON.stringify(merged)) pushEssence(merged);
@@ -338,44 +351,108 @@ function setPassage(open) {
 const NEXT_RE = /\b(what'?s next|what is next|what comes next|what now|what else (?:can|could) (?:i|we) do|what (?:can|could) (?:i|we) do(?: here| in (?:the )?webverse)?|next (?:steps?|things?|room)|where (?:does|do) (?:that|the|this) (?:door|passage|arch|archway) (?:go|lead)|what'?s (?:behind|beyond|through) (?:the|that|this) (?:door|passage|arch|archway)|open (?:the |that )?(?:door|passage))\b/i;
 const NEXT_MEMBER = "Next in the webverse: the passage behind me leads to the next room, and that's where your own webverse begins. The round table stays where we learn together. From now on your steps are kept on your account, so they don't reset and they're here whenever you log in, on any device. I've opened the way for you: tap the door to step into your study.";
 const NEXT_GUEST = "The next room is through that door behind me, and it opens once you log in. As a guest, what we do here resets when you leave. Log in or make an account to keep your essence and step through. The round table is open to everyone, so we can keep learning right here.";
+/* Sage's next steps, offered one at a time in this order once the passage is open. Each one the member takes adds a real
+   object to their study. Only ids and dates are stored on the account (the login worker accepts these ids only). */
+const STEP_IDS = ["study", "archetypes", "join", "return"];
+const STEPS = {
+  study: { todo: "Step into your study", offer: "tap the door behind me to step into your study.", title: "Stepped into your study", object: "Brass key", unlocked: "Your own study, and the brass key on your desk." },
+  archetypes: { todo: "Meet the archetypes", offer: "meet the other archetypes. Open “The archetypes” in the links at the bottom of the page.", title: "Met the archetypes", object: "Winged figurine", unlocked: "The winged figurine on your desk." },
+  join: { todo: "Read how to join", offer: "read how to join the Kingdom. Open “How to join” in the links at the bottom of the page.", title: "Read how to join", object: "Sealed letter", unlocked: "The sealed letter on your desk." },
+  return: { todo: "Come back another day", offer: "come back on another day. I'll remember where you left off.", title: "Came back another day", object: "Hourglass", unlocked: "The hourglass on your desk." }
+};
+const STEP_LINKS = { archetypes: "/classic/#/archetypes", join: "/classic/#/join" };
+let essenceMeta = { joinedAt: null, lastSavedAt: null };
+function dayKey(d) { return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+function nowIso() { return new Date().toISOString(); }
+function stepOf(p, id) { p.steps = p.steps || {}; return (p.steps[id] = p.steps[id] || {}); }
+/* A step counts as taken only after Sage offered it (the study is offered by the open door itself). */
+function takeStep(id) {
+  if (!session) return;
+  const p = loadProgress();
+  if (!p.passage) return;
+  const st = stepOf(p, id);
+  if (st.takenAt || (id !== "study" && !st.offeredAt)) return;
+  st.takenAt = nowIso();
+  saveProgress(p); pushEssence(p); publishEssence();
+}
 function nextReply() {
   const p = loadProgress();
   p.turns = (p.turns || 0) + 1;
-  p.askedNextAt = p.askedNextAt || new Date().toISOString();
-  if (session) { p.passage = true; saveProgress(p); setPassage(true); pushEssence(p); publishEssence(); return NEXT_MEMBER; }
-  saveProgress(p);
-  return NEXT_GUEST;
+  if (!p.firstTalkAt && p.turns === 1) p.firstTalkAt = nowIso();
+  p.askedNextAt = p.askedNextAt || nowIso();
+  if (!session) { saveProgress(p); return NEXT_GUEST; }
+  if (!p.passage) {
+    p.passage = true; p.passageAt = p.passageAt || nowIso();
+    const st = stepOf(p, "study"); st.offeredAt = st.offeredAt || nowIso();
+    saveProgress(p); setPassage(true); pushEssence(p); publishEssence();
+    return NEXT_MEMBER;
+  }
+  const id = STEP_IDS.find((k) => !((p.steps || {})[k] || {}).takenAt);
+  if (!id) { saveProgress(p); publishEssence(); return "You've taken every step I have for now: your key, the figurine, the letter and the hourglass are all on your desk. The gated arch in your study is where the next rooms will open as the webverse grows, and the round table is always here."; }
+  const st = stepOf(p, id), again = !!st.offeredAt; st.offeredAt = st.offeredAt || nowIso();
+  saveProgress(p); pushEssence(p); publishEssence();
+  return (again ? "Your next step is still waiting: " : "Your next step: ") + STEPS[id].offer.charAt(0).toUpperCase() + STEPS[id].offer.slice(1) + " When you do, " + STEPS[id].object.toLowerCase().replace(/^/, "the ") + " appears in your study.";
 }
-function countTurn() { const p = loadProgress(); p.turns = (p.turns || 0) + 1; saveProgress(p); if (session && p.turns % 5 === 0) pushEssence(p); if (session) publishEssence(); }
+function countTurn() { const p = loadProgress(); p.turns = (p.turns || 0) + 1; if (!p.firstTalkAt && p.turns === 1) p.firstTalkAt = nowIso(); saveProgress(p); if (session && (p.turns % 5 === 0 || p.turns === 1)) pushEssence(p); if (session) publishEssence(); }
+document.addEventListener("click", (e) => {
+  const a = e.target && e.target.closest ? e.target.closest("#member-links a") : null; if (!a) return;
+  const href = a.getAttribute("href");
+  Object.keys(STEP_LINKS).forEach((id) => { if (href === STEP_LINKS[id]) takeStep(id); });
+}, true);
 
-/* The member's study beyond the passage (desire 7, first layer). sage-3d.js flies the camera in and out and sage-hall.js
-   draws the room; this is the real text over it: "Enter your study" by the open door, the essence count by the vessel,
-   one line per saved step on the pinned notes, and the way back to the round table. Guests never get the door or the room. */
+/* The member's study beyond the passage (desire 7). sage-3d.js flies the camera in and out and sage-hall.js draws the room;
+   this is the real text over it: "Enter your study" by the open door, the essence count by the vessel, a pinned note per
+   saved step (tap one to open it: its date and what it unlocked, from the member's own record only), a label under each
+   object a taken step added, and the gated arch marked as the way to future rooms (closed). Guests never get the door or room. */
 window.CKW_MEMBER = false;
+const UNRECORDED = "Date not recorded (this step came before dates were kept).";
+function fmtWhen(iso) {
+  if (!iso) return UNRECORDED;
+  try { return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }); } catch (_) { return UNRECORDED; }
+}
 function studySteps(p) {
   const out = [];
   if (!session) return out;
-  out.push("You made your account");
-  if ((+p.turns || 0) > 0) out.push("First talk with Sage");
-  if (p.askedNextAt) { let d = ""; try { d = new Date(p.askedNextAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }); } catch (_) {} out.push("Asked Sage what's next" + (d ? " · " + d : "")); }
-  if (p.passage) out.push("Opened the passage");
+  out.push({ key: "account", title: "You made your account", when: essenceMeta.joinedAt, unlocked: "Your essence is kept on your account, so it never resets and follows you to any device." });
+  if ((+p.turns || 0) > 0) out.push({ key: "talk", title: "First talk with Sage", when: p.firstTalkAt, unlocked: "Your essence vessel started filling: one essence for each turn you talk with Sage." });
+  if (p.askedNextAt) out.push({ key: "asked", title: "Asked Sage what's next", when: p.askedNextAt, unlocked: "Sage began offering you next steps in the webverse." });
+  if (p.passage) out.push({ key: "passage", title: "Opened the passage", when: p.passageAt, unlocked: "The door behind the round table, and this study." });
+  const next = p.passage ? STEP_IDS.find((k) => { const st = (p.steps || {})[k] || {}; return st.offeredAt && !st.takenAt; }) : null;
+  if (next) out.push({ key: "next", title: "Next from Sage: " + STEPS[next].todo, when: p.steps[next].offeredAt, whenLabel: "Offered", unlocked: "Not taken yet. Sage said: “" + STEPS[next].offer.charAt(0).toUpperCase() + STEPS[next].offer.slice(1) + "” Taking it adds the " + STEPS[next].object.toLowerCase() + " to your study." });
   return out;
+}
+function studyObjects(p) {
+  if (!session || !p.passage) return [];
+  return STEP_IDS.filter((k) => ((p.steps || {})[k] || {}).takenAt);
 }
 const studyUI = (() => {
   const enter = document.createElement("button");
   enter.type = "button"; enter.className = "study-enter"; enter.textContent = "Enter your study"; enter.hidden = true;
   const wrap = document.createElement("section");
   wrap.className = "study-ui"; wrap.hidden = true; wrap.setAttribute("aria-label", "Your study");
-  wrap.innerHTML = '<h2 class="sr-only">Your study</h2><p class="study-vessel"><span class="study-n">0</span> <span class="study-unit">essence</span><small>one for each turn you’ve talked with Sage</small></p><ol class="study-notes" aria-label="Your saved steps"></ol><button type="button" class="study-back">Back to the round table</button>';
+  wrap.innerHTML = '<h2 class="sr-only">Your study</h2><p class="study-vessel"><span class="study-n">0</span> <span class="study-unit">essence</span><small>one for each turn you’ve talked with Sage</small></p>' +
+    '<ol class="study-notes" aria-label="Your saved steps"></ol><ul class="study-objs" aria-label="On your desk"></ul>' +
+    '<button type="button" class="study-arch">Future rooms<small>closed for now</small></button>' +
+    '<div class="study-card" role="dialog" aria-labelledby="study-card-h" hidden><h3 id="study-card-h"></h3><p class="study-when"></p><p class="study-unl"></p><button type="button" class="study-card-x">Close</button></div>' +
+    '<button type="button" class="study-back">Back to the round table</button>';
   document.body.append(enter, wrap);
-  const nEl = wrap.querySelector(".study-n"), notesEl = wrap.querySelector(".study-notes"), vEl = wrap.querySelector(".study-vessel"), back = wrap.querySelector(".study-back");
-  let inStudy = false, raf = 0;
+  const $ = (q) => wrap.querySelector(q);
+  const nEl = $(".study-n"), notesEl = $(".study-notes"), objsEl = $(".study-objs"), vEl = $(".study-vessel"), back = $(".study-back"), arch = $(".study-arch");
+  const card = $(".study-card"), cardH = $("#study-card-h"), cardWhen = $(".study-when"), cardUnl = $(".study-unl"), cardX = $(".study-card-x");
+  let inStudy = false, raf = 0, opener = null;
   const go = (on) => window.dispatchEvent(new CustomEvent("ckw:study", { detail: { enter: on } }));
+  const openCard = (title, whenLine, unlocked, from) => {
+    cardH.textContent = title; cardWhen.textContent = whenLine; cardUnl.textContent = unlocked;
+    card.hidden = false; opener = from || null; cardX.focus({ preventScroll: true });
+  };
+  const closeCard = () => { if (card.hidden) return false; card.hidden = true; if (opener && opener.isConnected) opener.focus({ preventScroll: true }); opener = null; return true; };
+  cardX.addEventListener("click", closeCard);
   enter.addEventListener("click", () => { go(true); const p = loadProgress(); if (session) pushEssence(p); });
-  back.addEventListener("click", () => go(false));
-  document.addEventListener("keydown", (e) => { if (inStudy && e.key === "Escape") go(false); });
+  back.addEventListener("click", () => { closeCard(); go(false); });
+  arch.addEventListener("click", () => openCard("The way to future rooms", "Closed for now.", "More rooms of your webverse will open through this arch as the Kingdom builds them. Sage will tell you when one is ready.", arch));
+  document.addEventListener("keydown", (e) => { if (inStudy && e.key === "Escape") { if (!closeCard()) go(false); } });
   const chatIsOpen = () => { const b = document.getElementById("sage-book"); return !!b && b.getAttribute("aria-expanded") === "true"; };
-  const place = (el, a, dy) => { if (!a || !a.vis) { el.style.opacity = "0"; return; } el.style.opacity = "1"; el.style.transform = `translate(${a.x}px, ${a.y + (dy || 0)}px) translate(-50%, -50%)`; };
+  const place = (el, a, dy) => { if (!a || !a.vis) { el.style.opacity = "0"; el.style.pointerEvents = "none"; return; } el.style.opacity = "1"; el.style.pointerEvents = ""; el.style.transform = `translate(${a.x}px, ${a.y + (dy || 0)}px) translate(-50%, -50%)`; };
   function frame() {
     raf = 0;
     const api = window.__CKW_SAGE3D;
@@ -394,6 +471,15 @@ const studyUI = (() => {
       const v = list.find((x) => x.key === "vessel");
       place(vEl, v, 0);
       [...notesEl.children].forEach((li, k) => place(li, list.find((x) => x.key === "note" + k), 0));
+      const narrowView = window.innerWidth < 600, STAGGER = { study: 18, return: 18 }; /* phones: two label rows so names never touch */
+      [...objsEl.children].forEach((li) => place(li, list.find((x) => x.key === "obj:" + li.dataset.id), narrowView ? STAGGER[li.dataset.id] || 0 : 0));
+      /* the arch sits on the right wall; when the camera can't see it (phones), the label waits at the right edge, pointing to it */
+      const ar = list.find((x) => x.key === "arch"), W = window.innerWidth, H = window.innerHeight;
+      arch.classList.toggle("is-edge", !!(ar && !ar.vis));
+      const half = (arch.offsetWidth || 110) / 2 + 8;
+      if (ar && ar.vis) place(arch, { vis: true, x: Math.min(Math.max(ar.x, half), W - half), y: Math.min(Math.max(ar.y, 120), H - 140) });
+      else if (ar) place(arch, { vis: true, x: W - half, y: Math.max(130, Math.round(H * 0.2)) });
+      else place(arch, null);
     }
     raf = requestAnimationFrame(frame);
   }
@@ -402,14 +488,25 @@ const studyUI = (() => {
   window.addEventListener("ckw:study-state", (ev) => {
     inStudy = !!(ev && ev.detail && ev.detail.in);
     wrap.hidden = !inStudy;
-    if (inStudy) { vEl.style.opacity = "0"; [...notesEl.children].forEach((li) => { li.style.opacity = "0"; }); setTimeout(() => back.focus({ preventScroll: true }), 50); }
+    if (!inStudy) closeCard();
+    if (inStudy) { [vEl, arch, ...notesEl.children, ...objsEl.children].forEach((el) => { el.style.opacity = "0"; }); setTimeout(() => back.focus({ preventScroll: true }), 50); takeStep("study"); }
     kick();
   });
   return {
     render(p) {
       nEl.textContent = String(+p.turns || 0);
-      const steps = studySteps(p);
-      notesEl.replaceChildren(...steps.map((t) => { const li = document.createElement("li"); li.textContent = t; li.style.opacity = "0"; return li; }));
+      notesEl.replaceChildren(...studySteps(p).map((st) => {
+        const li = document.createElement("li"), b = document.createElement("button");
+        b.type = "button"; b.textContent = st.title; b.dataset.key = st.key; if (st.key === "next") li.className = "is-next";
+        b.addEventListener("click", () => openCard(st.title, (st.whenLabel || "When") + ": " + fmtWhen(st.when), "What it unlocked: " + st.unlocked, b));
+        li.style.opacity = "0"; li.append(b); return li;
+      }));
+      objsEl.replaceChildren(...studyObjects(p).map((id) => {
+        const li = document.createElement("li"), b = document.createElement("button");
+        b.type = "button"; b.textContent = STEPS[id].object; li.dataset.id = id;
+        b.addEventListener("click", () => openCard(STEPS[id].title, "Taken: " + fmtWhen(p.steps[id].takenAt) + (p.steps[id].offeredAt ? " · Sage offered it: " + fmtWhen(p.steps[id].offeredAt) : ""), "What it unlocked: " + STEPS[id].unlocked, b));
+        li.style.opacity = "0"; li.append(b); return li;
+      }));
       kick();
     }
   };
@@ -417,11 +514,10 @@ const studyUI = (() => {
 function publishEssence() {
   const p = session ? loadProgress() : {};
   window.CKW_MEMBER = !!session;
-  window.CKW_ESSENCE = { turns: +p.turns || 0, steps: session ? studySteps(p).length : 0 };
+  window.CKW_ESSENCE = { turns: +p.turns || 0, steps: session ? studySteps(p).length : 0, objects: studyObjects(p) };
   window.dispatchEvent(new CustomEvent("ckw:essence", { detail: window.CKW_ESSENCE }));
   studyUI.render(p);
 }
-
 function showSignedIn(me) {
   session = me;
   window.CKW_MEMBER = true;
