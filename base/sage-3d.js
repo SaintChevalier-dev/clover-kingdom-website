@@ -986,7 +986,7 @@ async function boot() {
 
   /* Meshy rig clips: Idle, Walking_Woman, Talk_with_Hands_Open (plus Walking, Running, unused). */
   const CLIP_FOR = {
-    idle_pages: "Idle", pause: "Idle", look: "Idle", listen: "Idle", think: "Idle", wave: "Idle", rise: "Idle", greet: "Idle",
+    idle_pages: "Idle_4", pause: "Idle_4", look: "Idle_4", listen: "Idle_4", think: "Idle_4", wave: "Idle_4", rise: "Idle_4", greet: "Idle_4",
     walk: "Walking_Woman", talk: "Talk_with_Hands_Open", teach: "Talk_with_Hands_Open", emphasis: "Talk_with_Hands_Open", nod: "Talk_with_Hands_Open"
   };
   function findClip(name) {
@@ -1012,14 +1012,12 @@ async function boot() {
     currentClip = clip.name;
     return true;
   }
-  /* Meshy 0-credit idle clips copied onto this rig (Idle, Idle_4, Idle_9). ?idle=old keeps Stand_Wait + the clasped hold. */
+  /* Meshy 0-credit Idle_4 copied onto this rig. ?idle=old keeps Stand_Wait + the clasped hold. ?idlefix=0 plays the raw clip (left arm out). */
   function standingIdleClip() {
     const want = flags.idle;
     if (want === "old" || want === "stand_wait") return "Stand_Wait";
     if (want && clips[want]) return want;
     if (clips.Idle_4) return "Idle_4";
-    if (clips.Idle_9) return "Idle_9";
-    if (clips.Idle) return "Idle";
     return "Stand_Wait";
   }
   function usingMocapIdle() {
