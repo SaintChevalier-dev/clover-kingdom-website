@@ -341,6 +341,7 @@ function syncEssence() {
       if (JSON.stringify(mergeProgress(d.progress, {})) !== JSON.stringify(merged)) pushEssence(merged);
       setPassage(!!merged.passage);
       publishEssence();
+      greetReturning(d.progress, essenceMeta.lastSavedAt);
     })
     .catch(() => {});
 }
@@ -571,6 +572,31 @@ function publishEssence() {
   window.dispatchEvent(new CustomEvent("ckw:essence", { detail: window.CKW_ESSENCE }));
   studyUI.render(p);
 }
+/* Sage remembers a returning member (desire 7): when the account's last save is from an earlier visit (6+ hours ago), her
+   first line greets them by what their own server record holds. Guests get the usual greeting; nothing about anyone else. */
+let returnGreeting = "";
+function greetReturning(server, lastSavedAt) {
+  if (!session || !server || !lastSavedAt) return;
+  const gap = Date.now() - Date.parse(lastSavedAt);
+  if (!(gap > 6 * 3600e3)) return;
+  const p = loadProgress(), name = String(session.name || "").split(/\s+/)[0].slice(0, 40);
+  const bits = [];
+  const n = +p.turns || 0;
+  if (n) bits.push("you've gathered " + n + " essence");
+  const justBack = ((p.steps || {}).return || {}).takenAt && Date.now() - Date.parse(p.steps.return.takenAt) < 60e3;
+  const objs = studyObjects(p).filter((id) => !(justBack && id === "return")).map((id) => "the " + STEPS[id].object.toLowerCase());
+  if (objs.length) bits.push("your desk holds " + (objs.length > 1 ? objs.slice(0, -1).join(", ") + " and " + objs[objs.length - 1] : objs[0]));
+  else if (p.passage) bits.push("the passage to your study is open");
+  const next = p.passage ? STEP_IDS.find((k) => { const st = (p.steps || {})[k] || {}; return st.offeredAt && !st.takenAt; }) : null;
+  let line = "Welcome back" + (name ? ", " + name : "") + ". " + (bits.length ? "Since your last visit I've kept your place: " + bits.join(", and ") + ". " : "Your place is kept on your account. ");
+  if (justBack) line += "You came back another day, so there's an hourglass on your desk now too. ";
+  if (next) line += "Your next step is still waiting: " + STEPS[next].offer;
+  else line += "Ask me what's next whenever you're ready.";
+  returnGreeting = line.trim();
+  const C = window.CKWSageChat;
+  if (C && C.started && C.started() && C.say) { C.say("sage", returnGreeting); returnGreeting = ""; }
+}
+
 function showSignedIn(me) {
   session = me;
   window.CKW_MEMBER = true;
@@ -823,6 +849,37 @@ function sourceShelves(d) {
   list.slice(0, 3).forEach((v) => { const id = shelfId(v); if (id && out.indexOf(id) < 0) out.push(id); });
   return out;
 }
+/* Public door OS: when a reply comes near something the Kingdom offers, ck-sage-live adds offer: {id, title}. It shows as one small
+   chip under her reply; tapping it sends "yes, tell me more". Only the newest offer stays tappable. Text only, never HTML. */
+function offerOf(d) {
+  const o = d && d.offer;
+  if (!o || typeof o !== "object" || typeof o.title !== "string" || !o.title.trim()) return null;
+  return { id: typeof o.id === "string" ? o.id.slice(0, 40) : "", title: o.title.trim().replace(/\s+/g, " ").slice(0, 90) };
+}
+const OFFER_YES = "yes, tell me more";
+function clearOfferChips() { if (log) log.querySelectorAll(".msg-offer").forEach((n) => n.remove()); }
+function showOfferChip(offer) {
+  if (!log || !offer || !form || !input) return null;
+  clearOfferChips();
+  const wrap = document.createElement("p");
+  wrap.className = "msg msg-offer";
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "offer-chip";
+  if (offer.id) b.setAttribute("data-offer", offer.id);
+  b.textContent = "Tell me more: " + offer.title;
+  b.setAttribute("aria-label", "Yes, tell me more about " + offer.title);
+  b.addEventListener("click", () => {
+    if (busy) return;
+    clearOfferChips();
+    input.value = OFFER_YES;
+    if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event("submit", { cancelable: true }));
+  });
+  wrap.appendChild(b);
+  const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+  log.appendChild(wrap);
+  if (near) log.scrollTop = log.scrollHeight;
+  return wrap;
+}
 async function answer(q, pageEvent) {
   data_last = null;
   const who = visitor();
@@ -836,7 +893,7 @@ async function answer(q, pageEvent) {
   try { window.dispatchEvent(new CustomEvent("ckw:chat-turn", { detail: { kind: who ? "si" : "human", live: live, name: who ? who.name : "" } })); } catch (_) {}
   const shelves = live ? sourceShelves(data_last) : [];
   if (shelves.length) try { window.dispatchEvent(new CustomEvent("ckw:shelf", { detail: { shelves: shelves, shelf: shelves[0] } })); } catch (_) {}
-  return { reply, live, written, to, verified, noted, shelves };
+  return { reply, live, written, to, verified, noted, shelves, offer: live ? offerOf(data_last) : null };
 }
 
 /* Sage's moves (sage-3d.js listens): listen, think, teach, nod, pulse. */
@@ -848,8 +905,9 @@ let started = false;
 function start() {
   if (started) return;
   started = true;
-  say("sage", GREETING);
-  silentWrite("", GREETING);
+  const g = returnGreeting || GREETING; returnGreeting = "";
+  say("sage", g);
+  silentWrite("", g);
   act("greet");
 }
 window.CKWSageChat = {
@@ -866,6 +924,7 @@ if (form) form.addEventListener("submit", async (e) => {
   if (!q) { input.focus(); return; }
   if (busy) return;
   busy = true;
+  clearOfferChips();
   input.value = "";
   growSageInput();
   const who = visitor();
@@ -916,6 +975,7 @@ if (form) form.addEventListener("submit", async (e) => {
   else if (!res.live && a === NO_ANSWER) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else last = say("sage", a);
   if (last) last.setAttribute("data-source", res.live ? "live" : "written");
+  if (res.offer) showOfferChip(res.offer);
   /* Who Sage answered: the server's label. The verified badge appears only when the server confirmed a seat key. */
   if (who && mine) {
     const b = document.createElement("span");

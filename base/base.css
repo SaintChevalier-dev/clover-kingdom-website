@@ -54,7 +54,7 @@ body { padding-top: 28px; }
 
 /* Guest chrome, layers, 3D courtyard (staged; does not change v3 figure paint). */
 .sage { position: relative; z-index: 2; }
-.login { position: relative; z-index: 2; }
+.login { position: relative; z-index: 6; } /* above the Library shelf labels (z 5) so an open login panel is never covered */
 .sage-name { margin: 0 0 4px; }
 .sage-chat-note { margin: 0 0 12px; font-size: 12px; color: #8a8578; }
 .sage-privacy { margin: 10px 0 0; font-size: 12px; color: #8a8578; }
