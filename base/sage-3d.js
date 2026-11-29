@@ -1555,6 +1555,7 @@ async function boot() {
       const pos = (n) => { const b = ALIVE.by[n]; if (!b) return null; b.getWorldPosition(v).sub(hp).applyQuaternion(qi); return [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)]; };
       return { w: +H.w.toFixed(2), off: H.off, err: { L: +H.err.L.toFixed(3), R: +H.err.R.toFixed(3) }, reach: H.reach, L: H.L, R: H.R, hand: { L: pos("LeftHand"), R: pos("RightHand") }, elbow: { L: pos("LeftForeArm"), R: pos("RightForeArm") }, shoulder: { L: pos("LeftArm"), R: pos("RightArm") }, hips: [+hp.x.toFixed(3), +hp.y.toFixed(3), +hp.z.toFixed(3)] }; },
     alive: (o) => { if (!ALIVE) return null; if (o) Object.assign(ALIVE.T, o); return { off: ALIVE.T.off, nolimit: ALIVE.T.nolimit, tweak: ALIVE.T.tweak }; },
+    stance: (o) => { if (!ALIVE) return null; const S = ALIVE.ST; if (o) { if (o.side != null) S.side = o.side; if (o.next != null) S.next = o.next; if (o.ready === false) S.ready = false; } return { old: ALIVE.STANCE_OLD, side: S.side, v: +S.v.toFixed(3), next: +S.next.toFixed(2), ready: S.ready, plant: S.plant, footY: S.footY, err: { L: +S.err.L.toFixed(3), R: +S.err.R.toFixed(3) } }; },
     scrub: (name, t) => { if (!RIG) return; D.mode = "debug"; mixer.stopAllAction(); action = null; playClip(name, false); if (action) { action.stop(); action.play(); action.setEffectiveWeight(1); action.time = t; action.paused = true; } },
     openBook: () => +openT.toFixed(2),
     quill: () => (quill ? { a: +quill.alpha.toFixed(2), on: quill.on, vis: quill.root.visible, trail: quillTrail.length } : null),
@@ -2152,8 +2153,14 @@ async function boot() {
     const rest = new Map(); for (const k in by) rest.set(by[k], by[k].quaternion.clone());
     const LIM = [["RightHand", 0.6, 0.6], ["LeftHand", 0.6, 0.6], ["RightForeArm", null, 1.25], ["LeftForeArm", null, 1.25]]; /* [bone, max swing rad, max twist rad] */
     const used = new Set(); for (const k of ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "RightShoulder", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand",
-      "LeftHandIndex1", "LeftHandIndex2", "LeftHandMiddle1", "LeftHandMiddle2", "LeftHandRing1", "LeftHandRing2", "LeftHandPinky1", "LeftHandPinky2", "LeftHandThumb1"]) if (by[k] && k !== "Neck" && k !== "Head") used.add(by[k]);
-    const base = new Map(); let saved = false;
+      "LeftHandIndex1", "LeftHandIndex2", "LeftHandIndex3", "LeftHandIndex4",
+      "LeftHandMiddle1", "LeftHandMiddle2", "LeftHandMiddle3", "LeftHandMiddle4",
+      "LeftHandRing1", "LeftHandRing2", "LeftHandRing3", "LeftHandRing4",
+      "LeftHandPinky1", "LeftHandPinky2", "LeftHandPinky3", "LeftHandPinky4",
+      "LeftHandThumb1", "LeftHandThumb2", "LeftHandThumb3", "LeftHandThumb4",
+      "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]) if (by[k] && k !== "Neck" && k !== "Head") used.add(by[k]);
+    const base = new Map(); const basePos = new Map(); let saved = false;
+    const STANCE_OLD = flags.stance === "old"; /* ?stance=old keeps the previous braced Stand_Wait + clasped-hands hold */
     const T = { ss: 1, sh: 1, sa: 1, tweak: {}, off: flags.alive === "0", nolimit: flags.armfix === "0", w: 0, stand: 0 };
     const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), Y = new THREE.Vector3(0, 1, 0);
     function clampBone(b, maxSwing, maxTwist) {
@@ -2201,6 +2208,14 @@ async function boot() {
       L: { t: [0.05, 0.06, 0.215], pole: [0.8, -0.3, -0.3], fd: [-0.75, -0.62, 0.05], up: [0, 0.1, -1] },   /* left hand rests over the right */
       R: { t: [-0.05, 0.035, 0.19], pole: [-0.8, -0.3, -0.3], fd: [0.75, -0.62, 0.05], up: [0, 0.1, -1] },
       hw: 1, err: { L: 0, R: 0 }, reach: { L: null, R: null } };
+    /* Natural hang: short arms on this rig only reach the upper thigh (shoulder-to-wrist ~0.42 m). Elbows slightly bent, palms inward, fingers down. */
+    const HANG = {
+      L: { t: [0.21, -0.13, 0.06], pole: [0.85, -0.1, -0.15], fd: [0.12, -0.94, 0.32], up: [-0.55, 0.05, -0.83] },
+      R: { t: [-0.20, -0.12, 0.05], pole: [-0.85, -0.1, -0.15], fd: [-0.10, -0.94, 0.30], up: [0.55, 0.05, -0.83] }
+    };
+    const CLASSIC = { L: { ...HOLDIK.L }, R: { ...HOLDIK.R } };
+    /* Stance plants are in the Sage wrapper's frame (not the hips, so the hips can shift over planted feet). */
+    const ST = { ready: false, side: 1, v: 1, next: 8 + Math.random() * 7, plant: { L: null, R: null }, hipY: 0, footY: 0.185, err: { L: 0, R: 0 } };
     const _iv = Array.from({ length: 9 }, () => new THREE.Vector3()), _iq = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
     function turnBoneWorld(b, from, to, k) { /* rotate bone b in world space so direction `from` points along `to` (k = 0..1 of the way) */
       if (from.lengthSq() < 1e-12 || to.lengthSq() < 1e-12) return;
@@ -2218,7 +2233,7 @@ async function boot() {
         const s = A.getWorldPosition(_iv[1]), e = F.getWorldPosition(_iv[2]), h = H.getWorldPosition(_iv[3]);
         const a = s.distanceTo(e), b = e.distanceTo(h);
         /* target: hips + offset (metres in her frame; the wrapper's scale is 1 on the site), a breath lifts the hands a few mm */
-        const t = toW(C.t, _iv[4]).add(_iv[5].set(0.003 * Math.sin(tAll * 0.31 + (side === "L" ? 0 : 1.7)), 0.004 * br, 0.003 * Math.sin(tAll * 0.23 + 0.6)).applyQuaternion(Q)).add(hip); /* a breath and a slow few-mm drift, never frozen */
+        const t = toW(C.t, _iv[4]).add(_iv[5].set(0.006 * Math.sin(tAll * 0.31 + (side === "L" ? 0 : 1.7)), 0.005 * br, 0.005 * Math.sin(tAll * 0.23 + 0.6)).applyQuaternion(Q)).add(hip); /* a breath and a slow few-mm drift, never frozen */
         t.lerp(h, 1 - k);                                                  /* blend from where the clip has the hand */
         const dv = _iv[5].copy(t).sub(s); let d = dv.length(); const dmin = Math.abs(a - b) + 1e-3, dmax = (a + b) * 0.999;
         d = Math.min(dmax, Math.max(dmin, d)); dv.normalize(); t.copy(s).addScaledVector(dv, d);
@@ -2237,11 +2252,97 @@ async function boot() {
         if (upw.lengthSq() > 1e-8 && fz.lengthSq() > 1e-8) turnBoneWorld(H, fz, upw, k * HOLDIK.hw);
       }
     }
+    function ikTwoBone(A, F, H, target, poleW, k) {
+      if (!A || !F || !H || k < 0.002) return 0;
+      const s = A.getWorldPosition(_iv[1]), e = F.getWorldPosition(_iv[2]), h = H.getWorldPosition(_iv[3]);
+      const a = s.distanceTo(e), b = e.distanceTo(h);
+      const t = _iv[4].copy(target); t.lerp(h, 1 - k);
+      const dv = _iv[5].copy(t).sub(s); let d = dv.length(); const dmin = Math.abs(a - b) + 1e-3, dmax = (a + b) * 0.999;
+      d = Math.min(dmax, Math.max(dmin, d)); dv.normalize(); t.copy(s).addScaledVector(dv, d);
+      const x = (a * a - b * b + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, a * a - x * x));
+      const pd = _iv[6].copy(poleW); pd.addScaledVector(dv, -pd.dot(dv)); if (pd.lengthSq() < 1e-8) pd.set(0, 0, 1); pd.normalize();
+      const e2 = _iv[7].copy(s).addScaledVector(dv, x).addScaledVector(pd, hh);
+      turnBoneWorld(A, _iv[5].copy(e).sub(s), e2.sub(s), 1);
+      F.getWorldPosition(e); H.getWorldPosition(h);
+      turnBoneWorld(F, _iv[5].copy(h).sub(e), _iv[6].copy(t).sub(e), 1);
+      H.getWorldPosition(h);
+      return h.distanceTo(t);
+    }
+    function plantWorld(side, out) {
+      const p = ST.plant[side]; if (!p) return null;
+      const Q = sage.getWorldQuaternion(_iq[0]);
+      return out.set(p[0], p[1], p[2]).applyQuaternion(Q).add(sage.position);
+    }
+    function capturePlants() {
+      /* Hip-width (~0.24 m), one foot a little forward. Y keeps the clip's ankle height so the soles stay on the floor. */
+      sage.updateMatrixWorld(true);
+      const Q = sage.getWorldQuaternion(_iq[0]).clone(), inv = Q.clone().invert();
+      const hip = by.Hips.getWorldPosition(_iv[0]);
+      const yL = by.LeftFoot ? by.LeftFoot.getWorldPosition(_iv[1]).y : 0.185;
+      const yR = by.RightFoot ? by.RightFoot.getWorldPosition(_iv[2]).y : 0.185;
+      ST.footY = 0.188; /* measured Stand_Wait ankle height: keeps the soles on the floor */
+      ST.hipY = hip.y;
+      /* plants in the wrapper frame, centred on her current hip XZ */
+      const mid = _iv[3].copy(hip).sub(sage.position).applyQuaternion(inv);
+      ST.plant.L = [mid.x + 0.115, ST.footY, mid.z + 0.07];  /* her left, slightly forward (free leg when weight is on the right) */
+      ST.plant.R = [mid.x - 0.115, ST.footY, mid.z - 0.03]; /* her right, slightly back (default support) */
+      ST.ready = true;
+    }
+    function applyStance(dt, standing, moving, w, br) {
+      if (STANCE_OLD || T.off) return 0;
+      const on = standing && !moving ? 1 : 0;
+      /* ease in only once she is actually standing, never during sit/stand clips */
+      const kStance = on * w * T.stand;
+      if (kStance < 0.02) { ST.ready = false; return 0; }
+      if (!ST.ready || !ST.plant.L) capturePlants();
+      ST.next -= dt;
+      if (ST.next <= 0) { ST.side = -ST.side; ST.next = 8 + Math.random() * 7; }
+      ST.v += (ST.side - ST.v) * Math.min(1, dt * 0.7); /* ~1.5–2 s ease from one leg to the other */
+      const v = ST.v, k = kStance;
+      if (!by.Hips) return k;
+      sage.updateMatrixWorld(true);
+      const Q = sage.getWorldQuaternion(_iq[0]).clone();
+      /* hips drift over the support foot and rise a little so that leg can almost straighten; a breath still lifts a few mm */
+      const hip = by.Hips;
+      /* world-space drift, written back into the hips' parent frame so it does not accumulate or skew */
+      _iv[8].set(-0.07 * v, -0.004 + 0.003 * br, -0.012 * v).applyQuaternion(Q).multiplyScalar(k);
+      hip.updateWorldMatrix(true, false);
+      hip.getWorldPosition(_iv[0]).add(_iv[8]);
+      if (hip.parent) { hip.parent.worldToLocal(_iv[0]); hip.position.copy(_iv[0]); }
+      else { hip.position.add(_iv[8]); }
+      /* contrapposto: support hip a little higher, opposite shoulder a little higher, spine counters so the head stays level */
+      rot(hip, 0.02 * v * k, 0, 0.09 * v * k);
+      rot(by.Spine, -0.012 * v * k, 0, -0.05 * v * k);
+      rot(by.Spine1, 0, 0, -0.03 * v * k);
+      rot(by.Spine2, 0, 0, -0.02 * v * k);
+      rot(by.LeftShoulder, 0, 0, 0.07 * v * k);
+      rot(by.RightShoulder, 0, 0, 0.07 * v * k);
+      sage.updateMatrixWorld(true);
+      /* legs: plant both feet; the free knee is allowed a little more bend because the hip is off that side */
+      for (const side of ["L", "R"]) {
+        const P = side === "L" ? "Left" : "Right";
+        const tgt = plantWorld(side, _iv[0]); if (!tgt) continue;
+        const pole = _iv[8].set(side === "L" ? 0.35 : -0.35, 0, 1).applyQuaternion(Q);
+        ST.err[side] = ikTwoBone(by[P + "UpLeg"], by[P + "Leg"], by[P + "Foot"], tgt, pole, k);
+        /* keep the sole flat: point the foot-to-toe vector down-forward along the plant, not into the floor */
+        const Foot = by[P + "Foot"], Toe = by[P + "ToeBase"];
+        if (Foot && Toe) {
+          sage.updateMatrixWorld(true);
+          const fp = Foot.getWorldPosition(_iv[1]), tp = Toe.getWorldPosition(_iv[2]);
+          const cur = _iv[3].copy(tp).sub(fp);
+          const want = _iv[4].set(0, -0.12, 0.10).applyQuaternion(Q); /* down and forward, matching the measured clip toe offset */
+          if (cur.lengthSq() > 1e-8 && want.lengthSq() > 1e-8) turnBoneWorld(Foot, cur, want, k);
+        }
+      }
+      return k;
+    }
     return {
-      T, by, solveArms, HOLDIK,
-      restore() { if (saved) for (const [b, q] of base) b.quaternion.copy(q); },
+      T, by, solveArms, HOLDIK, ST, STANCE_OLD,
+      restore() { if (saved) { for (const [b, q] of base) b.quaternion.copy(q); for (const [b, p] of basePos) b.position.copy(p); } },
       apply(dt, mode) {
-        for (const b of used) { if (!base.has(b)) base.set(b, new THREE.Quaternion()); base.get(b).copy(b.quaternion); } saved = true;
+        for (const b of used) { if (!base.has(b)) base.set(b, new THREE.Quaternion()); base.get(b).copy(b.quaternion); }
+        for (const k of ["Hips"]) if (by[k]) { if (!basePos.has(by[k])) basePos.set(by[k], new THREE.Vector3()); basePos.get(by[k]).copy(by[k].position); }
+        saved = true;
         if (T.off) return;
         const standing = mode === "standing" || mode === "writing", seated = mode === "seated", moving = mode === "sitting" || mode === "rising" || mode === "sit_turn";
         T.stand += ((standing ? 1 : 0) - T.stand) * Math.min(1, dt * 1.5);
@@ -2251,30 +2352,70 @@ async function boot() {
         const br = Math.sin(t * 1.47) * w;
         rot(by.Spine1, -0.010 * br, 0, 0); rot(by.Spine2, -0.014 * br, 0, 0);
         rot(by.LeftShoulder, 0, 0, 0.012 * br); rot(by.RightShoulder, 0, 0, -0.012 * br);
-        /* weight shift while standing: hips roll slowly side to side, the spine counters so the head stays level */
+        /* weight shift: the old path is a slow continuous hip roll; the natural stance (applyStance) plants the feet and eases weight every 8–15 s */
         shiftPh += dt * (0.55 + 0.15 * Math.sin(t * 0.13));
-        const sh = Math.sin(shiftPh * 0.5) * st * w;
-        rot(by.Hips, 0, 0.03 * sh, 0.035 * sh); rot(by.Spine, 0, 0, -0.022 * sh); rot(by.Spine1, 0, 0, -0.013 * sh);
+        const sh = STANCE_OLD ? Math.sin(shiftPh * 0.5) * st * w : 0;
+        if (STANCE_OLD) { rot(by.Hips, 0, 0.03 * sh, 0.035 * sh); rot(by.Spine, 0, 0, -0.022 * sh); rot(by.Spine1, 0, 0, -0.013 * sh); }
         /* an occasional slight head tilt (curious / attentive), not constant */
         nextTilt -= dt; if (nextTilt <= 0) { tiltGoal = Math.random() < 0.45 ? (Math.random() < 0.5 ? -1 : 1) * (0.05 + Math.random() * 0.06) : 0; nextTilt = 3 + Math.random() * 6; }
         tiltV += (tiltGoal - tiltV) * Math.min(1, dt * 1.6);
-        /* softer hanging arms when standing: elbows bent a touch more (local +x flexes both elbows), small idle sway of forearms and hands */
+        /* softer hanging arms (old path only): the natural stance places the hands with the hang IK instead */
         const hs = Math.sin(t * 0.9) * 0.5 + Math.sin(t * 0.37 + 1) * 0.5;
-        rot(by.LeftForeArm, (0.14 * st + 0.04 * hs) * w, 0, 0); rot(by.RightForeArm, (0.14 * st - 0.04 * hs) * w, 0, 0);
-        rot(by.LeftHand, 0.05 * Math.sin(t * 0.7) * w, 0, 0.04 * hs * w); rot(by.RightHand, 0.05 * Math.sin(t * 0.8 + 2) * w, 0, -0.04 * hs * w);
-        /* left fingers relax and curl a little, never fully still */
-        const cu = (0.18 + 0.08 * Math.sin(t * 0.6)) * w;
-        for (const f of ["Index", "Middle", "Ring", "Pinky"]) { rot(by["LeftHand" + f + "1"], 0, 0, cu); rot(by["LeftHand" + f + "2"], 0, 0, cu * 0.8); }
+        if (STANCE_OLD) {
+          rot(by.LeftForeArm, (0.14 * st + 0.04 * hs) * w, 0, 0); rot(by.RightForeArm, (0.14 * st - 0.04 * hs) * w, 0, 0);
+          rot(by.LeftHand, 0.05 * Math.sin(t * 0.7) * w, 0, 0.04 * hs * w); rot(by.RightHand, 0.05 * Math.sin(t * 0.8 + 2) * w, 0, -0.04 * hs * w);
+        }
+        /* left fingers: a mild even curl here as a fallback (the natural hang applies a stronger cascade after the arm IK, so it is not wiped). */
         /* a stretch when she stands on her own: chest opens, shoulders roll back, arms ease outward */
         const sx = FW.stretch * w;
         if (sx > 0.001) { rot(by.Spine1, -0.10 * sx * T.ss, 0, 0); rot(by.Spine2, -0.09 * sx * T.ss, 0, 0); /* -x arches the back */
           rot(by.LeftArm, 0, 0, 0.30 * sx * T.sa); rot(by.RightArm, 0, 0.30 * sx * T.sa, 0); /* measured: these lift each arm out to the side */
           rot(by.LeftForeArm, 0.25 * sx, 0, 0); rot(by.RightForeArm, 0.25 * sx, 0, 0); }
-        /* standing hold: instead of arms hanging straight at her sides, her hands come together in front of her waist (left resting over right),
-           placed by a two-bone arm IK in her own frame, so the clip's shoulders, breathing and weight shift still carry through */
-        { const goal = ((standing && flags.hold !== "0" && !HOLDIK.off) ? 1 : 0) * (1 - Math.min(1, FW.stretch * 2)), step = HOLDIK.rate * dt; /* linear ramp + smoothstep: starts and lands gently at any frame rate */
+        /* standing hold: old path clasps the hands in front of the waist; the natural stance hangs them relaxed at the upper thighs (this rig's arms are short).
+           Yields to a stretch and to talking gestures. */
+        applyStance(dt, standing, moving, w, br);
+        const talking = !!(D && (D.talk || currentClip === "Talk_with_Hands_Open"));
+        const useHang = !STANCE_OLD && !talking;
+        if (useHang) { Object.assign(HOLDIK.L, HANG.L); Object.assign(HOLDIK.R, HANG.R); }
+        else { Object.assign(HOLDIK.L, CLASSIC.L); Object.assign(HOLDIK.R, CLASSIC.R); }
+        { const goal = ((standing && flags.hold !== "0" && !HOLDIK.off && (STANCE_OLD || useHang)) ? 1 : 0) * (1 - Math.min(1, FW.stretch * 2)) * (talking && !STANCE_OLD ? 0 : 1);
+          const step = HOLDIK.rate * dt;
           HOLDIK.p += Math.max(-step, Math.min(step, goal - HOLDIK.p)); HOLDIK.w = HOLDIK.p * HOLDIK.p * (3 - 2 * HOLDIK.p); }
         if (HOLDIK.w > 0.002) holdHands(HOLDIK.w, br); /* its own ramp, not the alive weight (that dips as soon as she turns to sit and would snap the hands) */
+        /* Hands last, after the arm IK, so a wrist droop and finger curl are not overwritten. The right hand is a mitten (no finger bones). */
+        const hk = (!STANCE_OLD && standing ? HOLDIK.w : 0) * w;
+        if (hk > 0.01) {
+          /* left: relaxed cascade — pinky curls more than the index — plus a slow per-finger drift, never symmetric or still */
+          const curl = { Index: 0.34, Middle: 0.46, Ring: 0.60, Pinky: 0.76 };
+          const phase = { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 };
+          for (const f of ["Index", "Middle", "Ring", "Pinky"]) {
+            const a = (curl[f] + 0.06 * Math.sin(t * 0.43 + phase[f])) * hk;
+            rot(by["LeftHand" + f + "1"], 0, 0, a);
+            rot(by["LeftHand" + f + "2"], 0, 0, a * 0.85);
+            rot(by["LeftHand" + f + "3"], 0, 0, a * 0.55);
+          }
+          const th = (0.22 + 0.05 * Math.sin(t * 0.37 + 0.4)) * hk;
+          rot(by.LeftHandThumb1, 0.12 * hk, 0.18 * hk, th);
+          rot(by.LeftHandThumb2, 0.16 * hk, 0, th * 0.7);
+          rot(by.LeftHandThumb3, 0.10 * hk, 0, th * 0.45);
+          /* left wrist: a little palmar droop and a slow independent drift */
+          rot(by.LeftHand,
+            (0.08 + 0.045 * Math.sin(t * 0.47)) * hk,
+            (0.04 * Math.sin(t * 0.29 + 0.6)) * hk,
+            (0.05 + 0.03 * Math.sin(t * 0.37 + 1.3)) * hk);
+          /* right mitten: wrist droops a little, turns in, and the forearm and wrist sway so it never freezes */
+          rot(by.RightForeArm,
+            (0.05 * Math.sin(t * 0.39 + 0.4)) * hk,
+            (0.04 * Math.sin(t * 0.25 + 1.2)) * hk,
+            (0.035 * Math.sin(t * 0.31 + 2.0)) * hk);
+          rot(by.RightHand,
+            (0.16 + 0.05 * Math.sin(t * 0.43 + 1.1)) * hk,
+            (-0.10 + 0.04 * Math.sin(t * 0.27)) * hk,
+            (-0.07 + 0.035 * Math.sin(t * 0.35 + 0.7)) * hk);
+        } else {
+          const cu = (0.18 + 0.08 * Math.sin(t * 0.6)) * w;
+          for (const f of ["Index", "Middle", "Ring", "Pinky"]) { rot(by["LeftHand" + f + "1"], 0, 0, cu); rot(by["LeftHand" + f + "2"], 0, 0, cu * 0.8); }
+        }
         for (const k in T.tweak) { const v = T.tweak[k]; rot(by[k], v[0] || 0, v[1] || 0, v[2] || 0); }
       },
       post() {
