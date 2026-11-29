@@ -1,29 +1,32 @@
 /* Talk-to-edit inside Sage's floating book (#sage-book scroll). Loaded BEFORE base.js so it can take edit messages first.
-   - "edit login" asks for Saint Chevalier's admin key (never stored; the session lasts 2 hours, this tab only).
-   - "edit: <what to change>" (or a plain "change/add/update ... on the seats page" while signed in) asks Sage to draft a change.
-     Sage shows a preview with Approve and Discard. Nothing changes until Approve.
-   - Verified seats use the SI toggle with their seat key; their Approve opens a pull request that waits for Saint Chevalier.
-   - Guests: the same words become a suggestion in the Kingdom's untrusted holding pen.
-   - "edit queue" (Saint Chevalier) lists seat changes waiting for him. "edit logout" ends the session.
+   Website edits are locked to Saint Chevalier's logged-in account. This script sends a sage-pass from auth
+   (cookie stays on auth.cloverkingdom.net). The Worker checks the pass and the owner id; a client flag is ignored.
+   Other members get their own webverse, not the public site. Visitors can talk to Sage.
+   - "edit login" checks that Saint Chevalier is signed in (no admin key).
+   - "edit: <what to change>" drafts a change. Sage shows Approve and Discard. Nothing changes until Approve.
+     Dry run: Approve shows the GitHub steps and sends nothing.
+   - "edit queue" lists waiting changes. "edit logout" reminds him to log out from Essence Tracks.
    All text is rendered with textContent. The Worker is the authority: allowlist, Knight review, limits, audit, kill switch. */
 (function () {
   "use strict";
   var API = "https://ck-sage-live.cloverkingdom.workers.dev/edit";
-  var SKEY = "ck_edit_session";
+  var meta = function (n) { var m = document.querySelector('meta[name="' + n + '"]'); return m ? m.getAttribute("content") : ""; };
+  var PASS_URL = meta("ck-sage-pass-url") || "https://auth.cloverkingdom.net/api/sage-pass";
+  var ownerPass = null, ownerName = null;
   var form = document.getElementById("sage-form");
   var input = document.getElementById("sage-input");
   var log = document.getElementById("sage-log");
   if (!form || !input || !log) return;
 
-  function session() {
-    try { var s = JSON.parse(sessionStorage.getItem(SKEY) || "null"); if (s && s.t && s.exp > Date.now()) return s.t; sessionStorage.removeItem(SKEY); } catch (_) {}
-    return "";
-  }
-  function setSession(t, exp) { try { if (t) sessionStorage.setItem(SKEY, JSON.stringify({ t: t, exp: exp })); else sessionStorage.removeItem(SKEY); } catch (_) {} }
-  function seatVisitor() {
-    var box = document.getElementById("sage-si"), nm = document.getElementById("sage-si-name"), key = document.getElementById("sage-si-key");
-    if (!box || !box.checked || !nm || !key || !key.value.trim()) return null;
-    return { name: nm.value.trim().replace(/[^A-Za-z0-9 _.\-]/g, "").slice(0, 40), kind: "si", key: key.value.trim().slice(0, 200) };
+  function getOwnerPass() {
+    return fetch(PASS_URL, { credentials: "include" }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (j && j.pass && j.owner) { ownerPass = j.pass; ownerName = j.name || "Saint Chevalier"; return { ok: true, name: ownerName }; }
+        ownerPass = null; ownerName = null;
+        if (j && j.pass && !j.owner) return { ok: false, signedIn: true };
+        return { ok: false, signedIn: false };
+      })
+      .catch(function () { ownerPass = null; ownerName = null; return { ok: false, signedIn: false }; });
   }
   function act(name) { try { window.dispatchEvent(new CustomEvent("ckw:sage-act", { detail: { name: name } })); } catch (_) {} }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; }
@@ -33,13 +36,15 @@
   async function post(path, body) {
     var ctl = new AbortController(); var t = setTimeout(function () { ctl.abort(); }, 25000);
     try {
-      var r = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal, credentials: "omit" });
+      var headers = { "Content-Type": "application/json" };
+      if (ownerPass) headers.Authorization = "Bearer " + ownerPass;
+      var r = await fetch(API + path, { method: "POST", headers: headers, body: JSON.stringify(body), signal: ctl.signal, credentials: "omit" });
       var j = await r.json().catch(function () { return null; });
       return j || { ok: false, reply: "Sage's edit desk didn't answer. Try again in a moment." };
     } catch (_) { return { ok: false, reply: "Sage's edit desk didn't answer. Try again in a moment." }; }
     finally { clearTimeout(t); }
   }
-  function who() { var s = session(); if (s) return { session: s }; var v = seatVisitor(); return v ? { visitor: v } : {}; }
+  function who() { return {}; }
   function pageHint(text) {
     if (/party[- ]?paint/i.test(text)) return "party-painting";
     if (/\bseats?\b/i.test(text)) return "seats";
@@ -123,28 +128,22 @@
   }
 
   function loginPrompt() {
-    say("sage", "Edit sign-in: paste your admin key below. It's checked by my server and never kept in this browser; your edit session lasts two hours in this tab.");
-    var f = el("form", "msg msg-sage sage-edit-login"); f.setAttribute("autocomplete", "off");
-    var lab = el("label", "sr-only", "Admin key"); lab.htmlFor = "sage-edit-key";
-    var k = el("input"); k.type = "password"; k.id = "sage-edit-key"; k.maxLength = 300; k.placeholder = "Admin key"; k.autocomplete = "off";
-    var b = el("button", "btn", "Sign in"); b.type = "submit";
-    f.appendChild(lab); f.appendChild(k); f.appendChild(b); log.appendChild(f); log.scrollTop = log.scrollHeight; k.focus();
-    f.addEventListener("submit", async function (e) {
-      e.preventDefault(); var v = k.value.trim(); k.value = ""; if (!v) return; b.disabled = true;
-      var r = await post("/session", { admin_token: v }); v = "";
-      f.remove();
-      if (r && r.ok && r.session) { setSession(r.session, r.expires || Date.now() + 7200000); say("sage", "Edit mode is on, Saint Chevalier. Tell me what to change, like: edit: on the seats page, change Knight's line to ..." + (r.edits_mode === "dryrun" ? " (Test mode: nothing is sent to GitHub yet.)" : "")); act("nod"); }
-      else say("sage", r && r.error === "edits_off" ? r.reply : "That key didn't work, so edit mode stays off.");
+    say("sage", "Checking your login…");
+    getOwnerPass().then(function (w) {
+      if (w.ok) say("sage", "You're signed in as yourself" + (ownerName ? " (" + ownerName + ")" : "") + ". Tell me what to change, like: edit: on the seats page, change Knight's line to ...");
+      else if (w.signedIn) say("sage", "You're signed in, but website edits stay with Saint Chevalier's account. Your login opens your own webverse.");
+      else say("sage", "Log in on cloverkingdom.net with Saint Chevalier's account first, then come back and tell me what to change. Visitors can always talk to me without logging in.");
       input.focus();
     });
   }
-  async function queue() {
-    var s = session(); if (!s) { say("sage", "Sign in first with: edit login"); return; }
-    var r = await post("/audit", { session: s, limit: 20 });
+    async function queue() {
+    var w = await getOwnerPass();
+    if (!w.ok) { say("sage", w.signedIn ? "Website edits stay with Saint Chevalier's account." : "Log in on cloverkingdom.net with Saint Chevalier's account first."); return; }
+    var r = await post("/audit", { limit: 20 });
     if (!r.ok) { say("sage", r.reply || "I couldn't open the queue."); return; }
     if (!r.waiting.length) say("sage", "No seat changes are waiting for you.");
     r.waiting.forEach(function (w) {
-      preview({ ok: true, status: "proposed", id: w.id, diff: [], edits_mode: r.edits_mode, next: "From " + w.who + ": " + w.summary }, { session: s });
+      preview({ ok: true, status: "proposed", id: w.id, diff: [], edits_mode: r.edits_mode, next: "From " + w.who + ": " + w.summary }, {});
     });
     var recent = (r.audit || []).slice(0, 8).map(function (a) { return a.ts.slice(11, 16) + " UTC " + a.who + " " + a.action; });
     if (recent.length) say("sage", "Recent edit log: " + recent.join(" | "));
@@ -159,7 +158,7 @@
     if (!q) return;
     var cmd = q.match(CMD_RE);
     var explicit = EDIT_RE.test(q);
-    var natural = !explicit && NATURAL_RE.test(q) && (session() || seatVisitor());
+    var natural = !explicit && NATURAL_RE.test(q) && !!ownerPass;
     if (!cmd && !explicit && !natural) return; /* normal chat: base.js handles it */
     e.preventDefault(); e.stopImmediatePropagation();
     input.value = "";
@@ -167,22 +166,24 @@
       var c = cmd[1].toLowerCase().replace(/\s/g, "");
       say("you", q);
       if (c === "login" || c === "signin") return loginPrompt();
-      if (c === "logout" || c === "signout") { var s = session(); if (s) await post("/logout", { session: s }); setSession(""); say("sage", "Edit mode is off."); return; }
+      if (c === "logout" || c === "signout") { await getOwnerPass(); if (ownerPass) await post("/logout", {}); ownerPass = null; say("sage", "Website edit mode follows your login. Log out from Essence Tracks when you're done."); return; }
       return queue();
     }
     var text = q.replace(EDIT_RE, "").trim();
     say("you", q);
+    var ready = await getOwnerPass();
+    if (!ready.ok) { say("sage", ready.signedIn ? "Website edits stay with Saint Chevalier's account. Your login opens your own webverse." : "Log in on cloverkingdom.net with Saint Chevalier's account first, then tell me what to change."); return; }
     act("think");
     var thinking = say("sage", "Sage is drafting the change…"); form.setAttribute("aria-busy", "true");
     var auth = who();
     var res = await post("/propose", Object.assign({ request: text.slice(0, 600), page: pageHint(text) }, auth));
     form.removeAttribute("aria-busy"); thinking.remove();
-    if (res.error === "session_expired") setSession("");
+    if (res.error === "forbidden") ownerPass = null;
     say("sage", res.reply || (res.ok ? "Here's the change." : "I couldn't draft that change."));
     if (res.status === "clarify" && res.candidates) clarify(res, auth, text);
     else if (res.id && (res.status === "proposed" || res.status === "blocked") && res.diff) preview(res, auth);
     act(res.ok ? "teach" : "nod");
   }, true);
 
-  window.CKSageEdits = { login: loginPrompt, queue: queue, signedIn: function () { return !!session(); } };
+  window.CKSageEdits = { login: loginPrompt, queue: queue, signedIn: function () { return !!ownerPass; } };
 })();
