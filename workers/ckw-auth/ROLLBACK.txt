@@ -1,0 +1,8 @@
+Live ckw-auth at read time (2026-11-28 evening CT):
+- Script name: ckw-auth
+- Deployed version: 56c47b09-2703-4950-b5a7-e884cbcd60ac (version 21)
+- Deployment id: 57afad18-617e-495e-b3ec-f0b2cdb1b0f1
+- Message: Email login: read-only confirm page (scanner-safe), POST uses the token, JSON mode for no-reload form, text part
+- Prior rollback version (still recorded on that deploy): dbda0bd7-1469-4605-9fe2-560d00dd68a0 (version 20)
+- Modified: 2026-11-28 08:58 AM CT (14:58:38Z)
+Do not deploy over this without re-reading live, and do not clobber an owner-lock version if one lands first.

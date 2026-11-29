@@ -1951,6 +1951,7 @@ function buildTekTribeGame() {
       memberSessionPromise = Promise.resolve(memberSession);
       applyMemberNav();
       if (!me || !me.signedIn) showLocked(loginWhy);
+      else if (!hasWebverse(me)) { box.removeAttribute("role"); box.innerHTML = ""; box.appendChild(membershipGateNode("The game opens with membership, $33 a month.")); }
       else showMember(me);
     })
     .catch(() => {
@@ -2321,14 +2322,14 @@ const MEMBER_ABILITIES = [
     text: "Spells, skills and guides that members share with each other. Being planned. No date yet." },
 ];
 
-/* requires: "member" (default) opens for any signed-in Discord member.
+/* requires: "member" (default) opens for a paid member or the owner (personal webverse).
    requires: "si" is ready for a later tile that only archetype seats should open.
    Unknown values stay locked. */
 function abilityUnlocked(ability, sess) {
   const need = (ability && ability.requires) || "member";
   if (!sess || !sess.signedIn) return false;
-  if (need === "member") return true;
-  if (need === "si") return !!(sess.me && sess.me.isSI);
+  if (need === "member") return hasWebverse(sess.me);
+  if (need === "si") return !!(sess.me && sess.me.isSI && hasWebverse(sess.me));
   return false;
 }
 
@@ -2359,6 +2360,43 @@ function ckwMemberPost(path, body) {
   return fetch(CKW_AUTH + path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then((r) => r.json().catch(() => ({})).then((d) => ({ status: r.status, ok: r.ok, data: d || {} })));
 }
+
+function hasWebverse(me) { return !!(me && me.webverse); }
+function billingRedirectOk(url, kind) {
+  if (typeof url !== "string" || !url.startsWith("https://")) return false;
+  try {
+    const host = new URL(url).hostname;
+    if (kind === "portal") return host === "billing.stripe.com" || host.endsWith(".stripe.com");
+    return host === "checkout.stripe.com" || host.endsWith(".stripe.com");
+  } catch (_) { return false; }
+}
+function startMembershipFlow(path, noteEl) {
+  return ckwMemberPost(path, { returnTo: "/classic/" }).then((res) => {
+    const kind = path.indexOf("portal") >= 0 ? "portal" : "checkout";
+    const url = res.data && res.data.url;
+    if (billingRedirectOk(url, kind)) { window.location.href = url; return; }
+    const err = res.data && res.data.error;
+    const msg = (err === "live_charges_disabled" || err === "missing_stripe_key" || err === "missing_price_id")
+      ? "Membership checkout is not open yet."
+      : (err === "already_active" ? "Your membership is already active." : "Membership could not be started just now. Please try again.");
+    if (noteEl) noteEl.textContent = msg;
+  }).catch(() => { if (noteEl) noteEl.textContent = "Membership could not be started just now. Please try again."; });
+}
+function membershipGateNode(lead) {
+  const wrap = el("div", "member-gate");
+  wrap.appendChild(el("p", "member-gate-lead", lead || "Membership is $33 a month."));
+  wrap.appendChild(el("p", "muted", "A paid member session opens your personal webverse. Talking to Sage stays free."));
+  const note = el("p", "ttg-note", "");
+  const row = el("div", "cta-row cta-left");
+  const btn = el("button", "cta cta-primary", "Join for $33/month");
+  btn.type = "button";
+  btn.addEventListener("click", () => startMembershipFlow("/auth/billing/checkout", note));
+  row.appendChild(btn);
+  wrap.appendChild(row);
+  wrap.appendChild(note);
+  return wrap;
+}
+
 
 /* opts: { cls, titleId, titleHtml, lead, back: { href, label }, what, render(box, me) } */
 function memberPage(opts) {
@@ -2393,6 +2431,12 @@ function memberPage(opts) {
       memberSessionPromise = Promise.resolve(memberSession);
       applyMemberNav();
       if (!me || !me.signedIn) { locked(why); return; }
+      if (opts.needsWebverse !== false && !hasWebverse(me)) {
+        box.removeAttribute("role");
+        box.innerHTML = "";
+        box.appendChild(membershipGateNode("This room opens with membership, $33 a month."));
+        return;
+      }
       box.removeAttribute("role");
       box.innerHTML = "";
       opts.render(box, me, locked);
@@ -2453,6 +2497,22 @@ function hallMemberCard(me) {
   who.appendChild(el("p", "hall-kicker", "Welcome to the Hall"));
   who.appendChild(el("p", "hall-name", (me && me.name) || "member"));
   who.appendChild(el("p", "ttg-small", "Signed in with Discord" + (me && me.isSI ? " \u00b7 archetype" : "")));
+  if (!hasWebverse(me)) {
+    who.appendChild(el("p", "ttg-small", "Your personal webverse opens with membership, $33 a month."));
+    const note = el("p", "ttg-note", "");
+    const btn = el("button", "cta cta-primary", "Join for $33/month");
+    btn.type = "button";
+    btn.addEventListener("click", () => startMembershipFlow("/auth/billing/checkout", note));
+    who.appendChild(btn);
+    who.appendChild(note);
+  } else if (me && me.membershipStatus && me.membershipStatus !== "none") {
+    const note = el("p", "ttg-note", "");
+    const btn = el("button", "ttg-signout", "Manage membership");
+    btn.type = "button";
+    btn.addEventListener("click", () => startMembershipFlow("/auth/billing/portal", note));
+    who.appendChild(btn);
+    who.appendChild(note);
+  }
   head.appendChild(who);
   return head;
 }
@@ -2493,22 +2553,40 @@ function renderHallContent(box, sess, lockedFn, msg) {
   const list = el("ul", "hall-tiles");
   MEMBER_ABILITIES.forEach((a) => list.appendChild(hallTileNode(a, abilityUnlocked(a, sess))));
   box.appendChild(list);
-  box.appendChild(el("p", "ttg-small hall-foot", "Votes advise only and never move money. The owner calls each round. Nothing here asks for passwords or payment."));
+  box.appendChild(el("p", "ttg-small hall-foot", "Votes advise only and never move money. The owner calls each round. Membership is $33 a month. Nothing here asks for passwords."));
 }
 
 
 function buildAccount() {
   return memberPage({
     cls: "account-page", titleId: "account-title", titleHtml: "Your <span>account</span>",
-    lead: "The Discord account you used to sign in.",
+    lead: "The account you used to sign in.",
     back: { href: "#/hall", label: "Member Hall" }, what: "Your account",
+    needsWebverse: false,
     render(box, me) {
       box.innerHTML = "";
       const card = el("div", "account-card");
       card.appendChild(memberAvatarNode(me, "account-avatar"));
       const who = el("div", "account-who");
       who.appendChild(el("h2", "account-name", (me && me.name) || "member"));
-      who.appendChild(el("p", "ttg-small", "Signed in with Discord"));
+      who.appendChild(el("p", "ttg-small", "Signed in" + (me && me.isSI ? " \u00b7 archetype" : "")));
+      const note = el("p", "ttg-note", "");
+      if (hasWebverse(me)) {
+        who.appendChild(el("p", "ttg-small", me.membershipPaid ? "Membership is active. Your personal webverse is open." : "Your personal webverse is open."));
+        if (me.membershipStatus && me.membershipStatus !== "none") {
+          const manage = el("button", "cta cta-primary", "Manage membership");
+          manage.type = "button";
+          manage.addEventListener("click", () => startMembershipFlow("/auth/billing/portal", note));
+          who.appendChild(manage);
+        }
+      } else {
+        who.appendChild(el("p", "ttg-small", "Your personal webverse opens with membership, $33 a month."));
+        const join = el("button", "cta cta-primary", "Join for $33/month");
+        join.type = "button";
+        join.addEventListener("click", () => startMembershipFlow("/auth/billing/checkout", note));
+        who.appendChild(join);
+      }
+      who.appendChild(note);
       card.appendChild(who);
       const out = el("button", "ttg-signout", "Sign out");
       out.type = "button";
@@ -2524,6 +2602,7 @@ function buildHall() {
     cls: "hall-page", titleId: "hall-title", titleHtml: "Member <span>Hall</span>",
     lead: "Your door to everything members can do on this site. More rooms open as the Kingdom builds them.",
     back: { href: "#/", label: "Home" }, what: "The Member Hall",
+    needsWebverse: false,
     preview(box, msg) { renderHallContent(box, memberSession, null, msg); },
     render(box, me, locked) { renderHallContent(box, { known: true, signedIn: true, me: me }, locked); },
   });
