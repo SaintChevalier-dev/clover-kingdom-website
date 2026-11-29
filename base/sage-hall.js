@@ -148,7 +148,7 @@ export function makeHall(opts = {}) {
   const LITE = !!opts.lite;
   const hall = new THREE.Group();
   hall.name = "SageHall";
-  const R = 5.6, H = 9, SPAN = 1.85; /* wall arc: +-106 degrees around the back of the room */
+  const R = 5.6, H = 6.5, SPAN = 1.85; /* 6.5 m: above that the vault is already black, so no pixels are spent on it; arc +-106 degrees around the back */
   const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* --- stone wall, lit by vertex colour: dark at the foot, brightest at eye level, lost in the vault above, dimmer at the sides --- */
@@ -159,7 +159,7 @@ export function makeHall(opts = {}) {
     const y = wp.getY(i) + H / 2, side = Math.abs(Math.atan2(wp.getX(i), wp.getZ(i)));
     const ang = Math.PI - side;
     let f = 0.42 + 0.58 * ss(0, 1.2, y);
-    f *= 1 - 0.9 * ss(2.6, 6.0, y);
+    f *= 1 - 0.92 * ss(2.6, 6.2, y);
     f *= 1 - 0.55 * ss(0.8, SPAN, ang);
     f *= LITE ? 0.17 : 1; /* phones draw the wall unlit (MeshBasic), so the vertex colour is the whole light: keep it dim */
     col[i * 3] = f; col[i * 3 + 1] = f * 0.97; col[i * 3 + 2] = f * 0.95;
@@ -255,6 +255,9 @@ export function makeHall(opts = {}) {
     };
   }
 
+  /* Draw the hall after Sage, the table and the floor: the depth test then skips every wall pixel they already cover
+     (the wall is the biggest surface on screen; drawn first, it would be shaded and then painted over). */
+  hall.traverse((o) => { if (o.isMesh || o.isSprite) o.renderOrder = 1; });
   if (opts.hidden) hall.visible = false;
   return hall;
 }
