@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=2";
+import { makeHall } from "./sage-hall.js?v=3";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -894,7 +894,7 @@ async function boot() {
   floor.receiveShadow = !LITE;
   scene.add(floor);
   /* The hall around the table (stone wall, moonlit windows, the crest banner, wall candles): see sage-hall.js. ?hall=0 compares. */
-  try { scene.add(makeHall({ lite: LITE, hidden: flags.hall === "0" })); } catch (e) { console.warn("hall failed", e && e.message); }
+  try { scene.add(makeHall({ lite: LITE, hidden: flags.hall === "0", props: flags.props !== "0" })); } catch (e) { console.warn("hall failed", e && e.message); }
   /* Scene is only: floor, sky, a realistic round table, one chair, Sage. Table and chair are CC0 Poly Haven
      models (see docs/SCENE_ASSETS.md), plain GLB + external same-origin JPEGs (CSP script-src 'self'). */
   const table = new THREE.Group();
