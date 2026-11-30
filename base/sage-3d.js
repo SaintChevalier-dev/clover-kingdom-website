@@ -776,11 +776,12 @@ function layoutYard(yard, camera, renderer) {
   if (camera) {
     if (narrow) {
       /* Phone framing (portrait): pan a little right so the passage door beyond the round table is in frame (it sat on the right edge).
-         ?pcam=old compares; ?pcam=x,lx,z tries values (review only). */
+         ?pcam=old / ?pcam=prev compare; ?pcam=x,lx,z tries values (review only). */
       const portrait = window.innerHeight > window.innerWidth; /* landscape phones already see the door, and panning there shows the wall's end */
-      let px = portrait ? 0.6 : 0.2, lx = portrait ? 0.8 : 0.2, pz = 6.8;
+      /* Nov 29: portrait steps in from z 6.8 to 4.8 so Sage reads ~40% taller on a phone (she was a small figure over empty floor); the door stays in frame. */
+      let px = portrait ? 0.5 : 0.2, lx = portrait ? 0.7 : 0.2, pz = portrait ? 4.8 : 6.8;
       const pc = new URLSearchParams(location.search).get("pcam");
-      if (pc === "old") { px = 0.2; lx = 0.2; } else if (pc && /^[-\d.]+,[-\d.]+,[-\d.]+$/.test(pc)) [px, lx, pz] = pc.split(",").map(Number);
+      if (pc === "old") { px = 0.2; lx = 0.2; pz = 6.8; } else if (pc === "prev") { px = 0.6; lx = 0.8; pz = 6.8; } else if (pc && /^[-\d.]+,[-\d.]+,[-\d.]+$/.test(pc)) [px, lx, pz] = pc.split(",").map(Number);
       camera.fov = 50; camera.position.set(px, 1.5, pz); camera.lookAt(lx, 1.0, 0);
     }
     else { camera.fov = 38; camera.position.set(0.4, 1.7, 4.8); camera.lookAt(0.4, 0.95, 0); }
