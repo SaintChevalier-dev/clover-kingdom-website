@@ -7,7 +7,7 @@ import {
   fulfillCheckoutSession, createCheckout, createPortal, syncCheckoutSession,
   upsertBilling, membershipRow, stripeEventSeen, memberKeyFromMetadata,
   priceMatchesMembership, livemodeMatchesKey, LIVE_PRICE_ID, stripeSecret,
-  stripePriceId,
+  stripePriceId, invoiceSubscriptionId,
 } from "../billing.js";
 
 async function sign(secret, payload, t) {
@@ -377,4 +377,23 @@ test("WH12: charge.refunded and dispute.created revoke membership", async () => 
   const b = await handleWebhook(env, dispute, await sign(env.STRIPE_WEBHOOK_SECRET, dispute, t), async () => ({ data: {} }), t);
   assert.equal(b.ok, true);
   assert.equal((await membershipRow(env, "m-disp")).status, "canceled");
+});
+
+
+test("invoice.paid reads the 2026 parent.subscription_details subscription id", async () => {
+  assert.equal(invoiceSubscriptionId({ subscription: "sub_classic" }), "sub_classic");
+  assert.equal(invoiceSubscriptionId({ parent: { type: "subscription_details", subscription_details: { subscription: "sub_2026" } } }), "sub_2026");
+  const env = envFor();
+  const t = Math.floor(Date.now() / 1000);
+  const invoice = {
+    customer: "cus_2026",
+    parent: { type: "subscription_details", subscription_details: { subscription: "sub_2026", metadata: { member_key: "m-2026" } } },
+  };
+  const payload = JSON.stringify({ id: "evt_inv_2026", type: "invoice.paid", livemode: false, data: { object: invoice } });
+  const out = await handleWebhook(env, payload, await sign(env.STRIPE_WEBHOOK_SECRET, payload, t), async (_e, method, path) => {
+    assert.equal(path, "/v1/subscriptions/sub_2026");
+    return { data: { id: "sub_2026", status: "active", customer: "cus_2026", metadata: { member_key: "m-2026" }, items: { data: [{ price: { id: "price_test_33" } }] } } };
+  }, t);
+  assert.equal(out.ok, true);
+  assert.equal((await membershipRow(env, "m-2026")).status, "active");
 });

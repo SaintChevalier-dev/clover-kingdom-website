@@ -29,7 +29,9 @@ Put these in worker secrets via the secure form. Do not flip live charges before
 ## Other live steps (not secrets)
 
 - Apply D1 migration `migrations/0006_member_billing.sql` to production `ckw-members` (`df229f4d-f758-4e97-8c54-d2a5205878d0`). Not applied in this pass.
-- Register the webhook endpoint `https://auth.cloverkingdom.net/auth/billing/webhook` for: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`, `dispute.created`.
+- Test catalog already created (livemode false): product `prod_VipZs91UdSfMRa`, price `price_1UhNuKFk3QjSH3ekdRvpJk2S`. A test webhook `we_1UhNxvFk3QjSH3ek7WdaZXFt` currently points at the isolated preview URL, not production.
+- Register the **live** webhook endpoint `https://auth.cloverkingdom.net/auth/billing/webhook` for: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_succeeded`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`. (`dispute.created` is not a valid Stripe event name; `charge.dispute.created` is the one to register. The worker still accepts `dispute.created` if it arrives.)
+- Stripe API `2026-11-18.endive` puts the subscription id on `invoice.parent.subscription_details.subscription`. The worker now reads that, and also handles `customer.subscription.created` and `invoice.payment_succeeded` (first payment may not fire `customer.subscription.updated`).
 - Enable the Stripe Customer Portal in the Dashboard (cancel / update card), return URL `https://cloverkingdom.net/`.
 - Tax: leave Stripe Tax off until Jacob decides.
 - Suggested first live charge: Jacob pays $33 himself as member #1, then refunds it.

@@ -380,8 +380,26 @@ export async function applySubscriptionEvent(env, sub, request = stripeRequest, 
   return billingFromSubscription(env, { ...sub, status }, memberKey, request, livemode);
 }
 
+
+export function invoiceSubscriptionId(invoice) {
+  if (!invoice || typeof invoice !== "object") return "";
+  if (typeof invoice.subscription === "string") return invoice.subscription;
+  if (invoice.subscription && typeof invoice.subscription.id === "string") return invoice.subscription.id;
+  const parentSub = invoice.parent && invoice.parent.subscription_details && invoice.parent.subscription_details.subscription;
+  if (typeof parentSub === "string") return parentSub;
+  if (parentSub && typeof parentSub.id === "string") return parentSub.id;
+  const lines = (invoice.lines && invoice.lines.data) || [];
+  for (const line of lines) {
+    const d = line && line.parent && line.parent.subscription_item_details && line.parent.subscription_item_details.subscription;
+    if (typeof d === "string") return d;
+    if (d && typeof d.id === "string") return d.id;
+    if (typeof line.subscription === "string") return line.subscription;
+  }
+  return "";
+}
+
 export async function applyInvoiceEvent(env, invoice, kind, request = stripeRequest, livemode) {
-  const subId = typeof invoice.subscription === "string" ? invoice.subscription : (invoice.subscription && invoice.subscription.id);
+  const subId = invoiceSubscriptionId(invoice);
   const customer = typeof invoice.customer === "string" ? invoice.customer : (invoice.customer && invoice.customer.id);
   // invoice.paid never grants without a successful subscription lookup (WH7, WH13).
   if (kind === "paid") {
@@ -437,7 +455,7 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
   try {
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
       result = await fulfillCheckoutSession(env, obj, request, livemode);
-    } else if (event.type === "customer.subscription.updated") {
+    } else if (event.type === "customer.subscription.created" || event.type === "customer.subscription.updated") {
       const id = obj && obj.id;
       if (!id) return { ok: false, status: 503, error: "missing_subscription", type: event.type };
       const got = await request(env, "GET", "/v1/subscriptions/" + encodeURIComponent(id));
@@ -453,7 +471,7 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
       result = await applySubscriptionEvent(env, sub, request, livemode);
     } else if (event.type === "invoice.payment_failed") {
       result = await applyInvoiceEvent(env, obj, "failed", request, livemode);
-    } else if (event.type === "invoice.paid") {
+    } else if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
       result = await applyInvoiceEvent(env, obj, "paid", request, livemode);
     } else if (event.type === "charge.refunded" || event.type === "charge.dispute.created" || event.type === "dispute.created") {
       result = await revokeFromStripeObject(env, event.type, obj, request);
