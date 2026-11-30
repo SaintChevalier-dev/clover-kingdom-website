@@ -271,13 +271,14 @@ function showSignedOut(msg) {
   window.CKW_MEMBER = false;
   setPassage(false);
   publishEssence();
-  if (!hasLogin) { setGuestChrome(); return; }
+  if (!hasLogin) { setGuestChrome(); setMembershipChrome(null); return; }
   setMemberLinks(false);
   if (statusEl) statusEl.textContent = msg || "";
   loginBtn.hidden = false;
   logoutBtn.hidden = true;
   if (loginOptions) loginOptions.hidden = true;
   setGuestChrome();
+  setMembershipChrome(null);
 }
 /* Webverse progress. Guests: this tab's session only, so it resets when they leave; Sage tells them to log in or make an
    account to keep it. Signed in: kept on their account by the login worker (GET/POST /api/essence, the member's own row
@@ -643,13 +644,14 @@ function showSignedIn(me) {
   setPassage(!!loadProgress().passage);
   publishEssence();
   syncEssence();
-  if (!hasLogin) { setGuestChrome(); return; }
+  if (!hasLogin) { setGuestChrome(); setMembershipChrome(me); return; }
   setMemberLinks(true);
   if (statusEl) statusEl.textContent = "";
   loginBtn.hidden = true;
   logoutBtn.hidden = true;
   logoutBtn.dataset.signedin = "1";
   setGuestChrome();
+  setMembershipChrome(me);
 }
 function checkLogin() {
   fetch(CKW_AUTH + "/api/me", { credentials: "include" })
@@ -662,6 +664,103 @@ if (logoutBtn) logoutBtn.addEventListener("click", () => {
 });
 setGuestChrome();
 if (hasLogin) checkLogin();
+
+/* Membership checkout (2026-11-29). Join is on this screen. PAID_LOGIN_GATE stays off, so Sage stays open to guests.
+   The full membership panel is shown with ?membership=review (for captures) or when someone taps Become a member. */
+const membershipPanel = document.getElementById("membership-required");
+const joinBtn = document.getElementById("join-membership-btn");
+const manageBtn = document.getElementById("manage-membership-btn");
+const membershipJoinBtn = document.getElementById("membership-join-btn");
+const membershipNote = document.getElementById("membership-note");
+function billingQuery(name) { return new URLSearchParams(location.search).get(name); }
+function membershipReviewOn() { return billingQuery("membership") === "review"; }
+function hasWebverse(me) { return !!(me && (me.webverse || me.isOwner || me.membershipPaid)); }
+function setMembershipNote(text) { if (membershipNote) membershipNote.textContent = text || ""; }
+function openMembershipScreen() {
+  if (!membershipPanel) return;
+  membershipPanel.hidden = false;
+  const close = membershipPanel.querySelector("[data-membership-close]");
+  if (close) close.focus();
+}
+function closeMembershipScreen() {
+  if (!membershipPanel) return;
+  membershipPanel.hidden = true;
+}
+function setMembershipChrome(me) {
+  const signed = !!(me && me.signedIn);
+  const paid = hasWebverse(me);
+  if (joinBtn) joinBtn.hidden = paid;
+  if (manageBtn) manageBtn.hidden = !(signed && paid);
+}
+function stripeHostOk(url, kind) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return false;
+    if (kind === "portal") return u.hostname === "billing.stripe.com" || u.hostname.endsWith(".stripe.com");
+    return u.hostname === "checkout.stripe.com" || u.hostname.endsWith(".stripe.com");
+  } catch (_) { return false; }
+}
+async function postBilling(path, body) {
+  const r = await fetch(CKW_AUTH + path, {
+    method: "POST", credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await r.json().catch(() => null);
+  return { r, data };
+}
+async function startCheckout() {
+  if (!session || !session.signedIn) {
+    setMembershipNote("Log in first, then join. Login is what ties the membership to you.");
+    if (loginBtn) loginBtn.click();
+    return;
+  }
+  setMembershipNote("Opening checkout…");
+  const { r, data } = await postBilling("/auth/billing/checkout", { returnTo: "/" });
+  if (data && data.url && stripeHostOk(data.url, "checkout")) { location.href = data.url; return; }
+  const err = data && data.error;
+  if (err === "already_active") setMembershipNote("You're already a member.");
+  else if (err === "missing_stripe_key" || err === "live_charges_disabled" || err === "missing_price_id" || r.status === 503) {
+    setMembershipNote("Membership checkout isn't open yet.");
+  } else setMembershipNote("Checkout couldn't start. Please try again in a bit.");
+}
+async function startPortal() {
+  if (!session || !session.signedIn) return;
+  const { data } = await postBilling("/auth/billing/portal", { returnTo: "/" });
+  if (data && data.url && stripeHostOk(data.url, "portal")) { location.href = data.url; return; }
+  setMembershipNote((data && data.error) === "no_customer" ? "There's no billing account to manage yet." : "The membership portal couldn't be opened.");
+  openMembershipScreen();
+}
+async function syncBillingReturn() {
+  const why = billingQuery("billing");
+  const sessionId = billingQuery("session_id") || "";
+  if (why === "cancel") {
+    openMembershipScreen();
+    setMembershipNote("Checkout was canceled. You can try again whenever you're ready.");
+    return;
+  }
+  if (why !== "success") return;
+  openMembershipScreen();
+  setMembershipNote("Thanks. We're confirming your membership…");
+  if (!sessionId) return;
+  const { data } = await postBilling("/auth/billing/sync", { sessionId, returnTo: "/" });
+  if (data && (data.membershipPaid || data.webverse)) {
+    if (session) { session.membershipPaid = true; session.webverse = true; }
+    setMembershipChrome(session);
+    setMembershipNote("Your membership is active. Welcome in.");
+  } else setMembershipNote("We're still confirming your membership. Refresh in a moment, or write to the Wizard King if it stays stuck.");
+}
+if (joinBtn) joinBtn.addEventListener("click", () => { setMembershipNote(""); openMembershipScreen(); });
+if (membershipJoinBtn) membershipJoinBtn.addEventListener("click", startCheckout);
+if (manageBtn) manageBtn.addEventListener("click", startPortal);
+if (membershipPanel) {
+  membershipPanel.addEventListener("click", (e) => {
+    if (e.target === membershipPanel || (e.target.closest && e.target.closest("[data-membership-close]"))) closeMembershipScreen();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && membershipPanel && !membershipPanel.hidden) closeMembershipScreen(); });
+}
+if (membershipReviewOn()) { setMembershipNote(""); openMembershipScreen(); }
+syncBillingReturn();
 
 /* Email login without a page reload (2026-11-28). Before, Continue posted the form, the page reloaded signed out and
    the panel closed, which looked like "it reset". Now the panel stays open, says where the link went (Hotmail/Outlook

@@ -336,3 +336,34 @@ body.ckw-in-study .library-ui { display: none; }
 @keyframes ckwLoadIn { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 900px) { .ckw-yard-label.ckw-loading { left: 50%; bottom: auto; font-size: 0.66rem; } .ckw-load-line { font-size: 0.88rem; } }
 @media (prefers-reduced-motion: reduce) { .ckw-load-bar i { animation: none; left: 0; width: 100%; opacity: .5; } }
+
+/* Membership required screen (2026-11-29). Shown for review with ?membership=review, or when Join is opened. */
+.membership-required {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(6, 5, 3, .72);
+}
+.membership-required[hidden] { display: none; }
+.membership-required-card {
+  width: min(36rem, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 22px 24px 18px;
+  border: 1px solid rgba(232, 200, 119, .75);
+  border-radius: 10px;
+  background: rgba(16, 12, 8, .94);
+  color: #ddd6c4;
+  box-shadow: 0 0 28px rgba(0, 0, 0, .6);
+}
+.membership-required-card h2 { margin: 0 0 12px; color: #ffd98a; font-size: 1.35rem; }
+.membership-required-card ul { margin: 0 0 14px; padding-left: 1.2em; line-height: 1.5; }
+.membership-required-card li { margin: 0 0 8px; }
+.membership-draft, .draft-banner {
+  margin: 0 0 12px; padding: 8px 10px;
+  border: 1px solid rgba(232, 200, 119, .45);
+  color: #e8c877; font-size: 13px;
+}
+.membership-note { min-height: 1.2em; margin: 0 0 12px; color: #ffd98a; font-size: 14px; }
+.membership-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.membership-terms { margin: 14px 0 0; }
+.membership-terms a, .base-foot .privacy a { color: #d4a63a; text-decoration: underline; text-underline-offset: 2px; }

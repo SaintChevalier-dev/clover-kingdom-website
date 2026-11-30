@@ -1,0 +1,793 @@
+import {
+  chargesAllowed,
+  createCheckout,
+  createPortal,
+  handleWebhook,
+  membershipRow,
+  membershipView,
+  syncCheckoutSession,
+} from "./billing.js";
+
+// CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
+// Deploy target: auth.cloverkingdom.net ONLY (workers_dev = false). Never workers.dev.
+// Scopes: identify + guilds.members.read (user token checks CKD membership; no bot token in this Worker).
+// Routes: GET /auth/login, GET /auth/callback, POST /auth/logout, GET /api/me,
+// GET /auth/github, GET /auth/github/callback (GitHub OAuth, PKCE, same session as Discord),
+// POST /auth/email, GET /auth/email/verify (confirm page, read-only: mail scanners cannot burn the link),
+// POST /auth/email/verify (the one-time link is used only here, after a human taps the button; same session as Discord),
+// GET /api/roundtable, GET /api/feed (members only), POST /api/roundtable/vote (one member vote per open poll),
+// GET /api/quests, POST /api/quests, POST /api/quests/update (a member's own quest cards).
+// GET /api/essence, POST /api/essence (a member's own webverse progress; additive 2026-11-29).
+// GET /api/library-access (read-only: paid/owner library tier for Sage; additive 2026-11-29).
+// POST /auth/billing/checkout, POST /auth/billing/portal, POST /auth/billing/sync (logged-in member; inert without Stripe keys).
+// POST /auth/billing/webhook (Stripe signatures; no cookie).
+// PAID_LOGIN_GATE stays off: guests keep free public Sage; joining unlocks member tier.
+// When the gate is later turned on, login still works so an unpaid person can check out (SL9: checkout requires a logged-in session, never anonymous).
+// Member-tier routes then re-check paid status on each request (SL8) instead of trusting an old session.
+// Owner keys stay exempt from the Sage lease and are not given a special rate-limit bypass in this Worker (design choice for Jacob; SL12/SL16 left as is).
+// No delete endpoints anywhere: quests archive by flag. Polls, seat votes and SI feed items stay read-only.
+// Tokens: the Discord access token is used once in memory; the refresh token is never read or stored.
+const COOKIE = "__Host-ckw_session";
+const FLOW = "__Host-ckw_oauth";
+const GH_FLOW = "__Host-ckw_ghoauth";
+const GITHUB = "https://github.com";
+const GH_API = "https://api.github.com";
+export const SESSION_HOURS = 24;
+// Owner recognition (Saint Chevalier, the Wizard King): Discord, email-door, and GitHub keys.
+// GitHub member key gh:223178989 is from the 2026-11-27 playtest record and the live library owner list.
+const OWNER_DISCORD_ID = "284731104999768067";
+const OWNER_EMAIL_ID = "em:P5JDpfDYudLT3VwMQmM5ViotuE8P9lFAOWBugth7sV0";
+const OWNER_GITHUB_ID = "gh:223178989";
+export const isOwnerKey = (k) => k === OWNER_DISCORD_ID || k === OWNER_EMAIL_ID || k === OWNER_GITHUB_ID;
+const DISCORD = "https://discord.com";
+const API = "https://discord.com/api/v10";
+
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const rand = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+const sha256 = async (s) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+const now = () => new Date().toISOString();
+
+export function parseCookies(h) {
+  const out = {};
+  (h || "").split(/;\s*/).forEach((p) => { const i = p.indexOf("="); if (i > 0) out[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
+  return out;
+}
+const setCookie = (name, val, maxAge) => `${name}=${encodeURIComponent(val)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+
+export const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Cache-Control": "no-store",
+};
+// A route may set its own CSP / Referrer-Policy (the email confirm page does); everything else gets the strict defaults.
+function secure(res) { for (const [k, v] of Object.entries(SECURITY_HEADERS)) { if ((k === "Content-Security-Policy" || k === "Referrer-Policy") && res.headers.has(k)) continue; res.headers.set(k, v); } return res; }
+function cors(env, res) {
+  res.headers.set("Access-Control-Allow-Origin", env.SITE_ORIGIN);
+  res.headers.set("Access-Control-Allow-Credentials", "true");
+  res.headers.set("Vary", "Origin");
+  return res;
+}
+const json = (env, body, status = 200) => cors(env, new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
+const redirect = (url, cookies = []) => { const h = new Headers({ Location: url }); cookies.forEach((c) => h.append("Set-Cookie", c)); return new Response(null, { status: 302, headers: h }); };
+
+export async function audit(env, actor, action, detail) {
+  await env.DB.prepare("INSERT INTO audit_log (at, actor_discord_id, action, detail) VALUES (?, ?, ?, ?)").bind(now(), actor, action, detail ? JSON.stringify(detail) : null).run();
+}
+
+export async function sessionMember(env, req) {
+  const tok = parseCookies(req.headers.get("Cookie"))[COOKIE];
+  if (!tok) return null;
+  const row = await env.DB.prepare(
+    "SELECT m.discord_id, m.display_name, m.is_si, m.owner_discord_id FROM sessions s JOIN members m ON m.discord_id = s.discord_id " +
+    "WHERE s.id_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND m.blocked = 0 AND s.session_epoch = m.session_epoch"
+  ).bind(await sha256(tok), now()).first();
+  return row || null;
+}
+
+// Rate limit (Workers rate-limit binding). Missing binding = fail closed (deploy gate).
+async function limited(env, req, route) {
+  if (!env.AUTH_LIMITER) return true;
+  const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+  const { success } = await env.AUTH_LIMITER.limit({ key: route + ":" + ip });
+  return !success;
+}
+
+async function login(env) {
+  const state = rand(), verifier = rand(48);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const u = new URL(DISCORD + "/oauth2/authorize");
+  u.search = new URLSearchParams({ response_type: "code", client_id: env.DISCORD_CLIENT_ID, scope: "identify guilds.members.read",
+    redirect_uri: env.AUTH_ORIGIN + "/auth/callback", state, code_challenge: challenge, code_challenge_method: "S256" }).toString();
+  return redirect(u.toString(), [setCookie(FLOW, state + "." + verifier, 600)]);
+}
+
+// Revoke the session from any previous cookie (flag, not delete).
+async function revokePrev(env, req) {
+  const prev = parseCookies(req.headers.get("Cookie"))[COOKIE];
+  if (prev) await env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE id_hash = ? AND revoked_at IS NULL").bind(now(), await sha256(prev)).run();
+}
+
+// Audit-safe error code: only our own short snake_case codes pass; anything else (which could carry a token) becomes "unexpected".
+export function safeErr(err) {
+  const m = String((err && err.message) || "");
+  return /^[a-z_]{1,32}(_\d{3})?$/.test(m) ? m : "unexpected";
+}
+
+async function callback(env, req, url) {
+  const clear = setCookie(FLOW, "", 0);
+  const back = (why) => redirect(env.SITE_ORIGIN + "/base/?login=" + why, [clear]);
+  let actor = null;
+  try {
+    const flow = parseCookies(req.headers.get("Cookie"))[FLOW] || "";
+    const [state, verifier] = flow.split(".");
+    const code = url.searchParams.get("code");
+    if (!state || !verifier || !code || url.searchParams.get("state") !== state) { await audit(env, null, "login_bad_state", null); return back("failed"); }
+    const tr = await fetch(API + "/oauth2/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: env.AUTH_ORIGIN + "/auth/callback",
+        client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET, code_verifier: verifier }) });
+    if (!tr.ok) throw new Error("token_status_" + tr.status);
+    const access_token = (await tr.json()).access_token; // refresh_token deliberately ignored, never stored
+    if (typeof access_token !== "string" || !access_token) throw new Error("no_access_token");
+    const auth = { headers: { Authorization: "Bearer " + access_token } };
+    const ur = await fetch(API + "/users/@me", auth);
+    if (!ur.ok) throw new Error("user_status_" + ur.status);
+    const user = await ur.json();
+    if (!user || typeof user.id !== "string") throw new Error("no_user_id");
+    actor = user.id;
+    // Server-side gate, re-checked on every login: must be in the CKD server.
+    const gr = await fetch(`${API}/users/@me/guilds/${env.CKD_GUILD_ID}/member`, auth);
+    if (!gr.ok) { await revokePrev(env, req); await audit(env, user.id, "login_not_ckd_member", null); return back("not_member"); }
+    const gm = await gr.json();
+    const name = String(gm.nick || user.global_name || user.username || "member").slice(0, 64);
+    const avatar = typeof user.avatar === "string" && /^(a_)?[0-9a-f]{32}$/.test(user.avatar) ? user.avatar : null; // identify scope, no new scope
+    const t = now();
+    // Add or edit, never delete. is_si stays 0 (no setter until an owner-confirm flow exists).
+    await env.DB.prepare("INSERT INTO members (discord_id, display_name, is_si, owner_discord_id, blocked, session_epoch, last_verified_at, created_at, updated_at) VALUES (?, ?, 0, NULL, 0, 0, ?, ?, ?) " +
+      "ON CONFLICT(discord_id) DO UPDATE SET display_name = excluded.display_name, last_verified_at = excluded.last_verified_at, updated_at = excluded.updated_at")
+      .bind(user.id, name, t, t, t).run();
+    const m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(user.id).first();
+    if (!m || m.blocked) { await audit(env, user.id, "login_blocked", null); return back("failed"); }
+    const paidGate = await mayIssueSession(env, user.id);
+    if (!paidGate.ok) { await audit(env, user.id, "login_not_paid", null); return back("not_paid"); }
+    await env.DB.prepare("INSERT INTO member_profile (discord_id, avatar_hash, updated_at) VALUES (?, ?, ?) ON CONFLICT(discord_id) DO UPDATE SET avatar_hash = excluded.avatar_hash, updated_at = excluded.updated_at")
+      .bind(user.id, avatar, t).run();
+    // Revoke the session from any previous cookie (flag, not delete).
+    await revokePrev(env, req);
+    const tok = rand(32);
+    const exp = new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString();
+    await env.DB.prepare("INSERT INTO sessions (id_hash, discord_id, session_epoch, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(tok), user.id, m.session_epoch, t, exp).run();
+    await audit(env, user.id, "login", null);
+    return redirect(env.SITE_ORIGIN + "/base/?login=ok", [clear, setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
+  } catch (err) {
+    try { await audit(env, actor, "login_error", { error: safeErr(err) }); } catch (_) { /* still fail closed */ }
+    return back("failed");
+  }
+}
+
+// Shared member upsert + session issue for the non-Discord doors (GitHub, email).
+// Same members/sessions tables, same hashed-token session, same 24h window as the Discord callback.
+// The member key rides the discord_id column with a provider prefix: "gh:<github id>", "em:<sha256 of email>".
+async function issueSession(env, req, id, name) {
+  const t = now();
+  await env.DB.prepare("INSERT INTO members (discord_id, display_name, is_si, owner_discord_id, blocked, session_epoch, last_verified_at, created_at, updated_at) VALUES (?, ?, 0, NULL, 0, 0, ?, ?, ?) " +
+    "ON CONFLICT(discord_id) DO UPDATE SET display_name = excluded.display_name, last_verified_at = excluded.last_verified_at, updated_at = excluded.updated_at")
+    .bind(id, String(name || "member").slice(0, 64), t, t, t).run();
+  let m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(id).first();
+  if (!m || m.blocked) return null;
+  // One member, every door: if this door key is a proven alias of a canonical member,
+  // the session is issued to the canonical member, so the instance is one and persistent.
+  let sessionId = id;
+  try {
+    const al = await env.DB.prepare("SELECT member_key FROM member_aliases WHERE alias_key = ?").bind(id).first();
+    if (al && al.member_key && al.member_key !== id) {
+      const cm = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(al.member_key).first();
+      if (cm && !cm.blocked) { sessionId = al.member_key; m = cm; }
+    }
+  } catch (_) { /* aliases table absent: door key stands alone */ }
+  const paidGate = await mayIssueSession(env, sessionId);
+  if (!paidGate.ok) { try { await audit(env, sessionId, "login_not_paid", null); } catch (_) {} return null; }
+  await revokePrev(env, req);
+  const tok = rand(32);
+  const exp = new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString();
+  await env.DB.prepare("INSERT INTO sessions (id_hash, discord_id, session_epoch, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(tok), sessionId, m.session_epoch, t, exp).run();
+  return tok;
+}
+
+async function githubLogin(env) {
+  const back = () => redirect(env.SITE_ORIGIN + "/base/?login=failed");
+  if (!env.GITHUB_CLIENT_ID) return back();
+  const state = rand(), verifier = rand(48);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const u = new URL(GITHUB + "/login/oauth/authorize");
+  u.search = new URLSearchParams({ response_type: "code", client_id: env.GITHUB_CLIENT_ID, scope: "read:user",
+    redirect_uri: env.AUTH_ORIGIN + "/auth/github/callback", state, code_challenge: challenge, code_challenge_method: "S256" }).toString();
+  return redirect(u.toString(), [setCookie(GH_FLOW, state + "." + verifier, 600)]);
+}
+
+async function githubCallback(env, req, url) {
+  const clear = setCookie(GH_FLOW, "", 0);
+  const back = (why) => redirect(env.SITE_ORIGIN + "/base/?login=" + why, [clear]);
+  let actor = null;
+  try {
+    if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) { await audit(env, null, "login_github_not_configured", null); return back("failed"); }
+    const flow = parseCookies(req.headers.get("Cookie"))[GH_FLOW] || "";
+    const [state, verifier] = flow.split(".");
+    const code = url.searchParams.get("code");
+    if (!state || !verifier || !code || url.searchParams.get("state") !== state) { await audit(env, null, "login_github_bad_state", null); return back("failed"); }
+    const tr = await fetch(GITHUB + "/login/oauth/access_token", { method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+      body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: env.AUTH_ORIGIN + "/auth/github/callback",
+        client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code_verifier: verifier }) });
+    if (!tr.ok) throw new Error("token_status_" + tr.status);
+    const access_token = (await tr.json()).access_token;
+    if (typeof access_token !== "string" || !access_token) throw new Error("no_access_token");
+    const ur = await fetch(GH_API + "/user", { headers: { Authorization: "Bearer " + access_token, "User-Agent": "ckw-auth", "Accept": "application/vnd.github+json" } });
+    if (!ur.ok) throw new Error("user_status_" + ur.status);
+    const user = await ur.json();
+    if (!user || (typeof user.id !== "number" && typeof user.id !== "string")) throw new Error("no_user_id");
+    actor = "gh:" + user.id;
+    const tok = await issueSession(env, req, actor, user.name || user.login || "member");
+    if (!tok) { await audit(env, actor, "login_blocked", null); return back("failed"); }
+    await audit(env, actor, "login_github", null);
+    return redirect(env.SITE_ORIGIN + "/base/?login=ok", [clear, setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
+  } catch (err) {
+    try { await audit(env, actor, "login_github_error", { error: safeErr(err) }); } catch (_) { /* still fail closed */ }
+    return back("failed");
+  }
+}
+
+async function emailRequest(env, req) {
+  // The site sends the form with fetch + Accept: application/json so the page never reloads (2026-11-28 fix);
+  // a plain form post (no JS) still gets the old redirect.
+  const wantsJson = (req.headers.get("Accept") || "").includes("application/json");
+  const back = (why) => wantsJson ? json(env, { ok: why === "email_sent", login: why }, why === "email_sent" ? 200 : 400) : redirect(env.SITE_ORIGIN + "/base/?login=" + why);
+  if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { error: "bad_origin" }, 403);
+  let email = "";
+  try { const fd = await req.formData(); email = String(fd.get("email") || "").trim().toLowerCase(); } catch (_) { email = ""; }
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return back("failed");
+  if (!env.RESEND_API_KEY) { await audit(env, null, "email_login_not_configured", null); return json(env, { error: "email_not_configured" }, 503); }
+  const token = rand(32);
+  const t = now();
+  const exp = new Date(Date.now() + 15 * 60e3).toISOString();
+  await env.DB.prepare("DELETE FROM email_tokens WHERE email = ?").bind(email).run();
+  await env.DB.prepare("INSERT INTO email_tokens (token_hash, email, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)").bind(await sha256(token), email, t, exp).run();
+  const link = env.AUTH_ORIGIN + "/auth/email/verify?token=" + encodeURIComponent(token);
+  const sr = await fetch("https://api.resend.com/emails", { method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.RESEND_API_KEY },
+    body: JSON.stringify({ from: "Clover Kingdom <login@cloverkingdom.net>", to: [email],
+      subject: "Your Clover Kingdom login link",
+      text: "Here is your one-time login link for the Clover Kingdom. It works once and expires in 15 minutes.\n\n" + link + "\n\nOpen it in the same browser you used on cloverkingdom.net, then tap Log me in.\nIf you did not ask for this, ignore this email.",
+      html: "<p>Here is your one-time login link for the Clover Kingdom. It works once and expires in 15 minutes.</p><p><a href=\"" + link + "\">Log in to the Clover Kingdom</a></p><p>Open it in the same browser you used on cloverkingdom.net, then tap <b>Log me in</b>.</p><p>If you did not ask for this, ignore this email.</p>" }) });
+  if (!sr.ok) { await audit(env, null, "email_send_error", { error: "send_status_" + sr.status }); return json(env, { error: "email_send_failed" }, 502); }
+  await audit(env, null, "email_login_sent", null);
+  return back("email_sent");
+}
+
+// GET: a read-only confirm page. Mail scanners and link previews (Outlook, Gmail, Defender) fetch links with GET;
+// before 2026-11-28 that GET used the one-time token. Now GET only checks it and shows a button.
+async function emailVerifyPage(env, url) {
+  const token = url.searchParams.get("token") || "";
+  const ok = /^[A-Za-z0-9_-]{20,64}$/.test(token) &&
+    !!(await env.DB.prepare("SELECT 1 AS x FROM email_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?").bind(await sha256(token), now()).first());
+  const site = env.SITE_ORIGIN;
+  const body = ok
+    ? '<h1>Log in to the Clover Kingdom</h1><p>Tap the button to finish logging in.</p>' +
+      '<form method="post" action="/auth/email/verify"><input type="hidden" name="token" value="' + token + '"><button type="submit">Log me in</button></form>'
+    : '<h1>This login link has expired or was already used</h1><p>Links work once and last 15 minutes. Ask for a new one on the site.</p>' +
+      '<p><a href="' + site + '/">Back to cloverkingdom.net</a></p>';
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="robots" content="noindex"><title>Clover Kingdom login</title><style>' +
+    'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0a0b;color:#e8e4d8;font:16px/1.5 system-ui,sans-serif}' +
+    'main{max-width:420px;padding:28px;border:1px solid rgba(201,164,76,.5);border-radius:10px;text-align:center}' +
+    'h1{font-size:1.25rem;color:#ffd98a;margin:0 0 8px}a{color:#ffd98a}' +
+    'button{margin-top:12px;font:inherit;font-weight:600;padding:10px 22px;border-radius:8px;border:1px solid #c9a44c;background:#c9a44c;color:#111;cursor:pointer}' +
+    '</style></head><body><main>' + body + '</main></body></html>';
+  return new Response(html, { status: ok ? 200 : 410, headers: {
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' " + site + "; frame-ancestors 'none'; base-uri 'none'",
+    "Referrer-Policy": "same-origin",
+  } });
+}
+
+// POST (from the confirm page): uses the one-time token, issues the session cookie, sends the visitor home signed in.
+async function emailVerify(env, req) {
+  const back = (why) => redirect(env.SITE_ORIGIN + "/base/?login=" + why);
+  const origin = req.headers.get("Origin");
+  if (origin && origin !== env.AUTH_ORIGIN) return json(env, { error: "bad_origin" }, 403);
+  let token = "";
+  try { const fd = await req.formData(); token = String(fd.get("token") || ""); } catch (_) { token = ""; }
+  if (!token) return back("failed");
+  const row = await env.DB.prepare("SELECT email FROM email_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?").bind(await sha256(token), now()).first();
+  if (!row) { await audit(env, null, "email_verify_bad", null); return back("failed"); }
+  await env.DB.prepare("UPDATE email_tokens SET used_at = ? WHERE token_hash = ?").bind(now(), await sha256(token)).run();
+  const email = String(row.email);
+  const id = "em:" + (await sha256(email));
+  const name = email.split("@")[0] || "member";
+  const tok = await issueSession(env, req, id, name);
+  if (!tok) { await audit(env, id, "login_blocked", null); return back("failed"); }
+  await audit(env, id, "login_email", null);
+  const res = redirect(env.SITE_ORIGIN + "/base/?login=ok", [setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
+  return new Response(null, { status: 303, headers: res.headers }); // 303: the browser follows with GET
+}
+
+async function logout(env, req) {
+  if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { error: "bad_origin" }, 403); // CSRF guard
+  const tok = parseCookies(req.headers.get("Cookie"))[COOKIE];
+  if (tok) {
+    const m = await sessionMember(env, req);
+    await env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE id_hash = ? AND revoked_at IS NULL").bind(now(), await sha256(tok)).run();
+    await audit(env, m ? m.discord_id : null, "logout", null);
+  }
+  const res = json(env, { ok: true });
+  res.headers.append("Set-Cookie", setCookie(COOKIE, "", 0));
+  return res;
+}
+
+// Members-only reads. Same session check as /api/me; 401 with no data otherwise.
+export async function roundtable(env, member) {
+  const seats = (await env.DB.prepare("SELECT seat, lane, crest FROM roundtable_seats ORDER BY sort_key").all()).results || [];
+  const polls = (await env.DB.prepare("SELECT id, title, question, opened_on, venue, status, outcome, human_note, tally_note, options_json FROM roundtable_polls ORDER BY sort_key DESC").all()).results || [];
+  const votes = (await env.DB.prepare("SELECT poll_id, seat, pick, backup, reason FROM roundtable_votes").all()).results || [];
+  const mv = (await env.DB.prepare("SELECT poll_id, pick, COUNT(*) AS n FROM member_votes GROUP BY poll_id, pick").all()).results || [];
+  const mine = member ? ((await env.DB.prepare("SELECT poll_id, pick FROM member_votes WHERE discord_id = ?").bind(member.discord_id).all()).results || []) : [];
+  const tally = {}, my = {};
+  for (const r of mv) (tally[r.poll_id] = tally[r.poll_id] || {})[r.pick] = Number(r.n) || 0;
+  for (const r of mine) my[r.poll_id] = r.pick;
+  const by = {};
+  for (const v of votes) (by[v.poll_id] = by[v.poll_id] || []).push({ seat: v.seat, pick: v.pick, backup: v.backup, reason: v.reason });
+  return {
+    seats,
+    polls: polls.map((p) => {
+      let options = [];
+      try { options = JSON.parse(p.options_json); } catch (_) { options = []; }
+      return { id: p.id, title: p.title, question: p.question, openedOn: p.opened_on, venue: p.venue, status: p.status,
+        outcome: p.outcome, humanNote: p.human_note, tallyNote: p.tally_note, options, votes: by[p.id] || [],
+        memberVotes: tally[p.id] || {}, myPick: my[p.id] || null };
+    }),
+  };
+}
+export async function feed(env, member) {
+  const items = (await env.DB.prepare("SELECT id, seat, quest, status, detail, updated_on FROM feed_items ORDER BY sort_key").all()).results || [];
+  const mq = (await env.DB.prepare("SELECT q.id, q.discord_id, q.title, q.note, q.status, q.bot_name, q.updated_at, m.display_name FROM member_quests q JOIN members m ON m.discord_id = q.discord_id " +
+    "WHERE q.archived = 0 AND m.blocked = 0 ORDER BY q.updated_at DESC LIMIT 100").all()).results || [];
+  return { items: items.map((i) => ({ id: i.id, seat: i.seat, quest: i.quest, status: i.status, detail: i.detail, updatedOn: i.updated_on })),
+    memberItems: mq.map((q) => questOut(q, member)) };
+}
+
+/* ---- Member writes (Round Table votes, My Quests). Same guards on every write:
+   POST only, Origin must be the site, Content-Type application/json, body <= 4 KB, rate limited, session required. ---- */
+export const QUEST_LIMITS = { title: 120, note: 500, bot: 40, activeCap: 20, totalCap: 200 };
+const QUEST_STATUS = ["active", "waiting", "done"];
+const questOut = (q, member) => ({ id: q.id, by: q.display_name, title: q.title, note: q.note || null, status: q.status, botName: q.bot_name || null,
+  archived: !!q.archived, updatedAt: q.updated_at, mine: !!(member && member.discord_id === q.discord_id) });
+
+// Plain text only: strip control characters (keep newlines in notes), trim. Returns null if not a string.
+function cleanText(v, keepNewlines) {
+  if (typeof v !== "string") return null;
+  const re = keepNewlines ? /[\u0000-\u0009\u000B-\u001F\u007F]/g : /[\u0000-\u001F\u007F]/g;
+  return v.replace(re, "").trim();
+}
+
+async function writeGuard(env, req) {
+  if (await limited(env, req, "/api/write")) return { res: json(env, { error: "rate_limited" }, 429) };
+  if (req.headers.get("Origin") !== env.SITE_ORIGIN) return { res: json(env, { error: "bad_origin" }, 403) };
+  const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (ct !== "application/json") return { res: json(env, { error: "bad_content_type" }, 415) };
+  const m = await sessionMember(env, req);
+  if (!m) return { res: json(env, { signedIn: false }, 401) };
+  const raw = await req.text();
+  if (raw.length > 4096) return { res: json(env, { error: "too_large" }, 413) };
+  let body;
+  try { body = JSON.parse(raw); } catch (_) { return { res: json(env, { error: "bad_json" }, 400) }; }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { res: json(env, { error: "bad_json" }, 400) };
+  return { m, body };
+}
+
+export async function castVote(env, m, body) {
+  const pollId = typeof body.pollId === "string" ? body.pollId : "";
+  const pick = typeof body.pick === "string" ? body.pick : "";
+  if (!/^[a-z0-9-]{1,80}$/.test(pollId) || !pick || pick.length > 80) return json(env, { error: "bad_input" }, 400);
+  const p = await env.DB.prepare("SELECT status, options_json FROM roundtable_polls WHERE id = ?").bind(pollId).first();
+  if (!p) return json(env, { error: "no_such_poll" }, 404);
+  if (p.status !== "open") return json(env, { error: "poll_closed" }, 409);
+  let opts = [];
+  try { opts = JSON.parse(p.options_json); } catch (_) { opts = []; }
+  if (!Array.isArray(opts) || !opts.some((o) => o && o.key === pick)) return json(env, { error: "bad_option" }, 400);
+  const t = now();
+  await env.DB.prepare("INSERT INTO member_votes (poll_id, discord_id, pick, created_at, updated_at) VALUES (?, ?, ?, ?, ?) " +
+    "ON CONFLICT(poll_id, discord_id) DO UPDATE SET pick = excluded.pick, updated_at = excluded.updated_at").bind(pollId, m.discord_id, pick, t, t).run();
+  await audit(env, m.discord_id, "rt_member_vote", { poll: pollId });
+  const rows = (await env.DB.prepare("SELECT pick, COUNT(*) AS n FROM member_votes WHERE poll_id = ? GROUP BY pick").bind(pollId).all()).results || [];
+  const memberVotes = {};
+  for (const r of rows) memberVotes[r.pick] = Number(r.n) || 0;
+  return json(env, { ok: true, pollId, myPick: pick, memberVotes });
+}
+
+// Validate quest fields. partial = update (only given fields). Returns { fields } or { error }.
+function questFields(body, partial) {
+  const f = {};
+  if (!partial || body.title !== undefined) {
+    const t = cleanText(body.title, false);
+    if (!t) return { error: "title_required" };
+    if (t.length > QUEST_LIMITS.title) return { error: "title_too_long" };
+    f.title = t;
+  }
+  if (body.note !== undefined && body.note !== null) {
+    const n = cleanText(body.note, true);
+    if (n === null) return { error: "bad_note" };
+    if (n.length > QUEST_LIMITS.note) return { error: "note_too_long" };
+    f.note = n || null;
+  } else if (body.note === null) f.note = null;
+  if (!partial || body.status !== undefined) {
+    const s = body.status === undefined && !partial ? "active" : body.status;
+    if (!QUEST_STATUS.includes(s)) return { error: "bad_status" };
+    f.status = s;
+  }
+  if (body.botName !== undefined && body.botName !== null) {
+    const b = cleanText(body.botName, false);
+    if (b === null) return { error: "bad_bot_name" };
+    if (b.length > QUEST_LIMITS.bot) return { error: "bot_name_too_long" };
+    f.bot_name = b || null;
+  } else if (body.botName === null) f.bot_name = null;
+  if (partial && body.archived !== undefined) {
+    if (typeof body.archived !== "boolean") return { error: "bad_archived" };
+    f.archived = body.archived ? 1 : 0;
+  }
+  return { fields: f };
+}
+
+async function activeCount(env, id, exceptId) {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM member_quests WHERE discord_id = ? AND archived = 0 AND status <> 'done' AND id <> ?").bind(id, exceptId || "").first();
+  return Number(r && r.n) || 0;
+}
+
+export async function myQuests(env, m) {
+  const rows = (await env.DB.prepare("SELECT q.*, m.display_name FROM member_quests q JOIN members m ON m.discord_id = q.discord_id WHERE q.discord_id = ? ORDER BY q.archived, q.updated_at DESC LIMIT 200").bind(m.discord_id).all()).results || [];
+  return json(env, { items: rows.map((q) => questOut(q, m)), limits: QUEST_LIMITS });
+}
+
+export async function createQuest(env, m, body) {
+  const v = questFields(body, false);
+  if (v.error) return json(env, { error: v.error }, 400);
+  const f = v.fields;
+  const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM member_quests WHERE discord_id = ?").bind(m.discord_id).first();
+  if ((Number(total && total.n) || 0) >= QUEST_LIMITS.totalCap) return json(env, { error: "total_cap" }, 409);
+  if (f.status !== "done" && (await activeCount(env, m.discord_id)) >= QUEST_LIMITS.activeCap) return json(env, { error: "active_cap" }, 409);
+  const id = "mq_" + rand(12);
+  const t = now();
+  await env.DB.prepare("INSERT INTO member_quests (id, discord_id, title, note, status, bot_name, archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)")
+    .bind(id, m.discord_id, f.title, f.note || null, f.status, f.bot_name || null, t, t).run();
+  await audit(env, m.discord_id, "quest_create", { id });
+  const row = await env.DB.prepare("SELECT q.*, m.display_name FROM member_quests q JOIN members m ON m.discord_id = q.discord_id WHERE q.id = ?").bind(id).first();
+  return json(env, { ok: true, item: questOut(row, m) }, 201);
+}
+
+export async function updateQuest(env, m, body) {
+  const id = typeof body.id === "string" ? body.id : "";
+  if (!/^mq_[A-Za-z0-9_-]{8,40}$/.test(id)) return json(env, { error: "bad_input" }, 400);
+  // Ownership: only the member who wrote it. Someone else's id looks the same as a missing one.
+  const cur = await env.DB.prepare("SELECT * FROM member_quests WHERE id = ? AND discord_id = ?").bind(id, m.discord_id).first();
+  if (!cur) return json(env, { error: "not_found" }, 404);
+  const v = questFields(body, true);
+  if (v.error) return json(env, { error: v.error }, 400);
+  const f = v.fields;
+  if (!Object.keys(f).length) return json(env, { error: "nothing_to_change" }, 400);
+  const next = { ...cur, ...f };
+  const wasCounted = !cur.archived && cur.status !== "done";
+  const isCounted = !next.archived && next.status !== "done";
+  if (isCounted && !wasCounted && (await activeCount(env, m.discord_id, id)) >= QUEST_LIMITS.activeCap) return json(env, { error: "active_cap" }, 409);
+  const t = now();
+  await env.DB.prepare("UPDATE member_quests SET title = ?, note = ?, status = ?, bot_name = ?, archived = ?, updated_at = ? WHERE id = ? AND discord_id = ?")
+    .bind(next.title, next.note, next.status, next.bot_name, next.archived, t, id, m.discord_id).run();
+  await audit(env, m.discord_id, "quest_update", { id, fields: Object.keys(f) });
+  const row = await env.DB.prepare("SELECT q.*, m.display_name FROM member_quests q JOIN members m ON m.discord_id = q.discord_id WHERE q.id = ?").bind(id).first();
+  return json(env, { ok: true, item: questOut(row, m) });
+}
+
+// Sage library member pass (added 2026-11-27 with Jacob's yes): read-only. Turns a logged-in session into a 10-minute
+// HMAC-signed pass that the ck-sage-library Worker can check. Writes nothing. Secret: SAGE_PASS_KEY.
+export async function makeSagePass(secret, claims, ttlSec = 600) {
+  const enc = new TextEncoder();
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const body = b64(enc.encode(JSON.stringify({ ...claims, exp: Math.floor(Date.now() / 1000) + ttlSec })));
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return body + "." + b64(await crypto.subtle.sign("HMAC", key, enc.encode(body)));
+}
+
+// Verify a sage-pass issued by makeSagePass. Used by /api/sage-pass/verify so other first-party
+// workers can check owner identity without a client-side flag. Returns claims or null.
+export async function verifySagePass(secret, pass) {
+  if (!secret || typeof pass !== "string" || pass.length > 2000) return null;
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const unb64 = (s) => {
+    const pad = s.length % 4 === 0 ? "" : "=".repeat(4 - (s.length % 4));
+    const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad);
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  };
+  const parts = pass.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [body, sig] = parts;
+  let ok = false;
+  try {
+    const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    ok = await crypto.subtle.verify("HMAC", key, unb64(sig), enc.encode(body));
+  } catch (_) { return null; }
+  if (!ok) return null;
+  let c;
+  try { c = JSON.parse(dec.decode(unb64(body))); } catch (_) { return null; }
+  if (!c || typeof c.mid !== "string" || !(c.exp > Date.now() / 1000)) return null;
+  return c;
+}
+
+// Member essence (2026-11-29, Jacob t1803u: "once actually logged in thats when the essence doesn't reset"). Additive only:
+// table member_essence, GET/POST /api/essence. Both read or write ONLY the row of the session's own member (discord_id from
+// sessionMember); there is no id in the request, so no member can name another's row. Guests get 401 and keep nothing here.
+// Progress only ratchets forward (an open passage stays open; turns never go down), so a stale browser cannot reset it.
+// No change to login, sessions, the owner lock or edit rights.
+const ESSENCE_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+export function essenceClean(p) {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+  const out = {};
+  if (p.passage !== undefined) { if (typeof p.passage !== "boolean") return null; out.passage = p.passage; }
+  if (p.turns !== undefined) { if (!Number.isInteger(p.turns) || p.turns < 0 || p.turns > 10000000) return null; out.turns = p.turns; }
+  if (p.askedNextAt !== undefined && p.askedNextAt !== null) { if (typeof p.askedNextAt !== "string" || !ESSENCE_ISO.test(p.askedNextAt)) return null; out.askedNextAt = p.askedNextAt; }
+  // additive 2026-11-29 (study notes and objects): when the first talk and the passage happened, and which of Sage's
+  // offered next steps the member took. Step ids come from a fixed list; only dates are stored, never free text.
+  for (const f of ["firstTalkAt", "passageAt"]) {
+    if (p[f] !== undefined && p[f] !== null) { if (typeof p[f] !== "string" || !ESSENCE_ISO.test(p[f])) return null; out[f] = p[f]; }
+  }
+  if (p.steps !== undefined && p.steps !== null) {
+    if (typeof p.steps !== "object" || Array.isArray(p.steps)) return null;
+    const st = {};
+    for (const [id, v] of Object.entries(p.steps)) {
+      if (!ESSENCE_STEPS.includes(id) || !v || typeof v !== "object" || Array.isArray(v)) return null;
+      const one = {};
+      for (const f of ["offeredAt", "takenAt"]) {
+        if (v[f] !== undefined && v[f] !== null) { if (typeof v[f] !== "string" || !ESSENCE_ISO.test(v[f])) return null; one[f] = v[f]; }
+      }
+      st[id] = one;
+    }
+    out.steps = st;
+  }
+  return out;
+}
+export const ESSENCE_STEPS = ["study", "archetypes", "join", "return"];
+const essenceFirst = (...xs) => xs.filter((x) => typeof x === "string" && ESSENCE_ISO.test(x)).sort()[0];
+export function essenceMerge(cur, inc) {
+  const a = cur || {}, b = inc || {}, out = {};
+  if (a.passage || b.passage) out.passage = true;
+  const t = Math.max(Number(a.turns) || 0, Number(b.turns) || 0); if (t) out.turns = t;
+  const asked = [a.askedNextAt, b.askedNextAt].filter((x) => typeof x === "string" && ESSENCE_ISO.test(x)).sort()[0]; if (asked) out.askedNextAt = asked;
+  for (const f of ["firstTalkAt", "passageAt"]) { const v = essenceFirst(a[f], b[f]); if (v) out[f] = v; }
+  const sa = a.steps || {}, sb = b.steps || {}, st = {};
+  for (const id of ESSENCE_STEPS) {
+    if (!sa[id] && !sb[id]) continue;
+    const x = sa[id] || {}, y = sb[id] || {}, one = {};
+    const o = essenceFirst(x.offeredAt, y.offeredAt); if (o) one.offeredAt = o;
+    const tk = essenceFirst(x.takenAt, y.takenAt); if (tk) one.takenAt = tk;
+    st[id] = one;
+  }
+  if (Object.keys(st).length) out.steps = st;
+  return out;
+}
+async function essenceRow(env, id) {
+  const r = await env.DB.prepare("SELECT progress_json, updated_at FROM member_essence WHERE discord_id = ?").bind(id).first();
+  if (!r) return null;
+  try { const v = JSON.parse(r.progress_json); return { progress: essenceClean(v) || {}, updatedAt: r.updated_at }; } catch (_) { return { progress: {}, updatedAt: r.updated_at }; }
+}
+export async function getEssence(env, m) {
+  const r = await essenceRow(env, m.discord_id);
+  // joinedAt: the member's own account date (members.created_at, read by the session's id only), for the study's first note.
+  const j = await env.DB.prepare("SELECT created_at FROM members WHERE discord_id = ?").bind(m.discord_id).first();
+  return json(env, { signedIn: true, progress: r ? r.progress : {}, updatedAt: r ? r.updatedAt : null, joinedAt: (j && j.created_at) || null });
+}
+export async function saveEssence(env, m, body) {
+  const inc = essenceClean(body && body.progress);
+  if (!inc) return json(env, { error: "bad_input" }, 400);
+  const cur = await essenceRow(env, m.discord_id);
+  const next = essenceMerge(cur && cur.progress, inc);
+  const t = now();
+  await env.DB.prepare("INSERT INTO member_essence (discord_id, progress_json, created_at, updated_at) VALUES (?, ?, ?, ?) " +
+    "ON CONFLICT(discord_id) DO UPDATE SET progress_json = excluded.progress_json, updated_at = excluded.updated_at").bind(m.discord_id, JSON.stringify(next), t, t).run();
+  if (next.passage && !(cur && cur.progress && cur.progress.passage)) await audit(env, m.discord_id, "essence_passage_open", null);
+  return json(env, { ok: true, progress: next, updatedAt: t });
+}
+
+
+// Sage library access (2026-11-29, t1809u/t1810u). Read-only. Paying members (and the owner, for testing)
+// get the members pack. Until PAI-29's member_billing table/rows exist, paid is false and only the owner
+// unlocks the members pack. Never trusts a client-sent tier. No change to login or sessions while
+// PAID_LOGIN_GATE is off (the default).
+export const PAID_MEMBERSHIP_STATUSES = new Set(["active", "trialing"]);
+export function paidLoginGateOn(env) {
+  return String((env && env.PAID_LOGIN_GATE) || "off").toLowerCase() === "on";
+}
+export function libraryAccessFromBilling(isOwner, row, tableMissing) {
+  const paid = !tableMissing && !!(row && PAID_MEMBERSHIP_STATUSES.has(String(row.status || "")));
+  const members = !!(isOwner || paid);
+  return { signedIn: true, owner: !!isOwner, membershipPaid: paid, libraryTier: members ? "members" : "public" };
+}
+export async function libraryAccess(env, memberKey, isOwner) {
+  if (!memberKey) return { signedIn: false, owner: false, membershipPaid: false, libraryTier: "public" };
+  let tableMissing = false, row = null;
+  try { row = await env.DB.prepare("SELECT status FROM member_billing WHERE member_key = ?").bind(memberKey).first(); }
+  catch (_) { tableMissing = true; }
+  return libraryAccessFromBilling(!!isOwner, row, tableMissing);
+}
+export async function mayIssueSession(env, memberKey) {
+  // Always allow a session so unpaid people can reach checkout (SL9). Member tier is re-checked per request when the gate is on (SL8).
+  return { ok: true, reason: paidLoginGateOn(env) ? "login_for_checkout" : "gate_off" };
+}
+
+export async function membershipRequiredResponse(env, m) {
+  if (!paidLoginGateOn(env) || !m) return null;
+  const acc = await libraryAccess(env, m.discord_id, isOwnerKey(m.discord_id));
+  if (acc.libraryTier === "members") return null;
+  return json(env, { signedIn: true, error: "membership_required", membershipPaid: false, webverse: false, libraryTier: acc.libraryTier }, 402);
+}
+
+// SP11 / SP12: a sage-pass is not enough on its own. Ban and logout must take effect immediately.
+export async function sagePassHolder(env, mid) {
+  if (!mid) return { ok: false, reason: "missing_mid" };
+  let m;
+  try {
+    m = await env.DB.prepare("SELECT discord_id, display_name, blocked, session_epoch FROM members WHERE discord_id = ?").bind(mid).first();
+  } catch (_) {
+    return { ok: false, reason: "lookup_failed" };
+  }
+  if (!m) return { ok: false, reason: "no_member" };
+  if (m.blocked) return { ok: false, reason: "banned" };
+  let sess;
+  try {
+    sess = await env.DB.prepare(
+      "SELECT id_hash FROM sessions WHERE discord_id = ? AND revoked_at IS NULL AND expires_at > ? AND session_epoch = ? LIMIT 1"
+    ).bind(mid, now(), m.session_epoch).first();
+  } catch (_) {
+    return { ok: false, reason: "lookup_failed" };
+  }
+  if (!sess) return { ok: false, reason: "logged_out" };
+  return { ok: true, member: m };
+}
+
+
+async function membershipPayload(env, m) {
+  const isOwner = isOwnerKey(m.discord_id);
+  let row = null;
+  try { row = await membershipRow(env, m.discord_id); } catch (_) { row = null; }
+  const view = membershipView(row, isOwner);
+  const acc = await libraryAccess(env, m.discord_id, isOwner);
+  return {
+    isOwner,
+    membershipStatus: view.membershipStatus,
+    membershipPaid: !!acc.membershipPaid,
+    webverse: !!view.webverse,
+    libraryTier: acc.libraryTier,
+  };
+}
+
+function billingError(env, out) {
+  return json(env, { error: out.error }, out.status || 400);
+}
+
+async function route(req, env) {
+  const url = new URL(req.url);
+  const k = req.method + " " + url.pathname;
+  if (req.method === "OPTIONS") {
+    const r = cors(env, new Response(null, { status: 204 }));
+    r.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    r.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    return r;
+  }
+  if (k === "GET /auth/login" || k === "GET /auth/callback" || k === "GET /auth/github" || k === "GET /auth/github/callback" || k === "POST /auth/email" || k === "GET /auth/email/verify" || k === "POST /auth/email/verify") {
+    if (await limited(env, req, url.pathname)) return new Response("Too many tries. Wait a minute.", { status: 429 });
+    if (k === "GET /auth/login") return login(env);
+    if (k === "GET /auth/callback") return callback(env, req, url);
+    if (k === "GET /auth/github") return githubLogin(env);
+    if (k === "GET /auth/github/callback") return githubCallback(env, req, url);
+    if (k === "POST /auth/email") return emailRequest(env, req);
+    if (k === "GET /auth/email/verify") return emailVerifyPage(env, url);
+    return emailVerify(env, req);
+  }
+  if (k === "POST /auth/logout") return logout(env, req);
+  if (k === "GET /api/me") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const pr = await env.DB.prepare("SELECT avatar_hash FROM member_profile WHERE discord_id = ?").bind(m.discord_id).first();
+    const avatarUrl = pr && pr.avatar_hash ? `https://cdn.discordapp.com/avatars/${m.discord_id}/${pr.avatar_hash}.png?size=128` : null;
+    const mem = await membershipPayload(env, m);
+    return json(env, { signedIn: true, name: m.display_name, isSI: !!m.is_si, isOwner: mem.isOwner, avatarUrl, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier });
+  }
+  if (k === "GET /api/sage-pass") {
+    const m = await sessionMember(env, req);
+    if (!m || !env.SAGE_PASS_KEY) return json(env, { signedIn: false }, 401);
+    return json(env, { pass: await makeSagePass(env.SAGE_PASS_KEY, { mid: m.discord_id, name: m.display_name }), name: m.display_name, owner: isOwnerKey(m.discord_id) });
+  }
+  // First-party workers (talk-to-edit, later self-build) verify a sage-pass here. No cookie, no client flag.
+  if (k === "GET /api/sage-pass/verify" || k === "POST /api/sage-pass/verify") {
+    if (!env.SAGE_PASS_KEY) return json(env, { signedIn: false }, 401);
+    const pass = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    const c = await verifySagePass(env.SAGE_PASS_KEY, pass);
+    if (!c) return json(env, { signedIn: false }, 401);
+    const holder = await sagePassHolder(env, c.mid);
+    if (!holder.ok) return json(env, { signedIn: false, error: holder.reason }, 401);
+    const acc = await libraryAccess(env, c.mid, isOwnerKey(c.mid));
+    return json(env, { signedIn: true, mid: c.mid, name: String(c.name || "member").slice(0, 64), owner: acc.owner, membershipPaid: acc.membershipPaid, libraryTier: acc.libraryTier });
+  }
+  if (k === "GET /api/library-access") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false, owner: false, membershipPaid: false, libraryTier: "public" }, 401);
+    return json(env, await libraryAccess(env, m.discord_id, isOwnerKey(m.discord_id)));
+  }
+  // Billing is inert without Stripe secrets. Live keys cannot charge unless STRIPE_LIVE_CHARGES === "1".
+  if (k === "POST /auth/billing/webhook") {
+    const raw = await req.text();
+    if (raw.length > 512000) return json(env, { error: "too_large" }, 413);
+    const out = await handleWebhook(env, raw, req.headers.get("Stripe-Signature"));
+    if (!out.ok) return json(env, { error: out.error || "bad_signature" }, out.status || 400);
+    if (out.type) {
+      try { await audit(env, "stripe", "billing_webhook", { type: out.type, duplicate: !!out.duplicate }); } catch (_) {}
+    }
+    return json(env, { received: true });
+  }
+  if (k === "POST /auth/billing/checkout" || k === "POST /auth/billing/portal" || k === "POST /auth/billing/sync") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    if (k === "POST /auth/billing/checkout") {
+      const out = await createCheckout(env, g.m, { returnTo: g.body.returnTo });
+      if (out.error) return billingError(env, out);
+      try { await audit(env, g.m.discord_id, "billing_checkout", { mode: chargesAllowed(env) ? "open" : "blocked" }); } catch (_) {}
+      return json(env, { url: out.url });
+    }
+    if (k === "POST /auth/billing/portal") {
+      const out = await createPortal(env, g.m, { returnTo: g.body.returnTo });
+      if (out.error) return billingError(env, out);
+      try { await audit(env, g.m.discord_id, "billing_portal", {}); } catch (_) {}
+      return json(env, { url: out.url });
+    }
+    const out = await syncCheckoutSession(env, g.m, g.body.sessionId);
+    if (out.error) return billingError(env, out);
+    const mem = await membershipPayload(env, g.m);
+    return json(env, { ok: true, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier });
+  }
+  if (k === "GET /api/essence") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const blocked = await membershipRequiredResponse(env, m);
+    if (blocked) return blocked;
+    return getEssence(env, m);
+  }
+  if (k === "POST /api/essence") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    const blocked = await membershipRequiredResponse(env, g.m);
+    if (blocked) return blocked;
+    return saveEssence(env, g.m, g.body);
+  }
+  if (k === "GET /api/roundtable" || k === "GET /api/feed" || k === "GET /api/quests") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const blocked = await membershipRequiredResponse(env, m);
+    if (blocked) return blocked;
+    if (k === "GET /api/quests") return myQuests(env, m);
+    return json(env, k === "GET /api/feed" ? await feed(env, m) : await roundtable(env, m));
+  }
+  if (k === "POST /api/roundtable/vote" || k === "POST /api/quests" || k === "POST /api/quests/update") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    const blocked = await membershipRequiredResponse(env, g.m);
+    if (blocked) return blocked;
+    if (k === "POST /api/roundtable/vote") return castVote(env, g.m, g.body);
+    return k === "POST /api/quests" ? createQuest(env, g.m, g.body) : updateQuest(env, g.m, g.body);
+  }
+  return json(env, { error: "not_found" }, 404);
+}
+
+export default {
+  async fetch(req, env) {
+    try { return secure(await route(req, env)); }
+    catch (_) { return secure(new Response("error", { status: 500 })); }
+  },
+};

@@ -20,7 +20,7 @@
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
   <link rel="modulepreload" href="/base/vendor/three.module.min.js">
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
-  <link rel="stylesheet" href="/base/base.css?v=30">
+  <link rel="stylesheet" href="/base/base.css?v=31">
   <link rel="stylesheet" href="/base/login-options.css?v=24">
   <link rel="stylesheet" href="/base/sage-book.css?v=17">
   <link rel="stylesheet" href="/base/sage-library.css?v=2">
@@ -47,6 +47,8 @@
     <section class="login" id="login" aria-label="Login">
       <p class="login-status" id="login-status">Login is optional. You can talk to Sage as a guest.</p>
       <button class="btn" id="login-btn" type="button" aria-expanded="false" aria-controls="login-options">Log in</button>
+      <button class="btn" id="join-membership-btn" type="button" hidden>Become a member</button>
+      <button class="btn" id="manage-membership-btn" type="button" hidden>Manage membership</button>
       <div class="login-options" id="login-options" hidden>
         <form class="login-email" id="login-email-form" action="https://auth.cloverkingdom.net/auth/email" method="post">
           <label class="sr-only" for="login-email">Email</label>
@@ -60,6 +62,25 @@
       </div>
     </section>
 
+
+    <section class="membership-required" id="membership-required" hidden role="dialog" aria-modal="true" aria-labelledby="membership-title">
+      <div class="membership-required-card">
+        <p class="membership-draft">DRAFT — this wording is not final until the Wizard King says yes.</p>
+        <h2 id="membership-title">Become a Clover Kingdom member</h2>
+        <ul>
+          <li>Guests can talk to Sage and get a good answer. That visit stays in your browser and is gone when you leave.</li>
+          <li>Members get a teacher who remembers them, with their consent, and grows with them. Sage keeps a short record and picks up where the last session ended.</li>
+          <li>Members also get full Kingdom intel answers, and can make Kingdom requests: help planning toward a goal with Kingdom tools.</li>
+          <li>Membership is $33 per month. Cancel anytime from the membership portal. Membership is never free.</li>
+        </ul>
+        <p id="membership-note" class="membership-note" role="status"></p>
+        <div class="membership-actions">
+          <button type="button" class="btn" id="membership-join-btn">Join for $33/month</button>
+          <button type="button" class="btn" data-membership-close>Close</button>
+        </div>
+        <p class="membership-terms"><a href="/terms/">Terms</a></p>
+      </div>
+    </section>
     <section class="sage" aria-label="Sage">
       <h1 class="sage-name sr-only" id="sage-name">Sage</h1>
       <button id="sage-book" class="sage-book" type="button" aria-label="Talk to Sage" aria-expanded="false" aria-controls="sage-scroll" hidden>
@@ -122,14 +143,14 @@
 
     <footer class="base-foot">
       <p class="foot-links" id="member-links" hidden><a href="/classic/#/join">How to join</a> · <a href="/classic/#/archetypes">The archetypes</a> · <a href="/seats/">Day-one seats</a> · <a href="/tek-tribe/party-painting/">Party painting</a> · <a href="/classic/#/faq">FAQ</a> · <a href="/classic/">Full site</a></p>
-      <p class="privacy" id="privacy"><a href="/privacy/">Privacy</a></p>
+      <p class="privacy" id="privacy"><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p>
       <p class="edited">Last edited Nov 29, 2026</p>
     </footer>
   </main>
   <script src="/base/sage-edits.js?v=3"></script>
   <script src="/base/sage-actions.js?v=1" defer></script>
   <script src="/base/sage-lease.js?v=1"></script>
-  <script type="module" src="/base/base.js?v=43"></script>
+  <script type="module" src="/base/base.js?v=44"></script>
   <script src="/base/sage-book.js?v=9" defer></script>
   <script type="module" src="/base/sage-3d.js?v=70"></script>
   <script src="/base/essence-drop.js?v=21" defer></script>
