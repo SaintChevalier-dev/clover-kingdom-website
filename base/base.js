@@ -442,7 +442,7 @@ const doorNote = (() => {
     el.appendChild(t);
     if (!session) {
       const b = document.createElement("button"); b.type = "button"; b.textContent = "Log in";
-      b.addEventListener("click", () => { hide(); const lb = document.getElementById("login-btn"); if (lb) lb.click(); });
+      b.addEventListener("click", (e) => { e.stopPropagation(); /* the document click closes the login panel */ hide(); const lb = document.getElementById("login-btn"); if (lb) lb.click(); });
       el.appendChild(b);
     }
     el.hidden = false;
