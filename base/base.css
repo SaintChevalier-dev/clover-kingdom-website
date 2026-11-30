@@ -313,3 +313,13 @@ body.ckw-in-study .login, body.ckw-in-study .base-foot { visibility: hidden; }
 .library-ui .library-shelf.is-lit { color: #fff2c8; background: rgba(60,40,12,.85); border-color: #e8c060; box-shadow: 0 0 14px rgba(255,196,90,.65); }
 body.ckw-in-study .library-ui { display: none; }
 @media (max-width: 600px) { .library-ui .library-shelf { font-size: 10.5px; padding: 2px 8px; } .library-ui .library-title { font-size: 10.5px; top: 36px; } }
+
+/* Nov 29: note by the closed door (base.js doorNote) */
+.door-note { position: fixed; z-index: 21; max-width: min(300px, calc(100vw - 16px)); padding: 10px 14px; border-radius: 12px;
+  border: 1px solid rgba(201,164,76,.85); background: rgba(16,12,8,.88); color: #f0d898; font-size: 14px; line-height: 1.4;
+  box-shadow: 0 0 18px rgba(255,170,80,.25); }
+.door-note p { margin: 0; }
+.door-note button { margin-top: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid #c9a44c; background: rgba(40,28,14,.9);
+  color: #f0d898; font: inherit; font-weight: 600; cursor: pointer; }
+.door-note button:focus-visible { outline: 2px solid #c9a44c; outline-offset: 2px; }
+.door-note[hidden] { display: none; }

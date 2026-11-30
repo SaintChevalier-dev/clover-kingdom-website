@@ -1569,6 +1569,11 @@ async function boot() {
       const g = passageGrp(), st = g && g.getObjectByName("Study");
       const ph = g && g.userData.hitMeshes ? ray.intersectObjects(g.userData.hitMeshes.concat(st ? [st] : []), true).filter((h) => !h.object.isSprite) : [];
       if (ph.length && (!hit || ph[0].distance < hit.distance)) { setStudy(true); return; }
+    } else {
+      /* Nov 29: a tap on the closed door tells the visitor how it opens (base.js shows a short real-text note by the door) */
+      const g = passageGrp();
+      const ph = g && g.userData.hitMeshes ? ray.intersectObjects(g.userData.hitMeshes, true).filter((h) => !h.object.isSprite) : [];
+      if (ph.length && (!hit || ph[0].distance < hit.distance)) { window.dispatchEvent(new CustomEvent("ckw:door-closed")); return; }
     }
     if (RIG) { if (hit) { noteActive(); let o = hit.object; while (o && o !== sage) { if (o === bookNode) { window.dispatchEvent(new CustomEvent("ckw:sage-book-tap")); break; } o = o.parent; } } return; }
     if (hit) reactTo(partOf(hit.object));

@@ -426,6 +426,39 @@ function studyObjects(p) {
   if (!session || !p.passage) return [];
   return STEP_IDS.filter((k) => ((p.steps || {})[k] || {}).takenAt);
 }
+/* Nov 29: the closed door explains itself. A tap on it shows one short note by the door: a guest learns it opens after
+   logging in and asking Sage what's next (with a Log in button); a signed-in visitor is told to ask Sage. Text only, it fades after a few seconds. */
+const doorNote = (() => {
+  const el = document.createElement("div");
+  el.className = "door-note"; el.setAttribute("role", "status"); el.hidden = true;
+  document.body.appendChild(el);
+  let timer = 0;
+  const hide = () => { el.hidden = true; clearTimeout(timer); };
+  window.addEventListener("ckw:door-closed", () => {
+    const api = window.__CKW_SAGE3D, a = api && api.anchors ? api.anchors("door") : null;
+    el.replaceChildren();
+    const t = document.createElement("p");
+    t.textContent = session ? "This door leads to your study. Ask Sage \u201cwhat\u2019s next?\u201d and it opens for you." : "This door leads to your own study. Log in, then ask Sage \u201cwhat\u2019s next?\u201d and it opens.";
+    el.appendChild(t);
+    if (!session) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = "Log in";
+      b.addEventListener("click", () => { hide(); const lb = document.getElementById("login-btn"); if (lb) lb.click(); });
+      el.appendChild(b);
+    }
+    el.hidden = false;
+    const W = window.innerWidth, H = window.innerHeight, w = el.offsetWidth, h = el.offsetHeight;
+    const x = a && a.vis ? a.x : W / 2, y = a && a.vis ? a.y : H / 2;
+    if (W < 600) { /* phones: the door is right behind Sage, so the note sits on the empty floor above "Talk to Sage", never over her */
+      el.style.left = Math.round((W - w) / 2) + "px"; el.style.top = Math.round(H - h - 120) + "px";
+    } else {
+      el.style.left = Math.round(Math.min(Math.max(x - w / 2, 8), W - w - 8)) + "px";
+      el.style.top = Math.round(Math.min(Math.max(y - h / 2, 70), H - h - 90)) + "px";
+    }
+    clearTimeout(timer); timer = setTimeout(hide, 7000);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
+  return { hide };
+})();
 const studyUI = (() => {
   const enter = document.createElement("button");
   enter.type = "button"; enter.className = "study-enter"; enter.textContent = "Enter your study"; enter.hidden = true;
