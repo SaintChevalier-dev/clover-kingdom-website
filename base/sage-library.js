@@ -1,6 +1,6 @@
 /* Sage's Library section inside Sage's chat scroll (CSP-safe external file). The five-leaf clover glyph button
    (#sage-book, wired by sage-book.js) opens the scroll; clicking 3D Sage (ckw:sage-touch) opens the scroll and this section. Ask: answers only from the verified library, with citations.
-   Propose: logged-in members send an entry; the Knight checks it and the Kingdom server agent writes it to the library.
+   Propose: logged-in members send an entry; the Knight checks it and the Kingdom library agent writes it to the library.
    Jacob's account also sees flagged entries and can approve or deny them. All text is rendered with textContent. */
 (function () {
   "use strict";
@@ -134,7 +134,7 @@
         if (f.clash) card.appendChild(el("p", "sl-reason", "Library says: " + f.clash.theirs));
         ["approve", "deny"].forEach(function (d) {
           var b = el("button", "sl-btn sl-small-btn", d === "approve" ? "Approve (replaces the old entry)" : "Deny"); b.type = "button"; b.className += " sl-" + d;
-          b.addEventListener("click", function () { api("/library/decide", { method: "POST", body: { flag_id: f.flag_id, decision: d } }).then(function (r) { card.appendChild(el("p", "sl-status", r.ok ? "Decision queued. The Kingdom server applies it at the next sync." : (r.error || "Failed."))); }); });
+          b.addEventListener("click", function () { api("/library/decide", { method: "POST", body: { flag_id: f.flag_id, decision: d } }).then(function (r) { card.appendChild(el("p", "sl-status", r.ok ? "Decision queued. It applies at the next sync." : (r.error || "Failed."))); }); });
           card.appendChild(b);
         });
         flagWrap.appendChild(card);
