@@ -994,11 +994,10 @@ async function boot() {
     // so a missing file never logs a 404 console error (smoke test stays green).
     if (!canvas.hasAttribute("data-glb") && flags.glb !== "1") throw new Error("no sage.glb yet");
     const url = (LITE && canvas.getAttribute("data-glb-lite")) || canvas.getAttribute("data-glb") || GLB_URL;
-    /* First-load veil: the label is a centred "Sage is coming to the round table" line with a thin bar that follows the real bytes of her model
-       (indeterminate shimmer when the server sends no length). It hides the moment she is in the room, as before. */
-    const fill = document.getElementById("ckw-load-fill");
-    const onProg = (ev) => { if (fill && ev && ev.lengthComputable && ev.total > 0) { fill.parentNode.classList.add("ckw-load-known"); fill.style.width = Math.max(4, Math.round(100 * ev.loaded / ev.total)) + "%"; } };
-    const gltf = await new Promise((ok, err) => new GLTFLoader().load(url && url !== "" ? url : GLB_URL, ok, onProg, err));
+    /* First-load veil: the label is a centred "Sage is coming to the round table" line with a thin shimmer bar; it hides the moment
+       she is in the room. No byte percentage: live serves her GLB gzipped, so the browser's total is the packed size while loaded
+       counts unpacked bytes (live phone read 246%, desktop 47% at a quarter of the wait). A shimmer is the honest signal. */
+    const gltf = await new Promise((ok, err) => new GLTFLoader().load(url && url !== "" ? url : GLB_URL, ok, undefined, err));
     sage = prepareGLB(gltf.scene);
     usingGLB = true;
     mixer = new THREE.AnimationMixer(gltf.scene);
