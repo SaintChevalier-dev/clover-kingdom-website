@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=10";
+import { makeHall } from "./sage-hall.js?v=11";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -900,6 +900,66 @@ async function boot() {
     studyCam.updateProjectionMatrix(); studyCam.updateMatrixWorld();
     return true;
   }
+  /* Webverse template v1 (Nov 29): Sage takes the visitor to a place in the Round Table. ck-sage-live decides the place from
+     its server-side whitelist (tier-gated); base.js re-checks it and fires "ckw:sage-goto". A third camera glides from the
+     room view to the place, holds there, then glides back. The room camera, chat offset, globe and study are untouched.
+     Reduced motion: it cuts instead of gliding. Tall shelves that aren't built on this device (phones) only glow. */
+  const tourCam = new THREE.PerspectiveCamera(38, 1, 0.1, 40);
+  const TOUR = { want: false, t: 0, from: 0, to: 0, t0: 0, ms: 1600, eye: new THREE.Vector3(), look: new THREE.Vector3(), place: null, until: 0 };
+  const TOUR_HOLD_MS = 16000;
+  function tourTarget(place) {
+    if (place === "door") {
+      const g = passageGrp(); if (!g || !g.userData.study) return null;
+      const d = g.userData.study.doorAnchor(), P = g.userData.study.poses(window.innerHeight > window.innerWidth).door.eye;
+      const eye = new THREE.Vector3().lerpVectors(P, camera.position, 0.55); eye.y = 1.55;
+      return { eye, look: d.clone().setY(1.3) };
+    }
+    const m = /^(research|web|intel)$/.exec(place || ""); if (!m) return null;
+    const sh = hallGrp && hallGrp.userData.shelves; if (!sh) return null;
+    const a = sh.anchors().find((x) => x.key === m[1]); if (!a || a.ghost) return null;
+    const p = a.p.clone(), toC = new THREE.Vector3(-p.x, 0, 2.2 - p.z).normalize();
+    const portrait = window.innerHeight > window.innerWidth;
+    const eye = p.clone().addScaledVector(toC, m[1] === "web" ? (portrait ? 2.8 : 2.3) : 2.9); eye.y = 1.5;
+    return { eye, look: new THREE.Vector3(p.x, m[1] === "web" ? 0.75 : 1.25, p.z) };
+  }
+  function setTour(place) {
+    const tgt = place && place !== "table" ? tourTarget(place) : null;
+    const on = !!tgt;
+    if (on) { TOUR.eye.copy(tgt.eye); TOUR.look.copy(tgt.look); TOUR.until = performance.now() + TOUR_HOLD_MS; }
+    TOUR.place = on ? place : null;
+    if (TOUR.want !== on || on) { TOUR.want = on; TOUR.from = TOUR.t; TOUR.to = on ? 1 : 0; TOUR.t0 = performance.now(); }
+    if (reduce.matches) TOUR.t = TOUR.to;
+    document.body.classList.toggle("ckw-touring", on);
+    window.dispatchEvent(new CustomEvent("ckw:tour-state", { detail: { place: TOUR.place, moved: on } }));
+    return on;
+  }
+  window.addEventListener("ckw:sage-goto", (ev) => {
+    const place = ev && ev.detail && ev.detail.place;
+    if (place === "study") { setTour(null); return; } /* base.js opens the study itself (ckw:study) */
+    setTour(place);
+  });
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && TOUR.want) setTour(null); });
+  function tourStep() {
+    if (TOUR.want && (SD.want || performance.now() > TOUR.until)) setTour(null);
+    if (TOUR.t !== TOUR.to) {
+      const k = Math.min(1, (performance.now() - TOUR.t0) / (TOUR.ms * Math.max(0.35, Math.abs(TOUR.to - TOUR.from))));
+      TOUR.t = k >= 1 ? TOUR.to : TOUR.from + (TOUR.to - TOUR.from) * k;
+    }
+    return TOUR.t;
+  }
+  function poseTourCam() {
+    const e = TOUR.t * TOUR.t * (3 - 2 * TOUR.t);
+    const l0 = camera.getWorldDirection(_sv[0]).multiplyScalar(4).add(camera.position);
+    tourCam.position.lerpVectors(camera.position, TOUR.eye, e);
+    _sv[1].lerpVectors(l0, TOUR.look, e);
+    tourCam.up.set(0, 1, 0); tourCam.lookAt(_sv[1]);
+    tourCam.fov = camera.fov + ((window.innerHeight > window.innerWidth ? 58 : 44) - camera.fov) * e; tourCam.aspect = camera.aspect;
+    if (camera.view && camera.view.enabled) { const v = camera.view; tourCam.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, 0, v.width, v.height); }
+    else if (tourCam.view) tourCam.clearViewOffset();
+    tourCam.updateProjectionMatrix(); tourCam.updateMatrixWorld();
+    return true;
+  }
+  const viewCam = () => (TOUR.t > 0.001 ? tourCam : camera);
   function screenOf(v, cam) {
     const r = renderer.domElement.getBoundingClientRect(); const p = _sv[2].copy(v).project(cam);
     return { x: Math.round(r.left + (p.x + 1) / 2 * r.width), y: Math.round(r.top + (1 - p.y) / 2 * r.height), vis: p.z < 1 && p.z > -1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05, front: p.z < 1 && p.z > -1 };
@@ -1616,12 +1676,13 @@ async function boot() {
   if (window.__sageSprite && typeof window.__sageSprite.stop === "function") window.__sageSprite.stop();
   window.__CKW_SAGE3D = {
     shelves: () => (hallGrp && hallGrp.userData.shelves ? hallGrp.userData.shelves.state() : null),
+    tour: () => ({ want: TOUR.want, t: +TOUR.t.toFixed(3), place: TOUR.place }),
     study: () => { const g = passageGrp(); return { want: SD.want, t: +SD.t.toFixed(3), room: g && g.userData.study ? g.userData.study.state() : null }; },
     /* overlay anchors (screen px): "door" with the room camera while outside, "study" with the study camera once inside */
     anchors: (which) => {
-      if (which === "shelves") { const sh = hallGrp && hallGrp.userData.shelves; if (!sh || SD.t > 0.001 || globeBlend > 0.02) return null; return sh.anchors().map((a) => Object.assign({ key: a.key, lit: a.lit }, screenOf(a.p, camera))); }
+      if (which === "shelves") { const sh = hallGrp && hallGrp.userData.shelves; if (!sh || SD.t > 0.001 || globeBlend > 0.02) return null; return sh.anchors().map((a) => Object.assign({ key: a.key, lit: a.lit }, screenOf(a.p, viewCam()))); }
       const g = passageGrp(); if (!g || !g.userData.study) return null;
-      if (which === "door") { if (SD.t > 0.001) return null; return screenOf(g.userData.study.doorAnchor(), camera); }
+      if (which === "door") { if (SD.t > 0.001) return null; return screenOf(g.userData.study.doorAnchor(), viewCam()); }
       if (SD.t < 0.97) return null;
       return g.userData.study.anchors().map((a) => Object.assign({ key: a.key }, screenOf(a.p, studyCam)));
     },
@@ -3213,6 +3274,7 @@ async function boot() {
       return;
     }
     if (studyStep() > 0.001 && poseStudyCam()) { renderer.render(scene, studyCam); return; }
+    if (tourStep() > 0.001 && poseTourCam()) { renderer.render(scene, tourCam); return; }
     renderer.render(scene, camera);
   }
   function tick() {

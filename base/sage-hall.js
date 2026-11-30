@@ -363,7 +363,7 @@ function makeFurniture(R, LITE, Mat, glow) {
       const anchor = new THREE.Vector3(0, Math.min(h + 0.16, 1.75), d / 2).applyMatrix4(M); /* eye level on the tall cases */
       const g = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.25, h * 1.1), new THREE.MeshBasicMaterial({ map: glow, color: 0xffc56a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
       g.position.set(0, h / 2, d + 0.03).applyMatrix4(M); g.quaternion.copy(q); g.visible = false; g.renderOrder = 2;
-      shelves.push({ id, anchor, glow: g, t0: -1 });
+      shelves.push({ id, anchor, glow: g, t0: -1, ghost: !!ghost });
     }
     if (ghost) return; /* phones: the tall cases stand off-screen; keep the shelf (label anchor + glow) without the geometry */
     const t = 0.035, gap = (h - t * (rows + 1) - 0.06) / rows;
@@ -407,7 +407,7 @@ function makeFurniture(R, LITE, Mat, glow) {
   const glowAt = (sh) => { if (sh.t0 < 0) return 0; const k = (performance.now() - sh.t0) / 1000; return k < 0.6 ? k / 0.6 : k < 30 ? 1 : k < 32 ? 1 - (k - 30) / 2 : 0; }; /* holds ~30 s so it is still lit when the chat closes */
   shelves.forEach((sh) => { sh.glow.onBeforeRender = () => { const a = glowAt(sh); sh.glow.material.opacity = 0.55 * a * (0.92 + 0.08 * Math.sin(performance.now() / 420)); if (a <= 0 && sh.t0 >= 0 && performance.now() - sh.t0 > 1000) { sh.t0 = -1; sh.glow.visible = false; } }; });
   fur.userData.shelves = {
-    anchors: () => shelves.map((sh) => ({ key: sh.id, p: fur.localToWorld(sh.anchor.clone()), lit: glowAt(sh) > 0.05 })),
+    anchors: () => shelves.map((sh) => ({ key: sh.id, p: fur.localToWorld(sh.anchor.clone()), lit: glowAt(sh) > 0.05, ghost: sh.ghost })),
     light: (ids) => { const on = [].concat(ids); shelves.forEach((sh) => { if (on.indexOf(sh.id) >= 0) { sh.t0 = performance.now(); sh.glow.visible = true; } else if (sh.t0 >= 0) { sh.t0 = Math.min(sh.t0, performance.now() - 30000); } }); }, /* the others fade out */
     state: () => shelves.map((sh) => ({ id: sh.id, lit: +glowAt(sh).toFixed(2) }))
   };

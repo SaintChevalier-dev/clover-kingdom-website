@@ -926,6 +926,63 @@ function showOfferChip(offer) {
   if (near) log.scrollTop = log.scrollHeight;
   return wrap;
 }
+/* Webverse template v1: ck-sage-live may send action {type:"goto", place} or {type:"link", place, href}. The server picks it from
+   its tier-gated whitelist; this page re-checks it against the places that really exist here and never trusts anything else.
+   goto: the view glides to that place (sage-3d.js) and Sage gestures; on a phone the chat is a small globe, so a chip lets the
+   visitor close it and go. link: a chip opens a real published page (payment only ever happens there, never in the chat). */
+const GOTO_PLACES = { table: "the round table", research: "the Research shelf", web: "the Web shelf", intel: "the Kingdom Intel shelf", door: "the door to the study", study: "your study" };
+const LINK_PLACES = { offers: "/classic/#/offers", join: "/classic/#/join", privacy: "/privacy/" };
+const NAV_HINT = /\b(take me|bring me|show me|walk me|lead me|guide me|go (to|back to|over to)|head (to|over)|let'?s go|can (we|i|you) (go|see|visit))\b/i;
+function actionOf(d) {
+  const a = d && d.action;
+  if (!a || typeof a !== "object") return null;
+  const label = (typeof a.label === "string" ? a.label : "").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (a.type === "goto" && Object.prototype.hasOwnProperty.call(GOTO_PLACES, a.place)) {
+    if (a.place === "study" && !session) return null; /* the server already checked membership; a signed-out page can't open it anyway */
+    return { type: "goto", place: a.place, label: label || GOTO_PLACES[a.place] };
+  }
+  if (a.type === "link" && Object.prototype.hasOwnProperty.call(LINK_PLACES, a.place) && a.href === LINK_PLACES[a.place]) return { type: "link", place: a.place, href: LINK_PLACES[a.place], label: label || a.place };
+  return null;
+}
+function goPlace(a) {
+  if (!a || a.type !== "goto") return;
+  if (a.place === "study") {
+    if (!window.CKW_PASSAGE_OPEN) { const p = loadProgress(); p.passage = true; p.passageAt = p.passageAt || nowIso(); const st = stepOf(p, "study"); st.offeredAt = st.offeredAt || nowIso(); saveProgress(p); setPassage(true); pushEssence(p); publishEssence(); }
+    window.dispatchEvent(new CustomEvent("ckw:sage-goto", { detail: { place: "study" } }));
+    setTimeout(() => { try { window.dispatchEvent(new CustomEvent("ckw:study", { detail: { enter: true } })); } catch (_) {} }, 60);
+    return;
+  }
+  const shelf = { research: "research", web: "web", intel: "intel" }[a.place];
+  if (shelf) try { window.dispatchEvent(new CustomEvent("ckw:shelf", { detail: { shelves: [shelf], shelf: shelf } })); } catch (_) {}
+  try { window.dispatchEvent(new CustomEvent("ckw:sage-goto", { detail: { place: a.place } })); } catch (_) {}
+  act("emphasis");
+}
+function clearPlaceChips() { if (log) log.querySelectorAll(".msg-place").forEach((n) => n.remove()); }
+function showPlaceChip(a) {
+  if (!log || !a) return null;
+  clearPlaceChips();
+  const wrap = document.createElement("p");
+  wrap.className = "msg msg-offer msg-place";
+  let el;
+  if (a.type === "link") {
+    el = document.createElement("a"); el.className = "offer-chip place-chip"; el.href = a.href; el.textContent = "Open " + a.label;
+  } else {
+    el = document.createElement("button"); el.type = "button"; el.className = "offer-chip place-chip";
+    const compact = !(window.matchMedia && window.matchMedia("(min-width: 900px)").matches);
+    el.textContent = (compact || a.place === "study" ? "Go to " : "Look again: ") + a.label;
+    el.addEventListener("click", () => {
+      const close = document.getElementById("sage-scroll-close");
+      if (compact && close && document.body.classList.contains("sage-open")) { close.click(); setTimeout(() => goPlace(a), 560); }
+      else goPlace(a);
+    });
+  }
+  el.setAttribute("data-place", a.place);
+  wrap.appendChild(el);
+  const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+  log.appendChild(wrap);
+  if (near) log.scrollTop = log.scrollHeight;
+  return wrap;
+}
 async function answer(q, pageEvent) {
   data_last = null;
   const who = visitor();
@@ -939,7 +996,7 @@ async function answer(q, pageEvent) {
   try { window.dispatchEvent(new CustomEvent("ckw:chat-turn", { detail: { kind: who ? "si" : "human", live: live, name: who ? who.name : "" } })); } catch (_) {}
   const shelves = live ? sourceShelves(data_last) : [];
   if (shelves.length) try { window.dispatchEvent(new CustomEvent("ckw:shelf", { detail: { shelves: shelves, shelf: shelves[0] } })); } catch (_) {}
-  return { reply, live, written, to, verified, noted, shelves, offer: live ? offerOf(data_last) : null };
+  return { reply, live, written, to, verified, noted, shelves, offer: live ? offerOf(data_last) : null, action: live ? actionOf(data_last) : null };
 }
 
 /* Sage's moves (sage-3d.js listens): listen, think, teach, nod, pulse. */
@@ -971,14 +1028,15 @@ if (form) form.addEventListener("submit", async (e) => {
   if (!q) { input.focus(); return; }
   if (busy) return;
   busy = true;
-  clearOfferChips();
+  clearOfferChips(); clearPlaceChips();
   input.value = "";
   growSageInput();
   const who = visitor();
   const mine = say("you", q);
   /* Allowed actions by talking (sage-actions.js): a short ask for a whitelisted move is answered here and performed, so her words
      and her body agree; longer messages still go to the server and the move is added to her reply. Animation only. */
-  const AX = window.CKWSageActions, cmd = AX && !CRISIS_RE.test(q) ? AX.match(q) : null;
+  const AX = window.CKWSageActions; let cmd = AX && !CRISIS_RE.test(q) ? AX.match(q) : null;
+  if (cmd && cmd.kind === "notyet" && NAV_HINT.test(q)) cmd = null; /* "go to the shelf" is a place ask for Sage, not a body move */
   if (cmd && AX.words(q) <= 16) {
     const r = AX.perform(cmd, q);
     const last = say("sage", r.line);
@@ -992,6 +1050,7 @@ if (form) form.addEventListener("submit", async (e) => {
   if (!who && !CRISIS_RE.test(q) && NEXT_RE.test(q) && q.split(/\s+/).length <= 20) {
     const line = nextReply();
     const last = say("sage", line);
+    if (session && window.CKW_PASSAGE_OPEN && window.matchMedia && window.matchMedia("(min-width: 900px)").matches) setTimeout(() => goPlace({ type: "goto", place: "door" }), 350);
     if (last) last.setAttribute("data-source", "next");
     act("nod");
     silentWrite(q, line);
@@ -1023,6 +1082,12 @@ if (form) form.addEventListener("submit", async (e) => {
   else last = say("sage", a);
   if (last) last.setAttribute("data-source", res.live ? "live" : "written");
   if (res.offer) showOfferChip(res.offer);
+  if (res.action) {
+    showPlaceChip(res.action);
+    /* wide screens see the room beside the chat, so Sage takes them there at once; a phone's chat is a small globe, so the chip does it */
+    const wide = window.matchMedia && window.matchMedia("(min-width: 900px)").matches;
+    if (res.action.type === "goto" && (wide || res.action.place === "study")) setTimeout(() => goPlace(res.action), 350);
+  }
   /* Who Sage answered: the server's label. The verified badge appears only when the server confirmed a seat key. */
   if (who && mine) {
     const b = document.createElement("span");
