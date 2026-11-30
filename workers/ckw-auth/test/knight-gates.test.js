@@ -57,9 +57,10 @@ test("PF1: merged worker keeps live auth routes, owner keys, and billing", () =>
     "OWNER_GITHUB_ID", "OWNER_DISCORD_ID", "OWNER_EMAIL_ID",
     "PAID_LOGIN_GATE", "libraryAccess",
     "POST /auth/billing/checkout", "POST /auth/billing/portal", "POST /auth/billing/sync", "POST /auth/billing/webhook",
+    "POST /api/owner/membership/revoke", "POST /api/owner/membership/unrevoke",
   ];
   for (const r of required) assert.ok(src.includes(r), "missing " + r);
-  for (const r of required.filter((x) => !x.includes("billing"))) {
+  for (const r of required.filter((x) => !x.includes("billing") && !x.includes("owner/membership"))) {
     assert.ok(base.includes(r) || r === "POST /auth/email" && base.includes("POST /auth/email"), "live base missing " + r);
   }
   // Billing was added on top of the live source, not a replacement of it.

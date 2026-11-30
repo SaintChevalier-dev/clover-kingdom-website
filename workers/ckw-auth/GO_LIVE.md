@@ -59,3 +59,8 @@ Applied on this branch before any live or burst test:
 7. WH12 — `charge.refunded`, `charge.dispute.created`, and `dispute.created` revoke membership.
 8. SL8 / SL9 — when `PAID_LOGIN_GATE` is on, member-tier routes re-check paid status on each request. Checkout still requires a logged-in session (`writeGuard`). Login is still issued to unpaid people so they can pay. The gate itself stays **off** until Jacob separately says to turn it on.
 9. SL12 / SL16 — the owner exemption from the Sage lease, and the absence of a special owner bypass in this Worker's rate limiter, are left as they are. That is a design choice for Jacob, not changed in this pass.
+
+## Membership revoke (built on this branch, not live)
+
+Owner-only routes `POST /api/owner/membership/revoke` and `POST /api/owner/membership/unrevoke` end or restore a member's access. They take a hashed member id and a reason. Access and login drop immediately, Stripe cancel runs in test mode, and the live cancel path stays inert until `STRIPE_LIVE_CHARGES=1`. Migration `0007_member_revocations.sql` must be applied on preview or local D1 first, never on production before go-live. A revoked member cannot check out again until the owner unrevokes them. Refund policy when a membership is ended for a rules violation is marked `[JACOB DECIDES]` on the draft Terms page.
+
