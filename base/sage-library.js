@@ -1,6 +1,6 @@
 /* Sage's Library section inside Sage's chat scroll (CSP-safe external file). The five-leaf clover glyph button
    (#sage-book, wired by sage-book.js) opens the scroll; clicking 3D Sage (ckw:sage-touch) opens the scroll and this section. Ask: answers only from the verified library, with citations.
-   Propose: logged-in members send an entry; the Knight checks it and the Paragon agent writes it to the E: library.
+   Propose: logged-in members send an entry; the Knight checks it and the Kingdom library agent writes it to the library.
    Jacob's account also sees flagged entries and can approve or deny them. All text is rendered with textContent. */
 (function () {
   "use strict";
@@ -103,7 +103,7 @@
   function showReceipt(j) {
     receipt.textContent = "";
     var st = j.status || (j.error ? "error" : "unknown");
-    var line = el("p", "sl-status sl-" + st, st === "queued" ? "Queued for the Knight on Paragon." : st === "written" ? "Written to the library as " + j.entry_id + "." :
+    var line = el("p", "sl-status sl-" + st, st === "queued" ? "Queued for the Knight." : st === "written" ? "Written to the library as " + j.entry_id + "." :
       st === "flagged" ? "Held for Jacob: it clashes with a verified entry." : st === "rejected" ? "Rejected by the Knight." : st === "refused" ? "Refused by the Knight." : (j.error || st));
     line.id = "sl-status"; line.setAttribute("data-status", st); receipt.appendChild(line);
     (j.reasons || []).forEach(function (r) { receipt.appendChild(el("p", "sl-reason", "\u2022 " + r)); });
@@ -134,7 +134,7 @@
         if (f.clash) card.appendChild(el("p", "sl-reason", "Library says: " + f.clash.theirs));
         ["approve", "deny"].forEach(function (d) {
           var b = el("button", "sl-btn sl-small-btn", d === "approve" ? "Approve (replaces the old entry)" : "Deny"); b.type = "button"; b.className += " sl-" + d;
-          b.addEventListener("click", function () { api("/library/decide", { method: "POST", body: { flag_id: f.flag_id, decision: d } }).then(function (r) { card.appendChild(el("p", "sl-status", r.ok ? "Decision queued. Paragon applies it at the next sync." : (r.error || "Failed."))); }); });
+          b.addEventListener("click", function () { api("/library/decide", { method: "POST", body: { flag_id: f.flag_id, decision: d } }).then(function (r) { card.appendChild(el("p", "sl-status", r.ok ? "Decision queued. It applies at the next sync." : (r.error || "Failed."))); }); });
           card.appendChild(b);
         });
         flagWrap.appendChild(card);
