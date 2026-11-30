@@ -325,14 +325,13 @@ body.ckw-in-study .library-ui { display: none; }
 .door-note[hidden] { display: none; }
 
 /* v29 first-load veil (2026-11-29): while Sage's model downloads, the black room shows one centred real-text line and a thin
-   gold bar that follows the real bytes, instead of a tiny "3D draft" caption colliding with the footer. Hidden once she is in the room. */
+   gold shimmer bar, instead of a tiny "3D draft" caption colliding with the footer. Hidden once she is in the room. */
 .ckw-yard-label.ckw-loading { left: 50%; top: 46%; bottom: auto; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; width: min(80vw, 360px); font-size: 0.72rem; animation: ckwLoadIn .6s ease-out both; }
 .ckw-yard-label.ckw-loading[hidden] { display: none; }
 .ckw-load-title { color: #e8c877; letter-spacing: 0.22em; font-size: 0.78rem; }
 .ckw-load-line { color: #b9b2a0; text-transform: none; letter-spacing: 0.02em; font-size: 0.95rem; }
 .ckw-load-bar { position: relative; display: block; width: 160px; height: 2px; background: #2a2620; border-radius: 2px; overflow: hidden; }
 .ckw-load-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, #6e5a2a, #ffd98a); box-shadow: 0 0 8px #ffcf7a; animation: ckwLoadSweep 1.4s ease-in-out infinite; }
-.ckw-load-bar.ckw-load-known i { animation: none; transition: width .3s ease-out; }
 @keyframes ckwLoadSweep { 0% { left: -30%; } 100% { left: 100%; } }
 @keyframes ckwLoadIn { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 900px) { .ckw-yard-label.ckw-loading { left: 50%; bottom: auto; font-size: 0.66rem; } .ckw-load-line { font-size: 0.88rem; } }
