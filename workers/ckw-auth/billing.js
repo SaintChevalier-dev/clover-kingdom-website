@@ -3,6 +3,8 @@
 // Live charges are refused unless STRIPE_LIVE_CHARGES === "1" and the key is live.
 // Sessions stay 24h (handled by the auth worker, not here).
 
+import { isRevokedForMember } from "./revoke-state.js";
+
 export const PAID_STATUSES = new Set(["active", "trialing"]);
 export const KNOWN_STATUSES = new Set([
   "none", "active", "trialing", "past_due", "canceled", "unpaid",
@@ -325,6 +327,9 @@ async function billingFromSubscription(env, sub, memberKey, request, livemode) {
     return { skipped: "wrong_price", price_id: priceIdOf(sub) };
   }
   if (!key) return { error: "missing_member_key", status: 500 };
+  if (isPaidStatus(status) && await isRevokedForMember(env, key)) {
+    return { error: "revoked", status: 403 };
+  }
   return upsertBilling(env, {
     member_key: key,
     stripe_customer_id: customer || null,
@@ -504,6 +509,7 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
   if (!priceId) return { error: "missing_price_id", status: 503 };
   const memberKey = member && member.discord_id;
   if (!memberKey) return { error: "missing_member", status: 401 };
+  if (await isRevokedForMember(env, memberKey)) return { error: "revoked", status: 403 };
   const row = await membershipRow(env, memberKey);
   if (row && isPaidStatus(row.status)) return { error: "already_active", status: 409, customer: row.stripe_customer_id };
   const site = env.SITE_ORIGIN || "https://cloverkingdom.net";

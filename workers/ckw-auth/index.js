@@ -7,6 +7,8 @@ import {
   membershipView,
   syncCheckoutSession,
 } from "./billing.js";
+import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
+import { isRevokedForMember } from "./revoke-state.js";
 
 // CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
 // Deploy target: auth.cloverkingdom.net ONLY (workers_dev = false). Never workers.dev.
@@ -21,6 +23,7 @@ import {
 // GET /api/library-access (read-only: paid/owner library tier for Sage; additive 2026-11-29).
 // POST /auth/billing/checkout, POST /auth/billing/portal, POST /auth/billing/sync (logged-in member; inert without Stripe keys).
 // POST /auth/billing/webhook (Stripe signatures; no cookie).
+// POST /api/owner/membership/revoke, POST /api/owner/membership/unrevoke (owner session only).
 // PAID_LOGIN_GATE stays off: guests keep free public Sage; joining unlocks member tier.
 // When the gate is later turned on, login still works so an unpaid person can check out (SL9: checkout requires a logged-in session, never anonymous).
 // Member-tier routes then re-check paid status on each request (SL8) instead of trusting an old session.
@@ -149,6 +152,7 @@ async function callback(env, req, url) {
       .bind(user.id, name, t, t, t).run();
     const m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(user.id).first();
     if (!m || m.blocked) { await audit(env, user.id, "login_blocked", null); return back("failed"); }
+    if (await isRevokedForMember(env, user.id)) { await audit(env, user.id, "login_revoked", null); return back("failed"); }
     const paidGate = await mayIssueSession(env, user.id);
     if (!paidGate.ok) { await audit(env, user.id, "login_not_paid", null); return back("not_paid"); }
     await env.DB.prepare("INSERT INTO member_profile (discord_id, avatar_hash, updated_at) VALUES (?, ?, ?) ON CONFLICT(discord_id) DO UPDATE SET avatar_hash = excluded.avatar_hash, updated_at = excluded.updated_at")
@@ -176,6 +180,7 @@ async function issueSession(env, req, id, name) {
     .bind(id, String(name || "member").slice(0, 64), t, t, t).run();
   let m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(id).first();
   if (!m || m.blocked) return null;
+  if (await isRevokedForMember(env, id)) { try { await audit(env, id, "login_revoked", null); } catch (_) {} return null; }
   // One member, every door: if this door key is a proven alias of a canonical member,
   // the session is issued to the canonical member, so the instance is one and persistent.
   let sessionId = id;
@@ -186,6 +191,7 @@ async function issueSession(env, req, id, name) {
       if (cm && !cm.blocked) { sessionId = al.member_key; m = cm; }
     }
   } catch (_) { /* aliases table absent: door key stands alone */ }
+  if (await isRevokedForMember(env, sessionId)) { try { await audit(env, sessionId, "login_revoked", null); } catch (_) {} return null; }
   const paidGate = await mayIssueSession(env, sessionId);
   if (!paidGate.ok) { try { await audit(env, sessionId, "login_not_paid", null); } catch (_) {} return null; }
   await revokePrev(env, req);
@@ -612,12 +618,17 @@ export function libraryAccessFromBilling(isOwner, row, tableMissing) {
 }
 export async function libraryAccess(env, memberKey, isOwner) {
   if (!memberKey) return { signedIn: false, owner: false, membershipPaid: false, libraryTier: "public" };
+  if (await isRevokedForMember(env, memberKey)) {
+    return { signedIn: true, owner: !!isOwner, membershipPaid: false, libraryTier: "public", revoked: true };
+  }
   let tableMissing = false, row = null;
   try { row = await env.DB.prepare("SELECT status FROM member_billing WHERE member_key = ?").bind(memberKey).first(); }
   catch (_) { tableMissing = true; }
   return libraryAccessFromBilling(!!isOwner, row, tableMissing);
 }
 export async function mayIssueSession(env, memberKey) {
+  // Revoked members cannot log in, even to check out (they also cannot re-subscribe).
+  if (memberKey && await isRevokedForMember(env, memberKey)) return { ok: false, reason: "revoked" };
   // Always allow a session so unpaid people can reach checkout (SL9). Member tier is re-checked per request when the gate is on (SL8).
   return { ok: true, reason: paidLoginGateOn(env) ? "login_for_checkout" : "gate_off" };
 }
@@ -639,6 +650,7 @@ export async function sagePassHolder(env, mid) {
     return { ok: false, reason: "lookup_failed" };
   }
   if (!m) return { ok: false, reason: "no_member" };
+  if (await isRevokedForMember(env, mid)) return { ok: false, reason: "revoked" };
   if (m.blocked) return { ok: false, reason: "banned" };
   let sess;
   try {
@@ -751,6 +763,22 @@ async function route(req, env) {
     if (out.error) return billingError(env, out);
     const mem = await membershipPayload(env, g.m);
     return json(env, { ok: true, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier });
+  }
+  if (k === "POST /api/owner/membership/revoke" || k === "POST /api/owner/membership/unrevoke") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    const out = k.endsWith("/revoke")
+      ? await ownerRevoke(env, g.m, g.body)
+      : await ownerUnrevoke(env, g.m, g.body);
+    if (out.error) return json(env, { error: out.error }, out.status || 400);
+    try {
+      await audit(env, g.m.discord_id, k.endsWith("/revoke") ? "membership_revoke" : "membership_unrevoke", {
+        memberKeyHash: out.memberKeyHash,
+        stripe: out.stripe || null,
+      });
+    } catch (_) {}
+    return json(env, out);
   }
   if (k === "GET /api/essence") {
     const m = await sessionMember(env, req);
