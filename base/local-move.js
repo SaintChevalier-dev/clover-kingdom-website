@@ -13,7 +13,7 @@
     return el && /^(INPUT|TEXTAREA)$/.test(el.tagName);
   }
   function camera() {
-    return window.__CKW_SAGE3D && window.__CKW_SAGE3D.camera ? window.__CKW_SAGE3D.camera : null;
+    var s = window.__CKW_SAGE3D; return s && typeof s.camera === "function" ? s.camera() : null;
   }
   function capture() {
     var cam = camera();
