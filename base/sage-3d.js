@@ -1718,6 +1718,7 @@ async function boot() {
     stance: (o) => { if (!ALIVE) return null; const S = ALIVE.ST; if (o) { if (o.side != null) S.side = o.side; if (o.next != null) S.next = o.next; if (o.ready === false) S.ready = false; } return { old: ALIVE.STANCE_OLD, side: S.side, v: +S.v.toFixed(3), next: +S.next.toFixed(2), ready: S.ready, plant: S.plant, footY: S.footY, err: { L: +S.err.L.toFixed(3), R: +S.err.R.toFixed(3) } }; },
     scrub: (name, t) => { if (!RIG) return; D.mode = "debug"; mixer.stopAllAction(); action = null; playClip(name, false); if (action) { action.stop(); action.play(); action.setEffectiveWeight(1); action.time = t; action.paused = true; } },
     openBook: () => +openT.toFixed(2),
+    camera: () => camera,
     quill: () => (quill ? { a: +quill.alpha.toFixed(2), on: quill.on, vis: quill.root.visible, trail: quillTrail.length } : null),
     rigDo: (n) => { if (n === "sit") D.forceSit = true; else if (n === "stand") { D.wantStand = true; D.forceStand = true; } else if (n === "write") D.forceWrite = true; },
     bookNode: () => bookNode,
