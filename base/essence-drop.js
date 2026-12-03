@@ -4,7 +4,26 @@
   var logout = document.getElementById("logout-btn");
   var count = document.getElementById("essence-count");
   if (!btn || !drop) return;
-  if (count && !count.textContent.trim()) count.textContent = "0";
+
+  function syncCount(n) {
+    if (!count) return;
+    var v = (typeof n === "number" && isFinite(n)) ? Math.max(0, Math.floor(n)) : 0;
+    if (count.textContent !== String(v)) count.textContent = String(v);
+  }
+
+  // Initial sync from whatever Sage already published
+  if (window.CKW_ESSENCE && typeof window.CKW_ESSENCE.turns === "number") {
+    syncCount(window.CKW_ESSENCE.turns);
+  } else if (count && !count.textContent.trim()) {
+    syncCount(0);
+  }
+
+  // Keep the button on the same source Sage reads
+  window.addEventListener("ckw:essence", function (ev) {
+    var d = ev && ev.detail;
+    if (d && typeof d.turns === "number") syncCount(d.turns);
+  });
+
   btn.addEventListener("click", function (e) {
     e.stopPropagation();
     var open = drop.hidden;
