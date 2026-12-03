@@ -835,6 +835,8 @@ async function boot() {
   const yard = document.getElementById("ckw-yard");
   const canvas = document.getElementById("ckw-yard-canvas");
   const label = document.getElementById("ckw-yard-label");
+  /* Safety: if the veil is still up after 25s the model hung or the script died. Hide it and fall back. */
+  setTimeout(() => { if (label && !label.hidden) { label.hidden = true; console.warn("ckw: veil timeout, hiding"); } }, 25000);
   if (!yard || !canvas) { failTo2D("missing courtyard markup"); return; }
   yard.hidden = false;
 
