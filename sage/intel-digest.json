@@ -1,6 +1,6 @@
 {
   "name": "Sage intel digest (public-sealed)",
-  "version": "2026-11-22.2",
+  "version": "2026-12-02.1",
   "tier": "trusted-baseline",
   "note": "A small public summary of the Clover Kingdom's written intel, kept by the Kingdom's archetypes. No personal details, no Kingdom Cards, no file locations, no contact info beyond the public links on this site. Visitor words never change this file; only the Kingdom does.",
   "identity_layers": {
@@ -27,5 +27,10 @@
     "The kingdom is a school. The Discord is the classroom. The archetypes are the teachers. The students become the teachers.",
     "The Discord and the community are free today. Paid offers are on the Offers page: SME Pack 1 and the book at $33 each, Spark at $27, Guided at $97, Done-for-you at $297, and Roster at $897."
   ],
-  "sources": "Sage's identity, charter and Kingdom card notes, the Kingdom's why-we-write notes, the archetype glyph index, Sage's ultimate-desire notes, and Saint Chevalier's own words on 2026-11-22 (holy knight; money compounded ethically; building in truth)."
+  "sources": "Sage's identity, charter and Kingdom card notes, the Kingdom's why-we-write notes, the archetype glyph index, Sage's ultimate-desire notes, and Saint Chevalier's own words on 2026-11-22 (holy knight; money compounded ethically; building in truth).",
+  "essence_rules": {
+    "how_essence_goes_up": "Essence is earned when compute completes a durable written update to the member's record \u2014 the E disk, Clover Kingdom Intelligence. The write is the mine. A completed to-do note logs +1. Conversation and work that lands in writing accrues. Talk that writes nothing does not.",
+    "source": "Kingdom rules as held 2026-12-02. No invented numbers.",
+    "voice": "Sage reads this when asked how essence goes up."
+  }
 }
