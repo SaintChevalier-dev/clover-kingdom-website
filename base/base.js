@@ -658,7 +658,14 @@ function checkLogin() {
     .catch(() => showSignedOut("Login service could not be reached. You can still talk to Sage as a guest."));
 }
 if (logoutBtn) logoutBtn.addEventListener("click", () => {
-  fetch(CKW_AUTH + "/auth/logout", { method: "POST", credentials: "include" }).finally(checkLogin);
+  /* Full logout (2026-12-03): end the session, then reload to the clean path so the
+     webverse boots at the hall center as a guest. Camera/tour/study live in memory,
+     so a fresh load is the starting view. Nothing of the member face carries over. */
+  fetch(CKW_AUTH + "/auth/logout", { method: "POST", credentials: "include" }).finally(() => {
+    try { sessionStorage.clear(); } catch (_) {}
+    try { localStorage.removeItem("ckw_return"); } catch (_) {}
+    location.replace(location.pathname);
+  });
 });
 setGuestChrome();
 if (hasLogin) checkLogin();
