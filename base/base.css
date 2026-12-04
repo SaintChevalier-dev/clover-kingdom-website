@@ -336,3 +336,18 @@ body.ckw-in-study .library-ui { display: none; }
 @keyframes ckwLoadIn { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 900px) { .ckw-yard-label.ckw-loading { left: 50%; bottom: auto; font-size: 0.66rem; } .ckw-load-line { font-size: 0.88rem; } }
 @media (prefers-reduced-motion: reduce) { .ckw-load-bar i { animation: none; left: 0; width: 100%; opacity: .5; } }
+
+/* Connection lights (2026-12-03): Email / GitHub / Discord on the member face.
+   Each door shows Connected or a Connect button. Essence awards once per door. */
+.ck-connections { padding: 0.4rem 0.6rem 0.2rem; border-top: 1px solid rgba(255,255,255,0.08); margin-top: 0.3rem; }
+.ck-connections[hidden] { display: none; }
+.ck-connections-title { margin: 0 0 0.3rem; font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; }
+.ck-connection { display: flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0; font-size: 0.85rem; }
+.ck-connection-light { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: rgba(255,255,255,0.25); flex: none; }
+.ck-connection.is-on .ck-connection-light { background: #3dd68c; box-shadow: 0 0 6px #3dd68c; }
+.ck-connection-name { flex: 1; }
+.ck-connection-btn { font-size: 0.75rem; padding: 0.1rem 0.4rem; border: 1px solid rgba(255,255,255,0.3); border-radius: 0.25rem; background: transparent; color: inherit; text-decoration: none; cursor: pointer; }
+.ck-connection-btn:hover { border-color: #3dd68c; }
+.ck-connection-ok { font-size: 0.75rem; opacity: 0.7; }
+.ck-connection.is-on .ck-connection-ok { display: inline; }
+.ck-connection.is-on .ck-connection-btn { display: none; }
