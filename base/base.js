@@ -637,10 +637,39 @@ function greetReturning(server, lastSavedAt) {
   if (C && C.started && C.started() && C.say) { C.say("sage", returnGreeting); returnGreeting = ""; }
 }
 
+/* Connection lights: read doors from /api/me, show Connected or Connect, award essence once per door. */
+function renderConnections(doors) {
+  const box = document.getElementById("ck-connections");
+  if (!box) return;
+  const d = doors || {};
+  box.hidden = false;
+  for (const door of ["email", "github", "discord"]) {
+    const row = box.querySelector('[data-door="' + door + '"]');
+    if (!row) continue;
+    const on = !!d[door];
+    row.classList.toggle("is-on", on);
+    const ok = row.querySelector(".ck-connection-ok");
+    const btn = row.querySelector("[data-connect]");
+    if (ok) ok.hidden = !on;
+    if (btn) btn.hidden = on;
+  }
+}
+function awardConnectionEssence(doors) {
+  if (!session || !doors) return;
+  const p = loadProgress();
+  p.connections = p.connections || {};
+  let added = 0;
+  for (const door of ["email", "github", "discord"]) {
+    if (doors[door] && !p.connections[door]) { p.connections[door] = true; added += 1; }
+  }
+  if (added) { p.turns = (+p.turns || 0) + added; saveProgress(p); pushEssence(p); publishEssence(); }
+}
 function showSignedIn(me) {
   session = me;
   window.CKW_MEMBER = true;
   setPassage(!!loadProgress().passage);
+  renderConnections(me.doors);
+  awardConnectionEssence(me.doors);
   publishEssence();
   syncEssence();
   if (!hasLogin) { setGuestChrome(); return; }
@@ -1244,3 +1273,17 @@ window.CKWSage = {
 };
 
 })();
+
+/* Email connect: prompt for the address, POST to the link endpoint, show the sent note. */
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-connect=email]");
+  if (!b) return;
+  e.preventDefault();
+  const email = prompt("Email to connect to this member:");
+  if (!email) return;
+  const fd = new FormData(); fd.set("email", email.trim());
+  fetch(CKW_AUTH + "/auth/link/email", { method: "POST", credentials: "include", body: fd })
+    .then((r) => r.json().catch(() => null))
+    .then((d) => { if (d && d.ok) alert("Link sent. Check that inbox (and Junk) and open the link in this browser."); else alert("Could not send the link. Try again."); })
+    .catch(() => alert("Could not send the link. Try again."));
+});
