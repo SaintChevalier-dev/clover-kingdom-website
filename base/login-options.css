@@ -1,9 +1,9 @@
-/* Login options panel (v22) */
+/* Login options panel (v22) — dropdown aligns left with the button */
 .login { position: relative; }
 .login-options {
   position: absolute;
   top: 100%;
-  right: 0;
+  left: 0;
   z-index: 40;
   margin-top: 6px;
   padding: 12px;
