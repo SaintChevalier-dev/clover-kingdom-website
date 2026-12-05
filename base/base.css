@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: #0a0a0b; color: #e8e4d8; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .base { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; display: flex; flex-direction: column; gap: 24px; }
-.login { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.login { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-start; }
 .login-status { margin: 0; flex: 1; color: #b9b3a3; font-size: 14px; }
 .btn { background: #c9a44c; color: #0a0a0b; border: 0; border-radius: 6px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }
 .btn-quiet { background: transparent; color: #c9a44c; border: 1px solid #c9a44c; }
@@ -254,7 +254,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 }
 
 /* v23: frame edges. On wider screens the centred 640px column left "Log in" floating mid-screen and the
-   Privacy footer stranded left of centre. The column now spans the window: Log in sits at the top-right
+   Privacy footer stranded left of centre. The column now spans the window: Log in sits at the top-left
    under the Essence Tracks bar, the footer sits bottom-left opposite "Talk to Sage", and everything else
    keeps its 640px reading column. Phones (column already full width) are unchanged. */
 @media (min-width: 700px) {
@@ -296,58 +296,7 @@ body.ckw-in-study .login, body.ckw-in-study .base-foot { visibility: hidden; }
 .study-ui .study-arch small { display: block; font-weight: 400; font-size: 10px; color: #d8c8a0; }
 .study-ui .study-objs button:hover, .study-ui .study-objs button:focus-visible, .study-ui .study-arch:hover, .study-ui .study-arch:focus-visible { outline: 2px solid #c9a44c; outline-offset: 2px; background: rgba(40,28,14,.92); }
 .study-ui .study-card { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(360px, calc(100vw - 32px)); pointer-events: auto; z-index: 21;
-  background: #ecdcb4; color: #2e1c0c; border: 1px solid #8a6a30; border-radius: 6px; box-shadow: 0 8px 30px rgba(0,0,0,.6); padding: 14px 16px 12px; }
-.study-ui .study-card[hidden] { display: none; }
-.study-ui .study-card h3 { margin: 0 0 6px; font-size: 16px; }
-.study-ui .study-card p { margin: 0 0 6px; font-size: 13.5px; line-height: 1.35; }
-.study-ui .study-card .study-when { color: #6a4a22; font-size: 12.5px; }
-.study-ui .study-card-x { margin-top: 4px; padding: 5px 12px; border-radius: 5px; border: 1px solid #8a6a30; background: #2e1c0c; color: #f6dc9a; cursor: pointer; font: inherit; font-size: 13px; }
-.study-ui .study-card-x:focus-visible { outline: 2px solid #8a6a30; outline-offset: 2px; }
-.study-ui .study-arch.is-edge::after { content: " →"; }
-@media (max-width: 600px) { .study-ui .study-objs button { font-size: 10px; padding: 2px 7px; } }
-/* The Clover Kingdom Library (Nov 29): the round table room's name and its three source-shelf labels, real HTML over the 3D */
-.library-ui { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
-.library-ui .library-title { position: fixed; top: 34px; left: 50%; transform: translateX(-50%); margin: 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #d8bd7a; text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .5s ease; white-space: nowrap; }
-.library-ui .library-shelf { position: fixed; left: 0; top: 0; opacity: 0; padding: 3px 10px; border-radius: 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; color: #e8d29a;
-  background: rgba(20,14,8,.66); border: 1px solid rgba(201,164,76,.45); white-space: nowrap; transition: opacity .5s ease, box-shadow .6s ease, color .6s ease, background .6s ease; }
-.library-ui .library-shelf.is-lit { color: #fff2c8; background: rgba(60,40,12,.85); border-color: #e8c060; box-shadow: 0 0 14px rgba(255,196,90,.65); }
-body.ckw-in-study .library-ui { display: none; }
-@media (max-width: 600px) { .library-ui .library-shelf { font-size: 10.5px; padding: 2px 8px; } .library-ui .library-title { font-size: 10.5px; top: 36px; } }
-
-/* Nov 29: note by the closed door (base.js doorNote) */
-.door-note { position: fixed; z-index: 21; max-width: min(300px, calc(100vw - 16px)); padding: 10px 14px; border-radius: 12px;
-  border: 1px solid rgba(201,164,76,.85); background: rgba(16,12,8,.88); color: #f0d898; font-size: 14px; line-height: 1.4;
-  box-shadow: 0 0 18px rgba(255,170,80,.25); }
-.door-note p { margin: 0; }
-.door-note button { margin-top: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid #c9a44c; background: rgba(40,28,14,.9);
-  color: #f0d898; font: inherit; font-weight: 600; cursor: pointer; }
-.door-note button:focus-visible { outline: 2px solid #c9a44c; outline-offset: 2px; }
-.door-note[hidden] { display: none; }
-
-/* v29 first-load veil (2026-11-29): while Sage's model downloads, the black room shows one centred real-text line and a thin
-   gold shimmer bar, instead of a tiny "3D draft" caption colliding with the footer. Hidden once she is in the room. */
-.ckw-yard-label.ckw-loading { left: 50%; top: 46%; bottom: auto; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; width: min(80vw, 360px); font-size: 0.72rem; animation: ckwLoadIn .6s ease-out both; }
-.ckw-yard-label.ckw-loading[hidden] { display: none; }
-.ckw-load-title { color: #e8c877; letter-spacing: 0.22em; font-size: 0.78rem; }
-.ckw-load-line { color: #b9b2a0; text-transform: none; letter-spacing: 0.02em; font-size: 0.95rem; }
-.ckw-load-bar { position: relative; display: block; width: 160px; height: 2px; background: #2a2620; border-radius: 2px; overflow: hidden; }
-.ckw-load-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, #6e5a2a, #ffd98a); box-shadow: 0 0 8px #ffcf7a; animation: ckwLoadSweep 1.4s ease-in-out infinite; }
-@keyframes ckwLoadSweep { 0% { left: -30%; } 100% { left: 100%; } }
-@keyframes ckwLoadIn { from { opacity: 0; } to { opacity: 1; } }
-@media (max-width: 900px) { .ckw-yard-label.ckw-loading { left: 50%; bottom: auto; font-size: 0.66rem; } .ckw-load-line { font-size: 0.88rem; } }
-@media (prefers-reduced-motion: reduce) { .ckw-load-bar i { animation: none; left: 0; width: 100%; opacity: .5; } }
-
-/* Connection lights (2026-12-03): Email / GitHub / Discord on the member face.
-   Each door shows Connected or a Connect button. Essence awards once per door. */
-.ck-connections { padding: 0.4rem 0.6rem 0.2rem; border-top: 1px solid rgba(255,255,255,0.08); margin-top: 0.3rem; }
-.ck-connections[hidden] { display: none; }
-.ck-connections-title { margin: 0 0 0.3rem; font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; }
-.ck-connection { display: flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0; font-size: 0.85rem; }
-.ck-connection-light { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: rgba(255,255,255,0.25); flex: none; }
-.ck-connection.is-on .ck-connection-light { background: #3dd68c; box-shadow: 0 0 6px #3dd68c; }
-.ck-connection-name { flex: 1; }
-.ck-connection-btn { font-size: 0.75rem; padding: 0.1rem 0.4rem; border: 1px solid rgba(255,255,255,0.3); border-radius: 0.25rem; background: transparent; color: inherit; text-decoration: none; cursor: pointer; }
-.ck-connection-btn:hover { border-color: #3dd68c; }
-.ck-connection-ok { font-size: 0.75rem; opacity: 0.7; }
-.ck-connection.is-on .ck-connection-ok { display: inline; }
-.ck-connection.is-on .ck-connection-btn { display: none; }
+  background: #ecdcb4; color: #2e1c0c; border: 1px solid #8a6a30; border-radius: 8px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.study-ui .study-card h3 { margin: 0 0 4px; font-size: 16px; }
+.study-ui .study-card p { margin: 0; font-size: 13px; line-height: 1.4; }
+.study-ui .study-card button { margin-top: 8px; background: transparent; border: 1px solid #8a6a30; border-radius: 4px; padding: 4px 10px; font: inherit; cursor: pointer; }
