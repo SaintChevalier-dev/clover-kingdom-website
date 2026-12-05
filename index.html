@@ -20,8 +20,8 @@
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
   <link rel="modulepreload" href="/base/vendor/three.module.min.js">
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
-  <link rel="stylesheet" href="/base/base.css?v=31">
-  <link rel="stylesheet" href="/base/login-options.css?v=25">
+  <link rel="stylesheet" href="/base/base.css?v=32">
+  <link rel="stylesheet" href="/base/login-options.css?v=26">
   <link rel="stylesheet" href="/base/sage-book.css?v=17">
   <link rel="stylesheet" href="/base/human-todo.css?v=2">
   <link rel="stylesheet" href="/base/sage-library.css?v=2">
@@ -31,6 +31,7 @@
 <body>
 <a class="skip-link" href="#sage-book">Skip to Sage (chat)</a>
 <nav class="ck-topbar" aria-label="Top bar">
+  <button class="btn ck-topbar-login" id="login-btn" type="button" aria-expanded="false" aria-controls="login-options">Log in</button>
   <div class="ck-topbar-menu" id="essence-menu">
     <button class="ck-topbar-item" id="essence-tracks-btn" type="button" aria-expanded="false" aria-controls="essence-drop">Essence Tracks <span id="essence-count">0</span></button>
     <div class="ck-topbar-drop" id="essence-drop" hidden>
@@ -57,9 +58,8 @@
     <div class="ckw-yard-label ckw-loading" id="ckw-yard-label"><span class="ckw-load-title">The Clover Kingdom Library</span><span class="ckw-load-line">Sage is coming to the round table&hellip;</span><span class="ckw-load-bar"><i id="ckw-load-fill"></i></span></div>
   </div>
   <main class="base">
-    <section class="login" id="login" aria-label="Login">
+    <section class="login" id="login" aria-label="Login" hidden>
       <p class="login-status" id="login-status">Login is optional. You can talk to Sage as a guest.</p>
-      <button class="btn" id="login-btn" type="button" aria-expanded="false" aria-controls="login-options">Log in</button>
       <div class="login-options" id="login-options" hidden>
         <form class="login-email" id="login-email-form" action="https://auth.cloverkingdom.net/auth/email" method="post">
           <label class="sr-only" for="login-email">Email</label>
