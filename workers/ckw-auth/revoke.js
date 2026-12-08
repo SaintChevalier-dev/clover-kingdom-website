@@ -1,11 +1,14 @@
-// Owner-only membership revoke / unrevoke.
+// Membership revoke / unrevoke, shared by the owner (conduct) and by Stripe refund and dispute events.
 // Access ends immediately. Stripe cancel runs in test mode; the live cancel path is coded
-// but stays inert until STRIPE_LIVE_CHARGES=1 (go-live). Reversible by the owner.
+// but stays inert until STRIPE_LIVE_CHARGES=1 (go-live). Reversible by the owner, one revocation at a time.
+//
+// Revoke does NOT touch members.blocked (that column belongs to bans). It ends the member's sessions,
+// and every login door, sage-pass check and session lookup re-reads the revocation log.
 
 import { chargesAllowed, membershipRow, stripeMode, stripeRequest, stripeSecret, upsertBilling } from "./billing.js";
 import {
-  aliasKeys, appendRevocation, cleanReason, emailHashSubject, isRevokedForMember,
-  memberKeyHash, resolveMemberByHash,
+  activeRevocations, activeRevocationsForMember, aliasKeys, appendRevocation, cleanReason, emailHashSubject,
+  isRevokedForMember, memberKeyHash, resolveMemberByHash,
 } from "./revoke-state.js";
 
 function now() { return new Date().toISOString(); }
@@ -13,7 +16,7 @@ function now() { return new Date().toISOString(); }
 async function endSessions(env, memberKey, t) {
   try {
     await env.DB.prepare(
-      "UPDATE members SET blocked = 1, session_epoch = session_epoch + 1, updated_at = ? WHERE discord_id = ?"
+      "UPDATE members SET session_epoch = session_epoch + 1, updated_at = ? WHERE discord_id = ?"
     ).bind(t, memberKey).run();
   } catch (_) { /* still try sessions */ }
   try {
@@ -23,27 +26,52 @@ async function endSessions(env, memberKey, t) {
   } catch (_) { /* ignore */ }
 }
 
-async function clearBlock(env, memberKey, t) {
-  try {
-    await env.DB.prepare(
-      "UPDATE members SET blocked = 0, updated_at = ? WHERE discord_id = ?"
-    ).bind(t, memberKey).run();
-  } catch (_) { /* ignore */ }
-}
-
 export async function cancelSubscriptionForRevoke(env, subscriptionId, request = stripeRequest) {
   if (!subscriptionId) return { skipped: "no_subscription" };
   const mode = stripeMode(stripeSecret(env));
+  if (!mode) return { skipped: "missing_stripe_key" };
   if (mode === "live" && !chargesAllowed(env)) {
     return { skipped: "live_inert", subscriptionId };
   }
   if (mode !== "test" && !chargesAllowed(env)) {
     return { skipped: "charges_disabled" };
   }
-  if (!mode) return { skipped: "missing_stripe_key" };
   const got = await request(env, "DELETE", "/v1/subscriptions/" + encodeURIComponent(subscriptionId));
+  // 404 means the subscription is already gone on Stripe's side: that is the state we wanted.
+  if (got.error && got.status === 404) return { ok: true, canceled: true, alreadyGone: true, subscriptionId, mode };
   if (got.error) return { error: got.error, status: got.status || 502, subscriptionId };
   return { ok: true, canceled: true, subscriptionId, mode };
+}
+
+// A cancel that failed or was inert (before go-live) is kept as a pending marker on the revoke row.
+function cancelIsPending(stripe) {
+  return !!(stripe && (stripe.error || (stripe.skipped && stripe.skipped !== "no_subscription")));
+}
+
+// Retry pending Stripe cancels. Called at the start of each webhook and each owner revoke/unrevoke call.
+// A revocation that has since been undone is not canceled on Stripe; its marker is just cleared.
+export async function retryPendingCancels(env, request = stripeRequest, limit = 10) {
+  let rows = [];
+  try {
+    rows = ((await env.DB.prepare(
+      "SELECT id, member_key, stripe_subscription_id FROM member_revocations " +
+      "WHERE action = 'revoke' AND stripe_cancel_pending = 1 ORDER BY id LIMIT " + Number(limit)
+    ).bind().all()).results) || [];
+  } catch (_) { return { retried: 0 }; }
+  let done = 0, still = 0;
+  for (const r of rows) {
+    let result;
+    const active = (await activeRevocationsForMember(env, r.member_key)).some((a) => Number(a.id) === Number(r.id));
+    if (!active) result = { ok: true, undone: true };
+    else result = await cancelSubscriptionForRevoke(env, r.stripe_subscription_id, request);
+    const ok = !!(result && (result.ok || result.skipped === "no_subscription"));
+    try {
+      await env.DB.prepare("UPDATE member_revocations SET stripe_cancel_pending = ?, stripe_cancel_error = ? WHERE id = ?")
+        .bind(ok ? 0 : 1, ok ? null : String(result.error || result.skipped || "pending").slice(0, 120), r.id).run();
+    } catch (_) { /* leave the marker as it was */ }
+    if (ok) done++; else still++;
+  }
+  return { retried: rows.length, done, still };
 }
 
 async function subjectsFor(env, memberKey) {
@@ -53,16 +81,16 @@ async function subjectsFor(env, memberKey) {
   return { extras, emailHash: email || fromAliases[0] || null };
 }
 
-export async function ownerRevoke(env, owner, body, request = stripeRequest) {
-  const hash = typeof body.memberKeyHash === "string" ? body.memberKeyHash.trim() : "";
-  if (!hash) return { error: "missing_member_hash", status: 400 };
-  const reason = cleanReason(body.reason);
-  if (reason == null || !reason) return { error: "missing_reason", status: 400 };
-  const member = await resolveMemberByHash(env, hash);
-  if (!member || !member.discord_id) return { error: "not_found", status: 404 };
-  const memberKey = member.discord_id;
-  if (memberKey === owner.discord_id) return { error: "cannot_revoke_owner", status: 400 };
+// The one revoke path. Used by the owner (conduct) and by Stripe refund/dispute handling.
+// Ends sessions, cancels the Stripe subscription (or marks the cancel pending), sets billing to canceled,
+// and appends a revocation row. Membership stays revoked locally even when the Stripe cancel fails.
+export async function revokeMember(env, memberKey, { reason, byKey, request = stripeRequest, dedupeReason = false } = {}) {
   const t = now();
+  if (dedupeReason) {
+    const existing = await activeRevocationsForMember(env, memberKey);
+    const dup = existing.find((r) => r.reason === reason);
+    if (dup) return { ok: true, duplicate: true, revocationId: Number(dup.id), revoked: true };
+  }
   const keyHash = await memberKeyHash(memberKey);
   const { emailHash } = await subjectsFor(env, memberKey);
   await endSessions(env, memberKey, t);
@@ -70,7 +98,11 @@ export async function ownerRevoke(env, owner, body, request = stripeRequest) {
   let row = null;
   try { row = await membershipRow(env, memberKey); } catch (_) { row = null; }
   if (row && row.stripe_subscription_id) {
-    stripe = await cancelSubscriptionForRevoke(env, row.stripe_subscription_id, request);
+    try {
+      stripe = await cancelSubscriptionForRevoke(env, row.stripe_subscription_id, request);
+    } catch (_) {
+      stripe = { error: "cancel_threw", status: 502, subscriptionId: row.stripe_subscription_id };
+    }
   }
   try {
     await upsertBilling(env, {
@@ -82,32 +114,58 @@ export async function ownerRevoke(env, owner, body, request = stripeRequest) {
       current_period_end: row && row.current_period_end,
     });
   } catch (_) { /* billing table may be absent; access is still off */ }
-  await appendRevocation(env, {
+  const pending = cancelIsPending(stripe);
+  const ins = await appendRevocation(env, {
     member_key: memberKey,
     member_key_hash: keyHash,
     email_hash: emailHash,
     action: "revoke",
     reason,
     at: t,
-    by_member_key: owner.discord_id,
+    by_member_key: byKey,
+    stripe_subscription_id: row && row.stripe_subscription_id,
+    stripe_cancel_pending: pending,
+    stripe_cancel_error: pending ? String(stripe.error || stripe.skipped || "pending").slice(0, 120) : null,
   });
-  return { ok: true, memberKeyHash: keyHash, revoked: true, at: t, stripe };
+  return { ok: true, memberKeyHash: keyHash, revoked: true, at: t, stripe, stripeCancelPending: pending, revocationId: ins.id };
 }
 
-export async function ownerUnrevoke(env, owner, body) {
+export async function ownerRevoke(env, owner, body, request = stripeRequest) {
+  const hash = typeof body.memberKeyHash === "string" ? body.memberKeyHash.trim() : "";
+  if (!hash) return { error: "missing_member_hash", status: 400 };
+  const reason = cleanReason(body.reason);
+  if (reason == null || !reason) return { error: "missing_reason", status: 400 };
+  const member = await resolveMemberByHash(env, hash);
+  if (!member || !member.discord_id) return { error: "not_found", status: 404 };
+  const memberKey = member.discord_id;
+  if (memberKey === owner.discord_id) return { error: "cannot_revoke_owner", status: 400 };
+  try { await retryPendingCancels(env, request); } catch (_) { /* never blocks a revoke */ }
+  return revokeMember(env, memberKey, { reason, byKey: owner.discord_id, request });
+}
+
+// Undo ONE revocation: body.revocationId names it; with no id the most recent active one is undone.
+// Any other active revocation (an earlier conduct revoke, a refund or dispute revoke) stays in force.
+export async function ownerUnrevoke(env, owner, body, request = stripeRequest) {
   const hash = typeof body.memberKeyHash === "string" ? body.memberKeyHash.trim() : "";
   if (!hash) return { error: "missing_member_hash", status: 400 };
   const reason = cleanReason(body.reason, "unrevoked");
   if (reason == null) return { error: "bad_reason", status: 400 };
-  let member = await resolveMemberByHash(env, hash);
+  const member = await resolveMemberByHash(env, hash);
   if (!member || !member.discord_id) return { error: "not_found", status: 404 };
   const memberKey = member.discord_id;
-  if (!(await isRevokedForMember(env, memberKey))) return { error: "not_revoked", status: 409 };
+  const active = await activeRevocationsForMember(env, memberKey);
+  if (!active.length) return { error: "not_revoked", status: 409 };
+  let target = active[active.length - 1];
+  if (body.revocationId !== undefined && body.revocationId !== null) {
+    const want = Number(body.revocationId);
+    target = Number.isInteger(want) ? active.find((r) => Number(r.id) === want) : null;
+    if (!target) return { error: "revocation_not_active", status: 404, activeRevocationIds: active.map((r) => Number(r.id)) };
+  }
+  try { await retryPendingCancels(env, request); } catch (_) { /* ignore */ }
   const t = now();
   const keyHash = await memberKeyHash(memberKey);
   const { emailHash } = await subjectsFor(env, memberKey);
-  await clearBlock(env, memberKey, t);
-  await appendRevocation(env, {
+  const ins = await appendRevocation(env, {
     member_key: memberKey,
     member_key_hash: keyHash,
     email_hash: emailHash,
@@ -115,8 +173,14 @@ export async function ownerUnrevoke(env, owner, body) {
     reason,
     at: t,
     by_member_key: owner.discord_id,
+    target_id: Number(target.id),
   });
-  return { ok: true, memberKeyHash: keyHash, revoked: false, at: t };
+  const remaining = active.filter((r) => Number(r.id) !== Number(target.id));
+  return {
+    ok: true, memberKeyHash: keyHash, revoked: remaining.length > 0, at: t,
+    undoneRevocationId: Number(target.id), unrevokeId: ins.id,
+    remainingRevocationIds: remaining.map((r) => Number(r.id)),
+  };
 }
 
-export { isRevokedForMember, memberKeyHash, resolveMemberByHash };
+export { activeRevocations, isRevokedForMember, memberKeyHash, resolveMemberByHash };

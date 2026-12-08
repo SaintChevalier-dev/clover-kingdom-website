@@ -86,6 +86,7 @@ export async function sessionMember(env, req) {
     "SELECT m.discord_id, m.display_name, m.is_si, m.owner_discord_id FROM sessions s JOIN members m ON m.discord_id = s.discord_id " +
     "WHERE s.id_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND m.blocked = 0 AND s.session_epoch = m.session_epoch"
   ).bind(await sha256(tok), now()).first();
+  if (row && await isRevokedForMember(env, row.discord_id)) return null;
   return row || null;
 }
 
@@ -737,7 +738,7 @@ async function route(req, env) {
   if (k === "POST /auth/billing/webhook") {
     const raw = await req.text();
     if (raw.length > 512000) return json(env, { error: "too_large" }, 413);
-    const out = await handleWebhook(env, raw, req.headers.get("Stripe-Signature"));
+    const out = await handleWebhook(env, raw, req.headers.get("Stripe-Signature"), undefined, undefined, { isOwner: isOwnerKey });
     if (!out.ok) return json(env, { error: out.error || "bad_signature" }, out.status || 400);
     if (out.type) {
       try { await audit(env, "stripe", "billing_webhook", { type: out.type, duplicate: !!out.duplicate }); } catch (_) {}
@@ -775,6 +776,7 @@ async function route(req, env) {
     try {
       await audit(env, g.m.discord_id, k.endsWith("/revoke") ? "membership_revoke" : "membership_unrevoke", {
         memberKeyHash: out.memberKeyHash,
+        revocationId: out.revocationId || out.undoneRevocationId || null,
         stripe: out.stripe || null,
       });
     } catch (_) {}

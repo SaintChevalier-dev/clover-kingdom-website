@@ -21,35 +21,46 @@ export function cleanReason(value, fallback = "") {
   return s;
 }
 
-async function latestForSubject(env, subject) {
-  if (!subject) return null;
+const REV_COLS = "id, member_key, member_key_hash, email_hash, action, reason, at, by_member_key, target_id";
+
+async function rowsForSubject(env, subject) {
+  if (!subject) return [];
   try {
-    return await env.DB.prepare(
-      "SELECT member_key, member_key_hash, email_hash, action, reason, at, by_member_key FROM member_revocations " +
-      "WHERE member_key = ? OR member_key_hash = ? OR email_hash = ? ORDER BY id DESC LIMIT 1"
-    ).bind(subject, subject, subject).first();
+    const res = await env.DB.prepare(
+      "SELECT " + REV_COLS + " FROM member_revocations " +
+      "WHERE member_key = ? OR member_key_hash = ? OR email_hash = ? ORDER BY id"
+    ).bind(subject, subject, subject).all();
+    return (res && res.results) || [];
   } catch (_) {
-    return null;
+    return [];
   }
 }
 
-export async function latestRevocation(env, memberKey, extraSubjects = []) {
+// A revoke row is active until an unrevoke row targets it by id. Rows are append-only, so a later
+// revoke never hides an earlier one, and an unrevoke undoes only the revocation it names.
+// Legacy unrevoke rows (no target_id, written before 0008) clear every earlier revoke for the same member key.
+export function activeFrom(rows) {
+  const revokes = rows.filter((r) => r.action === "revoke");
+  const unrevokes = rows.filter((r) => r.action === "unrevoke");
+  return revokes.filter((r) => !unrevokes.some((u) =>
+    (u.target_id != null && Number(u.target_id) === Number(r.id)) ||
+    (u.target_id == null && u.member_key === r.member_key && Number(u.id) > Number(r.id))));
+}
+
+export async function activeRevocations(env, memberKey, extraSubjects = []) {
   const subjects = [memberKey, ...extraSubjects].filter(Boolean);
   const email = emailHashSubject(memberKey);
   if (email && !subjects.includes(email)) subjects.push(email);
-  let best = null;
+  const byId = new Map();
   for (const s of subjects) {
-    const row = await latestForSubject(env, s);
-    if (!row) continue;
-    if (!best || String(row.at || "") > String(best.at || "")) best = row;
+    for (const row of await rowsForSubject(env, s)) byId.set(Number(row.id), row);
   }
-  return best;
+  return activeFrom([...byId.values()].sort((a, b) => Number(a.id) - Number(b.id)));
 }
 
 export async function isRevoked(env, memberKey, extraSubjects = []) {
   if (!memberKey) return false;
-  const row = await latestRevocation(env, memberKey, extraSubjects);
-  return !!(row && row.action === "revoke");
+  return (await activeRevocations(env, memberKey, extraSubjects)).length > 0;
 }
 
 export async function aliasKeys(env, memberKey) {
@@ -72,14 +83,21 @@ export async function aliasKeys(env, memberKey) {
   return [...new Set(out)];
 }
 
+export async function activeRevocationsForMember(env, memberKey) {
+  if (!memberKey) return [];
+  const extras = await aliasKeys(env, memberKey);
+  const byId = new Map();
+  for (const r of await activeRevocations(env, memberKey, extras)) byId.set(Number(r.id), r);
+  for (const k of extras) {
+    if (k === memberKey) continue;
+    for (const r of await activeRevocations(env, k)) byId.set(Number(r.id), r);
+  }
+  return [...byId.values()].sort((a, b) => Number(a.id) - Number(b.id));
+}
+
 export async function isRevokedForMember(env, memberKey) {
   if (!memberKey) return false;
-  const extras = await aliasKeys(env, memberKey);
-  if (await isRevoked(env, memberKey, extras)) return true;
-  for (const k of extras) {
-    if (k !== memberKey && await isRevoked(env, k)) return true;
-  }
-  return false;
+  return (await activeRevocationsForMember(env, memberKey)).length > 0;
 }
 
 export async function resolveMemberByHash(env, hash) {
@@ -107,9 +125,9 @@ export async function resolveMemberByHash(env, hash) {
 }
 
 export async function appendRevocation(env, fields) {
-  await env.DB.prepare(
-    "INSERT INTO member_revocations (member_key, member_key_hash, email_hash, action, reason, at, by_member_key) " +
-    "VALUES (?, ?, ?, ?, ?, ?, ?)"
+  const res = await env.DB.prepare(
+    "INSERT INTO member_revocations (member_key, member_key_hash, email_hash, action, reason, at, by_member_key, target_id, stripe_subscription_id, stripe_cancel_pending, stripe_cancel_error) " +
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   ).bind(
     fields.member_key,
     fields.member_key_hash,
@@ -117,6 +135,11 @@ export async function appendRevocation(env, fields) {
     fields.action,
     fields.reason || null,
     fields.at,
-    fields.by_member_key
+    fields.by_member_key,
+    fields.target_id == null ? null : fields.target_id,
+    fields.stripe_subscription_id || null,
+    fields.stripe_cancel_pending ? 1 : 0,
+    fields.stripe_cancel_error || null
   ).run();
+  return { id: res && res.meta && res.meta.last_row_id != null ? Number(res.meta.last_row_id) : null };
 }

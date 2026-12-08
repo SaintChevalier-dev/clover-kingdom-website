@@ -1,0 +1,149 @@
+// Shared in-memory fake of the D1 subset the auth worker uses. Mocks only: never talks to Stripe or D1.
+export class AuthDB {
+  constructor() {
+    this.members = new Map();
+    this.sessions = new Map();
+    this.billing = new Map();
+    this.events = new Map();
+    this.revocations = [];
+    this.aliases = [];
+    this.audit = [];
+    this.nextRev = 1;
+    this.failBillingLookup = false;
+  }
+  prepare(sql) {
+    const self = this;
+    const binds = [];
+    const stmt = {
+      bind(...args) { binds.push(...args); return stmt; },
+      async first() {
+        if (/FROM stripe_events WHERE event_id/.test(sql)) return self.events.get(binds[0]) || null;
+        if (/FROM members WHERE discord_id/.test(sql)) return self.members.get(binds[0]) || null;
+        if (/JOIN members m/.test(sql) && /s.id_hash/.test(sql)) {
+          const s = self.sessions.get(binds[0]);
+          const exp = binds[1];
+          if (!s || s.revoked_at || (exp && s.expires_at <= exp)) return null;
+          const m = self.members.get(s.discord_id);
+          if (!m || m.blocked) return null;
+          if (s.session_epoch !== m.session_epoch) return null;
+          return { discord_id: m.discord_id, display_name: m.display_name, is_si: m.is_si || 0, owner_discord_id: m.owner_discord_id || null };
+        }
+        if (/FROM sessions WHERE discord_id/.test(sql) && /revoked_at IS NULL AND expires_at/.test(sql)) {
+          const [id, exp, epoch] = binds;
+          for (const s of self.sessions.values()) {
+            if (s.discord_id === id && !s.revoked_at && s.expires_at > exp && s.session_epoch === epoch) return s;
+          }
+          return null;
+        }
+        if (/FROM member_billing WHERE member_key/.test(sql)) return self.billing.get(binds[0]) || null;
+        if (/FROM member_billing WHERE stripe_customer_id/.test(sql)) {
+          if (self.failBillingLookup) throw new Error("d1_down");
+          for (const row of self.billing.values()) if (row.stripe_customer_id === binds[0]) return row;
+          return null;
+        }
+        if (/FROM member_revocations WHERE member_key_hash = \? ORDER BY id DESC LIMIT 1/.test(sql)) {
+          return self.revocations.filter((r) => r.member_key_hash === binds[0]).at(-1) || null;
+        }
+        if (/FROM member_aliases WHERE alias_key = \?/.test(sql) && !/member_key = \?/.test(sql)) {
+          return self.aliases.find((r) => r.alias_key === binds[0]) || null;
+        }
+        return null;
+      },
+      async all() {
+        if (/FROM members LIMIT 5000/.test(sql)) return { results: [...self.members.values()] };
+        if (/FROM member_aliases WHERE member_key = \? OR alias_key = \?/.test(sql)) {
+          const [mk, ak] = binds;
+          return { results: self.aliases.filter((r) => r.member_key === mk || r.alias_key === ak) };
+        }
+        if (/FROM member_revocations WHERE member_key = \? OR member_key_hash = \? OR email_hash = \?/.test(sql)) {
+          const [a, b, c] = binds;
+          return { results: self.revocations.filter((r) => r.member_key === a || r.member_key_hash === b || (r.email_hash && r.email_hash === c)).map((r) => ({ ...r })) };
+        }
+        if (/FROM member_revocations WHERE action = 'revoke' AND stripe_cancel_pending = 1/.test(sql)) {
+          return { results: self.revocations.filter((r) => r.action === "revoke" && r.stripe_cancel_pending === 1).map((r) => ({ ...r })) };
+        }
+        return { results: [] };
+      },
+      async run() {
+        if (/INSERT OR IGNORE INTO stripe_events/.test(sql)) {
+          const [id, type, at] = binds;
+          if (self.events.has(id)) return { meta: { changes: 0 } };
+          self.events.set(id, { event_id: id, type, processed_at: at });
+          return { meta: { changes: 1 } };
+        }
+        if (/INSERT INTO member_revocations/.test(sql)) {
+          const [member_key, member_key_hash, email_hash, action, reason, at, by_member_key, target_id, stripe_subscription_id, stripe_cancel_pending, stripe_cancel_error] = binds;
+          const id = self.nextRev++;
+          self.revocations.push({ id, member_key, member_key_hash, email_hash, action, reason, at, by_member_key, target_id, stripe_subscription_id, stripe_cancel_pending, stripe_cancel_error });
+          return { meta: { changes: 1, last_row_id: id } };
+        }
+        if (/UPDATE member_revocations SET stripe_cancel_pending/.test(sql)) {
+          const [pending, err, id] = binds;
+          const r = self.revocations.find((x) => x.id === id);
+          if (r) { r.stripe_cancel_pending = pending; r.stripe_cancel_error = err; }
+          return { meta: { changes: r ? 1 : 0 } };
+        }
+        if (/INSERT INTO member_billing/.test(sql)) {
+          const [member_key, stripe_customer_id, stripe_subscription_id, status, price_id, current_period_end, created_at, updated_at] = binds;
+          const prev = self.billing.get(member_key) || {};
+          self.billing.set(member_key, {
+            member_key,
+            stripe_customer_id: stripe_customer_id || prev.stripe_customer_id || null,
+            stripe_subscription_id: stripe_subscription_id || prev.stripe_subscription_id || null,
+            status,
+            price_id: price_id || prev.price_id || null,
+            current_period_end: current_period_end || prev.current_period_end || null,
+            created_at: prev.created_at || created_at,
+            updated_at,
+          });
+          return { meta: { changes: 1 } };
+        }
+        if (/UPDATE members SET session_epoch = session_epoch \+ 1/.test(sql)) {
+          const [t, id] = binds;
+          const m = self.members.get(id);
+          if (m) { m.session_epoch = (m.session_epoch || 0) + 1; m.updated_at = t; }
+          return { meta: { changes: m ? 1 : 0 } };
+        }
+        if (/UPDATE sessions SET revoked_at = \? WHERE discord_id = \? AND revoked_at IS NULL/.test(sql)) {
+          const [t, id] = binds;
+          let n = 0;
+          for (const s of self.sessions.values()) if (s.discord_id === id && !s.revoked_at) { s.revoked_at = t; n++; }
+          return { meta: { changes: n } };
+        }
+        if (/UPDATE sessions SET revoked_at = \? WHERE id_hash/.test(sql)) {
+          const [t, hash] = binds;
+          const s = self.sessions.get(hash);
+          if (s && !s.revoked_at) s.revoked_at = t;
+          return { meta: { changes: s ? 1 : 0 } };
+        }
+        if (/INSERT INTO audit_log/.test(sql)) {
+          self.audit.push({ at: binds[0], actor: binds[1], action: binds[2], detail: binds[3] });
+          return { meta: { changes: 1 } };
+        }
+        return { meta: { changes: 0 } };
+      },
+    };
+    return stmt;
+  }
+}
+
+export function envFor(overrides = {}) {
+  return {
+    SITE_ORIGIN: "https://cloverkingdom.net",
+    AUTH_ORIGIN: "https://auth.cloverkingdom.net",
+    SAGE_PASS_KEY: "test-pass-key",
+    PAID_LOGIN_GATE: "off",
+    STRIPE_SECRET_KEY_TEST: "sk_test_dummy",
+    STRIPE_WEBHOOK_SECRET: "whsec_test_secret",
+    STRIPE_PRICE_ID_TEST: "price_test_33",
+    AUTH_LIMITER: { async limit() { return { success: true }; } },
+    DB: new AuthDB(),
+    ...overrides,
+  };
+}
+
+export async function signWebhook(secret, payload, t) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(t + "." + payload));
+  return "t=" + t + ",v1=" + [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}

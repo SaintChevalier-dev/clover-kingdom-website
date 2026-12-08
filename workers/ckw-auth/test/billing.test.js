@@ -357,28 +357,7 @@ test("WH6: subscription.updated re-fetches and does not trust a stale active pay
   assert.equal((await membershipRow(env, "m-stale")).status, "canceled");
 });
 
-test("WH12: charge.refunded and dispute.created revoke membership", async () => {
-  const env = envFor();
-  await upsertBilling(env, { member_key: "m-refu", stripe_customer_id: "cus_rf", status: "active" });
-  const t = Math.floor(Date.now() / 1000);
-  const refunded = JSON.stringify({
-    id: "evt_refund", type: "charge.refunded", livemode: false,
-    data: { object: { id: "ch_1", customer: "cus_rf" } },
-  });
-  const a = await handleWebhook(env, refunded, await sign(env.STRIPE_WEBHOOK_SECRET, refunded, t), async () => ({ data: {} }), t);
-  assert.equal(a.ok, true);
-  assert.equal((await membershipRow(env, "m-refu")).status, "canceled");
-
-  await upsertBilling(env, { member_key: "m-disp", stripe_customer_id: "cus_dp", status: "active" });
-  const dispute = JSON.stringify({
-    id: "evt_disp", type: "charge.dispute.created", livemode: false,
-    data: { object: { id: "dp_1", customer: "cus_dp" } },
-  });
-  const b = await handleWebhook(env, dispute, await sign(env.STRIPE_WEBHOOK_SECRET, dispute, t), async () => ({ data: {} }), t);
-  assert.equal(b.ok, true);
-  assert.equal((await membershipRow(env, "m-disp")).status, "canceled");
-});
-
+// WH12 (refund and dispute revoke) now lives in refund-dispute.test.js with real Stripe object shapes.
 
 test("invoice.paid reads the 2026 parent.subscription_details subscription id", async () => {
   assert.equal(invoiceSubscriptionId({ subscription: "sub_classic" }), "sub_classic");

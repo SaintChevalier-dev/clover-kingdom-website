@@ -4,6 +4,7 @@
 // Sessions stay 24h (handled by the auth worker, not here).
 
 import { isRevokedForMember } from "./revoke-state.js";
+import { retryPendingCancels, revokeMember } from "./revoke.js";
 
 export const PAID_STATUSES = new Set(["active", "trialing"]);
 export const KNOWN_STATUSES = new Set([
@@ -429,29 +430,84 @@ function chargeCustomer(obj) {
   return (obj && (typeof obj.customer === "string" ? obj.customer : (obj.customer && obj.customer.id))) || "";
 }
 
-export async function revokeFromStripeObject(env, type, obj, request = stripeRequest) {
-  const charge = obj && obj.object === "dispute" ? (obj.charge && typeof obj.charge === "object" ? obj.charge : obj) : obj;
-  const customer = chargeCustomer(obj) || chargeCustomer(charge);
-  let memberKey = memberKeyFromMetadata(obj) || memberKeyFromMetadata(charge);
-  if (!memberKey && customer) {
-    const row = await membershipByCustomer(env, customer);
-    if (row) memberKey = row.member_key;
-  }
-  if (!memberKey) return { skipped: "missing_member_key" };
-  return upsertBilling(env, {
-    member_key: memberKey,
-    stripe_customer_id: customer || null,
-    status: "canceled",
-  });
+// A refund revokes only when the charge is fully refunded. charge.refunded also fires for partial refunds.
+export function isFullRefund(charge) {
+  if (!charge || typeof charge !== "object") return false;
+  if (charge.refunded === true) return true;
+  const amount = Number(charge.amount);
+  const refunded = Number(charge.amount_refunded);
+  return Number.isFinite(amount) && amount > 0 && Number.isFinite(refunded) && refunded >= amount;
 }
 
-export async function handleWebhook(env, rawBody, signatureHeader, request = stripeRequest, nowSec) {
+function isDisputeEvent(type, obj) {
+  return (obj && obj.object === "dispute") || /^(charge\.)?dispute\./.test(String(type || ""));
+}
+
+// Refund and dispute events.
+//  - A Stripe Dispute object carries only a charge id (string), no customer and no member metadata.
+//    We retrieve the charge to get its customer. A failed lookup is retryable (503), never a silent skip.
+//  - A refund event's object is the Charge itself (customer is on it). Only a full refund revokes.
+//  - The member is found from the stored customer mapping (member_billing), or server-written metadata.
+//  - Revoking goes through the same path as the owner's conduct revoke: a revocation row, ended sessions,
+//    and a Stripe subscription cancel. A later subscription.updated or invoice.paid cannot grant again.
+//  - The owner is never revoked by a refund (the first live $33 test is refunded by the owner).
+export async function revokeFromStripeObject(env, type, obj, request = stripeRequest, opts = {}) {
+  const isOwner = typeof opts.isOwner === "function" ? opts.isOwner : () => false;
+  const dispute = isDisputeEvent(type, obj);
+  let charge = obj;
+  if (dispute) {
+    if (obj && obj.charge && typeof obj.charge === "object") {
+      charge = obj.charge;
+    } else if (obj && typeof obj.charge === "string" && obj.charge) {
+      const got = await request(env, "GET", "/v1/charges/" + encodeURIComponent(obj.charge));
+      if (got.error) {
+        if (got.status === 404) return { skipped: "charge_not_found" };
+        return { error: "charge_lookup_failed", status: 503 };
+      }
+      if (!got.data || !got.data.id) return { error: "charge_lookup_failed", status: 503 };
+      charge = got.data;
+    } else {
+      return { skipped: "missing_charge" };
+    }
+  } else if (!isFullRefund(obj)) {
+    return { skipped: "partial_refund" };
+  }
+  const customer = chargeCustomer(charge);
+  let memberKey = memberKeyFromMetadata(charge);
+  if (!memberKey && customer) {
+    try {
+      const row = await env.DB.prepare(
+        "SELECT member_key, stripe_customer_id, stripe_subscription_id, status, price_id, current_period_end FROM member_billing WHERE stripe_customer_id = ?"
+      ).bind(customer).first();
+      if (row) memberKey = row.member_key;
+    } catch (_) {
+      return { error: "member_lookup_failed", status: 503 };
+    }
+  }
+  if (!memberKey) return { skipped: "missing_member_key" };
+  if (isOwner(memberKey)) {
+    await upsertBilling(env, { member_key: memberKey, stripe_customer_id: customer || null, status: "canceled" });
+    return { skipped: "owner_exempt", billing: "canceled" };
+  }
+  const ref = (charge && charge.id) || (obj && obj.id) || "unknown";
+  const out = await revokeMember(env, memberKey, {
+    reason: "stripe:" + String(type || "event") + ":" + String(ref).slice(0, 80),
+    byKey: "system:stripe",
+    request,
+    dedupeReason: true,
+  });
+  return { ...out, revokedBy: "stripe" };
+}
+
+export async function handleWebhook(env, rawBody, signatureHeader, request = stripeRequest, nowSec, opts = {}) {
   const verified = await verifyStripeSignature(stripeWebhookSecret(env), rawBody, signatureHeader, nowSec);
   if (!verified.ok) return { ok: false, status: 400, error: verified.error };
   let event;
   try { event = JSON.parse(rawBody); } catch (_) { return { ok: false, status: 400, error: "bad_json" }; }
   if (!event || typeof event !== "object" || !event.id) return { ok: false, status: 400, error: "bad_event" };
   if (!livemodeMatchesKey(env, event.livemode)) return { ok: false, status: 400, error: "livemode_mismatch" };
+  // Retry any Stripe cancel that failed earlier (best effort; never changes this event's outcome).
+  try { await retryPendingCancels(env, request); } catch (_) { /* ignore */ }
   // WH11: only record the event id after the work succeeds, so Stripe can retry a 5xx.
   if (await stripeEventSeen(env, event.id)) return { ok: true, duplicate: true, type: event.type };
   const obj = event.data && event.data.object;
@@ -479,7 +535,7 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
     } else if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
       result = await applyInvoiceEvent(env, obj, "paid", request, livemode);
     } else if (event.type === "charge.refunded" || event.type === "charge.dispute.created" || event.type === "dispute.created") {
-      result = await revokeFromStripeObject(env, event.type, obj, request);
+      result = await revokeFromStripeObject(env, event.type, obj, request, opts);
     }
   } catch (_) {
     return { ok: false, status: 500, error: "handler_error", type: event.type };

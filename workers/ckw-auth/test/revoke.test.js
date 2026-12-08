@@ -6,173 +6,11 @@ import worker, {
 import { createCheckout, fulfillCheckoutSession, upsertBilling } from "../billing.js";
 import { ownerRevoke, ownerUnrevoke, memberKeyHash } from "../revoke.js";
 import { isRevokedForMember, appendRevocation } from "../revoke-state.js";
+import { AuthDB, envFor } from "./support/auth-db.js";
 
 const OWNER = "284731104999768067";
 const MEMBER = "em:member-revoke-1";
 const OTHER = "gh:999001";
-
-class AuthDB {
-  constructor() {
-    this.members = new Map();
-    this.sessions = new Map();
-    this.billing = new Map();
-    this.revocations = [];
-    this.aliases = [];
-    this.audit = [];
-    this.nextRev = 1;
-  }
-  prepare(sql) {
-    const self = this;
-    const binds = [];
-    const stmt = {
-      bind(...args) { binds.push(...args); return stmt; },
-      async first() {
-        if (/FROM members WHERE discord_id/.test(sql)) return self.members.get(binds[0]) || null;
-        if (/FROM members LIMIT 5000/.test(sql)) return [...self.members.values()][0] || null;
-        if (/FROM sessions WHERE discord_id/.test(sql) && /revoked_at IS NULL AND expires_at/.test(sql)) {
-          const [id, exp, epoch] = binds;
-          for (const s of self.sessions.values()) {
-            if (s.discord_id === id && !s.revoked_at && s.expires_at > exp && s.session_epoch === epoch) return s;
-          }
-          return null;
-        }
-        if (/JOIN members m/.test(sql) && /s.id_hash/.test(sql)) {
-          const s = self.sessions.get(binds[0]);
-          const exp = binds[1];
-          if (!s || s.revoked_at || (exp && s.expires_at <= exp)) return null;
-          const m = self.members.get(s.discord_id);
-          if (!m || m.blocked) return null;
-          if (s.session_epoch !== m.session_epoch) return null;
-          return { discord_id: m.discord_id, display_name: m.display_name, is_si: m.is_si || 0, owner_discord_id: m.owner_discord_id || null };
-        }
-        if (/FROM sessions WHERE id_hash/.test(sql)) {
-          const s = self.sessions.get(binds[0]);
-          if (!s) return null;
-          if (/revoked_at IS NULL/.test(sql) && s.revoked_at) return null;
-          return s;
-        }
-        if (/FROM member_billing WHERE member_key/.test(sql)) return self.billing.get(binds[0]) || null;
-        if (/FROM member_billing WHERE stripe_customer_id/.test(sql)) {
-          for (const row of self.billing.values()) if (row.stripe_customer_id === binds[0]) return row;
-          return null;
-        }
-        if (/FROM member_revocations WHERE member_key_hash = \? ORDER BY id DESC LIMIT 1/.test(sql)) {
-          const rows = self.revocations.filter((r) => r.member_key_hash === binds[0]);
-          return rows.at(-1) || null;
-        }
-        if (/FROM member_revocations WHERE member_key = \? OR member_key_hash = \? OR email_hash = \?/.test(sql)) {
-          const [a, b, c] = binds;
-          const rows = self.revocations.filter((r) => r.member_key === a || r.member_key_hash === b || (r.email_hash && r.email_hash === c));
-          return rows.at(-1) || null;
-        }
-        if (/FROM member_aliases WHERE alias_key = \?/.test(sql) && !/member_key = \?/.test(sql)) {
-          const row = self.aliases.find((r) => r.alias_key === binds[0]);
-          return row || null;
-        }
-        return null;
-      },
-      async all() {
-        if (/FROM members LIMIT 5000/.test(sql)) return { results: [...self.members.values()] };
-        if (/FROM member_aliases WHERE member_key = \? OR alias_key = \?/.test(sql)) {
-          const [mk, ak] = binds;
-          return { results: self.aliases.filter((r) => r.member_key === mk || r.alias_key === ak) };
-        }
-        return { results: [] };
-      },
-      async run() {
-        if (/INSERT INTO member_revocations/.test(sql)) {
-          const [member_key, member_key_hash, email_hash, action, reason, at, by_member_key] = binds;
-          self.revocations.push({
-            id: self.nextRev++, member_key, member_key_hash, email_hash, action, reason, at, by_member_key,
-          });
-          return { meta: { changes: 1 } };
-        }
-        if (/INSERT INTO member_billing/.test(sql)) {
-          const [member_key, stripe_customer_id, stripe_subscription_id, status, price_id, current_period_end, created_at, updated_at] = binds;
-          const prev = self.billing.get(member_key) || {};
-          self.billing.set(member_key, {
-            member_key,
-            stripe_customer_id: stripe_customer_id || prev.stripe_customer_id || null,
-            stripe_subscription_id: stripe_subscription_id || prev.stripe_subscription_id || null,
-            status,
-            price_id: price_id || prev.price_id || null,
-            current_period_end: current_period_end || prev.current_period_end || null,
-            created_at: prev.created_at || created_at,
-            updated_at,
-          });
-          return { meta: { changes: 1 } };
-        }
-        if (/UPDATE members SET blocked = 1, session_epoch/.test(sql)) {
-          const [t, id] = binds;
-          const m = self.members.get(id);
-          if (m) { m.blocked = 1; m.session_epoch = (m.session_epoch || 0) + 1; m.updated_at = t; }
-          return { meta: { changes: m ? 1 : 0 } };
-        }
-        if (/UPDATE members SET blocked = 0/.test(sql)) {
-          const [t, id] = binds;
-          const m = self.members.get(id);
-          if (m) { m.blocked = 0; m.updated_at = t; }
-          return { meta: { changes: m ? 1 : 0 } };
-        }
-        if (/UPDATE sessions SET revoked_at = \? WHERE discord_id = \? AND revoked_at IS NULL/.test(sql)) {
-          const [t, id] = binds;
-          let n = 0;
-          for (const s of self.sessions.values()) {
-            if (s.discord_id === id && !s.revoked_at) { s.revoked_at = t; n++; }
-          }
-          return { meta: { changes: n } };
-        }
-        if (/UPDATE sessions SET revoked_at = \? WHERE id_hash/.test(sql)) {
-          const [t, hash] = binds;
-          const s = self.sessions.get(hash);
-          if (s && !s.revoked_at) s.revoked_at = t;
-          return { meta: { changes: s ? 1 : 0 } };
-        }
-        if (/INSERT INTO audit_log/.test(sql)) {
-          self.audit.push({ at: binds[0], actor: binds[1], action: binds[2], detail: binds[3] });
-          return { meta: { changes: 1 } };
-        }
-        if (/INSERT INTO members/.test(sql)) {
-          const [discord_id, display_name, , , blocked, session_epoch, last_verified_at, created_at, updated_at] = binds;
-          const prev = self.members.get(discord_id);
-          if (prev) {
-            prev.display_name = display_name;
-            prev.last_verified_at = last_verified_at;
-            prev.updated_at = updated_at;
-          } else {
-            self.members.set(discord_id, {
-              discord_id, display_name, blocked: blocked ?? 0, session_epoch: session_epoch ?? 0,
-              last_verified_at, created_at, updated_at,
-            });
-          }
-          return { meta: { changes: 1 } };
-        }
-        if (/INSERT INTO sessions/.test(sql)) {
-          const [id_hash, discord_id, session_epoch, created_at, expires_at] = binds;
-          self.sessions.set(id_hash, { id_hash, discord_id, session_epoch, created_at, expires_at, revoked_at: null });
-          return { meta: { changes: 1 } };
-        }
-        return { meta: { changes: 0 } };
-      },
-    };
-    return stmt;
-  }
-}
-
-function envFor(overrides = {}) {
-  const DB = new AuthDB();
-  return {
-    SITE_ORIGIN: "https://cloverkingdom.net",
-    AUTH_ORIGIN: "https://auth.cloverkingdom.net",
-    SAGE_PASS_KEY: "test-pass-key",
-    PAID_LOGIN_GATE: "off",
-    STRIPE_SECRET_KEY_TEST: "sk_test_dummy",
-    STRIPE_PRICE_ID_TEST: "price_test_33",
-    AUTH_LIMITER: { async limit() { return { success: true }; } },
-    DB,
-    ...overrides,
-  };
-}
 
 function seedMember(env, id, extra = {}) {
   env.DB.members.set(id, {
@@ -223,7 +61,7 @@ test("revoke drops access on the next check, sage-pass re-verify is denied, and 
   assert.match(stripeCalls[0].path, /\/v1\/subscriptions\/sub_1/);
 
   assert.equal(await isRevokedForMember(env, MEMBER), true);
-  assert.equal(env.DB.members.get(MEMBER).blocked, 1);
+  assert.equal(env.DB.members.get(MEMBER).blocked, 0, "revoke does not touch the ban flag");
   const sess = [...env.DB.sessions.values()][0];
   assert.ok(sess.revoked_at);
   assert.equal(env.DB.billing.get(MEMBER).status, "canceled");
@@ -410,4 +248,18 @@ test("reason and timestamp are logged server-side and rows are not overwritten a
   assert.equal(await isRevokedForMember(env, MEMBER), true);
   void appendRevocation;
   void isOwnerKey;
+});
+
+test("a revoked member's still-open session cookie stops working on the next request", async () => {
+  const env = envFor();
+  seedMember(env, OWNER, { display_name: "WK" });
+  seedMember(env, MEMBER);
+  const tok = await sessionCookie(env, MEMBER);
+  const before = await worker.fetch(req("GET", "/api/me", { cookie: tok }), env);
+  assert.equal(before.status, 200);
+  await ownerRevoke(env, { discord_id: OWNER }, ownerBody(await memberKeyHash(MEMBER)), async () => ({ data: {} }));
+  // Simulate a session that survived (for example a write that raced the revoke): the revocation log still denies it.
+  for (const s of env.DB.sessions.values()) { s.revoked_at = null; s.session_epoch = env.DB.members.get(MEMBER).session_epoch; }
+  const after = await worker.fetch(req("GET", "/api/me", { cookie: tok }), env);
+  assert.equal(after.status, 401);
 });
