@@ -21,6 +21,7 @@ class AuthDB {
     const binds = [];
     const stmt = {
       bind(...args) { binds.push(...args); return stmt; },
+      async all() { return { results: [] }; },
       async first() {
         if (/FROM members WHERE discord_id/.test(sql)) return self.members.get(binds[0]) || null;
         if (/FROM sessions WHERE discord_id/.test(sql)) {

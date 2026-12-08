@@ -61,7 +61,9 @@ export async function retryPendingCancels(env, request = stripeRequest, limit = 
   let done = 0, still = 0;
   for (const r of rows) {
     let result;
-    const active = (await activeRevocationsForMember(env, r.member_key)).some((a) => Number(a.id) === Number(r.id));
+    const list = await activeRevocationsForMember(env, r.member_key);
+    if (list.failed) { still++; continue; } // do not cancel, do not clear the marker, try again later
+    const active = list.some((a) => Number(a.id) === Number(r.id));
     if (!active) result = { ok: true, undone: true };
     else result = await cancelSubscriptionForRevoke(env, r.stripe_subscription_id, request);
     const ok = !!(result && (result.ok || result.skipped === "no_subscription"));
@@ -154,6 +156,7 @@ export async function ownerUnrevoke(env, owner, body, request = stripeRequest) {
   if (!member || !member.discord_id) return { error: "not_found", status: 404 };
   const memberKey = member.discord_id;
   const active = await activeRevocationsForMember(env, memberKey);
+  if (active.failed) return { error: "revocation_log_unavailable", status: 503 };
   if (!active.length) return { error: "not_revoked", status: 409 };
   let target = active[active.length - 1];
   if (body.revocationId !== undefined && body.revocationId !== null) {

@@ -451,6 +451,14 @@ function isDisputeEvent(type, obj) {
 //  - Revoking goes through the same path as the owner's conduct revoke: a revocation row, ended sessions,
 //    and a Stripe subscription cancel. A later subscription.updated or invoice.paid cannot grant again.
 //  - The owner is never revoked by a refund (the first live $33 test is refunded by the owner).
+// Knight A1: a refund or dispute that revokes nobody is answered 200 (so Stripe does not retry forever),
+// but it is logged loudly so a human can follow up. Ids only, never keys or customer data beyond the Stripe ids.
+export function logRevokeMiss(reason, opts = {}, extra = {}) {
+  const parts = ["[billing][revoke-miss]", "reason=" + reason, "event=" + (opts.eventId || "unknown"), "type=" + (opts.eventType || "unknown")];
+  for (const [k, v] of Object.entries(extra)) if (v) parts.push(k + "=" + String(v).slice(0, 80));
+  console.error(parts.join(" "));
+}
+
 export async function revokeFromStripeObject(env, type, obj, request = stripeRequest, opts = {}) {
   const isOwner = typeof opts.isOwner === "function" ? opts.isOwner : () => false;
   const dispute = isDisputeEvent(type, obj);
@@ -461,12 +469,16 @@ export async function revokeFromStripeObject(env, type, obj, request = stripeReq
     } else if (obj && typeof obj.charge === "string" && obj.charge) {
       const got = await request(env, "GET", "/v1/charges/" + encodeURIComponent(obj.charge));
       if (got.error) {
-        if (got.status === 404) return { skipped: "charge_not_found" };
+        if (got.status === 404) {
+          logRevokeMiss("charge_not_found", opts, { charge: obj.charge, dispute: obj && obj.id });
+          return { skipped: "charge_not_found" };
+        }
         return { error: "charge_lookup_failed", status: 503 };
       }
       if (!got.data || !got.data.id) return { error: "charge_lookup_failed", status: 503 };
       charge = got.data;
     } else {
+      logRevokeMiss("missing_charge", opts, { dispute: obj && obj.id });
       return { skipped: "missing_charge" };
     }
   } else if (!isFullRefund(obj)) {
@@ -484,7 +496,10 @@ export async function revokeFromStripeObject(env, type, obj, request = stripeReq
       return { error: "member_lookup_failed", status: 503 };
     }
   }
-  if (!memberKey) return { skipped: "missing_member_key" };
+  if (!memberKey) {
+    logRevokeMiss(customer ? "unmapped_customer" : "charge_without_customer", opts, { charge: charge && charge.id, customer });
+    return { skipped: "missing_member_key" };
+  }
   if (isOwner(memberKey)) {
     await upsertBilling(env, { member_key: memberKey, stripe_customer_id: customer || null, status: "canceled" });
     return { skipped: "owner_exempt", billing: "canceled" };
@@ -535,7 +550,7 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
     } else if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
       result = await applyInvoiceEvent(env, obj, "paid", request, livemode);
     } else if (event.type === "charge.refunded" || event.type === "charge.dispute.created" || event.type === "dispute.created") {
-      result = await revokeFromStripeObject(env, event.type, obj, request, opts);
+      result = await revokeFromStripeObject(env, event.type, obj, request, { ...opts, eventId: event.id, eventType: event.type });
     }
   } catch (_) {
     return { ok: false, status: 500, error: "handler_error", type: event.type };

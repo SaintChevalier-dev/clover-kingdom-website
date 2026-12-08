@@ -1,5 +1,7 @@
 # Clover Kingdom $33/month membership — go-live checklist
 
+> **DEPLOY ORDER: apply 0008 BEFORE deploy.** Apply D1 migrations `0007_member_revocations.sql` and then `0008_revocation_targets_and_cancel_retry.sql` before this worker code is deployed. If the code ran without 0008 it now falls back to the 0007 columns and logs `[revoke][migration]`; any other database error on the revocation log fails closed (members read as revoked) and logs `[revoke][db-error]`. None of these migrations is applied anywhere yet.
+
 Product (already in the live Stripe catalog, no Payment Link): `prod_ViQMHABm2EUc1b` “Clover Kingdom Membership”.
 Live price: `price_1UgzW4Fk3QjSH3ekTmwqlaEs` ($33 USD / month). Do not use this price with a test key.
 
@@ -28,7 +30,7 @@ Put these in worker secrets via the secure form. Do not flip live charges before
 
 ## Other live steps (not secrets)
 
-- Apply D1 migrations `0006_member_billing.sql`, `0007_member_revocations.sql` and `0008_revocation_targets_and_cancel_retry.sql`, in that order, to production `ckw-members` (`df229f4d-f758-4e97-8c54-d2a5205878d0`). Preview or local D1 first. None applied to production in this pass. 0008 uses `ALTER TABLE ... ADD COLUMN`, so it must run exactly once.
+- **Apply 0008 BEFORE deploy.** Apply D1 migrations `0006_member_billing.sql`, `0007_member_revocations.sql` and `0008_revocation_targets_and_cancel_retry.sql`, in that order, to production `ckw-members` (`df229f4d-f758-4e97-8c54-d2a5205878d0`). Preview or local D1 first. None applied to production in this pass. 0008 uses `ALTER TABLE ... ADD COLUMN`, so it must run exactly once. 0008 also adds a no-update trigger scoped to the immutable columns of `member_revocations` (the Stripe cancel retry marker stays writable).
 - Test catalog already created (livemode false): product `prod_VipZs91UdSfMRa`, price `price_1UhNuKFk3QjSH3ekdRvpJk2S`. A test webhook `we_1UhNxvFk3QjSH3ek7WdaZXFt` currently points at the isolated preview URL, not production.
 - Register the **live** webhook endpoint `https://auth.cloverkingdom.net/auth/billing/webhook` for: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_succeeded`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`. (`dispute.created` is not a valid Stripe event name; `charge.dispute.created` is the one to register. The worker still accepts `dispute.created` if it arrives.)
   - **Refund and dispute events are required, not optional.** The live endpoint must subscribe to `charge.refunded` and `charge.dispute.created` (Knight 2026-12-08 note A). Without them, a refund or chargeback would leave the member active.

@@ -27,6 +27,7 @@ class FakeDB {
     const binds = [];
     const stmt = {
       bind(...args) { binds.push(...args); return stmt; },
+      async all() { return { results: [] }; },
       async first() {
         if (/FROM stripe_events WHERE event_id/.test(sql)) return self.events.get(binds[0]) || null;
         if (/FROM member_billing WHERE member_key/.test(sql)) return self.billing.get(binds[0]) || null;

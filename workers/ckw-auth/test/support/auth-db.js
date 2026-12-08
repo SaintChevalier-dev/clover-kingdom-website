@@ -12,6 +12,7 @@ export class AuthDB {
     this.quests = [];
     this.feedItems = [];
     this.failBillingLookup = false;
+    this.revocationMode = null; // null | 'no_target_id' (0008 not applied) | 'no_table' | 'error'
   }
   prepare(sql) {
     const self = this;
@@ -67,6 +68,10 @@ export class AuthDB {
           return { results: self.aliases.filter((r) => r.member_key === mk || r.alias_key === ak) };
         }
         if (/FROM member_revocations WHERE member_key = \? OR member_key_hash = \? OR email_hash = \?/.test(sql)) {
+          const m = self.revocationMode;
+          if (m === "no_target_id" && /, target_id FROM/.test(sql)) throw new Error("D1_ERROR: no such column: target_id");
+          if (m === "no_table") throw new Error("D1_ERROR: no such table: member_revocations");
+          if (m === "error") throw new Error("D1_ERROR: network connection lost");
           const [a, b, c] = binds;
           return { results: self.revocations.filter((r) => r.member_key === a || r.member_key_hash === b || (r.email_hash && r.email_hash === c)).map((r) => ({ ...r })) };
         }

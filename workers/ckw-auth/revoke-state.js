@@ -22,18 +22,59 @@ export function cleanReason(value, fallback = "") {
 }
 
 const REV_COLS = "id, member_key, member_key_hash, email_hash, action, reason, at, by_member_key, target_id";
+const REV_COLS_LEGACY = "id, member_key, member_key_hash, email_hash, action, reason, at, by_member_key, NULL AS target_id";
+
+function dbErrText(err) {
+  let s = String((err && err.message) || err || "");
+  if (err && err.cause) s += " " + String(err.cause.message || err.cause);
+  return s;
+}
+
+function revocationQuery(cols) {
+  return "SELECT " + cols + " FROM member_revocations WHERE member_key = ? OR member_key_hash = ? OR email_hash = ? ORDER BY id";
+}
+
+// Reads the revocation log for one subject. Never throws.
+//  - 0008 not applied yet (no target_id column): fall back to the 0007 columns, every unrevoke treated as
+//    legacy (it clears earlier revokes for the same member). Revocations still count.
+//  - 0007 not applied (no table at all): nothing can have been revoked by this log; returns no rows.
+//  - Any other database error: flagged. isRevokedForMember then treats the member as revoked (fail closed).
+// Once per isolate: the "0008 missing" and "table missing" migration warnings are logged once, not on every check.
+const warned = new Set();
+function warnOnce(key, msg) {
+  if (warned.has(key)) return;
+  warned.add(key);
+  console.error(msg);
+}
 
 async function rowsForSubject(env, subject) {
-  if (!subject) return [];
+  if (!subject) return { rows: [] };
   try {
-    const res = await env.DB.prepare(
-      "SELECT " + REV_COLS + " FROM member_revocations " +
-      "WHERE member_key = ? OR member_key_hash = ? OR email_hash = ? ORDER BY id"
-    ).bind(subject, subject, subject).all();
-    return (res && res.results) || [];
-  } catch (_) {
-    return [];
+    const res = await env.DB.prepare(revocationQuery(REV_COLS)).bind(subject, subject, subject).all();
+    return { rows: (res && res.results) || [] };
+  } catch (err) {
+    const msg = dbErrText(err);
+    if (/no such column/i.test(msg) && /target_id/i.test(msg)) {
+      try {
+        const res = await env.DB.prepare(revocationQuery(REV_COLS_LEGACY)).bind(subject, subject, subject).all();
+        warnOnce("0008", "[revoke][migration] member_revocations has no target_id: migration 0008 is not applied. Using 0007 columns; apply 0008 before deploy.");
+        return { rows: (res && res.results) || [] };
+      } catch (err2) {
+        return dbFailure(err2);
+      }
+    }
+    return dbFailure(err);
   }
+}
+
+function dbFailure(err) {
+  const msg = dbErrText(err);
+  if (/no such table/i.test(msg) && /member_revocations/i.test(msg)) {
+    warnOnce("0007", "[revoke][migration] member_revocations table is missing (0007 not applied); no revocations can exist.");
+    return { rows: [] };
+  }
+  console.error("[revoke][db-error] revocation log unreadable; failing closed (member treated as revoked). error=" + msg.slice(0, 200));
+  return { rows: [], failed: true };
 }
 
 // A revoke row is active until an unrevoke row targets it by id. Rows are append-only, so a later
@@ -52,10 +93,15 @@ export async function activeRevocations(env, memberKey, extraSubjects = []) {
   const email = emailHashSubject(memberKey);
   if (email && !subjects.includes(email)) subjects.push(email);
   const byId = new Map();
+  let failed = false;
   for (const s of subjects) {
-    for (const row of await rowsForSubject(env, s)) byId.set(Number(row.id), row);
+    const got = await rowsForSubject(env, s);
+    if (got.failed) failed = true;
+    for (const row of got.rows) byId.set(Number(row.id), row);
   }
-  return activeFrom([...byId.values()].sort((a, b) => Number(a.id) - Number(b.id)));
+  const rows = activeFrom([...byId.values()].sort((a, b) => Number(a.id) - Number(b.id)));
+  rows.failed = failed;
+  return rows;
 }
 
 export async function isRevoked(env, memberKey, extraSubjects = []) {
@@ -83,21 +129,31 @@ export async function aliasKeys(env, memberKey) {
   return [...new Set(out)];
 }
 
+// Returns the active revocation rows. If the log could not be read, returns [] with .failed = true.
 export async function activeRevocationsForMember(env, memberKey) {
   if (!memberKey) return [];
   const extras = await aliasKeys(env, memberKey);
   const byId = new Map();
-  for (const r of await activeRevocations(env, memberKey, extras)) byId.set(Number(r.id), r);
+  let failed = false;
+  const a = await activeRevocations(env, memberKey, extras);
+  if (a.failed) failed = true;
+  for (const r of a) byId.set(Number(r.id), r);
   for (const k of extras) {
     if (k === memberKey) continue;
-    for (const r of await activeRevocations(env, k)) byId.set(Number(r.id), r);
+    const b = await activeRevocations(env, k);
+    if (b.failed) failed = true;
+    for (const r of b) byId.set(Number(r.id), r);
   }
-  return [...byId.values()].sort((a, b) => Number(a.id) - Number(b.id));
+  const out = [...byId.values()].sort((x, y) => Number(x.id) - Number(y.id));
+  out.failed = failed;
+  return out;
 }
 
+// Fails closed: if the revocation log cannot be read, the member is treated as revoked.
 export async function isRevokedForMember(env, memberKey) {
   if (!memberKey) return false;
-  return (await activeRevocationsForMember(env, memberKey)).length > 0;
+  const active = await activeRevocationsForMember(env, memberKey);
+  return !!active.failed || active.length > 0;
 }
 
 export async function resolveMemberByHash(env, hash) {
