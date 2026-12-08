@@ -131,7 +131,9 @@ export async function sessionMember(env, req) {
   }
   if (!row) return null;
   if (await revocationGate(env, row.discord_id)) return null;
-  if (await groupBlocked(env, row.discord_id)) return null;
+  // G2: an owner key is exempt from bans inherited from OTHER keys in its linked group (a blocked alias must not lock
+  // the owner out). A ban on the owner key itself still applies: the session query above requires m.blocked = 0.
+  if (!isOwnerKey(row.discord_id) && await groupBlocked(env, row.discord_id)) return null;
   return row;
 }
 
@@ -237,7 +239,11 @@ async function callback(env, req, url) {
 export async function canonicalFor(env, id, m) {
   const group = await aliasGroupResult(env, id);
   if (group.failed) throw new RevocationCheckUnavailable();
+  // G2: a login door that is an owner key skips bans inherited from linked keys (its own ban was checked by the
+  // caller: `if (!m || m.blocked)`). A non-owner door still follows every linked ban, even one linked to the owner.
+  const doorIsOwner = isOwnerKey(id);
   for (const k of group.keys) {
+    if (doorIsOwner) break;
     const r = await env.DB.prepare("SELECT blocked FROM members WHERE discord_id = ?").bind(k).first();
     if (r && r.blocked) return { denied: "blocked", sessionId: id, member: m };
   }
@@ -251,7 +257,9 @@ export async function canonicalFor(env, id, m) {
   let sessionId = id;
   if (al && al.member_key && al.member_key !== id) {
     const cm = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(al.member_key).first();
-    if (cm) { if (cm.blocked) return { denied: "blocked", sessionId: id, member: m }; sessionId = al.member_key; m = cm; }
+    // G2: an owner door never takes a session on a blocked canonical member; it keeps its own (unbanned) key.
+    if (cm && cm.blocked && doorIsOwner) { /* stay on the owner door key */ }
+    else if (cm) { if (cm.blocked) return { denied: "blocked", sessionId: id, member: m }; sessionId = al.member_key; m = cm; }
   }
   return { sessionId, member: m };
 }
@@ -772,6 +780,19 @@ export async function membershipRequiredResponse(env, m) {
   return json(env, { signedIn: true, error: "membership_required", membershipPaid: false, webverse: false, libraryTier: acc.libraryTier }, 402);
 }
 
+// G2 (a): a key that is an owner key, or is linked (directly or through its group) to an owner key, must never be
+// banned: a ban on it would lock the owner out or be a way to attack the owner. There is no ban route in this Worker
+// today (members.blocked is only set by hand or by tests); any code that sets members.blocked must call this first.
+// Returns { ok: true } or { ok: false, status, error }. A failed alias read refuses too (503, fail closed).
+export async function checkBanAllowed(env, memberKey) {
+  if (!memberKey) return { ok: false, status: 400, error: "missing_member" };
+  if (isOwnerKey(memberKey)) return { ok: false, status: 409, error: "owner_key_cannot_be_banned" };
+  const group = await aliasGroupResult(env, memberKey);
+  if (group.failed) return { ok: false, status: 503, error: "alias_group_unavailable" };
+  if (group.keys.some((k) => isOwnerKey(k))) return { ok: false, status: 409, error: "linked_to_owner_cannot_be_banned" };
+  return { ok: true };
+}
+
 // SP11 / SP12: a sage-pass is not enough on its own. Ban and logout must take effect immediately.
 export async function sagePassHolder(env, mid) {
   if (!mid) return { ok: false, reason: "missing_mid" };
@@ -784,7 +805,8 @@ export async function sagePassHolder(env, mid) {
   if (!m) return { ok: false, reason: "no_member" };
   if (await revocationGate(env, mid)) return { ok: false, reason: "revoked" };
   if (m.blocked) return { ok: false, reason: "banned" };
-  if (await groupBlocked(env, mid)) return { ok: false, reason: "banned" };
+  // G2: same owner exemption as sessionMember: only bans inherited from other keys in the group are skipped.
+  if (!isOwnerKey(mid) && await groupBlocked(env, mid)) return { ok: false, reason: "banned" };
   let sess;
   try {
     sess = await env.DB.prepare(

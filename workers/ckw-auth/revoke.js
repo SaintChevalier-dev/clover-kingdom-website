@@ -5,7 +5,7 @@
 // Revoke does NOT touch members.blocked (that column belongs to bans). It ends the member's sessions,
 // and every login door, sage-pass check and session lookup re-reads the revocation log.
 
-import { chargesAllowed, membershipRow, stripeMode, stripeRequest, stripeSecret, upsertBilling } from "./billing.js";
+import { billingAcrossGroup, chargesAllowed, membershipRow, stripeMode, stripeRequest, stripeSecret, upsertBilling } from "./billing.js";
 import {
   activeRevocations, activeRevocationsForMember, aliasKeys, appendRevocation, cleanReason, emailHashSubject,
   isRevokedForMember, memberKeyHash, resolveMemberByHash,
@@ -103,9 +103,13 @@ async function retryPendingDuplicateCancels(env, request, limit) {
         continue;
       }
     }
-    const tracked = await membershipRow(env, r.member_key);
+    // G1: the subscription this member keeps may be tracked under a linked key. Look across the linked group, and if
+    // that read fails keep the cancel pending (never cancel a subscription that might be the one being paid for).
+    const grp = await billingAcrossGroup(env, r.member_key);
+    if (grp.failed) { still++; continue; }
+    const tracked = grp.row;
     let result;
-    if (tracked && tracked.stripe_subscription_id === r.stripe_subscription_id) result = { ok: true, tracked: true };
+    if (tracked && tracked.stripe_subscription_id === r.stripe_subscription_id && r.kept_subscription_id !== "revoked_member") result = { ok: true, tracked: true };
     else result = await cancelSubscriptionForRevoke(env, r.stripe_subscription_id, request);
     const ok = !!(result && result.ok);
     try {

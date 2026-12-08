@@ -434,7 +434,12 @@ async function billingFromSubscription(env, sub, memberKey, request, livemode, e
   // keep the original, cancel the newer one, never overwrite. An event about another subscription that is not paid
   // (for example the "deleted" that follows our own cancel) must not touch the tracked row either.
   if (sub.id) {
-    const tracked = await membershipRow(env, key);
+    // G1: the tracked subscription may sit under a linked key (billing on the main member, the event names an alias,
+    // or the reverse). Look across the linked group, the same way F4 does for access. A group read that fails is a
+    // retryable 503 (nothing granted, nothing canceled), never "no tracked subscription".
+    const grp = await billingAcrossGroup(env, key);
+    if (grp.failed) return { error: "alias_group_unavailable", status: 503 };
+    const tracked = grp.row;
     if (tracked && isPaidStatus(normalizeStatus(tracked.status)) && tracked.stripe_subscription_id && tracked.stripe_subscription_id !== sub.id) {
       if (!isPaidStatus(status)) return { skipped: "other_subscription", tracked: tracked.stripe_subscription_id, subscription: sub.id };
       // Only a subscription that is still live on Stripe makes the new one a duplicate. A dead tracked one is replaced.
@@ -728,9 +733,13 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
   const memberKey = member && member.discord_id;
   if (!memberKey) return { error: "missing_member", status: 401 };
   const rev = await revocationStatus(env, memberKey);
-  if (rev.failed) return { error: "revocation_check_unavailable", status: 503 };
+  if (rev.failed) return { error: "revocation_check_unavailable", status: 503, retryAfter: 30 };
   if (rev.revoked) return { error: "revoked", status: 403 };
-  const row = await membershipRow(env, memberKey);
+  // G1: "already active" follows member links too: a paid subscription under a linked key (main member or alias)
+  // blocks a new checkout. If the linked group cannot be read, fail closed with a retryable 503 (Retry-After: 30).
+  const grp = await billingAcrossGroup(env, memberKey);
+  if (grp.failed) return { error: "alias_group_unavailable", status: 503, retryAfter: 30 };
+  const row = grp.row;
   if (row && isPaidStatus(row.status)) return { error: "already_active", status: 409, customer: row.stripe_customer_id };
   // BR13: per-member cap on Checkout Sessions (the per-IP limiter does not stop one account from many IPs).
   // Counts this member's recent "billing_checkout" audit rows (written by the route after each session is made),
