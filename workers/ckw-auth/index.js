@@ -10,6 +10,7 @@ import {
 } from "./billing.js";
 import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
+import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 
 // CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
 // Deploy target: auth.cloverkingdom.net ONLY (workers_dev = false). Never workers.dev.
@@ -39,10 +40,8 @@ const GH_API = "https://api.github.com";
 export const SESSION_HOURS = 24;
 // Owner recognition (Saint Chevalier, the Wizard King): Discord, email-door, and GitHub keys.
 // GitHub member key gh:223178989 is from the 2026-11-27 playtest record and the live library owner list.
-const OWNER_DISCORD_ID = "284731104999768067";
-const OWNER_EMAIL_ID = "em:P5JDpfDYudLT3VwMQmM5ViotuE8P9lFAOWBugth7sV0";
-const OWNER_GITHUB_ID = "gh:223178989";
-export const isOwnerKey = (k) => k === OWNER_DISCORD_ID || k === OWNER_EMAIL_ID || k === OWNER_GITHUB_ID;
+// Owner keys live in owner-keys.js (shared with billing.js and revoke-state.js). Re-exported for existing callers.
+export { isOwnerKey };
 const DISCORD = "https://discord.com";
 const API = "https://discord.com/api/v10";
 
@@ -260,6 +259,8 @@ export async function canonicalFor(env, id, m) {
     // H1: never move a non-owner door key onto an owner main account. Owner rights come only from a door key that is
     // itself in the owner list. The session stays on the door key (no owner rights). Choice documented in GO_LIVE.md.
     if (isOwnerKey(al.member_key) && !doorIsOwner) { /* stay on the non-owner door key */ }
+    // Amber 1: an owner door key is never moved onto a non-owner main account (it would lose its owner rights).
+    else if (doorIsOwner && !isOwnerKey(al.member_key)) { /* stay on the owner door key */ }
     // G2: an owner door never takes a session on a blocked canonical member; it keeps its own (unbanned) key.
     else if (cm && cm.blocked && doorIsOwner) { /* stay on the owner door key */ }
     else if (cm) { if (cm.blocked) return { denied: "blocked", sessionId: id, member: m }; sessionId = al.member_key; m = cm; }
@@ -759,7 +760,7 @@ export async function libraryAccess(env, memberKey, isOwner) {
   }
   // F4: billing stored under a linked key counts for the main member and the reverse. F3: a read error is not
   // "public": it is a failed check (RevocationCheckUnavailable, retryable 503 with Retry-After: 30).
-  const g = await billingAcrossGroup(env, memberKey);
+  const g = await billingAcrossGroup(env, memberKey, { accessOnly: true });
   // The owner keys get member tier without billing, so a billing read error cannot change their answer.
   if (g.failed && !isOwner) throw new RevocationCheckUnavailable();
   const acc = libraryAccessFromBilling(!!isOwner, g.failed ? null : g.row, false);
@@ -837,7 +838,7 @@ export async function sagePassHolder(env, mid) {
 async function membershipPayload(env, m) {
   const isOwner = isOwnerKey(m.discord_id);
   // F4: the membership status shown to the member follows links too (billing under a linked key counts).
-  const g = await billingAcrossGroup(env, m.discord_id);
+  const g = await billingAcrossGroup(env, m.discord_id, { accessOnly: true });
   if (g.failed && !isOwner) throw new RevocationCheckUnavailable();
   const row = g.failed ? null : g.row;
   const view = membershipView(row, isOwner);

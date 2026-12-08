@@ -4,6 +4,7 @@
 // Sessions stay 24h (handled by the auth worker, not here).
 
 import { aliasGroupResult, memberKeyHash, revocationStatus } from "./revoke-state.js";
+import { isOwnerKey } from "./owner-keys.js";
 import { cancelDuplicateSubscription, retryPendingCancels, revokeMember } from "./revoke.js";
 
 export const PAID_STATUSES = new Set(["active", "trialing"]);
@@ -217,7 +218,7 @@ export async function membershipRow(env, memberKey) {
 //   failed   the alias list or a billing read could not be read (callers answer retryable 503, never "public")
 //   blocked  some key in the group is blocked (members.blocked): a blocked member never grants member tier
 // A missing member_aliases table just means there are no links. A missing member_billing table means no billing.
-export async function billingAcrossGroup(env, memberKey) {
+export async function billingAcrossGroup(env, memberKey, opts = {}) {
   const group = await aliasGroupResult(env, memberKey);
   if (group.failed) return { row: null, failed: true, blocked: false };
   const keys = [memberKey, ...group.keys.filter((k) => k !== memberKey)];
@@ -241,9 +242,15 @@ export async function billingAcrossGroup(env, memberKey) {
       return { row: null, failed: true, blocked };
     }
   }
-  const paid = rows.find((r) => isPaidStatus(normalizeStatus(r.status)));
-  const own = rows.find((r) => r.member_key === memberKey);
-  return { row: paid || own || rows[0] || null, failed: false, blocked };
+  // Amber 2 backstop: a mixed owner/non-owner link grants nothing either way. Billing rows stored under a key of the
+  // other class (owner vs non-owner) are not counted for access. The money checks (checkout "already active", BR14
+  // duplicate) call this without the option, so they still see the whole group and a second $33 is still refused.
+  const accessRows = opts.accessOnly
+    ? rows.filter((r) => isOwnerKey(r.member_key) === isOwnerKey(memberKey))
+    : rows;
+  const paid = accessRows.find((r) => isPaidStatus(normalizeStatus(r.status)));
+  const own = accessRows.find((r) => r.member_key === memberKey);
+  return { row: paid || own || accessRows[0] || null, failed: false, blocked };
 }
 
 export async function membershipByCustomer(env, customerId) {

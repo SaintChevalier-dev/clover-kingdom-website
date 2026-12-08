@@ -1,3 +1,4 @@
+import { isOwnerKey } from "./owner-keys.js";
 // Current membership-revoke state. No Stripe calls here (avoids a cycle with billing.js).
 // Rows are appended, never deleted. Lookup is by member key, key hash, or email hash.
 
@@ -208,6 +209,13 @@ export async function activeRevocationsForMember(env, memberKey) {
 //                      but must not call the member revoked either (webhooks retry, sessions are kept)
 export async function revocationStatus(env, memberKey) {
   if (!memberKey) return { revoked: false, failed: false };
+  // Amber 3: a real owner key ignores revocations inherited from OTHER keys in its linked group (same idea as the
+  // G2 ban exemption). A revocation recorded on the owner key itself still applies. Non-owner keys still follow
+  // every linked revocation, including one on an owner key.
+  if (isOwnerKey(memberKey)) {
+    const own = await activeRevocations(env, memberKey);
+    return { revoked: own.length > 0, failed: !!own.failed && own.length === 0 };
+  }
   const active = await activeRevocationsForMember(env, memberKey);
   return { revoked: active.length > 0, failed: !!active.failed && active.length === 0 };
 }
