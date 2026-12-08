@@ -15,6 +15,8 @@ export class AuthDB {
     this.revocationMode = null; // null | 'no_target_id' (0008 not applied) | 'no_table' | 'error'
     this.aliasMode = null; // null | 'error' | 'no_table'
     this.emailTokens = new Map();
+    this.dupSubs = new Map();
+    this.dupMode = null; // null | 'no_table'
     this.ops = []; // ordered log of writes, for "happens before" assertions
   }
   prepare(sql) {
@@ -50,6 +52,10 @@ export class AuthDB {
         if (/FROM member_revocations WHERE member_key_hash = \? ORDER BY id DESC LIMIT 1/.test(sql)) {
           return self.revocations.filter((r) => r.member_key_hash === binds[0]).at(-1) || null;
         }
+        if (/SELECT COUNT\(\*\) AS n FROM audit_log WHERE actor_discord_id = \? AND action = 'billing_checkout' AND at >= \?/.test(sql)) {
+          const [actor, since] = binds;
+          return { n: self.audit.filter((a) => a.actor === actor && a.action === "billing_checkout" && a.at >= since).length };
+        }
         if (/FROM email_tokens WHERE token_hash = \?/.test(sql)) {
           const r = self.emailTokens.get(binds[0]);
           if (!r || r.used_at || !(r.expires_at > binds[1])) return null;
@@ -70,6 +76,10 @@ export class AuthDB {
           }).filter((q) => /m\.blocked = 0/.test(sql) ? !q.blocked : true);
           rows.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
           return { results: rows };
+        }
+        if (/FROM stripe_duplicate_subs WHERE stripe_cancel_pending = 1/.test(sql)) {
+          if (self.dupMode === "no_table") throw new Error("D1_ERROR: no such table: stripe_duplicate_subs");
+          return { results: [...self.dupSubs.values()].filter((r) => r.stripe_cancel_pending === 1).map((r) => ({ ...r })) };
         }
         if (/FROM feed_items/.test(sql)) return { results: self.feedItems };
         if (/FROM members LIMIT 5000/.test(sql)) return { results: [...self.members.values()] };
@@ -169,6 +179,18 @@ export class AuthDB {
           return { meta: { changes: 1 } };
         }
         if (/INSERT INTO member_profile/.test(sql)) return { meta: { changes: 1 } };
+        if (/INSERT INTO stripe_duplicate_subs/.test(sql)) {
+          if (self.dupMode === "no_table") throw new Error("D1_ERROR: no such table: stripe_duplicate_subs");
+          const [id, member_key, kept, customer, at, pending, err, canceled_at] = binds;
+          self.dupSubs.set(id, { stripe_subscription_id: id, member_key, kept_subscription_id: kept, stripe_customer_id: customer, at, stripe_cancel_pending: pending, stripe_cancel_error: err, canceled_at });
+          return { meta: { changes: 1 } };
+        }
+        if (/UPDATE stripe_duplicate_subs SET stripe_cancel_pending/.test(sql)) {
+          const [pending, err, canceled_at, id] = binds;
+          const r = self.dupSubs.get(id);
+          if (r) { r.stripe_cancel_pending = pending; r.stripe_cancel_error = err; r.canceled_at = canceled_at; }
+          return { meta: { changes: r ? 1 : 0 } };
+        }
         if (/INSERT INTO audit_log/.test(sql)) {
           self.audit.push({ at: binds[0], actor: binds[1], action: binds[2], detail: binds[3] });
           return { meta: { changes: 1 } };

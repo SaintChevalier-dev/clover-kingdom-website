@@ -48,16 +48,70 @@ function cancelIsPending(stripe) {
   return !!(stripe && (stripe.error || (stripe.skipped && stripe.skipped !== "no_subscription")));
 }
 
+// BR14: a second paid subscription for a member who is already active. Cancels the NEWER subscription on Stripe
+// (same cancel as revoke: 404 = already gone, inert before go-live) and records it with a pending marker so the
+// retry below finishes the job. The member's original subscription stays tracked. No refund is issued here;
+// the log line is for the owner. Returns { recorded, pending, stripe }.
+export async function cancelDuplicateSubscription(env, { memberKey, keptId, dupId, customer }, request = stripeRequest) {
+  let stripe;
+  try {
+    stripe = await cancelSubscriptionForRevoke(env, dupId, request);
+  } catch (_) {
+    stripe = { error: "cancel_threw", status: 502, subscriptionId: dupId };
+  }
+  const pending = cancelIsPending(stripe);
+  const t = now();
+  let recorded = true;
+  try {
+    await env.DB.prepare(
+      "INSERT INTO stripe_duplicate_subs (stripe_subscription_id, member_key, kept_subscription_id, stripe_customer_id, at, stripe_cancel_pending, stripe_cancel_error, canceled_at) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(stripe_subscription_id) DO UPDATE SET " +
+      "stripe_cancel_pending = excluded.stripe_cancel_pending, stripe_cancel_error = excluded.stripe_cancel_error, canceled_at = excluded.canceled_at"
+    ).bind(dupId, memberKey, keptId, customer || null, t, pending ? 1 : 0,
+      pending ? String(stripe.error || stripe.skipped || "pending").slice(0, 120) : null, pending ? null : t).run();
+  } catch (err) {
+    recorded = false;
+    console.error("[billing][duplicate-sub] could not record the duplicate (migration 0009 not applied?): " + String((err && err.message) || err).slice(0, 160));
+  }
+  return { recorded, pending, stripe };
+}
+
+// Pending duplicate cancels (stripe_duplicate_subs). Never cancels the subscription the member is tracked on.
+async function retryPendingDuplicateCancels(env, request, limit) {
+  let rows = [];
+  try {
+    rows = ((await env.DB.prepare(
+      "SELECT stripe_subscription_id, member_key FROM stripe_duplicate_subs WHERE stripe_cancel_pending = 1 ORDER BY at LIMIT " + Number(limit)
+    ).bind().all()).results) || [];
+  } catch (_) { return { retried: 0, done: 0, still: 0 }; }
+  let done = 0, still = 0;
+  for (const r of rows) {
+    const tracked = await membershipRow(env, r.member_key);
+    let result;
+    if (tracked && tracked.stripe_subscription_id === r.stripe_subscription_id) result = { ok: true, tracked: true };
+    else result = await cancelSubscriptionForRevoke(env, r.stripe_subscription_id, request);
+    const ok = !!(result && result.ok);
+    try {
+      await env.DB.prepare("UPDATE stripe_duplicate_subs SET stripe_cancel_pending = ?, stripe_cancel_error = ?, canceled_at = ? WHERE stripe_subscription_id = ?")
+        .bind(ok ? 0 : 1, ok ? null : String(result.error || result.skipped || "pending").slice(0, 120), ok ? now() : null, r.stripe_subscription_id).run();
+    } catch (_) { /* leave the marker as it was */ }
+    if (ok) done++; else still++;
+  }
+  return { retried: rows.length, done, still };
+}
+
 // Retry pending Stripe cancels. Called at the start of each webhook and each owner revoke/unrevoke call.
 // A revocation that has since been undone is not canceled on Stripe; its marker is just cleared.
 export async function retryPendingCancels(env, request = stripeRequest, limit = 10) {
+  let dups = { retried: 0, done: 0, still: 0 };
+  try { dups = await retryPendingDuplicateCancels(env, request, limit); } catch (_) { /* never blocks */ }
   let rows = [];
   try {
     rows = ((await env.DB.prepare(
       "SELECT id, member_key, stripe_subscription_id FROM member_revocations " +
       "WHERE action = 'revoke' AND stripe_cancel_pending = 1 ORDER BY id LIMIT " + Number(limit)
     ).bind().all()).results) || [];
-  } catch (_) { return { retried: 0 }; }
+  } catch (_) { return { retried: dups.retried, done: dups.done, still: dups.still }; }
   let done = 0, still = 0;
   for (const r of rows) {
     let result;
@@ -73,7 +127,7 @@ export async function retryPendingCancels(env, request = stripeRequest, limit = 
     } catch (_) { /* leave the marker as it was */ }
     if (ok) done++; else still++;
   }
-  return { retried: rows.length, done, still };
+  return { retried: rows.length + dups.retried, done: done + dups.done, still: still + dups.still };
 }
 
 async function subjectsFor(env, memberKey) {

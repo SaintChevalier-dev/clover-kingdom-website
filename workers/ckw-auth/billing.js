@@ -3,8 +3,8 @@
 // Live charges are refused unless STRIPE_LIVE_CHARGES === "1" and the key is live.
 // Sessions stay 24h (handled by the auth worker, not here).
 
-import { revocationStatus } from "./revoke-state.js";
-import { retryPendingCancels, revokeMember } from "./revoke.js";
+import { memberKeyHash, revocationStatus } from "./revoke-state.js";
+import { cancelDuplicateSubscription, retryPendingCancels, revokeMember } from "./revoke.js";
 
 export const PAID_STATUSES = new Set(["active", "trialing"]);
 export const KNOWN_STATUSES = new Set([
@@ -335,6 +335,29 @@ async function billingFromSubscription(env, sub, memberKey, request, livemode) {
     if (rev.failed) return { error: "revocation_check_unavailable", status: 503 };
     if (rev.revoked) return { error: "revoked", status: 403 };
   }
+  // BR14: the member already has a tracked subscription. A paid subscription with a different id is a duplicate:
+  // keep the original, cancel the newer one, never overwrite. An event about another subscription that is not paid
+  // (for example the "deleted" that follows our own cancel) must not touch the tracked row either.
+  if (sub.id) {
+    const tracked = await membershipRow(env, key);
+    if (tracked && isPaidStatus(normalizeStatus(tracked.status)) && tracked.stripe_subscription_id && tracked.stripe_subscription_id !== sub.id) {
+      if (!isPaidStatus(status)) return { skipped: "other_subscription", tracked: tracked.stripe_subscription_id, subscription: sub.id };
+      // Only a subscription that is still live on Stripe makes the new one a duplicate. A dead tracked one is replaced.
+      const cur = await request(env, "GET", "/v1/subscriptions/" + encodeURIComponent(tracked.stripe_subscription_id));
+      if (cur.error && cur.status !== 404) return { error: "subscription_lookup_failed", status: 503 };
+      const curStatus = cur.error ? "canceled" : normalizeStatus(cur.data && cur.data.status);
+      if (isPaidStatus(curStatus)) {
+        const keyHash = await memberKeyHash(key);
+        const dup = await cancelDuplicateSubscription(env, { memberKey: key, keptId: tracked.stripe_subscription_id, dupId: sub.id, customer }, request);
+        console.error("[billing][duplicate-sub] member_hash=" + keyHash + " kept=" + tracked.stripe_subscription_id + " duplicate=" + sub.id +
+          " cancel=" + (dup.pending ? "pending (" + String(dup.stripe.error || dup.stripe.skipped || "pending").slice(0, 60) + ")" : "done") +
+          " recorded=" + dup.recorded + ". Member_billing not overwritten. NO refund issued: owner to review.");
+        // Unrecorded and not canceled: nothing remembers the duplicate, so answer 503 and let Stripe deliver it again.
+        if (dup.pending && !dup.recorded) return { error: "duplicate_cancel_unrecorded", status: 503 };
+        return { skipped: "duplicate_subscription", kept: tracked.stripe_subscription_id, duplicate: sub.id, cancelPending: dup.pending };
+      }
+    }
+  }
   return upsertBilling(env, {
     member_key: key,
     stripe_customer_id: customer || null,
@@ -518,12 +541,31 @@ export async function revokeFromStripeObject(env, type, obj, request = stripeReq
   return { ...out, revokedBy: "stripe" };
 }
 
+const HANDLED_EVENT_TYPES = new Set([
+  "checkout.session.completed", "checkout.session.async_payment_succeeded",
+  "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted",
+  "invoice.payment_failed", "invoice.paid", "invoice.payment_succeeded",
+  "charge.refunded", "charge.dispute.created", "dispute.created",
+]);
+
 export async function handleWebhook(env, rawBody, signatureHeader, request = stripeRequest, nowSec, opts = {}) {
   const verified = await verifyStripeSignature(stripeWebhookSecret(env), rawBody, signatureHeader, nowSec);
   if (!verified.ok) return { ok: false, status: 400, error: verified.error };
   let event;
   try { event = JSON.parse(rawBody); } catch (_) { return { ok: false, status: 400, error: "bad_json" }; }
   if (!event || typeof event !== "object" || !event.id) return { ok: false, status: 400, error: "bad_event" };
+  // WH8: we have no Stripe Connect. An event for a connected account (top-level `account`, or one on the object)
+  // is not ours: refuse it. Malformed events are a 400, not a handler 500.
+  if (typeof event.type !== "string" || !event.type) return { ok: false, status: 400, error: "bad_event" };
+  const objIn = event.data && event.data.object;
+  const hasAccount = (v) => v !== undefined && v !== null && v !== "";
+  if (hasAccount(event.account) || (objIn && typeof objIn === "object" && hasAccount(objIn.account))) {
+    console.error("[billing][connect] refused event " + String(event.id).slice(0, 60) + " (" + event.type.slice(0, 60) + "): connected-account events are not accepted");
+    return { ok: false, status: 400, error: "connected_account_event" };
+  }
+  if (HANDLED_EVENT_TYPES.has(event.type) && (!objIn || typeof objIn !== "object" || Array.isArray(objIn))) {
+    return { ok: false, status: 400, error: "bad_event" };
+  }
   if (!livemodeMatchesKey(env, event.livemode)) return { ok: false, status: 400, error: "livemode_mismatch" };
   // Retry any Stripe cancel that failed earlier (best effort; never changes this event's outcome).
   try { await retryPendingCancels(env, request); } catch (_) { /* ignore */ }
@@ -574,6 +616,9 @@ function randomLetters(n) {
   return s;
 }
 
+export const CHECKOUT_CAP_PER_HOUR = 3;
+const CHECKOUT_CAP_WINDOW_MS = 3600e3;
+
 export async function createCheckout(env, member, opts = {}, request = stripeRequest) {
   if (!chargesAllowed(env)) {
     const mode = stripeMode(stripeSecret(env));
@@ -589,6 +634,21 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
   if (rev.revoked) return { error: "revoked", status: 403 };
   const row = await membershipRow(env, memberKey);
   if (row && isPaidStatus(row.status)) return { error: "already_active", status: 409, customer: row.stripe_customer_id };
+  // BR13: per-member cap on Checkout Sessions (the per-IP limiter does not stop one account from many IPs).
+  // Counts this member's recent "billing_checkout" audit rows (written by the route after each session is made),
+  // so it needs no table. If the audit table cannot be read the cap is skipped (logged), never a block.
+  try {
+    const since = new Date(Date.now() - CHECKOUT_CAP_WINDOW_MS).toISOString();
+    const recent = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM audit_log WHERE actor_discord_id = ? AND action = 'billing_checkout' AND at >= ?"
+    ).bind(memberKey, since).first();
+    if (recent && Number(recent.n) >= CHECKOUT_CAP_PER_HOUR) {
+      console.error("[billing][checkout-cap] member checkout cap reached (" + CHECKOUT_CAP_PER_HOUR + " per hour)");
+      return { error: "too_many_checkouts", status: 429 };
+    }
+  } catch (err) {
+    console.error("[billing][checkout-cap] cap check skipped, audit table unreadable: " + String((err && err.message) || err).slice(0, 120));
+  }
   const site = env.SITE_ORIGIN || "https://cloverkingdom.net";
   const returnTo = safeReturnTo(opts.returnTo);
   const successPath = returnTo === "/classic/" ? "/classic/?billing=success&session_id={CHECKOUT_SESSION_ID}" : "/?billing=success&session_id={CHECKOUT_SESSION_ID}";

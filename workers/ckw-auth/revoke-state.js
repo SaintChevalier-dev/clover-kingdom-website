@@ -161,6 +161,22 @@ export async function aliasKeysResult(env, memberKey) {
   return { keys: [...new Set(out)], failed };
 }
 
+// Every key linked to this one: aliases, the canonical key, and the canonical key's other aliases (two hops,
+// which covers the star shape of member_aliases). Used by the ban check (SL6). failed = a read error other than
+// "member_aliases table missing", so callers fail closed instead of reading "no links".
+export async function aliasGroupResult(env, memberKey) {
+  const first = await aliasKeysResult(env, memberKey);
+  let failed = first.failed;
+  const all = new Set(first.keys);
+  for (const k of first.keys) {
+    const r = await aliasKeysResult(env, k);
+    if (r.failed) failed = true;
+    for (const x of r.keys) all.add(x);
+  }
+  all.delete(memberKey);
+  return { keys: [...all], failed };
+}
+
 export async function aliasKeys(env, memberKey) {
   return (await aliasKeysResult(env, memberKey)).keys;
 }

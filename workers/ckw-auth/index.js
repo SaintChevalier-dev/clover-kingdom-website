@@ -8,7 +8,7 @@ import {
   syncCheckoutSession,
 } from "./billing.js";
 import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
-import { revocationStatus } from "./revoke-state.js";
+import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 
 // CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
 // Deploy target: auth.cloverkingdom.net ONLY (workers_dev = false). Never workers.dev.
@@ -180,6 +180,7 @@ async function callback(env, req, url) {
     // C2: resolve a Discord id that is an alias to its canonical member, same as the GitHub and email doors.
     // Revocation on the alias pair is already covered by revocationGate above (it reads every alias key).
     const canon = await canonicalFor(env, user.id, m);
+    if (canon.denied) { await audit(env, user.id, "login_blocked", { linked: true }); return back("failed"); }
     const sessionId = canon.sessionId;
     m = canon.member;
     const paidGate = await mayIssueSession(env, sessionId);
@@ -202,15 +203,29 @@ async function callback(env, req, url) {
 
 // One member, every door: if this door key is a proven alias of a canonical member, the session belongs to the
 // canonical member. Used by the Discord callback and by the GitHub/email path (issueSession).
-async function canonicalFor(env, id, m) {
-  let sessionId = id;
+// SL6: a ban follows the link. If ANY member in the alias group (door key, canonical member, other aliases) is
+// blocked, the login is denied ({ denied: "blocked" }); a blocked canonical member is never skipped.
+// D1: an alias read error is a failed check (RevocationCheckUnavailable, so 503 "try again"), never a silent
+// fall back to the door key. A missing member_aliases table just means there are no links.
+export async function canonicalFor(env, id, m) {
+  const group = await aliasGroupResult(env, id);
+  if (group.failed) throw new RevocationCheckUnavailable();
+  for (const k of group.keys) {
+    const r = await env.DB.prepare("SELECT blocked FROM members WHERE discord_id = ?").bind(k).first();
+    if (r && r.blocked) return { denied: "blocked", sessionId: id, member: m };
+  }
+  let al = null;
   try {
-    const al = await env.DB.prepare("SELECT member_key FROM member_aliases WHERE alias_key = ?").bind(id).first();
-    if (al && al.member_key && al.member_key !== id) {
-      const cm = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(al.member_key).first();
-      if (cm && !cm.blocked) { sessionId = al.member_key; m = cm; }
-    }
-  } catch (_) { /* aliases table absent: door key stands alone */ }
+    al = await env.DB.prepare("SELECT member_key FROM member_aliases WHERE alias_key = ?").bind(id).first();
+  } catch (err) {
+    const msg = String((err && err.message) || err || "");
+    if (!(/no such table/i.test(msg) && /member_aliases/i.test(msg))) throw new RevocationCheckUnavailable();
+  }
+  let sessionId = id;
+  if (al && al.member_key && al.member_key !== id) {
+    const cm = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(al.member_key).first();
+    if (cm) { if (cm.blocked) return { denied: "blocked", sessionId: id, member: m }; sessionId = al.member_key; m = cm; }
+  }
   return { sessionId, member: m };
 }
 
@@ -227,8 +242,10 @@ async function issueSession(env, req, id, name) {
   if (await revocationGate(env, id)) { try { await audit(env, id, "login_revoked", null); } catch (_) {} return null; }
   // One member, every door: if this door key is a proven alias of a canonical member,
   // the session is issued to the canonical member, so the instance is one and persistent.
-  const { sessionId, member: cm } = await canonicalFor(env, id, m);
-  m = cm;
+  const canon = await canonicalFor(env, id, m);
+  if (canon.denied) { try { await audit(env, id, "login_blocked", { linked: true }); } catch (_) {} return null; }
+  const sessionId = canon.sessionId;
+  m = canon.member;
   if (await revocationGate(env, sessionId)) { try { await audit(env, sessionId, "login_revoked", null); } catch (_) {} return null; }
   const paidGate = await mayIssueSession(env, sessionId);
   if (!paidGate.ok) { try { await audit(env, sessionId, "login_not_paid", null); } catch (_) {} return null; }
