@@ -621,24 +621,34 @@ export async function revokeFromStripeObject(env, type, obj, request = stripeReq
     return { skipped: "partial_refund" };
   }
   const customer = chargeCustomer(charge);
-  let memberKey = memberKeyFromMetadata(charge);
-  if (!memberKey && customer) {
+  const metaKey = memberKeyFromMetadata(charge);
+  // Amber (refund/dispute owner skip): resolve the member from the CUSTOMER mapping first, then the metadata.
+  // A failed customer lookup is a retryable 503, never "unmapped".
+  let custKey = "";
+  if (customer) {
     try {
       const row = await env.DB.prepare(
-        "SELECT member_key, stripe_customer_id, stripe_subscription_id, status, price_id, current_period_end FROM member_billing WHERE stripe_customer_id = ?"
+        "SELECT member_key FROM member_billing WHERE stripe_customer_id = ?"
       ).bind(customer).first();
-      if (row) memberKey = row.member_key;
+      if (row && row.member_key) custKey = row.member_key;
     } catch (_) {
       return { error: "member_lookup_failed", status: 503 };
     }
+  }
+  const memberKey = custKey || metaKey;
+  if (metaKey && custKey && metaKey !== custKey) {
+    // Metadata and customer disagree: the customer mapping decides. Append-only owner-review row.
+    await recordRefundMismatchReview(env, { event: opts.eventId, type, charge: charge && charge.id, customer, metadataMember: metaKey, customerMember: custKey });
+    console.error("[billing][refund-mismatch] charge metadata and customer mapping name different members; customer mapping used. charge=" + String((charge && charge.id) || "").slice(0, 60));
   }
   if (!memberKey) {
     logRevokeMiss(customer ? "unmapped_customer" : "charge_without_customer", opts, { charge: charge && charge.id, customer });
     return { skipped: "missing_member_key" };
   }
+  // Skip only when the customer maps to an owner key, or it is unmapped and the metadata names an owner.
+  // No billing row is written here (the old code wrote the charge's customer onto the owner's row and canceled it).
   if (isOwner(memberKey)) {
-    await upsertBilling(env, { member_key: memberKey, stripe_customer_id: customer || null, status: "canceled" });
-    return { skipped: "owner_exempt", billing: "canceled" };
+    return { skipped: "owner_exempt" };
   }
   const ref = (charge && charge.id) || (obj && obj.id) || "unknown";
   const out = await revokeMember(env, memberKey, {
@@ -648,6 +658,17 @@ export async function revokeFromStripeObject(env, type, obj, request = stripeReq
     dedupeReason: true,
   });
   return { ...out, revokedBy: "stripe" };
+}
+
+// Amber: append-only owner-review record when a refund/dispute charge's metadata and its customer mapping name
+// different members. Best effort: a failed write is logged, the revoke decision is unchanged.
+async function recordRefundMismatchReview(env, detail) {
+  try {
+    await env.DB.prepare("INSERT INTO audit_log (at, actor_discord_id, action, detail) VALUES (?, ?, ?, ?)")
+      .bind(new Date().toISOString(), "stripe", "billing_refund_member_mismatch_review", JSON.stringify(detail)).run();
+  } catch (err) {
+    console.error("[billing][refund-mismatch] could not write the owner-review audit row: " + String((err && err.message) || err).slice(0, 120));
+  }
 }
 
 const HANDLED_EVENT_TYPES = new Set([
