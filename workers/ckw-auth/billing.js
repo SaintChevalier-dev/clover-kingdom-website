@@ -3,7 +3,7 @@
 // Live charges are refused unless STRIPE_LIVE_CHARGES === "1" and the key is live.
 // Sessions stay 24h (handled by the auth worker, not here).
 
-import { isRevokedForMember } from "./revoke-state.js";
+import { revocationStatus } from "./revoke-state.js";
 import { retryPendingCancels, revokeMember } from "./revoke.js";
 
 export const PAID_STATUSES = new Set(["active", "trialing"]);
@@ -328,8 +328,12 @@ async function billingFromSubscription(env, sub, memberKey, request, livemode) {
     return { skipped: "wrong_price", price_id: priceIdOf(sub) };
   }
   if (!key) return { error: "missing_member_key", status: 500 };
-  if (isPaidStatus(status) && await isRevokedForMember(env, key)) {
-    return { error: "revoked", status: 403 };
+  if (isPaidStatus(status)) {
+    const rev = await revocationStatus(env, key);
+    // B1: a check that failed (log unreadable) is not a revocation. 503 is retryable, so the event is not
+    // recorded as handled and Stripe delivers it again.
+    if (rev.failed) return { error: "revocation_check_unavailable", status: 503 };
+    if (rev.revoked) return { error: "revoked", status: 403 };
   }
   return upsertBilling(env, {
     member_key: key,
@@ -580,7 +584,9 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
   if (!priceId) return { error: "missing_price_id", status: 503 };
   const memberKey = member && member.discord_id;
   if (!memberKey) return { error: "missing_member", status: 401 };
-  if (await isRevokedForMember(env, memberKey)) return { error: "revoked", status: 403 };
+  const rev = await revocationStatus(env, memberKey);
+  if (rev.failed) return { error: "revocation_check_unavailable", status: 503 };
+  if (rev.revoked) return { error: "revoked", status: 403 };
   const row = await membershipRow(env, memberKey);
   if (row && isPaidStatus(row.status)) return { error: "already_active", status: 409, customer: row.stripe_customer_id };
   const site = env.SITE_ORIGIN || "https://cloverkingdom.net";

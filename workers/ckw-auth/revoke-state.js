@@ -60,21 +60,32 @@ async function rowsForSubject(env, subject) {
         warnOnce("0008", "[revoke][migration] member_revocations has no target_id: migration 0008 is not applied. Using 0007 columns; apply 0008 before deploy.");
         return { rows: (res && res.results) || [] };
       } catch (err2) {
-        return dbFailure(err2);
+        return dbFailure(err2, env);
       }
     }
-    return dbFailure(err);
+    return dbFailure(err, env);
   }
 }
 
-function dbFailure(err) {
+// Live mode for the revocation checks: STRIPE_LIVE_CHARGES=1 (the go-live switch). Read here directly so this
+// module stays free of a billing.js import (billing.js imports this module).
+export function liveRevocationMode(env) {
+  return String((env && env.STRIPE_LIVE_CHARGES) || "") === "1";
+}
+
+function dbFailure(err, env) {
   const msg = dbErrText(err);
   if (/no such table/i.test(msg) && /member_revocations/i.test(msg)) {
-    warnOnce("0007", "[revoke][migration] member_revocations table is missing (0007 not applied); no revocations can exist.");
+    if (liveRevocationMode(env)) {
+      // B4: after go-live the table must exist. Missing means the check cannot be trusted: fail closed.
+      console.error("[revoke][migration] member_revocations table is missing while STRIPE_LIVE_CHARGES=1 (live mode); failing closed (503, try again).");
+      return { rows: [], failed: true, reason: "revocation_table_missing" };
+    }
+    warnOnce("0007", "[revoke][migration] member_revocations table is missing (0007 not applied); before go-live this means no revocations can exist.");
     return { rows: [] };
   }
-  console.error("[revoke][db-error] revocation log unreadable; failing closed (member treated as revoked). error=" + msg.slice(0, 200));
-  return { rows: [], failed: true };
+  console.error("[revoke][db-error] revocation log unreadable; failing closed (no access granted). error=" + msg.slice(0, 200));
+  return { rows: [], failed: true, reason: "revocation_log_unreadable" };
 }
 
 // A revoke row is active until an unrevoke row targets it by id. Rows are append-only, so a later
@@ -109,32 +120,46 @@ export async function isRevoked(env, memberKey, extraSubjects = []) {
   return (await activeRevocations(env, memberKey, extraSubjects)).length > 0;
 }
 
-export async function aliasKeys(env, memberKey) {
+// Returns { keys, failed }. A missing member_aliases table means there are no aliases (not a failure).
+// Any other database error sets failed (B3), so the caller follows the failed-check path.
+export async function aliasKeysResult(env, memberKey) {
   const out = [];
+  let failed = false;
+  const note = (err) => {
+    const msg = dbErrText(err);
+    if (/no such table/i.test(msg) && /member_aliases/i.test(msg)) return;
+    failed = true;
+    console.error("[revoke][db-error] alias lookup failed; failing closed (no access granted). error=" + msg.slice(0, 200));
+  };
   try {
     const rows = (await env.DB.prepare(
-      "SELECT alias_key FROM member_aliases WHERE member_key = ? OR alias_key = ?"
+      "SELECT member_key, alias_key FROM member_aliases WHERE member_key = ? OR alias_key = ?"
     ).bind(memberKey, memberKey).all()).results || [];
     for (const r of rows) {
       if (r.alias_key) out.push(r.alias_key);
       if (r.member_key && r.member_key !== memberKey) out.push(r.member_key);
     }
-  } catch (_) { /* aliases table may be absent */ }
+  } catch (err) { note(err); }
   try {
     const canon = await env.DB.prepare(
       "SELECT member_key FROM member_aliases WHERE alias_key = ?"
     ).bind(memberKey).first();
     if (canon && canon.member_key) out.push(canon.member_key);
-  } catch (_) { /* ignore */ }
-  return [...new Set(out)];
+  } catch (err) { note(err); }
+  return { keys: [...new Set(out)], failed };
+}
+
+export async function aliasKeys(env, memberKey) {
+  return (await aliasKeysResult(env, memberKey)).keys;
 }
 
 // Returns the active revocation rows. If the log could not be read, returns [] with .failed = true.
 export async function activeRevocationsForMember(env, memberKey) {
   if (!memberKey) return [];
-  const extras = await aliasKeys(env, memberKey);
+  const al = await aliasKeysResult(env, memberKey);
+  const extras = al.keys;
   const byId = new Map();
-  let failed = false;
+  let failed = !!al.failed;
   const a = await activeRevocations(env, memberKey, extras);
   if (a.failed) failed = true;
   for (const r of a) byId.set(Number(r.id), r);
@@ -149,11 +174,21 @@ export async function activeRevocationsForMember(env, memberKey) {
   return out;
 }
 
-// Fails closed: if the revocation log cannot be read, the member is treated as revoked.
+// Three-state check:
+//   { revoked: true }  an active revocation exists
+//   { failed: true }   the revocation log (or the alias list) could not be read: callers must not grant access,
+//                      but must not call the member revoked either (webhooks retry, sessions are kept)
+export async function revocationStatus(env, memberKey) {
+  if (!memberKey) return { revoked: false, failed: false };
+  const active = await activeRevocationsForMember(env, memberKey);
+  return { revoked: active.length > 0, failed: !!active.failed && active.length === 0 };
+}
+
+// Fails closed: if the revocation log cannot be read, the member is treated as revoked for access purposes.
 export async function isRevokedForMember(env, memberKey) {
   if (!memberKey) return false;
-  const active = await activeRevocationsForMember(env, memberKey);
-  return !!active.failed || active.length > 0;
+  const s = await revocationStatus(env, memberKey);
+  return s.revoked || s.failed;
 }
 
 export async function resolveMemberByHash(env, hash) {

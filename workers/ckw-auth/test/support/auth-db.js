@@ -13,6 +13,7 @@ export class AuthDB {
     this.feedItems = [];
     this.failBillingLookup = false;
     this.revocationMode = null; // null | 'no_target_id' (0008 not applied) | 'no_table' | 'error'
+    this.aliasMode = null; // null | 'error' | 'no_table'
   }
   prepare(sql) {
     const self = this;
@@ -48,6 +49,8 @@ export class AuthDB {
           return self.revocations.filter((r) => r.member_key_hash === binds[0]).at(-1) || null;
         }
         if (/FROM member_aliases WHERE alias_key = \?/.test(sql)) {
+          if (self.aliasMode === "error") throw new Error("D1_ERROR: network connection lost");
+          if (self.aliasMode === "no_table") throw new Error("D1_ERROR: no such table: member_aliases");
           return self.aliases.find((r) => r.alias_key === binds[0]) || null;
         }
         return null;
@@ -63,7 +66,9 @@ export class AuthDB {
         }
         if (/FROM feed_items/.test(sql)) return { results: self.feedItems };
         if (/FROM members LIMIT 5000/.test(sql)) return { results: [...self.members.values()] };
-        if (/SELECT alias_key FROM member_aliases WHERE member_key = \? OR alias_key = \?/.test(sql)) {
+        if (/SELECT [a-z_, ]+ FROM member_aliases WHERE member_key = \? OR alias_key = \?/.test(sql)) {
+          if (self.aliasMode === "error") throw new Error("D1_ERROR: network connection lost");
+          if (self.aliasMode === "no_table") throw new Error("D1_ERROR: no such table: member_aliases");
           const [mk, ak] = binds;
           return { results: self.aliases.filter((r) => r.member_key === mk || r.alias_key === ak) };
         }

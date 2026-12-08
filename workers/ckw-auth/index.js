@@ -8,7 +8,7 @@ import {
   syncCheckoutSession,
 } from "./billing.js";
 import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
-import { isRevokedForMember } from "./revoke-state.js";
+import { revocationStatus } from "./revoke-state.js";
 
 // CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
 // Deploy target: auth.cloverkingdom.net ONLY (workers_dev = false). Never workers.dev.
@@ -79,6 +79,24 @@ export async function audit(env, actor, action, detail) {
   await env.DB.prepare("INSERT INTO audit_log (at, actor_discord_id, action, detail) VALUES (?, ?, ?, ?)").bind(now(), actor, action, detail ? JSON.stringify(detail) : null).run();
 }
 
+// B2: the revocation check could not be completed (database error, or the revocation table missing in live
+// mode). Access is not granted, but the session is kept and the caller gets 503 "try again shortly" instead of
+// being treated as logged out or revoked.
+export class RevocationCheckUnavailable extends Error {
+  constructor() { super("revocation_check_unavailable"); this.name = "RevocationCheckUnavailable"; }
+}
+export const TRY_AGAIN_MESSAGE = "Try again shortly.";
+function unavailableJson(env) {
+  const r = json(env, { error: "revocation_check_unavailable", message: TRY_AGAIN_MESSAGE }, 503);
+  r.headers.set("Retry-After", "30");
+  return r;
+}
+async function revocationGate(env, memberKey) {
+  const s = await revocationStatus(env, memberKey);
+  if (s.failed) throw new RevocationCheckUnavailable();
+  return s.revoked;
+}
+
 export async function sessionMember(env, req) {
   const tok = parseCookies(req.headers.get("Cookie"))[COOKIE];
   if (!tok) return null;
@@ -86,7 +104,7 @@ export async function sessionMember(env, req) {
     "SELECT m.discord_id, m.display_name, m.is_si, m.owner_discord_id FROM sessions s JOIN members m ON m.discord_id = s.discord_id " +
     "WHERE s.id_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND m.blocked = 0 AND s.session_epoch = m.session_epoch"
   ).bind(await sha256(tok), now()).first();
-  if (row && await isRevokedForMember(env, row.discord_id)) return null;
+  if (row && await revocationGate(env, row.discord_id)) return null;
   return row || null;
 }
 
@@ -153,7 +171,12 @@ async function callback(env, req, url) {
       .bind(user.id, name, t, t, t).run();
     const m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(user.id).first();
     if (!m || m.blocked) { await audit(env, user.id, "login_blocked", null); return back("failed"); }
-    if (await isRevokedForMember(env, user.id)) { await audit(env, user.id, "login_revoked", null); return back("failed"); }
+    try {
+      if (await revocationGate(env, user.id)) { await audit(env, user.id, "login_revoked", null); return back("failed"); }
+    } catch (e) {
+      if (e instanceof RevocationCheckUnavailable) return unavailableJson(env);
+      throw e;
+    }
     const paidGate = await mayIssueSession(env, user.id);
     if (!paidGate.ok) { await audit(env, user.id, "login_not_paid", null); return back("not_paid"); }
     await env.DB.prepare("INSERT INTO member_profile (discord_id, avatar_hash, updated_at) VALUES (?, ?, ?) ON CONFLICT(discord_id) DO UPDATE SET avatar_hash = excluded.avatar_hash, updated_at = excluded.updated_at")
@@ -166,6 +189,7 @@ async function callback(env, req, url) {
     await audit(env, user.id, "login", null);
     return redirect(env.SITE_ORIGIN + "/base/?login=ok", [clear, setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
   } catch (err) {
+    if (err instanceof RevocationCheckUnavailable) return unavailableJson(env);
     try { await audit(env, actor, "login_error", { error: safeErr(err) }); } catch (_) { /* still fail closed */ }
     return back("failed");
   }
@@ -181,7 +205,7 @@ async function issueSession(env, req, id, name) {
     .bind(id, String(name || "member").slice(0, 64), t, t, t).run();
   let m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(id).first();
   if (!m || m.blocked) return null;
-  if (await isRevokedForMember(env, id)) { try { await audit(env, id, "login_revoked", null); } catch (_) {} return null; }
+  if (await revocationGate(env, id)) { try { await audit(env, id, "login_revoked", null); } catch (_) {} return null; }
   // One member, every door: if this door key is a proven alias of a canonical member,
   // the session is issued to the canonical member, so the instance is one and persistent.
   let sessionId = id;
@@ -192,7 +216,7 @@ async function issueSession(env, req, id, name) {
       if (cm && !cm.blocked) { sessionId = al.member_key; m = cm; }
     }
   } catch (_) { /* aliases table absent: door key stands alone */ }
-  if (await isRevokedForMember(env, sessionId)) { try { await audit(env, sessionId, "login_revoked", null); } catch (_) {} return null; }
+  if (await revocationGate(env, sessionId)) { try { await audit(env, sessionId, "login_revoked", null); } catch (_) {} return null; }
   const paidGate = await mayIssueSession(env, sessionId);
   if (!paidGate.ok) { try { await audit(env, sessionId, "login_not_paid", null); } catch (_) {} return null; }
   await revokePrev(env, req);
@@ -240,6 +264,7 @@ async function githubCallback(env, req, url) {
     await audit(env, actor, "login_github", null);
     return redirect(env.SITE_ORIGIN + "/base/?login=ok", [clear, setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
   } catch (err) {
+    if (err instanceof RevocationCheckUnavailable) return unavailableJson(env);
     try { await audit(env, actor, "login_github_error", { error: safeErr(err) }); } catch (_) { /* still fail closed */ }
     return back("failed");
   }
@@ -308,11 +333,18 @@ async function emailVerify(env, req) {
   if (!token) return back("failed");
   const row = await env.DB.prepare("SELECT email FROM email_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?").bind(await sha256(token), now()).first();
   if (!row) { await audit(env, null, "email_verify_bad", null); return back("failed"); }
-  await env.DB.prepare("UPDATE email_tokens SET used_at = ? WHERE token_hash = ?").bind(now(), await sha256(token)).run();
   const email = String(row.email);
   const id = "em:" + (await sha256(email));
   const name = email.split("@")[0] || "member";
-  const tok = await issueSession(env, req, id, name);
+  let tok;
+  // B2: if the revocation check cannot be completed, answer 503 "try again" and leave the one-time link unused.
+  try {
+    tok = await issueSession(env, req, id, name);
+  } catch (e) {
+    if (e instanceof RevocationCheckUnavailable) return unavailableJson(env);
+    throw e;
+  }
+  await env.DB.prepare("UPDATE email_tokens SET used_at = ? WHERE token_hash = ?").bind(now(), await sha256(token)).run();
   if (!tok) { await audit(env, id, "login_blocked", null); return back("failed"); }
   await audit(env, id, "login_email", null);
   const res = redirect(env.SITE_ORIGIN + "/base/?login=ok", [setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
@@ -323,7 +355,9 @@ async function logout(env, req) {
   if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { error: "bad_origin" }, 403); // CSRF guard
   const tok = parseCookies(req.headers.get("Cookie"))[COOKIE];
   if (tok) {
-    const m = await sessionMember(env, req);
+    let m = null;
+    // Logging out must always work: an unreadable revocation log only costs the audit name, not the logout.
+    try { m = await sessionMember(env, req); } catch (e) { if (!(e instanceof RevocationCheckUnavailable)) throw e; }
     await env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE id_hash = ? AND revoked_at IS NULL").bind(now(), await sha256(tok)).run();
     await audit(env, m ? m.discord_id : null, "logout", null);
   }
@@ -366,7 +400,7 @@ export async function feedMemberQuests(env) {
   const out = [];
   for (const q of rows) {
     if (out.length >= 100) break;
-    if (!decided.has(q.discord_id)) decided.set(q.discord_id, await isRevokedForMember(env, q.discord_id));
+    if (!decided.has(q.discord_id)) decided.set(q.discord_id, await revocationGate(env, q.discord_id));
     if (decided.get(q.discord_id)) continue;
     out.push(q);
   }
@@ -636,7 +670,7 @@ export function libraryAccessFromBilling(isOwner, row, tableMissing) {
 }
 export async function libraryAccess(env, memberKey, isOwner) {
   if (!memberKey) return { signedIn: false, owner: false, membershipPaid: false, libraryTier: "public" };
-  if (await isRevokedForMember(env, memberKey)) {
+  if (await revocationGate(env, memberKey)) {
     return { signedIn: true, owner: !!isOwner, membershipPaid: false, libraryTier: "public", revoked: true };
   }
   let tableMissing = false, row = null;
@@ -646,7 +680,7 @@ export async function libraryAccess(env, memberKey, isOwner) {
 }
 export async function mayIssueSession(env, memberKey) {
   // Revoked members cannot log in, even to check out (they also cannot re-subscribe).
-  if (memberKey && await isRevokedForMember(env, memberKey)) return { ok: false, reason: "revoked" };
+  if (memberKey && await revocationGate(env, memberKey)) return { ok: false, reason: "revoked" };
   // Always allow a session so unpaid people can reach checkout (SL9). Member tier is re-checked per request when the gate is on (SL8).
   return { ok: true, reason: paidLoginGateOn(env) ? "login_for_checkout" : "gate_off" };
 }
@@ -668,7 +702,7 @@ export async function sagePassHolder(env, mid) {
     return { ok: false, reason: "lookup_failed" };
   }
   if (!m) return { ok: false, reason: "no_member" };
-  if (await isRevokedForMember(env, mid)) return { ok: false, reason: "revoked" };
+  if (await revocationGate(env, mid)) return { ok: false, reason: "revoked" };
   if (m.blocked) return { ok: false, reason: "banned" };
   let sess;
   try {
@@ -835,6 +869,9 @@ async function route(req, env) {
 export default {
   async fetch(req, env) {
     try { return secure(await route(req, env)); }
-    catch (_) { return secure(new Response("error", { status: 500 })); }
+    catch (err) {
+      if (err instanceof RevocationCheckUnavailable) return secure(unavailableJson(env));
+      return secure(new Response("error", { status: 500 }));
+    }
   },
 };
