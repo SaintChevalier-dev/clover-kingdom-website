@@ -257,8 +257,11 @@ export async function canonicalFor(env, id, m) {
   let sessionId = id;
   if (al && al.member_key && al.member_key !== id) {
     const cm = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(al.member_key).first();
+    // H1: never move a non-owner door key onto an owner main account. Owner rights come only from a door key that is
+    // itself in the owner list. The session stays on the door key (no owner rights). Choice documented in GO_LIVE.md.
+    if (isOwnerKey(al.member_key) && !doorIsOwner) { /* stay on the non-owner door key */ }
     // G2: an owner door never takes a session on a blocked canonical member; it keeps its own (unbanned) key.
-    if (cm && cm.blocked && doorIsOwner) { /* stay on the owner door key */ }
+    else if (cm && cm.blocked && doorIsOwner) { /* stay on the owner door key */ }
     else if (cm) { if (cm.blocked) return { denied: "blocked", sessionId: id, member: m }; sessionId = al.member_key; m = cm; }
   }
   return { sessionId, member: m };
@@ -790,6 +793,17 @@ export async function checkBanAllowed(env, memberKey) {
   const group = await aliasGroupResult(env, memberKey);
   if (group.failed) return { ok: false, status: 503, error: "alias_group_unavailable" };
   if (group.keys.some((k) => isOwnerKey(k))) return { ok: false, status: 409, error: "linked_to_owner_cannot_be_banned" };
+  return { ok: true };
+}
+
+// H1: GO_LIVE rule: never link a non-owner key to an owner key. There is no link route in this Worker today
+// (member_aliases is only written by hand); any future link route, script or manual D1 step must call this first.
+// Refuses when exactly one of the two keys is an owner key (409). Two owner keys, or two non-owner keys, are allowed.
+// Returns { ok: true } or { ok: false, status, error }. It reads no database, so there is no 503 case.
+export function checkLinkAllowed(aliasKey, memberKey) {
+  if (!aliasKey || !memberKey) return { ok: false, status: 400, error: "missing_member" };
+  if (aliasKey === memberKey) return { ok: false, status: 400, error: "same_key" };
+  if (isOwnerKey(aliasKey) !== isOwnerKey(memberKey)) return { ok: false, status: 409, error: "owner_link_refused" };
   return { ok: true };
 }
 
