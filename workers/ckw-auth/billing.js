@@ -327,13 +327,46 @@ async function billingFromSubscription(env, sub, memberKey, request, livemode) {
   if (isPaidStatus(status) && !priceMatchesMembership(env, priceIdOf(sub), livemode)) {
     return { skipped: "wrong_price", price_id: priceIdOf(sub) };
   }
-  if (!key) return { error: "missing_member_key", status: 500 };
+  if (!key) return { error: "missing_member_key", status: 400, reject: true };
+  // WH8 (b), (c): an event that names a member we do not have, or a Stripe customer already mapped to a different
+  // member, can never succeed. It is a 400 (recorded, so Stripe stops retrying), not a handler 500 from a
+  // database constraint. A failed lookup is a genuine transient failure and stays retryable (503).
+  let known;
+  try { known = await env.DB.prepare("SELECT 1 AS ok FROM members WHERE discord_id = ?").bind(key).first(); }
+  catch (_) { return { error: "member_lookup_failed", status: 503 }; }
+  if (!known) {
+    console.error("[billing][unknown-member] subscription event names a member that does not exist; rejected 400. subscription=" + String(sub.id || "").slice(0, 60));
+    return { error: "unknown_member", status: 400, reject: true };
+  }
+  if (customer) {
+    let owner;
+    try { owner = await membershipByCustomer(env, customer); }
+    catch (_) { return { error: "member_lookup_failed", status: 503 }; }
+    if (owner && owner.member_key && owner.member_key !== key) {
+      console.error("[billing][customer-conflict] Stripe customer " + String(customer).slice(0, 60) + " is already mapped to a different member; rejected 400. subscription=" + String(sub.id || "").slice(0, 60));
+      return { error: "customer_conflict", status: 400, reject: true };
+    }
+  }
   if (isPaidStatus(status)) {
     const rev = await revocationStatus(env, key);
     // B1: a check that failed (log unreadable) is not a revocation. 503 is retryable, so the event is not
     // recorded as handled and Stripe delivers it again.
     if (rev.failed) return { error: "revocation_check_unavailable", status: 503 };
-    if (rev.revoked) return { error: "revoked", status: 403 };
+    if (rev.revoked) {
+      // E3: a revoked member who completes a checkout opened earlier gets no access (right), but the new Stripe
+      // subscription would stay active and renew. Cancel it the same way as a BR14 duplicate (cancel, not refund)
+      // and record it for owner review in stripe_duplicate_subs (kept_subscription_id = "revoked_member").
+      if (sub.id) {
+        const keyHash = await memberKeyHash(key);
+        const dup = await cancelDuplicateSubscription(env, { memberKey: key, keptId: "revoked_member", dupId: sub.id, customer }, request);
+        console.error("[billing][revoked-member-sub] member_hash=" + keyHash + " subscription=" + sub.id +
+          " cancel=" + (dup.pending ? "pending (" + String(dup.stripe.error || dup.stripe.skipped || "pending").slice(0, 60) + ")" : "done") +
+          " recorded=" + dup.recorded + ". Access not granted. NO refund issued: owner to review.");
+        if (dup.pending && !dup.recorded) return { error: "revoked_cancel_unrecorded", status: 503 };
+        return { error: "revoked", status: 403, canceled: !dup.pending, cancelPending: dup.pending };
+      }
+      return { error: "revoked", status: 403 };
+    }
   }
   // BR14: the member already has a tracked subscription. A paid subscription with a different id is a duplicate:
   // keep the original, cancel the newer one, never overwrite. An event about another subscription that is not paid
@@ -605,6 +638,9 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
     return { ok: false, status: result.status || 500, error: result.error, type: event.type, result };
   }
   const recorded = await recordStripeEvent(env, event.id, event.type || "");
+  // WH8: a permanent rejection (unknown member, customer owned by another member) is a 400 so Stripe stops
+  // retrying. The event id is recorded first, so a redelivery is a duplicate.
+  if (result && result.reject) return { ok: false, status: result.status || 400, error: result.error || "rejected", type: event.type, result };
   return { ok: true, type: event.type, result, duplicate: !recorded.fresh };
 }
 
@@ -636,7 +672,8 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
   if (row && isPaidStatus(row.status)) return { error: "already_active", status: 409, customer: row.stripe_customer_id };
   // BR13: per-member cap on Checkout Sessions (the per-IP limiter does not stop one account from many IPs).
   // Counts this member's recent "billing_checkout" audit rows (written by the route after each session is made),
-  // so it needs no table. If the audit table cannot be read the cap is skipped (logged), never a block.
+  // so it needs no table. E2: if the audit rows cannot be read the cap cannot be enforced, so it fails closed:
+  // 503 with Retry-After: 30, no Checkout Session is opened.
   try {
     const since = new Date(Date.now() - CHECKOUT_CAP_WINDOW_MS).toISOString();
     const recent = await env.DB.prepare(
@@ -647,7 +684,8 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
       return { error: "too_many_checkouts", status: 429 };
     }
   } catch (err) {
-    console.error("[billing][checkout-cap] cap check skipped, audit table unreadable: " + String((err && err.message) || err).slice(0, 120));
+    console.error("[billing][checkout-cap] cap check failed closed, audit rows unreadable (503, no session opened): " + String((err && err.message) || err).slice(0, 120));
+    return { error: "checkout_cap_unavailable", status: 503, retryAfter: 30 };
   }
   const site = env.SITE_ORIGIN || "https://cloverkingdom.net";
   const returnTo = safeReturnTo(opts.returnTo);

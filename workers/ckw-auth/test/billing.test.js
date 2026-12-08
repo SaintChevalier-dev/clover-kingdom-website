@@ -29,6 +29,8 @@ class FakeDB {
       bind(...args) { binds.push(...args); return stmt; },
       async all() { return { results: [] }; },
       async first() {
+        // WH8 (b): every member exists in this fake unless a test lists the key in noMembers.
+        if (/FROM members WHERE discord_id/.test(sql)) return (self.noMembers && self.noMembers.has(binds[0])) ? null : { ok: 1 };
         if (/FROM stripe_events WHERE event_id/.test(sql)) return self.events.get(binds[0]) || null;
         if (/FROM member_billing WHERE member_key/.test(sql)) return self.billing.get(binds[0]) || null;
         if (/FROM member_billing WHERE stripe_customer_id/.test(sql)) {

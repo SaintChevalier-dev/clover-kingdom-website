@@ -17,6 +17,8 @@ export class AuthDB {
     this.emailTokens = new Map();
     this.dupSubs = new Map();
     this.dupMode = null; // null | 'no_table'
+    this.auditCountMode = null; // null | 'error' (BR13 count query cannot be read)
+    this.failMembersLookup = false; // makes "FROM members WHERE discord_id" throw (transient D1 error)
     this.ops = []; // ordered log of writes, for "happens before" assertions
   }
   prepare(sql) {
@@ -26,7 +28,10 @@ export class AuthDB {
       bind(...args) { binds.push(...args); return stmt; },
       async first() {
         if (/FROM stripe_events WHERE event_id/.test(sql)) return self.events.get(binds[0]) || null;
-        if (/FROM members WHERE discord_id/.test(sql)) return self.members.get(binds[0]) || null;
+        if (/FROM members WHERE discord_id/.test(sql)) {
+          if (self.failMembersLookup) throw new Error("D1_ERROR: network connection lost");
+          return self.members.get(binds[0]) || null;
+        }
         if (/JOIN members m/.test(sql) && /s.id_hash/.test(sql)) {
           const s = self.sessions.get(binds[0]);
           const exp = binds[1];
@@ -53,6 +58,7 @@ export class AuthDB {
           return self.revocations.filter((r) => r.member_key_hash === binds[0]).at(-1) || null;
         }
         if (/SELECT COUNT\(\*\) AS n FROM audit_log WHERE actor_discord_id = \? AND action = 'billing_checkout' AND at >= \?/.test(sql)) {
+          if (self.auditCountMode === "error") throw new Error("D1_ERROR: network connection lost");
           const [actor, since] = binds;
           return { n: self.audit.filter((a) => a.actor === actor && a.action === "billing_checkout" && a.at >= since).length };
         }

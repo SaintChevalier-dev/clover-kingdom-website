@@ -97,6 +97,22 @@ async function revocationGate(env, memberKey) {
   return s.revoked;
 }
 
+// E1: a ban follows the link on every request, not only at login. If ANY key in the member's linked group
+// (the session's own key, its canonical member, other aliases) is blocked, the session is not accepted. A failed
+// alias or members read is a failed check (RevocationCheckUnavailable, so retryable 503), never "not banned".
+// A missing member_aliases table just means there are no links (aliasGroupResult already treats it that way).
+export async function groupBlocked(env, memberKey) {
+  const group = await aliasGroupResult(env, memberKey);
+  if (group.failed) throw new RevocationCheckUnavailable();
+  for (const k of group.keys) {
+    let r;
+    try { r = await env.DB.prepare("SELECT blocked FROM members WHERE discord_id = ?").bind(k).first(); }
+    catch (_) { throw new RevocationCheckUnavailable(); }
+    if (r && r.blocked) return true;
+  }
+  return false;
+}
+
 export async function sessionMember(env, req) {
   const tok = parseCookies(req.headers.get("Cookie"))[COOKIE];
   if (!tok) return null;
@@ -104,8 +120,10 @@ export async function sessionMember(env, req) {
     "SELECT m.discord_id, m.display_name, m.is_si, m.owner_discord_id FROM sessions s JOIN members m ON m.discord_id = s.discord_id " +
     "WHERE s.id_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND m.blocked = 0 AND s.session_epoch = m.session_epoch"
   ).bind(await sha256(tok), now()).first();
-  if (row && await revocationGate(env, row.discord_id)) return null;
-  return row || null;
+  if (!row) return null;
+  if (await revocationGate(env, row.discord_id)) return null;
+  if (await groupBlocked(env, row.discord_id)) return null;
+  return row;
 }
 
 // Rate limit (Workers rate-limit binding). Missing binding = fail closed (deploy gate).
@@ -750,6 +768,7 @@ export async function sagePassHolder(env, mid) {
   if (!m) return { ok: false, reason: "no_member" };
   if (await revocationGate(env, mid)) return { ok: false, reason: "revoked" };
   if (m.blocked) return { ok: false, reason: "banned" };
+  if (await groupBlocked(env, mid)) return { ok: false, reason: "banned" };
   let sess;
   try {
     sess = await env.DB.prepare(
@@ -779,7 +798,9 @@ async function membershipPayload(env, m) {
 }
 
 function billingError(env, out) {
-  return json(env, { error: out.error }, out.status || 400);
+  const r = json(env, { error: out.error }, out.status || 400);
+  if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter));
+  return r;
 }
 
 async function route(req, env) {
