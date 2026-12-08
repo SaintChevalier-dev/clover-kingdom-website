@@ -18,7 +18,9 @@ export class AuthDB {
     this.dupSubs = new Map();
     this.dupMode = null; // null | 'no_table'
     this.auditCountMode = null; // null | 'error' (BR13 count query cannot be read)
-    this.failMembersLookup = false; // makes "FROM members WHERE discord_id" throw (transient D1 error)
+    this.failMembersLookup = false;
+    this.failSessionLookup = false; // F3: the sessions join cannot be read
+    this.billingReadMode = null; // null | 'error' | 'no_table' (F3: member_billing cannot be read) // makes "FROM members WHERE discord_id" throw (transient D1 error)
     this.ops = []; // ordered log of writes, for "happens before" assertions
   }
   prepare(sql) {
@@ -33,6 +35,7 @@ export class AuthDB {
           return self.members.get(binds[0]) || null;
         }
         if (/JOIN members m/.test(sql) && /s.id_hash/.test(sql)) {
+          if (self.failSessionLookup) throw new Error("D1_ERROR: network connection lost");
           const s = self.sessions.get(binds[0]);
           const exp = binds[1];
           if (!s || s.revoked_at || (exp && s.expires_at <= exp)) return null;
@@ -48,7 +51,11 @@ export class AuthDB {
           }
           return null;
         }
-        if (/FROM member_billing WHERE member_key/.test(sql)) return self.billing.get(binds[0]) || null;
+        if (/FROM member_billing WHERE member_key/.test(sql)) {
+          if (self.billingReadMode === "error") throw new Error("D1_ERROR: network connection lost");
+          if (self.billingReadMode === "no_table") throw new Error("D1_ERROR: no such table: member_billing");
+          return self.billing.get(binds[0]) || null;
+        }
         if (/FROM member_billing WHERE stripe_customer_id/.test(sql)) {
           if (self.failBillingLookup) throw new Error("d1_down");
           for (const row of self.billing.values()) if (row.stripe_customer_id === binds[0]) return row;

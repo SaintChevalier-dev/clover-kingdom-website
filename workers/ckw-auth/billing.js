@@ -3,7 +3,7 @@
 // Live charges are refused unless STRIPE_LIVE_CHARGES === "1" and the key is live.
 // Sessions stay 24h (handled by the auth worker, not here).
 
-import { memberKeyHash, revocationStatus } from "./revoke-state.js";
+import { aliasGroupResult, memberKeyHash, revocationStatus } from "./revoke-state.js";
 import { cancelDuplicateSubscription, retryPendingCancels, revokeMember } from "./revoke.js";
 
 export const PAID_STATUSES = new Set(["active", "trialing"]);
@@ -211,6 +211,41 @@ export async function membershipRow(env, memberKey) {
   }
 }
 
+// F4: billing status for ACCESS, resolved across the member's linked group (own key, canonical member, other
+// aliases), the same group E1 uses for bans. Returns { row, failed, blocked }:
+//   row      the paid billing row in the group if there is one, else the member's own row, else any row in the group
+//   failed   the alias list or a billing read could not be read (callers answer retryable 503, never "public")
+//   blocked  some key in the group is blocked (members.blocked): a blocked member never grants member tier
+// A missing member_aliases table just means there are no links. A missing member_billing table means no billing.
+export async function billingAcrossGroup(env, memberKey) {
+  const group = await aliasGroupResult(env, memberKey);
+  if (group.failed) return { row: null, failed: true, blocked: false };
+  const keys = [memberKey, ...group.keys.filter((k) => k !== memberKey)];
+  let blocked = false;
+  for (const k of keys) {
+    let m;
+    try { m = await env.DB.prepare("SELECT blocked FROM members WHERE discord_id = ?").bind(k).first(); }
+    catch (_) { return { row: null, failed: true, blocked: false }; }
+    if (m && m.blocked) blocked = true;
+  }
+  const rows = [];
+  for (const k of keys) {
+    try {
+      const r = await env.DB.prepare(
+        "SELECT member_key, stripe_customer_id, stripe_subscription_id, status, price_id, current_period_end FROM member_billing WHERE member_key = ?"
+      ).bind(k).first();
+      if (r) rows.push(r);
+    } catch (err) {
+      const msg = String((err && err.message) || err || "");
+      if (/no such table/i.test(msg) && /member_billing/i.test(msg)) break; // no billing table: nothing paid
+      return { row: null, failed: true, blocked };
+    }
+  }
+  const paid = rows.find((r) => isPaidStatus(normalizeStatus(r.status)));
+  const own = rows.find((r) => r.member_key === memberKey);
+  return { row: paid || own || rows[0] || null, failed: false, blocked };
+}
+
 export async function membershipByCustomer(env, customerId) {
   if (!customerId) return null;
   try {
@@ -320,7 +355,21 @@ function isRetryable(result) {
   return true;
 }
 
-async function billingFromSubscription(env, sub, memberKey, request, livemode) {
+// F2: how long an event naming an unknown member stays retryable (72 hours).
+export const UNKNOWN_MEMBER_RETRY_WINDOW_SEC = 72 * 3600;
+
+// F2: append-only owner-review record (audit_log, never deleted) for an event that named a member with no row and is
+// past the retry window. Best effort: a failed write is logged, the 400 answer is unchanged.
+async function recordUnknownMemberReview(env, detail) {
+  try {
+    await env.DB.prepare("INSERT INTO audit_log (at, actor_discord_id, action, detail) VALUES (?, ?, ?, ?)")
+      .bind(new Date().toISOString(), "stripe", "billing_unknown_member_review", JSON.stringify(detail)).run();
+  } catch (err) {
+    console.error("[billing][unknown-member] could not write the owner-review audit row: " + String((err && err.message) || err).slice(0, 120));
+  }
+}
+
+async function billingFromSubscription(env, sub, memberKey, request, livemode, eventCreated) {
   const key = memberKey || memberKeyFromMetadata(sub);
   const customer = typeof sub.customer === "string" ? sub.customer : (sub.customer && sub.customer.id);
   const status = normalizeStatus(sub.status);
@@ -335,7 +384,20 @@ async function billingFromSubscription(env, sub, memberKey, request, livemode) {
   try { known = await env.DB.prepare("SELECT 1 AS ok FROM members WHERE discord_id = ?").bind(key).first(); }
   catch (_) { return { error: "member_lookup_failed", status: 503 }; }
   if (!known) {
-    console.error("[billing][unknown-member] subscription event names a member that does not exist; rejected 400. subscription=" + String(sub.id || "").slice(0, 60));
+    // F2: the member row may simply not exist YET (for example the member signed up after the payment, or the
+    // row is written by a later step). A permanent 400 would lose the grant. So while the event is younger than
+    // UNKNOWN_MEMBER_RETRY_WINDOW_SEC (72h, inside Stripe's 3-day retry window) answer a retryable 503: the event
+    // is not recorded and Stripe redelivers it. Past that window answer 400, record the event, and write an
+    // append-only owner-review row in audit_log (action billing_unknown_member_review). An event with no usable
+    // created time is treated as old (400 + review) so Stripe never retries forever.
+    const created = Number(eventCreated);
+    const ageSec = Number.isFinite(created) && created > 0 ? Math.floor(Date.now() / 1000) - created : Infinity;
+    if (ageSec < UNKNOWN_MEMBER_RETRY_WINDOW_SEC) {
+      console.error("[billing][unknown-member] subscription event names a member with no row yet; retryable 503 (within 72h). subscription=" + String(sub.id || "").slice(0, 60));
+      return { error: "unknown_member_retry", status: 503 };
+    }
+    await recordUnknownMemberReview(env, { memberKey: key, subscriptionId: sub.id, customer, eventCreated: Number.isFinite(created) ? created : null });
+    console.error("[billing][unknown-member] subscription event names a member that does not exist, older than 72h; rejected 400 and logged for owner review. subscription=" + String(sub.id || "").slice(0, 60));
     return { error: "unknown_member", status: 400, reject: true };
   }
   if (customer) {
@@ -401,7 +463,7 @@ async function billingFromSubscription(env, sub, memberKey, request, livemode) {
   });
 }
 
-export async function fulfillCheckoutSession(env, session, request = stripeRequest, livemode) {
+export async function fulfillCheckoutSession(env, session, request = stripeRequest, livemode, eventCreated) {
   if (!session || session.mode !== "subscription") return { skipped: "not_subscription" };
   if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
     return { skipped: "unpaid", payment_status: session.payment_status };
@@ -427,10 +489,10 @@ export async function fulfillCheckoutSession(env, session, request = stripeReque
   if (isPaidStatus(normalizeStatus(sub.status)) && !priceMatchesMembership(env, priceIdOf(sub), livemode)) {
     return { skipped: "wrong_price", price_id: priceIdOf(sub) };
   }
-  return billingFromSubscription(env, sub, memberKey, request, livemode);
+  return billingFromSubscription(env, sub, memberKey, request, livemode, eventCreated);
 }
 
-export async function applySubscriptionEvent(env, sub, request = stripeRequest, livemode) {
+export async function applySubscriptionEvent(env, sub, request = stripeRequest, livemode, eventCreated) {
   if (!sub || !sub.id) return { error: "missing_subscription", status: 503 };
   let memberKey = memberKeyFromMetadata(sub);
   const customer = typeof sub.customer === "string" ? sub.customer : (sub.customer && sub.customer.id);
@@ -443,7 +505,7 @@ export async function applySubscriptionEvent(env, sub, request = stripeRequest, 
     return { skipped: "wrong_price", price_id: priceIdOf(sub) };
   }
   if (!memberKey) return { skipped: "missing_member_key" };
-  return billingFromSubscription(env, { ...sub, status }, memberKey, request, livemode);
+  return billingFromSubscription(env, { ...sub, status }, memberKey, request, livemode, eventCreated);
 }
 
 
@@ -464,7 +526,7 @@ export function invoiceSubscriptionId(invoice) {
   return "";
 }
 
-export async function applyInvoiceEvent(env, invoice, kind, request = stripeRequest, livemode) {
+export async function applyInvoiceEvent(env, invoice, kind, request = stripeRequest, livemode, eventCreated) {
   const subId = invoiceSubscriptionId(invoice);
   const customer = typeof invoice.customer === "string" ? invoice.customer : (invoice.customer && invoice.customer.id);
   // invoice.paid never grants without a successful subscription lookup (WH7, WH13).
@@ -472,7 +534,7 @@ export async function applyInvoiceEvent(env, invoice, kind, request = stripeRequ
     if (!subId) return { error: "missing_subscription", status: 503 };
     const got = await request(env, "GET", "/v1/subscriptions/" + encodeURIComponent(subId));
     if (got.error || !got.data) return { error: got.error || "subscription_lookup_failed", status: 503 };
-    return applySubscriptionEvent(env, got.data, request, livemode);
+    return applySubscriptionEvent(env, got.data, request, livemode, eventCreated);
   }
   // payment_failed: fail closed on a missing/failed lookup rather than inventing a row.
   if (!subId) {
@@ -483,7 +545,7 @@ export async function applyInvoiceEvent(env, invoice, kind, request = stripeRequ
   }
   const got = await request(env, "GET", "/v1/subscriptions/" + encodeURIComponent(subId));
   if (got.error || !got.data) return { error: got.error || "subscription_lookup_failed", status: 503 };
-  return applySubscriptionEvent(env, got.data, request, livemode);
+  return applySubscriptionEvent(env, got.data, request, livemode, eventCreated);
 }
 
 function chargeCustomer(obj) {
@@ -609,13 +671,13 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
   let result = { skipped: "unhandled", type: event.type };
   try {
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
-      result = await fulfillCheckoutSession(env, obj, request, livemode);
+      result = await fulfillCheckoutSession(env, obj, request, livemode, event.created);
     } else if (event.type === "customer.subscription.created" || event.type === "customer.subscription.updated") {
       const id = obj && obj.id;
       if (!id) return { ok: false, status: 503, error: "missing_subscription", type: event.type };
       const got = await request(env, "GET", "/v1/subscriptions/" + encodeURIComponent(id));
       if (got.error || !got.data) return { ok: false, status: 503, error: "subscription_lookup_failed", type: event.type };
-      result = await applySubscriptionEvent(env, got.data, request, livemode);
+      result = await applySubscriptionEvent(env, got.data, request, livemode, event.created);
     } else if (event.type === "customer.subscription.deleted") {
       const id = obj && obj.id;
       let sub = { ...(obj || {}), status: "canceled" };
@@ -623,11 +685,11 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
         const got = await request(env, "GET", "/v1/subscriptions/" + encodeURIComponent(id));
         if (!got.error && got.data && got.data.id) sub = { ...got.data, status: "canceled" };
       }
-      result = await applySubscriptionEvent(env, sub, request, livemode);
+      result = await applySubscriptionEvent(env, sub, request, livemode, event.created);
     } else if (event.type === "invoice.payment_failed") {
-      result = await applyInvoiceEvent(env, obj, "failed", request, livemode);
+      result = await applyInvoiceEvent(env, obj, "failed", request, livemode, event.created);
     } else if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
-      result = await applyInvoiceEvent(env, obj, "paid", request, livemode);
+      result = await applyInvoiceEvent(env, obj, "paid", request, livemode, event.created);
     } else if (event.type === "charge.refunded" || event.type === "charge.dispute.created" || event.type === "dispute.created") {
       result = await revokeFromStripeObject(env, event.type, obj, request, { ...opts, eventId: event.id, eventType: event.type });
     }

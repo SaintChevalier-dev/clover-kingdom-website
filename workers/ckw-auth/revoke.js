@@ -81,11 +81,28 @@ async function retryPendingDuplicateCancels(env, request, limit) {
   let rows = [];
   try {
     rows = ((await env.DB.prepare(
-      "SELECT stripe_subscription_id, member_key FROM stripe_duplicate_subs WHERE stripe_cancel_pending = 1 ORDER BY at LIMIT " + Number(limit)
+      "SELECT stripe_subscription_id, member_key, kept_subscription_id FROM stripe_duplicate_subs WHERE stripe_cancel_pending = 1 ORDER BY at LIMIT " + Number(limit)
     ).bind().all()).results) || [];
   } catch (_) { return { retried: 0, done: 0, still: 0 }; }
   let done = 0, still = 0;
   for (const r of rows) {
+    // F1: a pending revoked_member cancel (E3) must not run once the owner has undone the revocation.
+    // Check the revocation log across the linked group first. Read failed: keep it pending, do not cancel (fail closed
+    // for the cancel, the member keeps their subscription until a later retry can tell). Undone: skip the cancel and
+    // resolve the row with a reason in the retry marker (no delete; the row itself stays).
+    if (r.kept_subscription_id === "revoked_member") {
+      const list = await activeRevocationsForMember(env, r.member_key);
+      if (list.failed) { still++; continue; }
+      if (list.length === 0) {
+        try {
+          await env.DB.prepare("UPDATE stripe_duplicate_subs SET stripe_cancel_pending = ?, stripe_cancel_error = ?, canceled_at = ? WHERE stripe_subscription_id = ?")
+            .bind(0, "skipped: revocation undone", null, r.stripe_subscription_id).run();
+        } catch (_) { /* leave the marker as it was */ }
+        console.error("[billing][revoked-member-sub] pending cancel skipped: the revocation was undone. subscription=" + String(r.stripe_subscription_id).slice(0, 60));
+        done++;
+        continue;
+      }
+    }
     const tracked = await membershipRow(env, r.member_key);
     let result;
     if (tracked && tracked.stripe_subscription_id === r.stripe_subscription_id) result = { ok: true, tracked: true };
@@ -223,7 +240,6 @@ export async function ownerUnrevoke(env, owner, body, request = stripeRequest) {
     target = Number.isInteger(want) ? active.find((r) => Number(r.id) === want) : null;
     if (!target) return { error: "revocation_not_active", status: 404, activeRevocationIds: active.map((r) => Number(r.id)) };
   }
-  try { await retryPendingCancels(env, request); } catch (_) { /* ignore */ }
   const t = now();
   const keyHash = await memberKeyHash(memberKey);
   const { emailHash } = await subjectsFor(env, memberKey);
@@ -237,6 +253,9 @@ export async function ownerUnrevoke(env, owner, body, request = stripeRequest) {
     by_member_key: owner.discord_id,
     target_id: Number(target.id),
   });
+  // F1: retry pending cancels only AFTER the unrevoke row is written, so a pending cancel for a revocation that
+  // was just undone is seen as undone and skipped (it used to run before the insert and canceled anyway).
+  try { await retryPendingCancels(env, request); } catch (_) { /* ignore */ }
   const remaining = active.filter((r) => Number(r.id) !== Number(target.id));
   return {
     ok: true, memberKeyHash: keyHash, revoked: remaining.length > 0, at: t,

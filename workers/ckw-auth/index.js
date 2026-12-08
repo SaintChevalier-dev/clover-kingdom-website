@@ -3,6 +3,7 @@ import {
   createCheckout,
   createPortal,
   handleWebhook,
+  billingAcrossGroup,
   membershipRow,
   membershipView,
   syncCheckoutSession,
@@ -116,10 +117,18 @@ export async function groupBlocked(env, memberKey) {
 export async function sessionMember(env, req) {
   const tok = parseCookies(req.headers.get("Cookie"))[COOKIE];
   if (!tok) return null;
-  const row = await env.DB.prepare(
-    "SELECT m.discord_id, m.display_name, m.is_si, m.owner_discord_id FROM sessions s JOIN members m ON m.discord_id = s.discord_id " +
-    "WHERE s.id_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND m.blocked = 0 AND s.session_epoch = m.session_epoch"
-  ).bind(await sha256(tok), now()).first();
+  let row;
+  try {
+    row = await env.DB.prepare(
+      "SELECT m.discord_id, m.display_name, m.is_si, m.owner_discord_id FROM sessions s JOIN members m ON m.discord_id = s.discord_id " +
+      "WHERE s.id_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND m.blocked = 0 AND s.session_epoch = m.session_epoch"
+    ).bind(await sha256(tok), now()).first();
+  } catch (err) {
+    // F3: the session lookup could not be read. That is not "signed out": throw so the caller answers a retryable
+    // 503 (Retry-After: 30) instead of 401. A genuinely missing, expired, revoked or banned session is still null.
+    console.error("[auth][db-error] session lookup failed; answering 503 try again: " + String((err && err.message) || err).slice(0, 160));
+    throw new RevocationCheckUnavailable();
+  }
   if (!row) return null;
   if (await revocationGate(env, row.discord_id)) return null;
   if (await groupBlocked(env, row.discord_id)) return null;
@@ -737,10 +746,17 @@ export async function libraryAccess(env, memberKey, isOwner) {
   if (await revocationGate(env, memberKey)) {
     return { signedIn: true, owner: !!isOwner, membershipPaid: false, libraryTier: "public", revoked: true };
   }
-  let tableMissing = false, row = null;
-  try { row = await env.DB.prepare("SELECT status FROM member_billing WHERE member_key = ?").bind(memberKey).first(); }
-  catch (_) { tableMissing = true; }
-  return libraryAccessFromBilling(!!isOwner, row, tableMissing);
+  // F4: billing stored under a linked key counts for the main member and the reverse. F3: a read error is not
+  // "public": it is a failed check (RevocationCheckUnavailable, retryable 503 with Retry-After: 30).
+  const g = await billingAcrossGroup(env, memberKey);
+  // The owner keys get member tier without billing, so a billing read error cannot change their answer.
+  if (g.failed && !isOwner) throw new RevocationCheckUnavailable();
+  const acc = libraryAccessFromBilling(!!isOwner, g.failed ? null : g.row, false);
+  // A blocked member anywhere in the linked group never grants member tier (the owner keys are not affected).
+  if (g.blocked && !isOwner && acc.libraryTier === "members") {
+    return { ...acc, membershipPaid: false, libraryTier: "public", blocked: true };
+  }
+  return acc;
 }
 export async function mayIssueSession(env, memberKey) {
   // Revoked members cannot log in, even to check out (they also cannot re-subscribe).
@@ -784,8 +800,10 @@ export async function sagePassHolder(env, mid) {
 
 async function membershipPayload(env, m) {
   const isOwner = isOwnerKey(m.discord_id);
-  let row = null;
-  try { row = await membershipRow(env, m.discord_id); } catch (_) { row = null; }
+  // F4: the membership status shown to the member follows links too (billing under a linked key counts).
+  const g = await billingAcrossGroup(env, m.discord_id);
+  if (g.failed && !isOwner) throw new RevocationCheckUnavailable();
+  const row = g.failed ? null : g.row;
   const view = membershipView(row, isOwner);
   const acc = await libraryAccess(env, m.discord_id, isOwner);
   return {
