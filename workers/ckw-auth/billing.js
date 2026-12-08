@@ -594,7 +594,9 @@ export function logRevokeMiss(reason, opts = {}, extra = {}) {
 }
 
 export async function revokeFromStripeObject(env, type, obj, request = stripeRequest, opts = {}) {
-  const isOwner = typeof opts.isOwner === "function" ? opts.isOwner : () => false;
+  // Owner skip covers all three owner keys (Discord, email, GitHub) through the shared isOwnerKey list, and does not
+  // depend on the caller passing it.
+  const isOwner = typeof opts.isOwner === "function" ? opts.isOwner : isOwnerKey;
   const dispute = isDisputeEvent(type, obj);
   let charge = obj;
   if (dispute) {

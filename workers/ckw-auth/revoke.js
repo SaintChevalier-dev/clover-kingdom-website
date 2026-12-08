@@ -6,6 +6,7 @@
 // and every login door, sage-pass check and session lookup re-reads the revocation log.
 
 import { billingAcrossGroup, chargesAllowed, membershipRow, stripeMode, stripeRequest, stripeSecret, upsertBilling } from "./billing.js";
+import { isOwnerKey } from "./owner-keys.js";
 import {
   activeRevocations, activeRevocationsForMember, aliasKeys, appendRevocation, cleanReason, emailHashSubject,
   isRevokedForMember, memberKeyHash, resolveMemberByHash,
@@ -221,6 +222,9 @@ export async function ownerRevoke(env, owner, body, request = stripeRequest) {
   if (!member || !member.discord_id) return { error: "not_found", status: 404 };
   const memberKey = member.discord_id;
   if (memberKey === owner.discord_id) return { error: "cannot_revoke_owner", status: 400 };
+  // Knight: refuse every owner key (Discord, email, GitHub), not only the session's own key, before any write,
+  // retry or Stripe call. Otherwise the owner could lock out one of their other doors and cancel its billing.
+  if (isOwnerKey(memberKey)) return { error: "owner_key_cannot_be_revoked", status: 409 };
   try { await retryPendingCancels(env, request); } catch (_) { /* never blocks a revoke */ }
   return revokeMember(env, memberKey, { reason, byKey: owner.discord_id, request });
 }
