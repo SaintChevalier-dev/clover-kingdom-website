@@ -803,7 +803,14 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
     integration_identifier: "ckw-mem-" + randomLetters(8),
     // Membership is never free: no allow_promotion_codes. Stripe Tax stays off (Jacob's open decision).
   };
-  if (row && row.stripe_customer_id) params.customer = row.stripe_customer_id;
+  // Money amber: reuse only the PAYER'S OWN Stripe customer (its own member_billing row). `row` above can be a linked
+  // key's row (G1 group check). Reusing a linked key's customer made a Checkout Session with customer=main and
+  // metadata=alias, which the completed webhook rejected (400 customer_conflict) after the $33 was captured.
+  // No own customer: send none, so Stripe creates a fresh one for this payer.
+  let ownRow = null;
+  try { ownRow = await membershipRow(env, memberKey); }
+  catch (_) { return { error: "billing_unavailable", status: 503, retryAfter: 30 }; }
+  if (ownRow && ownRow.stripe_customer_id) params.customer = ownRow.stripe_customer_id;
   const got = await request(env, "POST", "/v1/checkout/sessions", params);
   if (got.error) return { error: got.error, status: got.status || 502 };
   const url = got.data && got.data.url;
