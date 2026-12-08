@@ -169,7 +169,7 @@ async function callback(env, req, url) {
     await env.DB.prepare("INSERT INTO members (discord_id, display_name, is_si, owner_discord_id, blocked, session_epoch, last_verified_at, created_at, updated_at) VALUES (?, ?, 0, NULL, 0, 0, ?, ?, ?) " +
       "ON CONFLICT(discord_id) DO UPDATE SET display_name = excluded.display_name, last_verified_at = excluded.last_verified_at, updated_at = excluded.updated_at")
       .bind(user.id, name, t, t, t).run();
-    const m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(user.id).first();
+    let m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(user.id).first();
     if (!m || m.blocked) { await audit(env, user.id, "login_blocked", null); return back("failed"); }
     try {
       if (await revocationGate(env, user.id)) { await audit(env, user.id, "login_revoked", null); return back("failed"); }
@@ -177,15 +177,20 @@ async function callback(env, req, url) {
       if (e instanceof RevocationCheckUnavailable) return unavailableJson(env);
       throw e;
     }
-    const paidGate = await mayIssueSession(env, user.id);
-    if (!paidGate.ok) { await audit(env, user.id, "login_not_paid", null); return back("not_paid"); }
+    // C2: resolve a Discord id that is an alias to its canonical member, same as the GitHub and email doors.
+    // Revocation on the alias pair is already covered by revocationGate above (it reads every alias key).
+    const canon = await canonicalFor(env, user.id, m);
+    const sessionId = canon.sessionId;
+    m = canon.member;
+    const paidGate = await mayIssueSession(env, sessionId);
+    if (!paidGate.ok) { await audit(env, sessionId, "login_not_paid", null); return back("not_paid"); }
     await env.DB.prepare("INSERT INTO member_profile (discord_id, avatar_hash, updated_at) VALUES (?, ?, ?) ON CONFLICT(discord_id) DO UPDATE SET avatar_hash = excluded.avatar_hash, updated_at = excluded.updated_at")
       .bind(user.id, avatar, t).run();
     // Revoke the session from any previous cookie (flag, not delete).
     await revokePrev(env, req);
     const tok = rand(32);
     const exp = new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString();
-    await env.DB.prepare("INSERT INTO sessions (id_hash, discord_id, session_epoch, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(tok), user.id, m.session_epoch, t, exp).run();
+    await env.DB.prepare("INSERT INTO sessions (id_hash, discord_id, session_epoch, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(tok), sessionId, m.session_epoch, t, exp).run();
     await audit(env, user.id, "login", null);
     return redirect(env.SITE_ORIGIN + "/base/?login=ok", [clear, setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
   } catch (err) {
@@ -193,6 +198,20 @@ async function callback(env, req, url) {
     try { await audit(env, actor, "login_error", { error: safeErr(err) }); } catch (_) { /* still fail closed */ }
     return back("failed");
   }
+}
+
+// One member, every door: if this door key is a proven alias of a canonical member, the session belongs to the
+// canonical member. Used by the Discord callback and by the GitHub/email path (issueSession).
+async function canonicalFor(env, id, m) {
+  let sessionId = id;
+  try {
+    const al = await env.DB.prepare("SELECT member_key FROM member_aliases WHERE alias_key = ?").bind(id).first();
+    if (al && al.member_key && al.member_key !== id) {
+      const cm = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(al.member_key).first();
+      if (cm && !cm.blocked) { sessionId = al.member_key; m = cm; }
+    }
+  } catch (_) { /* aliases table absent: door key stands alone */ }
+  return { sessionId, member: m };
 }
 
 // Shared member upsert + session issue for the non-Discord doors (GitHub, email).
@@ -208,14 +227,8 @@ async function issueSession(env, req, id, name) {
   if (await revocationGate(env, id)) { try { await audit(env, id, "login_revoked", null); } catch (_) {} return null; }
   // One member, every door: if this door key is a proven alias of a canonical member,
   // the session is issued to the canonical member, so the instance is one and persistent.
-  let sessionId = id;
-  try {
-    const al = await env.DB.prepare("SELECT member_key FROM member_aliases WHERE alias_key = ?").bind(id).first();
-    if (al && al.member_key && al.member_key !== id) {
-      const cm = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(al.member_key).first();
-      if (cm && !cm.blocked) { sessionId = al.member_key; m = cm; }
-    }
-  } catch (_) { /* aliases table absent: door key stands alone */ }
+  const { sessionId, member: cm } = await canonicalFor(env, id, m);
+  m = cm;
   if (await revocationGate(env, sessionId)) { try { await audit(env, sessionId, "login_revoked", null); } catch (_) {} return null; }
   const paidGate = await mayIssueSession(env, sessionId);
   if (!paidGate.ok) { try { await audit(env, sessionId, "login_not_paid", null); } catch (_) {} return null; }
@@ -336,15 +349,31 @@ async function emailVerify(env, req) {
   const email = String(row.email);
   const id = "em:" + (await sha256(email));
   const name = email.split("@")[0] || "member";
+  const tokenHash = await sha256(token);
+  // C1: atomic claim BEFORE the session is issued. Of two concurrent posts of the same link, only the one
+  // whose UPDATE changes a row goes on; the other is refused.
+  const claimedAt = now();
+  const claim = await env.DB.prepare(
+    "UPDATE email_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?"
+  ).bind(claimedAt, tokenHash, claimedAt).run();
+  if (!claim || !claim.meta || Number(claim.meta.changes || 0) !== 1) {
+    await audit(env, null, "email_verify_already_used", null);
+    return back("failed");
+  }
+  // B2/C1: if the revocation check cannot be completed, answer 503 "try again" and release the claim
+  // (only if it still holds the value this request set), so the link can be retried.
+  const releaseClaim = async () => {
+    try {
+      await env.DB.prepare("UPDATE email_tokens SET used_at = NULL WHERE token_hash = ? AND used_at = ?").bind(tokenHash, claimedAt).run();
+    } catch (_) { /* link stays used; the member can ask for a new one */ }
+  };
   let tok;
-  // B2: if the revocation check cannot be completed, answer 503 "try again" and leave the one-time link unused.
   try {
     tok = await issueSession(env, req, id, name);
   } catch (e) {
-    if (e instanceof RevocationCheckUnavailable) return unavailableJson(env);
+    if (e instanceof RevocationCheckUnavailable) { await releaseClaim(); return unavailableJson(env); }
     throw e;
   }
-  await env.DB.prepare("UPDATE email_tokens SET used_at = ? WHERE token_hash = ?").bind(now(), await sha256(token)).run();
   if (!tok) { await audit(env, id, "login_blocked", null); return back("failed"); }
   await audit(env, id, "login_email", null);
   const res = redirect(env.SITE_ORIGIN + "/base/?login=ok", [setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);

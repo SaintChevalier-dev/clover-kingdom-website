@@ -73,12 +73,24 @@ export function liveRevocationMode(env) {
   return String((env && env.STRIPE_LIVE_CHARGES) || "") === "1";
 }
 
+// C3: a missing revocation table is a failed check (503) when any of these is set:
+//   STRIPE_LIVE_CHARGES=1   live charges on
+//   PAID_LOGIN_GATE=on      strict paid login on (the site can be live with live charges still off)
+//   REVOKE_TABLE_REQUIRED=1 explicit switch: the revocation table must exist
+// With none of them set (pre-go-live), a missing table still means no revocations can exist.
+export function revocationTableRequired(env) {
+  const e = env || {};
+  return liveRevocationMode(e)
+    || String(e.PAID_LOGIN_GATE || "off").toLowerCase() === "on"
+    || String(e.REVOKE_TABLE_REQUIRED || "") === "1";
+}
+
 function dbFailure(err, env) {
   const msg = dbErrText(err);
   if (/no such table/i.test(msg) && /member_revocations/i.test(msg)) {
-    if (liveRevocationMode(env)) {
-      // B4: after go-live the table must exist. Missing means the check cannot be trusted: fail closed.
-      console.error("[revoke][migration] member_revocations table is missing while STRIPE_LIVE_CHARGES=1 (live mode); failing closed (503, try again).");
+    if (revocationTableRequired(env)) {
+      // B4/C3: once live (charges, paid gate, or REVOKE_TABLE_REQUIRED) the table must exist. Missing means the check cannot be trusted: fail closed.
+      console.error("[revoke][migration] member_revocations table is missing while the revocation table is required (STRIPE_LIVE_CHARGES=1, PAID_LOGIN_GATE=on or REVOKE_TABLE_REQUIRED=1); failing closed (503, try again).");
       return { rows: [], failed: true, reason: "revocation_table_missing" };
     }
     warnOnce("0007", "[revoke][migration] member_revocations table is missing (0007 not applied); before go-live this means no revocations can exist.");

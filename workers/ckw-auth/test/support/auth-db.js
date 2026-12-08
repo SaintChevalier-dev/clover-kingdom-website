@@ -14,6 +14,8 @@ export class AuthDB {
     this.failBillingLookup = false;
     this.revocationMode = null; // null | 'no_target_id' (0008 not applied) | 'no_table' | 'error'
     this.aliasMode = null; // null | 'error' | 'no_table'
+    this.emailTokens = new Map();
+    this.ops = []; // ordered log of writes, for "happens before" assertions
   }
   prepare(sql) {
     const self = this;
@@ -47,6 +49,11 @@ export class AuthDB {
         }
         if (/FROM member_revocations WHERE member_key_hash = \? ORDER BY id DESC LIMIT 1/.test(sql)) {
           return self.revocations.filter((r) => r.member_key_hash === binds[0]).at(-1) || null;
+        }
+        if (/FROM email_tokens WHERE token_hash = \?/.test(sql)) {
+          const r = self.emailTokens.get(binds[0]);
+          if (!r || r.used_at || !(r.expires_at > binds[1])) return null;
+          return { ...r };
         }
         if (/FROM member_aliases WHERE alias_key = \?/.test(sql)) {
           if (self.aliasMode === "error") throw new Error("D1_ERROR: network connection lost");
@@ -137,6 +144,31 @@ export class AuthDB {
           if (s && !s.revoked_at) s.revoked_at = t;
           return { meta: { changes: s ? 1 : 0 } };
         }
+        if (/UPDATE email_tokens SET used_at = \? WHERE token_hash = \? AND used_at IS NULL AND expires_at > \?/.test(sql)) {
+          const [u, h, exp] = binds;
+          const r = self.emailTokens.get(h);
+          if (r && !r.used_at && r.expires_at > exp) { r.used_at = u; self.ops.push("email_token_claim"); return { meta: { changes: 1 } }; }
+          return { meta: { changes: 0 } };
+        }
+        if (/UPDATE email_tokens SET used_at = NULL WHERE token_hash = \? AND used_at = \?/.test(sql)) {
+          const [h, u] = binds;
+          const r = self.emailTokens.get(h);
+          if (r && r.used_at === u) { r.used_at = null; self.ops.push("email_token_release"); return { meta: { changes: 1 } }; }
+          return { meta: { changes: 0 } };
+        }
+        if (/INSERT INTO members /.test(sql)) {
+          const [id, name, t] = binds;
+          const prev = self.members.get(id);
+          self.members.set(id, prev ? { ...prev, display_name: name } : { discord_id: id, display_name: name, blocked: 0, session_epoch: 0 });
+          return { meta: { changes: 1 } };
+        }
+        if (/INSERT INTO sessions /.test(sql)) {
+          const [h, id, epoch, t, exp] = binds;
+          self.sessions.set(h, { id_hash: h, discord_id: id, session_epoch: epoch, created_at: t, expires_at: exp, revoked_at: null });
+          self.ops.push("session_insert:" + id);
+          return { meta: { changes: 1 } };
+        }
+        if (/INSERT INTO member_profile/.test(sql)) return { meta: { changes: 1 } };
         if (/INSERT INTO audit_log/.test(sql)) {
           self.audit.push({ at: binds[0], actor: binds[1], action: binds[2], detail: binds[3] });
           return { meta: { changes: 1 } };

@@ -90,6 +90,11 @@ export async function revokeMember(env, memberKey, { reason, byKey, request = st
   const t = now();
   if (dedupeReason) {
     const existing = await activeRevocationsForMember(env, memberKey);
+    if (existing.failed) {
+      // C4: the log could not be read, so a duplicate cannot be ruled out. Refuse with a retryable 503 instead
+      // of appending a possible duplicate revoke row. Nothing is written.
+      return { error: "revocation_check_unavailable", status: 503 };
+    }
     const dup = existing.find((r) => r.reason === reason);
     if (dup) return { ok: true, duplicate: true, revocationId: Number(dup.id), revoked: true };
   }

@@ -2,6 +2,8 @@
 
 > **DEPLOY ORDER: apply 0008 BEFORE deploy.** Apply D1 migrations `0007_member_revocations.sql` and then `0008_revocation_targets_and_cancel_retry.sql` before this worker code is deployed. If the code ran without 0008 it now falls back to the 0007 columns and logs `[revoke][migration]`; any other database error on the revocation log fails closed (members read as revoked) and logs `[revoke][db-error]`. None of these migrations is applied anywhere yet.
 
+> **Missing revocation table (B4/C3).** Before go-live, a missing `member_revocations` table reads as "nobody revoked". It is treated as a failed check instead (503 "try again shortly", no access granted, sessions kept, webhook not recorded, loud `[revoke][migration]` log) when **any** of these is set: `STRIPE_LIVE_CHARGES=1`, `PAID_LOGIN_GATE=on`, or `REVOKE_TABLE_REQUIRED=1`. Set `REVOKE_TABLE_REQUIRED=1` at go-live if the site goes live while the other two are still off, so a missing table can never read as "nobody revoked" on a live site.
+
 Product (already in the live Stripe catalog, no Payment Link): `prod_ViQMHABm2EUc1b` “Clover Kingdom Membership”.
 Live price: `price_1UgzW4Fk3QjSH3ekTmwqlaEs` ($33 USD / month). Do not use this price with a test key.
 
