@@ -355,10 +355,27 @@ export async function roundtable(env, member) {
     }),
   };
 }
+// Member quest cards for the members-only feed. Hides banned members (m.blocked) and members with an
+// active revocation, decided from the revocation log by the same check the access paths use
+// (isRevokedForMember: targeted unrevokes, legacy unrevokes, aliases and email-hash keys).
+// The revocation filter runs before the 100 cap, so hidden cards do not take a visible slot.
+export async function feedMemberQuests(env) {
+  const rows = (await env.DB.prepare("SELECT q.id, q.discord_id, q.title, q.note, q.status, q.bot_name, q.updated_at, m.display_name FROM member_quests q JOIN members m ON m.discord_id = q.discord_id " +
+    "WHERE q.archived = 0 AND m.blocked = 0 ORDER BY q.updated_at DESC").all()).results || [];
+  const decided = new Map();
+  const out = [];
+  for (const q of rows) {
+    if (out.length >= 100) break;
+    if (!decided.has(q.discord_id)) decided.set(q.discord_id, await isRevokedForMember(env, q.discord_id));
+    if (decided.get(q.discord_id)) continue;
+    out.push(q);
+  }
+  return out;
+}
+
 export async function feed(env, member) {
   const items = (await env.DB.prepare("SELECT id, seat, quest, status, detail, updated_on FROM feed_items ORDER BY sort_key").all()).results || [];
-  const mq = (await env.DB.prepare("SELECT q.id, q.discord_id, q.title, q.note, q.status, q.bot_name, q.updated_at, m.display_name FROM member_quests q JOIN members m ON m.discord_id = q.discord_id " +
-    "WHERE q.archived = 0 AND m.blocked = 0 ORDER BY q.updated_at DESC LIMIT 100").all()).results || [];
+  const mq = await feedMemberQuests(env);
   return { items: items.map((i) => ({ id: i.id, seat: i.seat, quest: i.quest, status: i.status, detail: i.detail, updatedOn: i.updated_on })),
     memberItems: mq.map((q) => questOut(q, member)) };
 }

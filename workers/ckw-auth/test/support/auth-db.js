@@ -9,6 +9,8 @@ export class AuthDB {
     this.aliases = [];
     this.audit = [];
     this.nextRev = 1;
+    this.quests = [];
+    this.feedItems = [];
     this.failBillingLookup = false;
   }
   prepare(sql) {
@@ -44,14 +46,23 @@ export class AuthDB {
         if (/FROM member_revocations WHERE member_key_hash = \? ORDER BY id DESC LIMIT 1/.test(sql)) {
           return self.revocations.filter((r) => r.member_key_hash === binds[0]).at(-1) || null;
         }
-        if (/FROM member_aliases WHERE alias_key = \?/.test(sql) && !/member_key = \?/.test(sql)) {
+        if (/FROM member_aliases WHERE alias_key = \?/.test(sql)) {
           return self.aliases.find((r) => r.alias_key === binds[0]) || null;
         }
         return null;
       },
       async all() {
+        if (/FROM member_quests q JOIN members m/.test(sql)) {
+          const rows = self.quests.filter((q) => !q.archived).map((q) => {
+            const m = self.members.get(q.discord_id) || {};
+            return { ...q, blocked: m.blocked || 0, display_name: m.display_name };
+          }).filter((q) => /m\.blocked = 0/.test(sql) ? !q.blocked : true);
+          rows.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+          return { results: rows };
+        }
+        if (/FROM feed_items/.test(sql)) return { results: self.feedItems };
         if (/FROM members LIMIT 5000/.test(sql)) return { results: [...self.members.values()] };
-        if (/FROM member_aliases WHERE member_key = \? OR alias_key = \?/.test(sql)) {
+        if (/SELECT alias_key FROM member_aliases WHERE member_key = \? OR alias_key = \?/.test(sql)) {
           const [mk, ak] = binds;
           return { results: self.aliases.filter((r) => r.member_key === mk || r.alias_key === ak) };
         }
