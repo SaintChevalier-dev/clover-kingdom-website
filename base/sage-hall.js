@@ -64,7 +64,7 @@ function glassTex(w, h) {
     const gr = g.createLinearGradient(0, 0, 0, h);
     gr.addColorStop(0, "#b9cbe8"); gr.addColorStop(0.45, "#6f86b4"); gr.addColorStop(1, "#24304c");
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(16,18,26,0.85)"); g.lineWidth = Math.max(1, w / 128);
+    g.strokeStyle = "rgba(16,18,26,0.85)"; g.lineWidth = Math.max(1, w / 128);
     const step = w / 5;
     for (let k = -h; k < w + h; k += step) {
       g.beginPath(); g.moveTo(k, 0); g.lineTo(k + h * 0.5, h); g.stroke();
