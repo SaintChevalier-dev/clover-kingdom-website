@@ -13,7 +13,8 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=11";
+import { makeHall } from "./sage-hall.js?v=12";
+import { startIntel } from "./sage-intel.js?v=1";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -36,6 +37,8 @@ let DT_MAX = 0.05; /* ?dtmax= (review captures on slow software GL only) */
 try { new URLSearchParams(location.search).forEach((v, k) => { flags[k] = v; }); } catch (e) {}
 if (+flags.dtmax > 0) DT_MAX = Math.min(0.25, +flags.dtmax);
 const LITE = window.innerWidth <= 900 || (navigator.hardwareConcurrency || 8) <= 4;
+/* Realism pass (Dec 9): Sage and the room share one light. ?real=0 brings back the old flat look for comparison. */
+const REAL = flags.real !== "0";
 
 function hasWebGL() {
   try {
@@ -692,6 +695,15 @@ function makeEnvironment(renderer) {
   }
   geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
   envScene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  if (REAL) {
+    /* Room-matched probe: dim stone walls all round, the warm key where the chandelier sits (up and left of the camera), two candle glows on the
+       back wall, and a cool moonlit window patch at the back-left. That is what the gold trim and satin armour actually have to reflect here. */
+    const blob = (hex, k, r, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k) })); m.position.set(x, y, z); envScene.add(m); };
+    blob(0xffc27a, 5, 1.6, -3.6, 6.3, 4.6);   /* chandelier key */
+    blob(0xffa84a, 3, 0.7, -1.2, 3.4, -8.6);  /* candles on the back wall */
+    blob(0xffa84a, 3, 0.7, 1.2, 3.4, -8.6);
+    blob(0x7f9cd8, 2.2, 2.2, -7.5, 4.5, -5);  /* moonlit window */
+  }
   const pm = new THREE.PMREMGenerator(renderer);
   const rt = pm.fromScene(envScene, 0.04);
   pm.dispose();
@@ -819,7 +831,14 @@ function prepareGLB(root) {
     o.castShadow = true; o.receiveShadow = true;
     if (o.isSkinnedMesh) o.frustumCulled = false;
     const ms = Array.isArray(o.material) ? o.material : [o.material];
-    ms.forEach((m) => { if (m && m.map) m.map.colorSpace = THREE.SRGBColorSpace; if (m) m.envMapIntensity = 1; });
+    ms.forEach((m) => {
+      if (m && m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+      if (!m) return;
+      m.envMapIntensity = 1;
+      /* Her baked albedo is near-white (the armour reads 0.85+ in linear), so under ACES and a warm candle key it clips to flat cream.
+         A real white satin armour reflects ~70%: pull the albedo down a notch and warm it so the light model can show form. */
+      if (REAL && m.color) { m.color.setHex(0xeae2d6); m.envMapIntensity = 0.55; }
+    });
   });
   const wrap = new THREE.Group();
   wrap.name = "Sage";
@@ -847,16 +866,16 @@ async function boot() {
 
   renderer.setPixelRatio(Math.min(LITE ? 1 : 1.5, window.devicePixelRatio || 1));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
-  renderer.shadowMap.enabled = !LITE;
+  renderer.shadowMap.enabled = REAL || !LITE; /* phones get the one key-light shadow too (512 px map) */
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.3;
+  renderer.toneMappingExposure = REAL ? 1.18 : 1.3;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0c0d14);
   scene.fog = new THREE.FogExp2(0x0c0d14, 0.05);
-  if (!LITE) { try { scene.environment = makeEnvironment(renderer); scene.environmentIntensity = 0.8; } catch (e) {} }
+  if (!LITE) { try { scene.environment = makeEnvironment(renderer); scene.environmentIntensity = REAL ? 0.5 : 0.8; } catch (e) {} }
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 40);
   /* A second camera only: the same scene and model, re-framed into the snow-globe. The room camera never moves for this. */
@@ -973,32 +992,33 @@ async function boot() {
   const _gLook = new THREE.Vector3(), _gDir = new THREE.Vector3(), _gBook = new THREE.Vector3();
   let narrow = layoutYard(yard, camera, renderer);
 
-  scene.add(new THREE.HemisphereLight(0x3a3f55, 0x1f160b, LITE ? 1.35 : 1.1));
-  /* Key: warm, from the table side, soft shadows. */
-  const key = new THREE.SpotLight(0xffd6a0, 20, 12, 0.5, 0.8, 1.4);
-  key.position.set(1.4, 3.4, 3.2);
-  key.castShadow = !LITE;
-  key.shadow.mapSize.set(LITE ? 256 : 1024, LITE ? 256 : 1024);
+  scene.add(new THREE.HemisphereLight(0x3a3f55, 0x1f160b, REAL ? (LITE ? 0.85 : 0.6) : (LITE ? 1.35 : 1.1)));
+  /* Key: warm, one candle-chandelier source up and to the left of the camera, so her form is shaded (lit side, shadow side) and her shadow lands
+     on the rug where the camera can see it. It is the only light that casts shadows (phones: a 512 px map). */
+  const key = new THREE.SpotLight(REAL ? 0xffd6a4 : 0xffd6a0, REAL ? 26 : 20, 12, REAL ? 0.62 : 0.5, 0.8, 1.4);
+  if (REAL) key.position.set(-1.9, 3.7, 2.4); else key.position.set(1.4, 3.4, 3.2);
+  key.castShadow = REAL || !LITE;
+  key.shadow.mapSize.set(LITE ? 512 : 1024, LITE ? 512 : 1024);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
-  key.shadow.radius = 4;
+  key.shadow.radius = 5;
   scene.add(key);
   scene.add(key.target);
-  /* Rim: cool moonlight from behind, separates the robe from the dark. */
-  const rimL = new THREE.DirectionalLight(0xa9b8e8, 1.5);
+  /* Rim: cool moonlight from behind, separates the robe and wings from the wall. */
+  const rimL = new THREE.DirectionalLight(0xa9b8e8, REAL ? 1.9 : 1.5);
   rimL.position.set(-3.5, 3.2, -3.5);
   scene.add(rimL);
-  const rimR = new THREE.DirectionalLight(0xffe3b0, 0.9);
+  const rimR = new THREE.DirectionalLight(0xffe3b0, REAL ? 1.1 : 0.9);
   rimR.position.set(3.5, 2.0, -2.5);
   scene.add(rimR);
-  const lantern = new THREE.PointLight(0xe8b25a, 3.4, 7, 1.6);
+  const lantern = new THREE.PointLight(0xe8b25a, REAL ? 2.2 : 3.4, 7, 1.6);
   lantern.position.set(0.2, 1.9, 0.9);
   scene.add(lantern);
-  /* Table key: a warm spot on the round table and chair (no shadow map on phones). */
-  const tableKey = new THREE.SpotLight(0xffd9a8, 15, 10, 0.62, 0.7, 1.3);
+  /* Table key: a warm spot on the round table and chair. It no longer casts a second shadow map (the key light's shadow covers the table). */
+  const tableKey = new THREE.SpotLight(0xffd9a8, REAL ? 11 : 15, 10, 0.62, 0.7, 1.3);
   tableKey.position.set(0.3, 3.3, 2.7);
   tableKey.target.position.set(-0.25, 0.5, -0.1);
-  tableKey.castShadow = !LITE;
+  tableKey.castShadow = !REAL && !LITE;
   tableKey.shadow.mapSize.set(1024, 1024); tableKey.shadow.bias = -0.0004; tableKey.shadow.normalBias = 0.02; tableKey.shadow.radius = 4;
   scene.add(tableKey); scene.add(tableKey.target);
 
@@ -1007,7 +1027,7 @@ async function boot() {
   const floorMat = new THREE.MeshLambertMaterial({ map: floorTex, color: 0xffffff }); /* matte stone, no grazing sheen */
   const floor = new THREE.Mesh(new THREE.CircleGeometry(8, LITE ? 48 : 72), floorMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = !LITE;
+  floor.receiveShadow = REAL || !LITE;
   scene.add(floor);
   /* The hall around the table (stone wall, moonlit windows, the crest banner, wall candles): see sage-hall.js. ?hall=0 compares. */
   let hallGrp = null;
@@ -1030,7 +1050,7 @@ async function boot() {
     new GLTFLoader().load(url, (g) => {
       g.scene.traverse((o) => {
         if (!o.isMesh) return;
-        o.castShadow = !LITE; o.receiveShadow = !LITE;
+        o.castShadow = REAL || !LITE; o.receiveShadow = REAL || !LITE;
         const ms = Array.isArray(o.material) ? o.material : [o.material];
         ms.forEach((m) => { if (m && m.map) m.map.colorSpace = THREE.SRGBColorSpace; if (m) m.envMapIntensity = 0.9; });
       });
@@ -1046,6 +1066,32 @@ async function boot() {
   loadProp(TABLE_URL, (t) => { t.scale.setScalar(TABLE_SCALE); t.rotation.y = -0.663; }, "table");
   /* chair: pulled up to the table on the far-left side, turned to face the centre */
   loadProp(CHAIR_URL, (c) => { c.scale.setScalar(CHAIR_SCALE); c.position.set(CHAIR_DIR.x * CHAIR_R, 0, CHAIR_DIR.z * CHAIR_R); c.rotation.y = Math.atan2(-CHAIR_DIR.x, -CHAIR_DIR.z); }, "chair");
+
+  /* Contact shadows: a soft dark pool under her feet, the chair and the table pedestal. The key light's real shadow can fall off the lit
+     part of the floor (and the floor is dark), so the pool is what plants them. Cheap: one transparent quad each, no extra light. */
+  const contact = [];
+  const blobTex = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, "rgba(0,0,0,0.9)"); gr.addColorStop(0.35, "rgba(0,0,0,0.55)"); gr.addColorStop(0.7, "rgba(0,0,0,0.16)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); return t;
+  })();
+  const addContact = (x, z, rx, rz, op, rot) => {
+    if (!REAL) return null;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: op, depthWrite: false, fog: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.rotation.x = -Math.PI / 2; m.rotation.z = rot || 0; m.position.set(x, 0.022, z); m.scale.set(rx * 2, rz * 2, 1); m.renderOrder = 3; m.userData.op = op;
+    scene.add(m); contact.push(m); return m;
+  };
+  addContact(0, 0, 0.62, 0.62, 0.55);                                           /* round table pedestal and feet */
+  addContact(CHAIR_DIR.x * CHAIR_R, CHAIR_DIR.z * CHAIR_R, 0.5, 0.5, 0.5, 0);    /* chair legs */
+  const sageContact = addContact(0, 0, 0.5, 0.42, 0.95);                         /* her feet (tracks her root every frame) */
+  const sageAO = addContact(0, 0, 0.95, 0.8, 0.4);                              /* wide, faint: the pool her body and wings shade */
+  function updateContact() {
+    if (!sageContact || !sage) return;
+    const lift = Math.max(0, sage.position.y), fade = Math.max(0, 1 - lift * 7);
+    for (const [m, k] of [[sageContact, 1], [sageAO, 1]]) { m.position.x = sage.position.x; m.position.z = sage.position.z; m.material.opacity = m.userData.op * fade * (sage.visible ? k : 0); const sc = 1 + lift * 2.5; m.scale.x = (m === sageContact ? 1.0 : 1.9) * sc; m.scale.y = (m === sageContact ? 0.84 : 1.6) * sc; }
+  }
 
   const motes = LITE ? makeMotes(24) : makeMotes(160); /* kept for the API, not added: the scene has no extra props */
   motes.visible = false;
@@ -1913,8 +1959,8 @@ async function boot() {
     grainTex.colorSpace = THREE.NoColorSpace;
     const page = new THREE.MeshStandardMaterial({ map: pageTex, roughness: 0.93, metalness: 0 });
     const edge = new THREE.MeshStandardMaterial({ map: edgeTex, roughness: 0.9, metalness: 0 });
-    const leather = new THREE.MeshStandardMaterial({ color: 0xf1e7d2, emissive: 0x6e614a, roughness: 0.6, metalness: 0, bumpMap: grainTex, bumpScale: 0.6 });
-    const gold = new THREE.MeshStandardMaterial({ color: 0xe0b85e, emissive: 0x6a4a16, emissiveIntensity: 0.75, roughness: 0.32, metalness: 0.7 });
+    const leather = new THREE.MeshStandardMaterial({ color: 0xf1e7d2, emissive: REAL ? 0x2a251b : 0x6e614a, roughness: 0.6, metalness: 0, bumpMap: grainTex, bumpScale: 0.6 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe0b85e, emissive: 0x6a4a16, emissiveIntensity: REAL ? 0.3 : 0.75, roughness: 0.32, metalness: 0.7 });
     const inset = new THREE.MeshStandardMaterial({ color: 0x4a2a14, emissive: 0x1a0d05, roughness: 0.7, metalness: 0 });
     const ribbonM = new THREE.MeshStandardMaterial({ color: 0x2b3f8f, emissive: 0x0a1030, roughness: 0.38, metalness: 0.1, side: THREE.DoubleSide });
     /* page block: arched top, flat bottom on the cover, fore-edge + head/tail faces carry the stacked-edge lines */
@@ -2765,7 +2811,7 @@ async function boot() {
         for (const k of ["Hips"]) if (by[k]) { if (!basePos.has(by[k])) basePos.set(by[k], new THREE.Vector3()); basePos.get(by[k]).copy(by[k].position); }
         saved = true;
         if (T.off) return;
-        const standing = mode === "standing" || mode === "writing", seated = mode === "seated", moving = mode === "sitting" || mode === "rising" || mode === "sit_turn";
+        const standing = mode === "standing" || mode === "writing" || mode === "shelve", seated = mode === "seated", moving = mode === "sitting" || mode === "rising" || mode === "sit_turn";
         const mocapIdle = usingMocapIdle();
         T.stand += ((standing ? 1 : 0) - T.stand) * Math.min(1, dt * 1.5);
         T.w += ((moving ? 0.3 : 1) - T.w) * Math.min(1, dt * 3);
@@ -3073,6 +3119,202 @@ async function boot() {
     COLL = makeColl();
     sage.visible = true; return true;
   }
+  /* ================= Shelving: Sage tends the Library =================
+     A request (target "d" | "e" | "github", a short sanitised title) makes her stand, glide round the table and chair to that case, face it, draw a book out
+     with a thought (the book slides out, glows and floats to her, with its title on a small tooltip), hold it, then slide it into a different slot and
+     glide back to her place. No walking clip exists in her animation set, so she glides: eased speed, a gentle hover (which suits the wings) and her
+     idle clip. The camera and walking controls are never touched; if the visitor stands in her way she steers round them or waits. Requests are
+     queued (3 at most) and only start when she is not answering the visitor. Reduced motion: no movement, the case just glows. */
+  const SH = { q: [], job: null, lastEnd: -99, done: 0, log: [] };
+  const _ha = new THREE.Vector3(), _hb = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hq2 = new THREE.Quaternion(), _he = new THREE.Euler(), _hv = new THREE.Vector3(), _hc = new THREE.Color();
+  const shelfLib = () => (hallGrp && hallGrp.userData.library) || null;
+  const E3 = (t) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  function shelveRequest(target, title, src) {
+    const lib = shelfLib();
+    if (!RIG || !lib || !lib.cases[target]) return false;
+    if (reduce.matches) { lib.caseGlow(target, 1); setTimeout(() => lib.caseGlow(target, 0), 6000); return true; }
+    if (SH.q.length >= 3) return false;
+    SH.q.push({ target, title: String(title || "").slice(0, 60), src: src || "" });
+    return true;
+  }
+  const shelveCalm = (debug) => RIG && !busy && !D.talk && !chatOpen() && D.clock - SH.lastEnd > (debug ? 1 : 8) && (debug || D.clock >= (D.cmdSitUntil || 0)) && !FW.self && D.mode !== "boot" && D.mode !== "fallback" && D.mode !== "debug";
+  /* waypoints from `from` to `to` that keep her wings clear of the table and chair; leaving a disc is allowed if she moves away from its centre */
+  function shelfRoute(from, to) {
+    const pts = []; let cur = { x: from.x, z: from.z };
+    for (let g = 0; g < 4; g++) {
+      let hit = null, hd = 1e9;
+      for (const k of KEEP) {
+        const dx = to.x - cur.x, dz = to.z - cur.z, L2 = dx * dx + dz * dz || 1e-9;
+        if (Math.hypot(cur.x - k.x, cur.z - k.z) < k.r && dx * (cur.x - k.x) + dz * (cur.z - k.z) > 0) continue;
+        const t = THREE.MathUtils.clamp(((k.x - cur.x) * dx + (k.z - cur.z) * dz) / L2, 0, 1);
+        const px = cur.x + dx * t, pz = cur.z + dz * t, d = Math.hypot(px - k.x, pz - k.z);
+        if (d < k.r - 0.02 && d < hd) { hit = { k, px, pz }; hd = d; }
+      }
+      if (!hit) break;
+      let ox = hit.px - hit.k.x, oz = hit.pz - hit.k.z, ol = Math.hypot(ox, oz);
+      if (ol < 0.05) { ox = -(to.z - cur.z); oz = to.x - cur.x; ol = Math.hypot(ox, oz) || 1; }
+      const wp = { x: hit.k.x + ox / ol * (hit.k.r + 0.25), z: hit.k.z + oz / ol * (hit.k.r + 0.25) };
+      pts.push(wp); cur = wp;
+    }
+    pts.push({ x: to.x, z: to.z });
+    return pts;
+  }
+  /* Her place (D.A) sits in the gap between the chair and the table, inside both keep-out discs. She leaves and returns through that gap's open
+     side: a "gate" point 1.25 m out along the line across the chair-table axis, on whichever side faces where she is going. */
+  function shelfGate(toward) {
+    const ax = { x: -CHAIR_DIR.x, z: -CHAIR_DIR.z }, lat = { x: -ax.z, z: ax.x };
+    const side = ((toward.x - D.A.x) * lat.x + (toward.z - D.A.z) * lat.z) >= 0 ? 1 : -1;
+    return { x: D.A.x + lat.x * side * 1.25, z: D.A.z + lat.z * side * 1.25 };
+  }
+  const nearA = (pt) => Math.hypot(pt.x - D.A.x, pt.z - D.A.z) < 0.6;
+  function shelfPathOut(from, to) { const g = shelfGate(to); const rest = shelfRoute(g, to); return nearA(from) ? [g].concat(rest) : shelfRoute(from, to); }
+  function shelfPathHome(from) { const g = shelfGate(from), mid = shelfRoute(from, g); return mid.concat([{ x: D.A.x, z: D.A.z, home: true }]); }
+  function shelveStart() {
+    const lib = shelfLib(), req = SH.q.shift(); if (!lib || !req) return false;
+    const c = lib.cases[req.target], sl = c.pick(); if (!sl) return false;
+    const J = { req, c, sl, dest: null, ph: "go", t: 0, v: 0, hov: 0, path: [], holdYaw: 0, wait: 0, from: new THREE.Vector3(), q0: new THREE.Quaternion(), pos: new THREE.Vector3(), gl: 0, tipv: 0, fast: false };
+    c.stand(sl.x, _ha); J.stand = { x: _ha.x, z: _ha.z };
+    J.path = shelfPathOut({ x: sage.position.x, z: sage.position.z }, J.stand);
+    SH.job = J; rigGo("shelve"); D.lastActive = D.clock;
+    lib.work(req.target, 1);
+    return true;
+  }
+  /* glide along J.path (a list of {x,z}); returns true on arrival. Steers round the visitor and waits if they block the way. */
+  function shelveGlide(J, dt, vmax) {
+    const wp = J.path[0]; if (!wp) return true;
+    let dx = wp.x - sage.position.x, dz = wp.z - sage.position.z; const dist = Math.hypot(dx, dz);
+    const last = J.path.length === 1;
+    if (dist < 0.06) { J.path.shift(); return J.path.length === 0; }
+    dx /= dist; dz /= dist;
+    let v = Math.min(vmax, last ? 0.35 + dist * 1.1 : vmax);
+    /* the visitor: steer round them inside 1.7 m, wait if they are right ahead */
+    const cx = camera.position.x - sage.position.x, cz = camera.position.z - sage.position.z, cd = Math.hypot(cx, cz);
+    if (cd < 1.7 && cd > 0.001) {
+      const ahead = (cx * dx + cz * dz) / cd;
+      const push = (1.7 - cd) / 1.7;
+      const sx = -cx / cd, sz = -cz / cd; /* away from them */
+      dx += sx * push * 1.8; dz += sz * push * 1.8; const nl = Math.hypot(dx, dz) || 1; dx /= nl; dz /= nl;
+      if (ahead > 0.6 && cd < 1.1) { v *= 0.12; J.wait += dt; } else J.wait = Math.max(0, J.wait - dt);
+    } else J.wait = 0;
+    J.v += (v - J.v) * Math.min(1, dt * 2.6);
+    const want = Math.atan2(dx, dz); let dy = want - yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+    turnTo(want, dt, 2.8);
+    const go = THREE.MathUtils.clamp(1.5 - Math.abs(dy) * 1.2, 0, 1);
+    const step = J.v * go * dt;
+    sage.position.x += dx * Math.min(step, dist); sage.position.z += dz * Math.min(step, dist);
+    /* never into the table or the chair */
+    if (!wp.home) for (const k of KEEP) { const ox = sage.position.x - k.x, oz = sage.position.z - k.z, od = Math.hypot(ox, oz); if (od < k.r * 0.9 && od > 1e-4) { const f = (k.r * 0.9 - od); sage.position.x += ox / od * f * 0.5; sage.position.z += oz / od * f * 0.5; } }
+    return false;
+  }
+  function shelveFace(yawWant, dt, rate) { return turnTo(yawWant, dt, rate); }
+  const bookDims = (sl) => ({ w: sl.w, h: sl.h, d: sl.d });
+  function placeActive(lib, pos, quat, J) { lib.active.position.copy(pos); lib.active.quaternion.copy(quat); }
+  function shelveStep(dt) {
+    const J = SH.job, lib = shelfLib();
+    if (!J || !lib) { rigGo("standing"); return; }
+    const c = J.c, sl = J.sl, k = dt;
+    J.t += dt;
+    D.lastActive = D.clock;
+    /* the visitor wants her: put everything back and go home */
+    if (!J.abort && (busy || D.talk || chatOpen())) {
+      J.abort = true;
+      if (J.ph === "go" || J.ph === "face") { J.ph = "back"; J.t = 0; J.path = shelfPathHome({ x: sage.position.x, z: sage.position.z }); }
+      else if (J.ph === "pull" || J.ph === "bring" || J.ph === "hold") { J.dest = sl; J.ph = "return"; J.t = 0; J.from.copy(lib.active.position); J.q0.copy(lib.active.quaternion); J.fast = true; }
+    }
+    const hovTarget = (J.ph === "go" || J.ph === "back") ? 1 : 0.4;
+    J.hov += (hovTarget - J.hov) * Math.min(1, dt * 2.5);
+    sage.position.y = J.hov * (0.05 + 0.014 * Math.sin(tAll * 2.4));
+    playClip(standingIdleClip(), true);
+    const slotFront = (s, out, off) => { c.slotFront(s, out); c.outDir(_hv); out.addScaledVector(_hv, off || 0); return out; };
+    const bookQuatShelf = () => c.quat();
+    if (J.ph === "go") {
+      if (shelveGlide(J, dt, 1.2)) { J.ph = "face"; J.t = 0; }
+    } else if (J.ph === "face") {
+      const err = shelveFace(c.faceYaw(sage.position, sl), dt, 3.2);
+      lib.caseGlow(c.id, E3(J.t / 0.8));
+      if (err < 0.05 && J.t > 0.7) { J.ph = "pull"; J.t = 0; c.take(sl); lib.activeSet(sl, sl.color); }
+    } else if (J.ph === "pull") {
+      const T = 0.9, u = E3(J.t / T);
+      shelveFace(c.faceYaw(sage.position, sl), dt, 3.2);
+      c.local(sl.x, 0, 0, _hb);
+      const y = (ROWY(sl) + sl.h / 2);
+      c.local(sl.x, y, 0.045 + sl.d / 2 + 0.01, _ha); c.outDir(_hv); _ha.addScaledVector(_hv, 0.26 * u);
+      if (J.side == null) J.side = sidePick();
+      _ha.x += Math.cos(yaw) * 0.34 * J.side * u; _ha.z += -Math.sin(yaw) * 0.34 * J.side * u; _ha.y += 0.22 * u; /* swings out to the side that faces the visitor and up a little, clear of her wings */
+      lib.active.position.copy(_ha); lib.active.quaternion.copy(bookQuatShelf());
+      J.gl = u; lib.activeFx(u, 0, tAll);
+      if (J.t >= T) { { const f = Math.sin(yaw), g = Math.cos(yaw); J.side = ((camera.position.x - sage.position.x) * g + (camera.position.z - sage.position.z) * -f) >= 0 ? 1 : -1; } J.ph = "bring"; J.t = 0; J.from.copy(lib.active.position); J.q0.copy(lib.active.quaternion); lib.setTip(J.req.title); }
+    } else if (J.ph === "bring") {
+      const T = 1.15, u = E3(J.t / T);
+      shelveFace(c.faceYaw(sage.position, sl), dt, 1.5);
+      holdPoint(_ha, 0.0);
+      lib.active.position.lerpVectors(J.from, _ha, u).y += Math.sin(u * Math.PI) * 0.12;
+      holdQuat(_hq, 0);
+      lib.active.quaternion.slerpQuaternions(J.q0, _hq, u);
+      lib.activeFx(1, E3(J.t / T), tAll);
+      if (J.t >= T) { J.ph = "hold"; J.t = 0; }
+    } else if (J.ph === "hold") {
+      const T = 2.4;
+      shelveFace(c.faceYaw(sage.position, sl), dt, 1.5);
+      holdPoint(_ha, J.t); lib.active.position.copy(_ha);
+      holdQuat(_hq, J.t); lib.active.quaternion.copy(_hq);
+      lib.activeFx(1, 1, tAll);
+      if (J.t >= T) {
+        J.dest = c.emptySlot(sl, sl) || sl; J.ph = "return"; J.t = 0; J.from.copy(lib.active.position); J.q0.copy(lib.active.quaternion);
+      }
+    } else if (J.ph === "return") {
+      const T = J.fast ? 0.8 : 1.2, u = E3(J.t / T), d = J.dest;
+      /* shuffle along the case to stand in front of the new slot, turning to it */
+      c.stand(d.x, _ha); sage.position.x += (_ha.x - sage.position.x) * Math.min(1, dt * 2.2); sage.position.z += (_ha.z - sage.position.z) * Math.min(1, dt * 2.2);
+      shelveFace(c.faceYaw(sage.position, d), dt, 2.2);
+      c.local(d.x, ROWY(d) + sl.h / 2, 0.045 + sl.d / 2 + 0.01, _hb); c.outDir(_hv); _hb.addScaledVector(_hv, 0.26);
+      { const sd1 = (J.side == null ? 1 : J.side); _hb.x += Math.cos(yaw) * 0.34 * sd1; _hb.z += -Math.sin(yaw) * 0.34 * sd1; _hb.y += 0.22; }
+      lib.active.position.lerpVectors(J.from, _hb, u).y += Math.sin(u * Math.PI) * 0.08;
+      lib.active.quaternion.slerpQuaternions(J.q0, bookQuatShelf(), u);
+      lib.activeFx(1, 1 - E3(J.t / T), tAll);
+      if (J.t >= T) { J.ph = "insert"; J.t = 0; lib.setTip(null); }
+    } else if (J.ph === "insert") {
+      const T = 0.8, u = E3(J.t / T), d = J.dest;
+      shelveFace(c.faceYaw(sage.position, d), dt, 2.2);
+      c.local(d.x, ROWY(d) + sl.h / 2, 0.045 + sl.d / 2 + 0.01, _ha); c.outDir(_hv); _ha.addScaledVector(_hv, 0.26 * (1 - u));
+      { const sd2 = (J.side == null ? 1 : J.side) * (1 - u); _ha.x += Math.cos(yaw) * 0.34 * sd2; _ha.z += -Math.sin(yaw) * 0.34 * sd2; _ha.y += 0.22 * (1 - u); }
+      lib.active.position.copy(_ha); lib.active.quaternion.copy(bookQuatShelf());
+      lib.activeFx(1 - u, 0, tAll);
+      lib.caseGlow(c.id, 1 - u * 0.6);
+      if (J.t >= T) {
+        if (d === sl) c.restore(sl); else c.put(d, bookDims(sl), sl.color);
+        lib.activeHide(); lib.caseGlow(c.id, 0); lib.work(c.id, 0);
+        J.ph = "back"; J.t = 0; J.path = shelfPathHome({ x: sage.position.x, z: sage.position.z });
+      }
+    } else if (J.ph === "back") {
+      lib.work(c.id, 0); lib.caseGlow(c.id, 0);
+      if (shelveGlide(J, dt, 1.2)) { J.ph = "settle"; J.t = 0; }
+    } else if (J.ph === "settle") {
+      sage.position.x += (D.A.x - sage.position.x) * Math.min(1, dt * 4); sage.position.z += (D.A.z - sage.position.z) * Math.min(1, dt * 4);
+      turnTo(camYaw(), dt, 2.2);
+      if (J.t > 0.9) {
+        sage.position.y = 0; SH.job = null; SH.lastEnd = D.clock; SH.done++; SH.log.push([+D.clock.toFixed(1), J.req.target, J.req.src]); if (SH.log.length > 20) SH.log.shift();
+        D.lastActive = D.clock; rigGo("standing"); /* she stays up a while, then sits back to her book on the usual timer */
+      }
+    }
+    lib.update(dt);
+  }
+  /* where the pulled book floats while she holds it: in front of her chest, a little to the side away from the case wall so her face stays clear */
+  const sidePick = () => { const f = Math.sin(yaw), g = Math.cos(yaw); return ((camera.position.x - sage.position.x) * g + (camera.position.z - sage.position.z) * -f) >= 0 ? 1 : -1; };
+  function holdPoint(out, t) {
+    const f = Math.sin(yaw), g = Math.cos(yaw), lx = g, lz = -f; /* her left */
+    const J = SH.job, sd = J ? J.side : 1, lat = 0.6 * sd;
+    out.set(sage.position.x - f * 0.8 + lx * lat, 1.28 + Math.sin(tAll * 1.7) * 0.02, sage.position.z - g * 0.8 + lz * lat);
+    return out;
+  }
+  /* cover toward her (book local +x toward her), tilted back a little, turning slowly */
+  function holdQuat(out, t) {
+    _he.set(-0.18, yaw + Math.PI + 0.3 * Math.sin(t * 1.1), 0.0, "YXZ"); out.setFromEuler(_he); return out; /* turned so the front cover faces the visitor behind her, not the thin spine */
+  }
+  window.__CKW_SHELF_STATE = () => ({ q: SH.q.length, ph: SH.job ? SH.job.ph : null, t: SH.job ? +SH.job.t.toFixed(2) : 0, done: SH.done, mode: D.mode, x: +sage.position.x.toFixed(2), y: +sage.position.y.toFixed(3), z: +sage.position.z.toFixed(2), yaw: +yaw.toFixed(2), tgt: SH.job ? SH.job.req.target : null, wait: SH.job ? +SH.job.wait.toFixed(1) : 0, log: SH.log.slice() });
+  const ROWY = (s) => 0.22 + s.r * 0.56 + 0.0175 - 0.0; /* board top of the slot's row: must match sage-shelves.js */
+  if (shelfLib()) startIntel({ shelve: (t, title, src) => shelveRequest(t, title, src), ok: () => RIG && D.mode !== "boot" && D.mode !== "fallback" });
+
   const clipDur = (n) => (clips[n] ? clips[n].duration / ((n === "Sit_Down" || n === "Stand_Up") ? TRANS_SPEED : 1) : 1.5);
   const playT = (n) => { playClip(n, false); if (action && currentClip === n) action.timeScale = TRANS_SPEED; };
   function director(dt) {
@@ -3093,6 +3335,7 @@ async function boot() {
     D.bookMode = seatWriting ? "seatwrite" : (m === "seated" || m === "sitting" || m === "sit_turn") ? "read" : (m === "writing") ? "write" : (m === "standing" && D.standRead) ? "standread" : "float";
     if (D.talk && (m === "sitting" || m === "rising" || m === "sit_turn" || m === "w_turn" || m === "writing")) D.talkUntil += dt; /* a reply never runs out while she is still getting up or down */
     if (m === "standing") {
+      if (SH.q.length && shelveCalm(SH.q[0].src === "debug") && shelveStart()) return;
       if (FW.self) { /* standing on her own to stretch and shift; then she sits back down and goes on reading */
         turnTo(D.A.yaw + 0.5, dt, 1.2);
         const st = D.t; FW.stretch = st < 0.6 ? 0 : st < 3.6 ? Math.sin(Math.min(1, (st - 0.6) / 3) * Math.PI) : 0;
@@ -3116,7 +3359,10 @@ async function boot() {
       if (d < 0.04 && D.t > 0.25) { D.wantStand = false; rigGo("sitting"); playT("Sit_Down"); D.dur = clipDur("Sit_Down"); }
     } else if (m === "sitting") {
       if (D.t >= D.dur - 0.05) { D.wantStand = false; rigGo("seated"); playClip("Sit_Idle", true); }
+    } else if (m === "shelve") {
+      shelveStep(dt);
     } else if (m === "seated") {
+      if (SH.q.length && shelveCalm(SH.q[0].src === "debug") && !D.wantStand && !D.forceStand) { D.wantStand = true; D.forceStand = true; D.lastActive = D.clock; }
       const want = D.talk && D.clock < D.talkUntil ? "Sit_Talk" : "Sit_Idle"; /* writing is the mind-quill: her arms just rest */
       if (D.talk && D.clock >= D.talkUntil) { D.talk = false; if (D.onTalkDone) { const f = D.onTalkDone; D.onTalkDone = null; f(); } }
       playClip(want, true);
@@ -3246,6 +3492,8 @@ async function boot() {
     return r.width >= 8 && r.height >= 8 ? r : null;
   }
   function renderSageView(dt) {
+    updateContact();
+    if (typeof shelfLib === "function" && D && D.mode !== "shelve") { const L = shelfLib(); if (L) L.update(dt || 0.016); }
     if (WALK_PRE) { try { WALK_PRE(camera, dt || 0); } catch (e) { WALK_PRE = null; console.warn("walk hook off", e && e.message); } }
     updateChatViewOffset(dt || 0);
     if (document.body.classList.contains("sage-globe") && !SD.want) { SD.t = SD.to = 0; }

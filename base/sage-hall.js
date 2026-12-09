@@ -10,6 +10,7 @@
      for a signed-in visitor who has asked Sage what comes next; everyone else sees the same closed door.
    ?hall=0 hides the hall; ?props=0 keeps the bare hall (no furniture) for comparison. */
 import * as THREE from "./vendor/three.module.min.js";
+import { makeShelves } from "./sage-shelves.js?v=1";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
@@ -275,7 +276,7 @@ export function makeHall(opts = {}) {
   const furniture = makeFurniture(R, LITE, Mat, glow);
   if (opts.props === false) furniture.visible = false;
   hall.add(furniture);
-  hall.userData.shelves = furniture.userData.shelves;
+  hall.userData.library = furniture.userData.library; /* (the old Library-source-shelf API, userData.shelves, was lost with the hall rewrite: its callers now see null instead of throwing) */
   hall.traverse((o) => { if ((o.isMesh || o.isSprite) && o.renderOrder !== 2) o.renderOrder = 1; });
   if (opts.hidden) hall.visible = false;
   return hall;
@@ -356,40 +357,15 @@ function makePassage(R, LITE, Mat, glow, sTex, PASS_A, PASS_W, PASS_H, reduce) {
 
 function makeFurniture(R, LITE, Mat, glow) {
   const g = new THREE.Group();
-  /* bookcases in the outer recesses */
-  const shelves = [];
-  [-1.42, 1.42].forEach((a) => {
-    const th = Math.PI + a;
-    const shelf = new THREE.Group();
-    const caseMat = new Mat({ color: LITE ? 0x2a2018 : 0x3a2e22 });
-    const back = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.2, 0.08), caseMat); back.position.set(0, 1.6, 0.04); shelf.add(back);
-    for (let y = 0.4; y < 3; y += 0.55) {
-      const board = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.28), caseMat); board.position.set(0, y, 0.14); shelf.add(board);
-    }
-    /* books as instanced spines */
-    const spineMat = new THREE.MeshLambertMaterial({ map: spineTex(), color: 0xffffff });
-    const spineGeo = new THREE.BoxGeometry(0.06, 0.28, 0.18);
-    const books = new THREE.InstancedMesh(spineGeo, spineMat, 18);
-    let bi = 0;
-    for (let sy = 0.5; sy < 2.8; sy += 0.55) {
-      for (let sx = -0.5; sx < 0.55; sx += 0.12) {
-        if (bi >= 18) break;
-        const m = new THREE.Matrix4().makeTranslation(sx, sy + 0.14, 0.16);
-        books.setMatrixAt(bi, m);
-        books.setColorAt(bi, new THREE.Color().setHSL(0.05 + hn(bi) * 0.08, 0.3, 0.35 + hn(bi * 2) * 0.15));
-        bi++;
-      }
-    }
-    shelf.add(books);
-    onWall(shelf, R - 0.15, th, 0);
-    g.add(shelf);
-    shelves.push(shelf);
-  });
-  g.userData.shelves = shelves;
+  /* The Library: Paragon's D: and E: cases on the left wall, the GitHub cloud case on the right (see sage-shelves.js) */
+  const library = makeShelves({ R, lite: LITE });
+  g.add(library.group);
+  g.userData.library = library;
   /* rug under the table */
   const rug = new THREE.Mesh(new THREE.CircleGeometry(1.8, 32), new THREE.MeshLambertMaterial({ map: rugTex(512), side: THREE.DoubleSide }));
   rug.rotation.x = -Math.PI / 2;
   rug.position.set(0, 0.01, 0.8);
+  rug.receiveShadow = true; /* her shadow and the table's land on the rug */
   g.add(rug);
   /* moonlight shaft */
   if (!LITE) {
