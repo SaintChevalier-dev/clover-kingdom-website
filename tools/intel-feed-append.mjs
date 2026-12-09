@@ -21,6 +21,7 @@ export function sanitize(raw) {
   t = t.replace(/(?:co-authored-by|signed-off-by)\s*:.*/i, " ");
   t = t.replace(/[^\w .,:;!?'"()&+#\/\-]/g, " ");
   t = t.replace(/\s+/g, " ").trim();
+  t = t.replace(/\s+(for|by|of|to|in|with|from|at|on|and)$/i, "");
   if (t.length > 56) t = t.slice(0, 55).replace(/\s+\S*$/, "") + "…";
   return t;
 }
@@ -34,24 +35,29 @@ function commitsInRange(before, after) {
   return out.split("\x1e").map((s) => s.trim()).filter(Boolean).map((r) => { const [sha, author, ts, subject] = r.split("\x1f"); return { sha, author, ts, subject }; });
 }
 
-const before = process.env.BEFORE || "", after = process.env.AFTER || "HEAD";
-const feed = JSON.parse(fs.readFileSync(FEED, "utf8"));
-if (!Array.isArray(feed.entries)) feed.entries = [];
-const have = new Set(feed.entries.map((e) => e && e.id));
-let added = 0;
-for (const c of commitsInRange(before, after)) {
-  if (FEED_MARK.test(c.subject || "")) continue;      /* its own feed commits and [skip ci] */
-  if (BOT.test(c.author || "")) continue;              /* bots, including github-actions[bot] */
-  const title = sanitize(c.subject);
-  if (!title) continue;
-  const id = "commit-" + c.sha.slice(0, 12);
-  if (have.has(id)) continue;
-  feed.entries.push({ id, target: "github", title, ts: c.ts });
-  have.add(id); added++;
+function main() {
+  const before = process.env.BEFORE || "", after = process.env.AFTER || "HEAD";
+  const feed = JSON.parse(fs.readFileSync(FEED, "utf8"));
+  if (!Array.isArray(feed.entries)) feed.entries = [];
+  const have = new Set(feed.entries.map((e) => e && e.id));
+  let added = 0;
+  for (const c of commitsInRange(before, after)) {
+    if (FEED_MARK.test(c.subject || "")) continue;      /* its own feed commits and [skip ci] */
+    if (BOT.test(c.author || "")) continue;              /* bots, including github-actions[bot] */
+    const title = sanitize(c.subject);
+    if (!title) continue;
+    const id = "commit-" + c.sha.slice(0, 12);
+    if (have.has(id)) continue;
+    feed.entries.push({ id, target: "github", title, ts: c.ts });
+    have.add(id); added++;
+  }
+  if (added) {
+    feed.entries = feed.entries.slice(-CAP);
+    fs.writeFileSync(FEED, JSON.stringify(feed, null, 2) + "\n");
+  }
+  console.log(`added=${added} total=${feed.entries.length}`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `added=${added}\n`);
+
 }
-if (added) {
-  feed.entries = feed.entries.slice(-CAP);
-  fs.writeFileSync(FEED, JSON.stringify(feed, null, 2) + "\n");
-}
-console.log(`added=${added} total=${feed.entries.length}`);
-if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `added=${added}\n`);
+const isMain = process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href;
+if (isMain) main();

@@ -25,6 +25,7 @@ export function sanitize(raw) {
   t = t.replace(/(?:co-authored-by|signed-off-by)\s*:.*/i, " ");
   t = t.replace(/[^\w .,:;!?'"()&+#\/\-]/g, " ");                           /* letters, digits and a little punctuation only */
   t = t.replace(/\s+/g, " ").trim();
+  t = t.replace(/\s+(for|by|of|to|in|with|from|at|on|and)$/i, "");
   if (t.length > MAX_TITLE) t = t.slice(0, MAX_TITLE - 1).replace(/\s+\S*$/, "") + "…";
   return t;
 }

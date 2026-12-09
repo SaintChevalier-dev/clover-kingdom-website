@@ -4,8 +4,8 @@
 - **Shelving** (`sage-3d.js`, director mode `shelve`): she stands, glides round the table and chair (no walking clip exists in her animation set), faces the case, draws a book out (glow, motes, title tooltip), holds it, slides it into a different slot, glides home, and sits back on the usual timer. She steers round or waits for a visitor in her path. The camera and walking controls are never touched. Reduced motion: the case only glows.
 - **Triggers** (`base/sage-intel.js`):
   1. `base/assets/intel-feed.json`, polled every 3 min. Seats append `{ id, target: "d"|"e"|"github", title, ts }`.
-  2. New commits on `main` (public GitHub API, unauthenticated, every 5 min, ETag, 30 min back-off on 403/429) go to the GitHub shelf. Needs `https://api.github.com` in the CSP `connect-src`.
-  3. Idle research loop, first at 2.5 min then every 4 to 7 min. `?research=0` turns it off.
+  2. New commits on `main` are added to the same feed by `.github/workflows/intel-feed.yml` (target "github"), so the browser never calls GitHub. The workflow skips its own feed commits, `[skip ci]` commits and bot-authored commits, keeps the last 50 entries, and only runs once merged.
+  3. Idle research loop: OFF by default (she only shelves on real feed entries). `?research=1` opts in.
 - A first visit shelves only the newest fresh (under 6 h) item per source, never the backlog.
 - Titles are sanitised (no links, drive or unix paths, e-mails, tokens) and drawn on a canvas, never inserted as HTML.
 - Debug: `?shelve=1` (or `?shelve=d|e|github`), or `window.__CKW_SHELVE("e", "title")`; state via `window.__CKW_SHELF_STATE()`.

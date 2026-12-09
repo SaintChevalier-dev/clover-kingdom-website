@@ -3238,7 +3238,9 @@ async function boot() {
       shelveFace(c.faceYaw(sage.position, sl), dt, 3.2);
       c.local(sl.x, 0, 0, _hb);
       const y = (ROWY(sl) + sl.h / 2);
-      c.local(sl.x, y, 0.045 + sl.d / 2 + 0.01, _ha); c.outDir(_hv); _ha.addScaledVector(_hv, 0.3 * u);
+      c.local(sl.x, y, 0.045 + sl.d / 2 + 0.01, _ha); c.outDir(_hv); _ha.addScaledVector(_hv, 0.26 * u);
+      if (J.side == null) J.side = sidePick();
+      _ha.x += Math.cos(yaw) * 0.34 * J.side * u; _ha.z += -Math.sin(yaw) * 0.34 * J.side * u; _ha.y += 0.22 * u; /* swings out to the side that faces the visitor and up a little, clear of her wings */
       lib.active.position.copy(_ha); lib.active.quaternion.copy(bookQuatShelf());
       J.gl = u; lib.activeFx(u, 0, tAll);
       if (J.t >= T) { { const f = Math.sin(yaw), g = Math.cos(yaw); J.side = ((camera.position.x - sage.position.x) * g + (camera.position.z - sage.position.z) * -f) >= 0 ? 1 : -1; } J.ph = "bring"; J.t = 0; J.from.copy(lib.active.position); J.q0.copy(lib.active.quaternion); lib.setTip(J.req.title); }
@@ -3265,7 +3267,8 @@ async function boot() {
       /* shuffle along the case to stand in front of the new slot, turning to it */
       c.stand(d.x, _ha); sage.position.x += (_ha.x - sage.position.x) * Math.min(1, dt * 2.2); sage.position.z += (_ha.z - sage.position.z) * Math.min(1, dt * 2.2);
       shelveFace(c.faceYaw(sage.position, d), dt, 2.2);
-      c.local(d.x, ROWY(d) + sl.h / 2, 0.045 + sl.d / 2 + 0.01, _hb); c.outDir(_hv); _hb.addScaledVector(_hv, 0.3);
+      c.local(d.x, ROWY(d) + sl.h / 2, 0.045 + sl.d / 2 + 0.01, _hb); c.outDir(_hv); _hb.addScaledVector(_hv, 0.26);
+      { const sd1 = (J.side == null ? 1 : J.side); _hb.x += Math.cos(yaw) * 0.34 * sd1; _hb.z += -Math.sin(yaw) * 0.34 * sd1; _hb.y += 0.22; }
       lib.active.position.lerpVectors(J.from, _hb, u).y += Math.sin(u * Math.PI) * 0.08;
       lib.active.quaternion.slerpQuaternions(J.q0, bookQuatShelf(), u);
       lib.activeFx(1, 1 - E3(J.t / T), tAll);
@@ -3273,7 +3276,8 @@ async function boot() {
     } else if (J.ph === "insert") {
       const T = 0.8, u = E3(J.t / T), d = J.dest;
       shelveFace(c.faceYaw(sage.position, d), dt, 2.2);
-      c.local(d.x, ROWY(d) + sl.h / 2, 0.045 + sl.d / 2 + 0.01, _ha); c.outDir(_hv); _ha.addScaledVector(_hv, 0.3 * (1 - u));
+      c.local(d.x, ROWY(d) + sl.h / 2, 0.045 + sl.d / 2 + 0.01, _ha); c.outDir(_hv); _ha.addScaledVector(_hv, 0.26 * (1 - u));
+      { const sd2 = (J.side == null ? 1 : J.side) * (1 - u); _ha.x += Math.cos(yaw) * 0.34 * sd2; _ha.z += -Math.sin(yaw) * 0.34 * sd2; _ha.y += 0.22 * (1 - u); }
       lib.active.position.copy(_ha); lib.active.quaternion.copy(bookQuatShelf());
       lib.activeFx(1 - u, 0, tAll);
       lib.caseGlow(c.id, 1 - u * 0.6);
@@ -3296,15 +3300,16 @@ async function boot() {
     lib.update(dt);
   }
   /* where the pulled book floats while she holds it: in front of her chest, a little to the side away from the case wall so her face stays clear */
+  const sidePick = () => { const f = Math.sin(yaw), g = Math.cos(yaw); return ((camera.position.x - sage.position.x) * g + (camera.position.z - sage.position.z) * -f) >= 0 ? 1 : -1; };
   function holdPoint(out, t) {
     const f = Math.sin(yaw), g = Math.cos(yaw), lx = g, lz = -f; /* her left */
-    const J = SH.job, sd = J ? J.side : 1, lat = 0.5 * sd;
-    out.set(sage.position.x + f * 0.5 + lx * lat, 1.3 + Math.sin(tAll * 1.7) * 0.025 + (t ? 0.02 * Math.sin(t * 3) : 0), sage.position.z + g * 0.5 + lz * lat);
+    const J = SH.job, sd = J ? J.side : 1, lat = 0.6 * sd;
+    out.set(sage.position.x - f * 0.8 + lx * lat, 1.28 + Math.sin(tAll * 1.7) * 0.02, sage.position.z - g * 0.8 + lz * lat);
     return out;
   }
   /* cover toward her (book local +x toward her), tilted back a little, turning slowly */
   function holdQuat(out, t) {
-    _he.set(-0.25, yaw + Math.PI / 2 + 0.35 * Math.sin(t * 1.1), 0.0, "YXZ"); out.setFromEuler(_he); return out;
+    _he.set(-0.18, yaw + Math.PI + 0.3 * Math.sin(t * 1.1), 0.0, "YXZ"); out.setFromEuler(_he); return out; /* turned so the front cover faces the visitor behind her, not the thin spine */
   }
   window.__CKW_SHELF_STATE = () => ({ q: SH.q.length, ph: SH.job ? SH.job.ph : null, t: SH.job ? +SH.job.t.toFixed(2) : 0, done: SH.done, mode: D.mode, x: +sage.position.x.toFixed(2), y: +sage.position.y.toFixed(3), z: +sage.position.z.toFixed(2), yaw: +yaw.toFixed(2), tgt: SH.job ? SH.job.req.target : null, wait: SH.job ? +SH.job.wait.toFixed(1) : 0, log: SH.log.slice() });
   const ROWY = (s) => 0.22 + s.r * 0.56 + 0.0175 - 0.0; /* board top of the slot's row: must match sage-shelves.js */

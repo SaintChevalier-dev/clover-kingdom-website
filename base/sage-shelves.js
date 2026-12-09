@@ -230,7 +230,7 @@ export function makeShelves(opts = {}) {
   const tipCanvas = document.createElement("canvas"); tipCanvas.width = 512; tipCanvas.height = 64;
   const tipTex = new THREE.CanvasTexture(tipCanvas); tipTex.colorSpace = THREE.SRGBColorSpace;
   const tip = new THREE.Sprite(new THREE.SpriteMaterial({ map: tipTex, transparent: true, opacity: 0, depthWrite: false, depthTest: false, toneMapped: false }));
-  tip.scale.set(1.28, 0.16, 1); tip.renderOrder = 10; tip.position.set(0, 0.34, 0); active.add(tip);
+  tip.scale.set(1.28, 0.16, 1); tip.renderOrder = 10; tip.position.set(0, 0.46, 0); active.add(tip);
   group.add(active);
 
   /* sanitised, fixed-width tooltip: the caller already stripped paths and names; this only draws */
@@ -252,7 +252,7 @@ export function makeShelves(opts = {}) {
     activeHide() { active.visible = false; setTip(null); aura.material.opacity = 0; motes.forEach((m) => { m.material.opacity = 0; }); },
     /* glow 0..1: aura, motes orbiting, tooltip fade */
     activeFx(glowV, tipV, t) {
-      const gs = 1 + 0.75 * glowV; ab.scale.set(base.x * gs, base.y * gs, base.z * gs); abMat.emissiveIntensity = 1 + glowV;
+      const gs = 1 + 0.5 * glowV; ab.scale.set(base.x * gs, base.y * gs, base.z * gs); abMat.emissiveIntensity = 1 + glowV;
       aura.material.opacity = 0.75 * glowV; const s = 0.55 + 0.25 * glowV; aura.scale.set(s, s * 1.15, 1);
       motes.forEach((m, i) => { const a = t * 1.8 + (i / motes.length) * Math.PI * 2, r = 0.2 + 0.05 * Math.sin(t * 2 + i); m.position.set(Math.cos(a) * r, 0.05 * Math.sin(a * 1.7 + i) , Math.sin(a) * r); m.material.opacity = 0.8 * glowV; });
       tip.material.opacity = tipV; 
