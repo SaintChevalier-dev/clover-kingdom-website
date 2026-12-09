@@ -1,14 +1,12 @@
 /* Kingdom intel -> Sage's shelves (Dec 9).
    The site is static and cannot see Paragon, so the trigger is public:
    1) base/assets/intel-feed.json (same origin): seats append entries { id, target: "d" | "e" | "github", title, ts }. Paragon entries come in this way.
-   2) New commits on this repo's main branch (GitHub's public API, unauthenticated, every 5 min, conditional requests so a 304 costs no rate limit):
-      each new commit makes her shelve a book on the GitHub shelf, titled by the commit's first line.
-   3) A gentle idle "research" loop every few minutes, so the room stays alive between entries.
-   Everything that reaches the room goes through sanitize(): no private paths, no names or e-mails, no links, no long tokens. ?research=0 turns the
-   idle loop off. Debug: window.__CKW_SHELVE("d" | "e" | "github", "title") and ?shelve=1 (or ?shelve=e) shelve one book at load. */
+   2) New commits on main are added to that same feed by the GitHub Actions workflow (.github/workflows/intel-feed.yml) with target "github".
+      The browser never calls GitHub itself (no third-party CSP change, no rate-limit errors).
+   The idle "research" loop is OFF by default: she only shelves on real feed entries (Jacob's no-aimless-motion rule). ?research=1 opts in.
+   Everything that reaches the room goes through sanitize(): no private paths, no names or e-mails, no links, no long tokens. Debug: window.__CKW_SHELVE("d" | "e" | "github", "title") and ?shelve=1 (or ?shelve=e) shelve one book at load. */
 
 const FEED_URL = "/base/assets/intel-feed.json";
-const COMMITS_URL = "https://api.github.com/repos/SaintChevalier-dev/clover-kingdom-website/commits?sha=main&per_page=5";
 const SEEN_KEY = "ckw-intel-seen-v1";
 const TARGETS = ["d", "e", "github"];
 const MAX_TITLE = 56;
@@ -58,7 +56,7 @@ export function startIntel(api) {
   setInterval(drain, 4000);
 
   /* 1) the feed file (same origin) */
-  let feedOk = true, firstFeed = firstVisit, firstCom = firstVisit;
+  let feedOk = true, firstFeed = firstVisit;
   async function pollFeed() {
     if (!feedOk || document.hidden) return;
     try {
@@ -66,36 +64,17 @@ export function startIntel(api) {
       if (!r.ok) { feedOk = false; return; }
       const j = await r.json();
       const list = Array.isArray(j) ? j : Array.isArray(j.entries) ? j.entries : [];
-      const L = list.slice(-10).filter((e) => e && typeof e === "object");
+      const L = list.slice(-3).filter((e) => e && typeof e === "object");
       const ff = firstFeed; firstFeed = false;
       if (ff) L.slice(0, -1).forEach((e) => mark("feed:" + String(e.id || e.ts || e.title).slice(0, 60))); /* a first visit shelves only the newest */
       (ff ? L.slice(-1) : L).forEach((e) => { offer("feed:" + String(e.id || e.ts || e.title).slice(0, 60), String(e.target || "github").toLowerCase(), e.title, e.ts, "feed"); });
     } catch (e) { /* offline or malformed: try again next time */ }
   }
 
-  /* 2) new commits on main (public, unauthenticated; ETag so unchanged polls are free) */
-  let etag = null, commitsOk = true;
-  async function pollCommits() {
-    if (!commitsOk || document.hidden) return;
-    try {
-      const r = await fetch(COMMITS_URL, { headers: Object.assign({ Accept: "application/vnd.github+json" }, etag ? { "If-None-Match": etag } : {}) });
-      if (r.status === 304) return;
-      if (r.status === 403 || r.status === 429) { commitsOk = false; setTimeout(() => { commitsOk = true; }, 30 * 60 * 1000); return; } /* rate limited: sit out half an hour */
-      if (!r.ok) return;
-      etag = r.headers.get("ETag") || etag;
-      const j = await r.json();
-      if (!Array.isArray(j)) return;
-      const cl = j.slice().reverse();
-      const fc = firstCom; firstCom = false;
-      if (fc) cl.slice(0, -1).forEach((c) => { if (c && c.sha) mark("sha:" + c.sha); });
-      (fc ? cl.slice(-1) : cl).forEach((c) => { const m = c && c.commit; if (m && c.sha) offer("sha:" + c.sha, "github", m.message, m.committer && m.committer.date, "commit"); });
-    } catch (e) { commitsOk = false; } /* blocked (CSP, offline): stop for this visit */
-  }
-
-  /* 3) the idle research loop */
+  /* idle research loop (opt-in: ?research=1) */
   const RESEARCH = ["Cross-checking notes", "Filing the day's findings", "Reconciling the index", "Reviewing sources", "Tidying the stacks", "Linking related entries"];
   function scheduleResearch(first) {
-    if (flags.get("research") === "0") return;
+    if (flags.get("research") !== "1") return; /* off unless opted in */
     const wait = first ? 150000 : 240000 + Math.random() * 180000; /* first at 2.5 min, then every 4 to 7 min */
     setTimeout(() => {
       if (!document.hidden && api.ok() && !pending.length) {
@@ -107,12 +86,11 @@ export function startIntel(api) {
   }
 
   setTimeout(pollFeed, 6000); setInterval(pollFeed, 180000);
-  setTimeout(pollCommits, 15000); setInterval(pollCommits, 300000);
   scheduleResearch(true);
 
   /* debug triggers */
   window.__CKW_SHELVE = (target, title) => { const t = TARGETS.includes(target) ? target : TARGETS[Math.floor(Math.random() * 3)]; return api.shelve(t, sanitize(title || "Debug shelving"), "debug"); };
-  window.__CKW_INTEL = { sanitize, pending: () => pending.slice(), seen: () => seen.ids.slice(), pollFeed, pollCommits };
+  window.__CKW_INTEL = { sanitize, pending: () => pending.slice(), seen: () => seen.ids.slice(), pollFeed };
   const dbg = flags.get("shelve");
   if (dbg) setTimeout(() => window.__CKW_SHELVE(TARGETS.includes(dbg) ? dbg : null, "Debug shelving"), 3500);
 }
