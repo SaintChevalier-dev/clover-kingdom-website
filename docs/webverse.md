@@ -40,3 +40,14 @@ Chamber (live) → Kingdom square (next) → private archetype rooms (planned) �
 
 ## Look
 Sage follows the locked v06 look, and every archetype follows [ck-look-intel.md](ck-look-intel.md) and [archetype-armor-standard.md](archetype-armor-standard.md).
+
+## Walking (2026-12-09)
+
+Visitors can walk the Library room. Code: `base/walk.js` (module, same-origin) and `base/walk.css`; one hook in `base/sage-3d.js` (`walkHook`, `walkBlocked`, `walkInfo`, `walkPick`) runs just before each frame is drawn, so there is no second render loop.
+
+- Desktop: W A S D or Up / Down walk, A / D strafe, Left / Right arrows turn, drag on the room to look, click the floor to walk there, M for full mouse-look (Esc lets go), R or Home returns to the start spot.
+- Phones and tablets: thumb stick bottom left, one-finger drag to look, tap the floor to walk.
+- Walls and the round table / chair stop you (you slide along them). Pace 1.5 m/s. Stands down in the study, a tour and the snow globe. Typing in a field never walks.
+- Clicking or dragging on Sage or the passage door keeps its old behaviour.
+- Replaces `base/local-move.js` (disabled 2026-12-03 after it left a gray screen; the file is left in place, unused).
+- Check: `node --test test/walk.test.js`, and headless `node .github/scripts/walk-smoke.js http://localhost:8765/`.

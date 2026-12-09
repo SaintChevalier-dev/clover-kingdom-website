@@ -1646,9 +1646,9 @@ async function boot() {
   /* drag (mouse, pen or touch, sideways) on the 3D view turns Sage; a short tap still touches her */
   let dragFrom = null, dragged = false;
   canvas.style.touchAction = "pan-y";
-  canvas.addEventListener("pointerdown", (e) => { if (e.button !== undefined && e.button > 0) return; dragFrom = { x: e.clientX, yaw: manualYaw != null ? manualYaw : yaw }; dragged = false; });
+  canvas.addEventListener("pointerdown", (e) => { if (window.CKW_WALK_LOOK || (e.button !== undefined && e.button > 0)) return; dragFrom = { x: e.clientX, yaw: manualYaw != null ? manualYaw : yaw }; dragged = false; });
   canvas.addEventListener("pointermove", (e) => {
-    if (!dragFrom) return;
+    if (!dragFrom || window.CKW_WALK_LOOK) return;
     const dx = e.clientX - dragFrom.x;
     if (!dragged && Math.abs(dx) < 6) return;
     dragged = true; manualYaw = dragFrom.yaw + dx * 0.01;
@@ -1676,7 +1676,25 @@ async function boot() {
 
   yard.hidden = false;
   if (window.__sageSprite && typeof window.__sageSprite.stop === "function") window.__sageSprite.stop();
+  /* Walking (base/walk.js): a visitor can walk the room. walk.js sets WALK_PRE; it runs once per frame just before the room is drawn. */
+  let WALK_PRE = null;
+  const walkBlocked = () => !!(SD.want || TOUR.want || globeBlend > 0.02 || document.body.classList.contains("sage-globe"));
+  const walkInfo = () => {
+    const box = (o) => { if (!o) return null; const b = new THREE.Box3().setFromObject(o); return b.isEmpty() ? null : { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, h: b.max.y }; };
+    return { table: box(propObj.table), chair: box(propObj.chair), hallR: 5.6 };
+  };
+  /* true if a screen point lands on something that already answers a tap (Sage, the passage door): walking then leaves the tap alone */
+  const walkPick = (cx, cy) => {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    if (ray.intersectObject(sage, true).some((h) => h.object.visible && !h.object.isSprite && !h.object.isPoints)) return true;
+    const g = passageGrp();
+    return !!(g && g.userData.hitMeshes && ray.intersectObjects(g.userData.hitMeshes, true).some((h) => !h.object.isSprite));
+  };
   window.__CKW_SAGE3D = {
+    walkHook: (fn) => { WALK_PRE = typeof fn === "function" ? fn : null; },
+    walkBlocked, walkInfo, walkPick,
     shelves: () => (hallGrp && hallGrp.userData.shelves ? hallGrp.userData.shelves.state() : null),
     tour: () => ({ want: TOUR.want, t: +TOUR.t.toFixed(3), place: TOUR.place }),
     study: () => { const g = passageGrp(); return { want: SD.want, t: +SD.t.toFixed(3), room: g && g.userData.study ? g.userData.study.state() : null }; },
@@ -3228,6 +3246,7 @@ async function boot() {
     return r.width >= 8 && r.height >= 8 ? r : null;
   }
   function renderSageView(dt) {
+    if (WALK_PRE) { try { WALK_PRE(camera, dt || 0); } catch (e) { WALK_PRE = null; console.warn("walk hook off", e && e.message); } }
     updateChatViewOffset(dt || 0);
     if (document.body.classList.contains("sage-globe") && !SD.want) { SD.t = SD.to = 0; }
     const el = document.getElementById("sage-globe");
