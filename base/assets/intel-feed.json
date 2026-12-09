@@ -1,4 +1,35 @@
 {
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
-  "entries": []
+  "entries": [
+    {
+      "id": "commit-eb1c61f3f5a2",
+      "target": "github",
+      "title": "Valhalla realism pass + Library shelves: PBR…",
+      "ts": "2026-12-09T07:54:54-06:00"
+    },
+    {
+      "id": "commit-916890903250",
+      "target": "github",
+      "title": "Intel feed: drop browser commit polling and CSP…",
+      "ts": "2026-12-09T07:57:12-06:00"
+    },
+    {
+      "id": "commit-8c604acc0043",
+      "target": "github",
+      "title": "Shelving: held book floats beside her on the visitor…",
+      "ts": "2026-12-09T08:10:13-06:00"
+    },
+    {
+      "id": "commit-629400e049f1",
+      "target": "github",
+      "title": "Remove intel-feed workflow from branch (kept locally;…",
+      "ts": "2026-12-09T08:11:38-06:00"
+    },
+    {
+      "id": "commit-d45305c61201",
+      "target": "github",
+      "title": "Add intel-feed workflow: append sanitized github…",
+      "ts": "2026-12-09T08:13:23-06:00"
+    }
+  ]
 }
