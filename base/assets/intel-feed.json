@@ -72,6 +72,36 @@
       "target": "github",
       "title": "Sage writing wall: chalkboard on the hall's back wall…",
       "ts": "2026-12-10T13:34:59-06:00"
+    },
+    {
+      "id": "commit-858ad352cf7f",
+      "target": "github",
+      "title": "Sage realism pass: real five-finger hands, flowing…",
+      "ts": "2026-12-10T07:38:21-06:00"
+    },
+    {
+      "id": "commit-c15141852d23",
+      "target": "github",
+      "title": "Sage realism pass 2: skin model, camera fill, hair…",
+      "ts": "2026-12-10T08:33:37-06:00"
+    },
+    {
+      "id": "commit-4f228b94b179",
+      "target": "github",
+      "title": "Sage realism pass 3: procedural hair cards,…",
+      "ts": "2026-12-10T09:12:16-06:00"
+    },
+    {
+      "id": "commit-5fef9742313c",
+      "target": "github",
+      "title": "Sage realism pass 4: relaxed arms in toward body, soft…",
+      "ts": "2026-12-10T14:04:51-06:00"
+    },
+    {
+      "id": "commit-d969782a501b",
+      "target": "github",
+      "title": "Board test: follow sage-3d cache version to v85…",
+      "ts": "2026-12-10T17:18:28-06:00"
     }
   ]
 }
