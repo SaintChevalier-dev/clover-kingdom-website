@@ -15,6 +15,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import { makeHall } from "./sage-hall.js?v=12";
 import { startIntel } from "./sage-intel.js?v=1";
+import PHYS from "./physics.js?v=1";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -1062,7 +1063,13 @@ async function boot() {
      scaled to a 0.75 m top and the chair to a 0.45 m seat (see docs/SCENE_ASSETS.md). The table is turned so a gap between
      its four legs faces the chair, so a seated Sage's feet land between legs. */
   const TABLE_SCALE = 0.75 / 0.804, CHAIR_SCALE = 0.45 / 0.48;
-  const CHAIR_DIR = { x: Math.SQRT1_2, z: -Math.SQRT1_2 }, CHAIR_R = 1.22; /* chair centre, back-right of the table (stays in the phone frame), facing the table; pulled back so she can stand between chair and table before sitting */
+  const CHAIR_DIR = { x: Math.SQRT1_2, z: -Math.SQRT1_2 }, CHAIR_R = 1.36; /* chair centre, back-right of the table (stays in the phone frame), facing the table.
+     Round 2: pulled out 0.14 m further (1.22 -> 1.36) so the spot in front of the seat clears the table top by a body width (it was 0.18 m from the
+     rim, so standing there put her hip and right hand into the table). SCOOT_D grew by the same 0.14, so she still sits at the same place. */
+  /* physics footprint and state (declared before the props load: their callbacks register the colliders) */
+  const FP = [{ x: 0, z: 0.02, r: 0.3, y0: 0, y1: 1.8 }, { x: 0.47, z: -0.13, r: 0.21, y0: 0.62, y1: 1.62 }, { x: -0.47, z: -0.13, r: 0.21, y0: 0.62, y1: 1.62 }];
+  const SELF = ["sage"], SELF_V = ["sage", "visitor"]; /* her paths avoid the visitor; her per-frame push ignores them (a visitor never shoves her) */
+  let chairLocal = null;
   loadProp(TABLE_URL, (t) => { t.scale.setScalar(TABLE_SCALE); t.rotation.y = -0.663; }, "table");
   /* chair: pulled up to the table on the far-left side, turned to face the centre */
   loadProp(CHAIR_URL, (c) => { c.scale.setScalar(CHAIR_SCALE); c.position.set(CHAIR_DIR.x * CHAIR_R, 0, CHAIR_DIR.z * CHAIR_R); c.rotation.y = Math.atan2(-CHAIR_DIR.x, -CHAIR_DIR.z); }, "chair");
@@ -1084,7 +1091,7 @@ async function boot() {
     scene.add(m); contact.push(m); return m;
   };
   addContact(0, 0, 0.62, 0.62, 0.55);                                           /* round table pedestal and feet */
-  addContact(CHAIR_DIR.x * CHAIR_R, CHAIR_DIR.z * CHAIR_R, 0.5, 0.5, 0.5, 0);    /* chair legs */
+  const chairContact = addContact(CHAIR_DIR.x * CHAIR_R, CHAIR_DIR.z * CHAIR_R, 0.5, 0.5, 0.5, 0);    /* chair legs (follows the chair when it scoots) */
   const sageContact = addContact(0, 0, 0.5, 0.42, 0.95);                         /* her feet (tracks her root every frame) */
   const sageAO = addContact(0, 0, 0.95, 0.8, 0.4);                              /* wide, faint: the pool her body and wings shade */
   function updateContact() {
@@ -1110,7 +1117,11 @@ async function boot() {
     usingGLB = true;
     mixer = new THREE.AnimationMixer(gltf.scene);
     staticModel = !(gltf.animations && gltf.animations.length);
-    (gltf.animations || []).forEach((c) => { clips[c.name] = c; });
+    /* Finger tracks are dropped from every clip: the Meshy clips' finger keys were authored against the old broken hand skin (and the
+       right hand had no finger bones at all). Both hands are now re-skinned (tools/sage-hand-reskin.py) and posed by one relaxed-hand
+       pass in ALIVE, so both hands always match. ?fingers=clip keeps the clip keys for comparison. */
+    const FINGER_TRACK = /Hand(Thumb|Index|Middle|Ring|Pinky)\d/;
+    (gltf.animations || []).forEach((c) => { if (flags.fingers !== "clip") c.tracks = c.tracks.filter((t) => !FINGER_TRACK.test(t.name)); clips[c.name] = c; });
     if (label) label.hidden = true;
   } catch (e) {
     if (usingGLB === false && sage) sage = null;
@@ -1452,7 +1463,7 @@ async function boot() {
     return true;
   }
   /* scoot-in: once seated she slides the chair (and herself) SCOOT_D metres toward the table so she sits closer to it, and slides back out before standing */
-  const SCOOT_D = 0.2, SCOOT_T = 0.75;
+  const SCOOT_D = 0.34, SCOOT_T = 0.95;
   function setScoot(v) {
     if (!ix || ix.kind !== "seat" || !ix.sc) return;
     const o = v * SCOOT_D, ent = ix.ent.object, sc = ix.sc;
@@ -1511,8 +1522,41 @@ async function boot() {
     return startInteraction(ent.kind, ent, pt);
   }
   /* the scene's own props: the chair is a seat, the round table a surface with stand-and-lean points around its edge */
+  /* ================= Physics layer 1 (base/physics.js): solid table, chair, bookcases and wall, shared with walk.js =================
+     The table is a disc of its real top radius (measured from its vertices), the chair an oriented box from its real bounds (it moves
+     when she scoots), each bookcase a box, the wall a ring. Sage is a footprint: torso plus a circle per wing at wing height. */
+  function localBounds(root) {
+    root.updateMatrixWorld(true);
+    const p = root.getWorldPosition(new THREE.Vector3()), q = root.getWorldQuaternion(new THREE.Quaternion());
+    const inv = new THREE.Matrix4().compose(p, q, new THREE.Vector3(1, 1, 1)).invert(), box = new THREE.Box3(), b = new THREE.Box3(), m = new THREE.Matrix4();
+    root.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)); box.union(b); } });
+    return box;
+  }
+  function physChair() {
+    const ch = propObj.chair; if (!ch || !chairLocal) return;
+    const b = chairLocal, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, y = ch.rotation.y, c = Math.cos(y), sn = Math.sin(y);
+    PHYS.set("chair", { x: ch.position.x + cx * c + cz * sn, z: ch.position.z - cx * sn + cz * c, yaw: y });
+  }
+  function physSetup() {
+    const tbl = propObj.table, ch = propObj.chair;
+    if (tbl) {
+      tbl.updateMatrixWorld(true); const c = tbl.getWorldPosition(new THREE.Vector3()), v = new THREE.Vector3(); let r = 0, top = 0;
+      tbl.traverse((o) => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; const pa = o.geometry.attributes.position;
+        for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); r = Math.max(r, Math.hypot(v.x - c.x, v.z - c.z)); top = Math.max(top, v.y); } });
+      PHYS.add("table", { type: "circle", x: c.x, z: c.z, r: r + 0.01, y0: 0, y1: top, tag: "furniture" });
+    }
+    if (ch) {
+      chairLocal = localBounds(ch); const b = chairLocal;
+      PHYS.add("chair", { type: "box", x: 0, z: 0, hx: (b.max.x - b.min.x) / 2, hz: (b.max.z - b.min.z) / 2, yaw: 0, y0: 0, y1: b.max.y, tag: "furniture" }); physChair();
+    }
+    const lib = (hallGrp && hallGrp.userData.library) || null;
+    if (lib) for (const id in lib.cases) { const k = lib.cases[id], o = k.local(0, 0, 0.24, new THREE.Vector3());
+      PHYS.add("case_" + id, { type: "box", x: o.x, z: o.z, hx: k.W / 2 + 0.12, hz: 0.25, yaw: k.root.rotation.y, y0: 0, y1: 3.4, tag: "case" }); }
+    PHYS.add("wall", { type: "ring", x: 0, z: 0, r: 5.6 - 0.06, y0: -1, y1: 9, tag: "wall" });
+  }
   function registerSceneProps() {
     const chair = propObj.chair, tbl = propObj.table;
+    try { physSetup(); } catch (e) { console.warn("physics setup", e && e.message); }
     register({ id: "chair-1", kind: "seat", object: chair, points: [{ name: "seat", local: [0, 0.48, 0.12 / CHAIR_SCALE], yaw: 0, standOffset: 0.41 }] }); /* local = model units: seat top 0.48 m, hips 0.12 m (world) forward of the chair centre */
     const tpts = [];
     const cdir = Math.atan2(chair.position.z - tbl.position.z, chair.position.x - tbl.position.x);
@@ -1785,6 +1829,9 @@ async function boot() {
     scrub: (name, t) => { if (!RIG) return; D.mode = "debug"; mixer.stopAllAction(); action = null; playClip(name, false); if (action) { action.stop(); action.play(); action.setEffectiveWeight(1); action.time = t; action.paused = true; } },
     openBook: () => +openT.toFixed(2),
     camera: () => camera,
+    phys: () => (D && D.P ? { P: D.P, A: { x: D.A.x, z: D.A.z }, gate: D.gate, clear: +PHYS.fpClear(FP, sage.position.x, sage.position.z, yaw, SELF_V).toFixed(3), visitorGap: +PHYS.fpClear(FP, sage.position.x, sage.position.z, yaw, (o) => o.id !== "visitor").toFixed(3), mv: D.mv ? D.mv.path.length : 0, colliders: PHYS.list().map((o) => o.id) } : null),
+    relax: (o) => { if (!ALIVE || !ALIVE.RELAX) return null; const R = ALIVE.RELAX; if (o) for (const k in o) { if (R[k] && typeof R[k] === "object" && !Array.isArray(R[k])) Object.assign(R[k], o[k]); else R[k] = o[k]; } return JSON.parse(JSON.stringify(R)); }, /* debug: tune the relaxed hands */
+    bone: (n) => { if (!sage) return null; let b = null; sage.traverse((o) => { if (!b && o.isBone && o.name.replace(/^mixamorig:?/, "") === n) b = o; }); if (!b) return null; sage.updateMatrixWorld(true); const v = b.getWorldPosition(new THREE.Vector3()); return [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)]; }, /* debug: a bone's world position */
     quill: () => (quill ? { a: +quill.alpha.toFixed(2), on: quill.on, vis: quill.root.visible, trail: quillTrail.length } : null),
     rigDo: (n) => { if (n === "sit") D.forceSit = true; else if (n === "stand") { D.wantStand = true; D.forceStand = true; } else if (n === "write") D.forceWrite = true; },
     bookNode: () => bookNode,
@@ -2385,6 +2432,9 @@ async function boot() {
       "LeftHandRing1", "LeftHandRing2", "LeftHandRing3", "LeftHandRing4",
       "LeftHandPinky1", "LeftHandPinky2", "LeftHandPinky3", "LeftHandPinky4",
       "LeftHandThumb1", "LeftHandThumb2", "LeftHandThumb3", "LeftHandThumb4",
+      "RightHandIndex1", "RightHandIndex2", "RightHandIndex3", "RightHandMiddle1", "RightHandMiddle2", "RightHandMiddle3",
+      "RightHandRing1", "RightHandRing2", "RightHandRing3", "RightHandPinky1", "RightHandPinky2", "RightHandPinky3",
+      "RightHandThumb1", "RightHandThumb2", "RightHandThumb3",
       "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]) if (by[k] && k !== "Neck" && k !== "Head") used.add(by[k]);
     const base = new Map(); const basePos = new Map(); let saved = false;
     /* Live default is the pre-v50 Stand_Wait + clasped-hands hold (the pose that was accepted before the hanging-hands experiment). ?stance=hang (or ?stance=new) compares the experimental hang. ?stance=old is kept as an alias for the default. */
@@ -2735,6 +2785,25 @@ async function boot() {
       }
       WN.last = { L: boneAngles(by.LeftHand), R: boneAngles(by.RightHand), LF: boneAngles(by.LeftForeArm), RF: boneAngles(by.RightForeArm) };
     }
+    /* measured on the re-skinned hands (round 2): small angles spread over all three joints read as relaxed; past ~0.3 rad per joint the
+       low-poly fingers fold at the knuckles. Thumb (-x, -z) draws it in alongside the index instead of jutting out. */
+    const RELAX = { curl: { Index: 0.12, Middle: 0.15, Ring: 0.18, Pinky: 0.22 }, k2: 0.8, k3: 0.5, spread: { Index: 0, Middle: 0, Ring: 0, Pinky: 0 },
+      thumb: [-0.25, 0, -0.15], thumb2: -0.08, thumb3: 0, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } };
+    function relaxHands(k, t) {
+      for (const [P, m] of [["Left", 1], ["Right", -1]]) {
+        if (!by[P + "HandIndex1"]) continue;
+        for (const f of ["Index", "Middle", "Ring", "Pinky"]) {
+          const a = (RELAX.curl[f] + 0.04 * Math.sin(t * 0.41 + RELAX.phase[f] + (m < 0 ? 1.7 : 0))) * k;
+          rot(by[P + "Hand" + f + "1"], 0, RELAX.spread[f] * m * k, -a * m); /* -z curls toward the palm (measured) */
+          rot(by[P + "Hand" + f + "2"], 0, 0, -a * RELAX.k2 * m);
+          rot(by[P + "Hand" + f + "3"], 0, 0, -a * RELAX.k3 * m);
+        }
+        const th = RELAX.thumb, d = 0.03 * Math.sin(t * 0.37 + (m < 0 ? 2.1 : 0.4));
+        rot(by[P + "HandThumb1"], th[0] * k, th[1] * m * k, (th[2] + d) * m * k);
+        rot(by[P + "HandThumb2"], 0, 0, RELAX.thumb2 * m * k);
+        rot(by[P + "HandThumb3"], 0, 0, RELAX.thumb3 * m * k);
+      }
+    }
     function plantWorld(side, out) {
       const p = ST.plant[side]; if (!p) return null;
       const Q = sage.getWorldQuaternion(_iq[0]);
@@ -2804,7 +2873,7 @@ async function boot() {
       return k;
     }
     return {
-      T, by, solveArms, HOLDIK, HANG, ST, STANCE_OLD, GUARD, MH, SR, boneAngles, HOLD, WN, PALM,
+      T, by, solveArms, RELAX, HOLDIK, HANG, ST, STANCE_OLD, GUARD, MH, SR, boneAngles, HOLD, WN, PALM,
       restore() { if (saved) { for (const [b, q] of base) b.quaternion.copy(q); for (const [b, p] of basePos) b.position.copy(p); } },
       apply(dt, mode) {
         for (const b of used) { if (!base.has(b)) base.set(b, new THREE.Quaternion()); base.get(b).copy(b.quaternion); }
@@ -2863,50 +2932,16 @@ async function boot() {
         /* Hands last, after the arm IK, so a wrist droop and finger curl are not overwritten. The right hand is a mitten (no finger bones). */
         const hk = (!STANCE_OLD && standing ? HOLDIK.w : 0) * w;
         if (hk > 0.01) {
-          /* left: relaxed cascade — pinky curls more than the index — plus a slow per-finger drift, never symmetric or still */
-          const curl = { Index: 0.34, Middle: 0.46, Ring: 0.60, Pinky: 0.76 };
-          const phase = { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 };
-          for (const f of ["Index", "Middle", "Ring", "Pinky"]) {
-            const a = (curl[f] + 0.06 * Math.sin(t * 0.43 + phase[f])) * hk;
-            rot(by["LeftHand" + f + "1"], 0, 0, a);
-            rot(by["LeftHand" + f + "2"], 0, 0, a * 0.85);
-            rot(by["LeftHand" + f + "3"], 0, 0, a * 0.55);
-          }
-          const th = (0.22 + 0.05 * Math.sin(t * 0.37 + 0.4)) * hk;
-          rot(by.LeftHandThumb1, 0.12 * hk, 0.18 * hk, th);
-          rot(by.LeftHandThumb2, 0.16 * hk, 0, th * 0.7);
-          rot(by.LeftHandThumb3, 0.10 * hk, 0, th * 0.45);
           /* left wrist: a little palmar droop and a slow independent drift */
-          rot(by.LeftHand,
-            (0.08 + 0.045 * Math.sin(t * 0.47)) * hk,
-            (0.04 * Math.sin(t * 0.29 + 0.6)) * hk,
-            (0.05 + 0.03 * Math.sin(t * 0.37 + 1.3)) * hk);
-          /* right mitten: wrist droops a little, turns in, and the forearm and wrist sway so it never freezes */
-          rot(by.RightForeArm,
-            (0.05 * Math.sin(t * 0.39 + 0.4)) * hk,
-            (0.04 * Math.sin(t * 0.25 + 1.2)) * hk,
-            (0.035 * Math.sin(t * 0.31 + 2.0)) * hk);
-          rot(by.RightHand,
-            (0.16 + 0.05 * Math.sin(t * 0.43 + 1.1)) * hk,
-            (-0.10 + 0.04 * Math.sin(t * 0.27)) * hk,
-            (-0.07 + 0.035 * Math.sin(t * 0.35 + 0.7)) * hk);
-        } else if (MH.w > 0.01 && flags.hang !== "old") {
-          /* relaxed hanging hand under the library idle: a light cascade (pinky curls most), thumb eased in, slow per-finger drift.
-             Nov 29 b: about half the old curl (0.40..0.72 read as a claw gripping the hip). */
-          const k = MH.w * w, curl = { Index: 0.18, Middle: 0.24, Ring: 0.30, Pinky: 0.36 }, phase = { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 };
-          for (const f of ["Index", "Middle", "Ring", "Pinky"]) {
-            const a = (curl[f] + 0.05 * Math.sin(t * 0.43 + phase[f])) * k;
-            rot(by["LeftHand" + f + "1"], 0, 0, a); rot(by["LeftHand" + f + "2"], 0, 0, a * 0.85); rot(by["LeftHand" + f + "3"], 0, 0, a * 0.55);
-          }
-          const th = (0.10 + 0.03 * Math.sin(t * 0.37 + 0.4)) * k;
-          rot(by.LeftHandThumb1, 0.06 * k, 0.10 * k, th); rot(by.LeftHandThumb2, 0.08 * k, 0, th * 0.7);
-        } else {
-          const cu = (0.18 + 0.08 * Math.sin(t * 0.6)) * w;
-          for (const f of ["Index", "Middle", "Ring", "Pinky"]) { rot(by["LeftHand" + f + "1"], 0, 0, cu); rot(by["LeftHand" + f + "2"], 0, 0, cu * 0.8); }
+          rot(by.LeftHand, (0.08 + 0.045 * Math.sin(t * 0.47)) * hk, (0.04 * Math.sin(t * 0.29 + 0.6)) * hk, (0.05 + 0.03 * Math.sin(t * 0.37 + 1.3)) * hk);
+          rot(by.RightForeArm, (0.05 * Math.sin(t * 0.39 + 0.4)) * hk, (0.04 * Math.sin(t * 0.25 + 1.2)) * hk, (0.035 * Math.sin(t * 0.31 + 2.0)) * hk);
+          rot(by.RightHand, (0.16 + 0.05 * Math.sin(t * 0.43 + 1.1)) * hk, (-0.10 + 0.04 * Math.sin(t * 0.27)) * hk, (-0.07 + 0.035 * Math.sin(t * 0.35 + 0.7)) * hk);
         }
-        /* right mitten under the standing mocap idle (the clip hangs it straight with the fused fingers splayed): tuck the wrist in toward the thigh
-           so it reads as a relaxed, closed hand, with a slow drift. No re-rig; ?rhand=0 compares. Close-ups: ~0.2 rad, past ~0.3 the fingertips sink behind the thigh plate. */
-        if (MH.w > 0.002 && flags.rhand !== "0") { const k = MH.w * w; rot(by.RightHand, (0.09 + 0.03 * Math.sin(t * 0.41 + 0.9)) * k, (-0.03 + 0.02 * Math.sin(t * 0.27)) * k, 0); }
+        /* Both hands relaxed: one pass, the right mirrored from the left (its finger bones are the left frames mirrored, so a left
+           rotation (x, y, z) is (x, -y, -z) on the right). A resting hand's natural cascade: the knuckles bend a little, the middle
+           joints more, the pinky curls most, the thumb lies alongside the index. Small slow per-finger drift so they never freeze.
+           Seated, the hands rest on the thighs a bit more open. ?relax=0 compares (fingers straight at the bind pose). */
+        if (flags.relax !== "0") relaxHands(seated ? 0.8 : 1, t);
         for (const k in T.tweak) { const v = T.tweak[k]; rot(by[k], v[0] || 0, v[1] || 0, v[2] || 0); }
         seatedRest(dt);
         wristNatural(false);
@@ -3101,6 +3136,58 @@ async function boot() {
     D.scootV = v; const o = v * SCOOT_D;
     D.ch.position.x = D.chairBase.x + D.scootDir.x * o; D.ch.position.z = D.chairBase.z + D.scootDir.z * o;
     sage.position.x = D.A.x + D.scootDir.x * o; sage.position.z = D.A.z + D.scootDir.z * o;
+    if (chairContact) { chairContact.position.x = D.ch.position.x; chairContact.position.z = D.ch.position.z; }
+    physChair();
+  }
+  /* Her places (round 2). D.A, in front of the seat, is only for sitting down and getting up (the chair scoots out first, so it clears the
+     table by a body width). Her standing place D.P is found by the physics layer: the nearest spot to the chair's open side where her whole
+     footprint, wings included, clears the table, the chair and everything else by 10 cm at ANY facing (she turns to follow the visitor).
+     D.gate is the open side of the chair-table gap: she always leaves and enters the seat spot through it. */
+  function placeSpots() {
+    const tx = D.tb.position.x - D.chairBase.x, tz = D.tb.position.z - D.chairBase.z, tl = Math.hypot(tx, tz) || 1;
+    const lat = { x: -tz / tl, z: tx / tl };
+    const side = ((camera.position.x - D.A.x) * lat.x + (camera.position.z - D.A.z) * lat.z) >= 0 ? 1 : -1;
+    D.gate = { x: D.A.x + lat.x * side * 0.9, z: D.A.z + lat.z * side * 0.9 };
+    const pref = { x: D.gate.x + (camera.position.x - D.gate.x) * 0.06, z: D.gate.z + (camera.position.z - D.gate.z) * 0.06 };
+    const spot = PHYS.findSpot(FP, pref, null, { margin: 0.1, anyYaw: true, skip: SELF, accept: (x, z) => Math.hypot(x, z) < 4.0 });
+    D.P = spot ? { x: spot.x, z: spot.z, clear: spot.clear } : { x: D.gate.x, z: D.gate.z, clear: null };
+  }
+  /* a path from `from` to `to` that keeps her clear: out through the gate if she is at the seat spot, then round the solids
+     (wide enough for the wings when there is room, torso-wide when there is not) */
+  function pathTo(from, to) {
+    const pts = []; let cur = from;
+    if (Math.hypot(from.x - D.A.x, from.z - D.A.z) < 0.3) { pts.push({ x: D.gate.x, z: D.gate.z, free: true }); cur = D.gate; }
+    const r = PHYS.route(cur, to, 0.55, { skip: SELF }) || PHYS.route(cur, to, 0.3, { skip: SELF }) || [{ x: to.x, z: to.z }];
+    return pts.concat(r);
+  }
+  function pathToSeat(from) {
+    const r = PHYS.route(from, D.gate, 0.55, { skip: SELF }) || PHYS.route(from, D.gate, 0.3, { skip: SELF }) || [{ x: D.gate.x, z: D.gate.z }];
+    return r.concat([{ x: D.A.x, z: D.A.z, free: true }]);
+  }
+  /* standing: glide (a calm hover, no walk clip exists) back to her place when she is away from it, else hold it */
+  function standMove(dt) {
+    const dx = D.P.x - sage.position.x, dz = D.P.z - sage.position.z, d = Math.hypot(dx, dz);
+    if (!D.mv && d > 0.12) D.mv = { path: pathTo({ x: sage.position.x, z: sage.position.z }, D.P), v: 0, wait: 0, hov: 0 };
+    if (D.mv) {
+      D.mv.hov += (1 - D.mv.hov) * Math.min(1, dt * 3); sage.position.y = D.mv.hov * (0.04 + 0.01 * Math.sin(tAll * 2.4));
+      if (shelveGlide(D.mv, dt, 0.8)) D.mv = null;
+      return true;
+    }
+    sage.position.y += (0 - sage.position.y) * Math.min(1, dt * 4);
+    sage.position.x += dx * Math.min(1, dt * 4); sage.position.z += dz * Math.min(1, dt * 4);
+    return false;
+  }
+  /* every frame: her own collider (the visitor cannot walk through her), and her footprint held clear of every solid whenever she is
+     free on her feet. Sitting, getting up and the seat approach are the deliberate contacts, so they are left alone. */
+  function physFrame() {
+    if (!PHYS.get("sage")) PHYS.add("sage", { type: "circle", x: 0, z: 0, r: 0.32, y0: 0, y1: 1.8, tag: "sage" });
+    PHYS.set("sage", { x: sage.position.x, z: sage.position.z });
+    if (!PHYS.get("visitor")) PHYS.add("visitor", { type: "circle", x: 0, z: 0, r: 0.3, y0: 0, y1: 1.9, tag: "visitor" });
+    { const cx = camera.position.x, cz = camera.position.z, inRoom = Math.hypot(cx, cz) < 5.3; PHYS.set("visitor", { x: inRoom ? cx : 99, z: inRoom ? cz : 99 }); }
+    const m = D.mode, mv = (D.mv && D.mv.path[0]) || (SH.job && SH.job.path && SH.job.path[0]);
+    if ((m === "standing" || m === "writing" || m === "shelve") && !(mv && mv.free) && Math.hypot(sage.position.x - D.A.x, sage.position.z - D.A.z) > 0.3) {
+      const q = PHYS.fpResolve(FP, sage.position.x, sage.position.z, yaw, SELF_V); sage.position.x = q[0]; sage.position.z = q[1];
+    }
   }
   function rigInit() {
     const ent = interactables.get("chair-1"); if (!ent || !propObj.table) return false;
@@ -3110,9 +3197,10 @@ async function boot() {
     D.scootDir = { x: dx / dl, z: dz / dl };
     const ax = D.A.x - D.tb.position.x, az = D.A.z - D.tb.position.z, al = Math.hypot(ax, az) || 1;
     D.writeP = { x: D.tb.position.x + ax / al * 0.66, z: D.tb.position.z + az / al * 0.66 };
-    if (flags.start === "stand" || !D.auto && flags.start !== "sit") { sage.position.set(D.A.x, 0, D.A.z); yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip(standingIdleClip(), true); }
+    placeSpots();
+    if (flags.start === "stand" || !D.auto && flags.start !== "sit") { sage.position.set(D.P.x, 0, D.P.z); yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip(standingIdleClip(), true); }
     else if (CAN_SIT) { yaw = D.A.yaw; sage.rotation.y = yaw; sage.position.set(D.A.x, 0, D.A.z); setScootPos(1); rigGo("seated"); D.t = 1.0; playClip("Sit_Idle", true); }
-    else { sage.position.set(D.A.x, 0, D.A.z); yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip(standingIdleClip(), true); }
+    else { sage.position.set(D.P.x, 0, D.P.z); yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip(standingIdleClip(), true); }
     { /* the reading book floats on her side away from the camera, so it never covers her face */
       const c = camera.position.clone(), s = new THREE.Vector3(Math.sin(D.A.yaw), 0, Math.cos(D.A.yaw)), l = new THREE.Vector3(s.z, 0, -s.x);
       c.sub(new THREE.Vector3(D.A.x, 0, D.A.z)); bookSide = c.dot(l) > 0 ? -1 : 1; }
@@ -3138,37 +3226,10 @@ async function boot() {
     return true;
   }
   const shelveCalm = (debug) => RIG && !busy && !D.talk && !chatOpen() && D.clock - SH.lastEnd > (debug ? 1 : 8) && (debug || D.clock >= (D.cmdSitUntil || 0)) && !FW.self && D.mode !== "boot" && D.mode !== "fallback" && D.mode !== "debug";
-  /* waypoints from `from` to `to` that keep her wings clear of the table and chair; leaving a disc is allowed if she moves away from its centre */
-  function shelfRoute(from, to) {
-    const pts = []; let cur = { x: from.x, z: from.z };
-    for (let g = 0; g < 4; g++) {
-      let hit = null, hd = 1e9;
-      for (const k of KEEP) {
-        const dx = to.x - cur.x, dz = to.z - cur.z, L2 = dx * dx + dz * dz || 1e-9;
-        if (Math.hypot(cur.x - k.x, cur.z - k.z) < k.r && dx * (cur.x - k.x) + dz * (cur.z - k.z) > 0) continue;
-        const t = THREE.MathUtils.clamp(((k.x - cur.x) * dx + (k.z - cur.z) * dz) / L2, 0, 1);
-        const px = cur.x + dx * t, pz = cur.z + dz * t, d = Math.hypot(px - k.x, pz - k.z);
-        if (d < k.r - 0.02 && d < hd) { hit = { k, px, pz }; hd = d; }
-      }
-      if (!hit) break;
-      let ox = hit.px - hit.k.x, oz = hit.pz - hit.k.z, ol = Math.hypot(ox, oz);
-      if (ol < 0.05) { ox = -(to.z - cur.z); oz = to.x - cur.x; ol = Math.hypot(ox, oz) || 1; }
-      const wp = { x: hit.k.x + ox / ol * (hit.k.r + 0.25), z: hit.k.z + oz / ol * (hit.k.r + 0.25) };
-      pts.push(wp); cur = wp;
-    }
-    pts.push({ x: to.x, z: to.z });
-    return pts;
-  }
-  /* Her place (D.A) sits in the gap between the chair and the table, inside both keep-out discs. She leaves and returns through that gap's open
-     side: a "gate" point 1.25 m out along the line across the chair-table axis, on whichever side faces where she is going. */
-  function shelfGate(toward) {
-    const ax = { x: -CHAIR_DIR.x, z: -CHAIR_DIR.z }, lat = { x: -ax.z, z: ax.x };
-    const side = ((toward.x - D.A.x) * lat.x + (toward.z - D.A.z) * lat.z) >= 0 ? 1 : -1;
-    return { x: D.A.x + lat.x * side * 1.25, z: D.A.z + lat.z * side * 1.25 };
-  }
-  const nearA = (pt) => Math.hypot(pt.x - D.A.x, pt.z - D.A.z) < 0.6;
-  function shelfPathOut(from, to) { const g = shelfGate(to); const rest = shelfRoute(g, to); return nearA(from) ? [g].concat(rest) : shelfRoute(from, to); }
-  function shelfPathHome(from) { const g = shelfGate(from), mid = shelfRoute(from, g); return mid.concat([{ x: D.A.x, z: D.A.z, home: true }]); }
+  /* Round 2: shelving paths come from the physics layer (pathTo): out of her place, round the table, chair and cases with room for the wings,
+     and home to her standing place D.P (clear of everything), not the seat spot inside the chair-table gap. */
+  function shelfPathOut(from, to) { return pathTo(from, to); }
+  function shelfPathHome(from) { return pathTo(from, D.P).concat([{ x: D.P.x, z: D.P.z, home: true }]); }
   function shelveStart() {
     const lib = shelfLib(), req = SH.q.shift(); if (!lib || !req) return false;
     const c = lib.cases[req.target], sl = c.pick(); if (!sl) return false;
@@ -3203,7 +3264,13 @@ async function boot() {
     const step = J.v * go * dt;
     sage.position.x += dx * Math.min(step, dist); sage.position.z += dz * Math.min(step, dist);
     /* never into the table or the chair */
-    if (!wp.home) for (const k of KEEP) { const ox = sage.position.x - k.x, oz = sage.position.z - k.z, od = Math.hypot(ox, oz); if (od < k.r * 0.9 && od > 1e-4) { const f = (k.r * 0.9 - od); sage.position.x += ox / od * f * 0.5; sage.position.z += oz / od * f * 0.5; } }
+    if (!wp.free) { const q = PHYS.fpResolve(FP, sage.position.x, sage.position.z, yaw, SELF_V); sage.position.x = q[0]; sage.position.z = q[1]; } /* never into the table, the chair, a case or the wall (wings included) */
+    /* the visitor has stood in her way for a moment: plan again round them (often the other way round the table) instead of waiting */
+    if (J.wait > 1.2 && !wp.free && D.clock - (J.replan || -9) > 2.5) {
+      J.replan = D.clock; const goal = J.path[J.path.length - 1], cur = { x: sage.position.x, z: sage.position.z };
+      const np = PHYS.route(cur, goal, 0.55, { skip: SELF }) || PHYS.route(cur, goal, 0.3, { skip: SELF });
+      if (np && np.length) { np[np.length - 1] = goal; J.path = np; J.wait = 0; }
+    }
     return false;
   }
   function shelveFace(yawWant, dt, rate) { return turnTo(yawWant, dt, rate); }
@@ -3290,7 +3357,7 @@ async function boot() {
       lib.work(c.id, 0); lib.caseGlow(c.id, 0);
       if (shelveGlide(J, dt, 1.2)) { J.ph = "settle"; J.t = 0; }
     } else if (J.ph === "settle") {
-      sage.position.x += (D.A.x - sage.position.x) * Math.min(1, dt * 4); sage.position.z += (D.A.z - sage.position.z) * Math.min(1, dt * 4);
+      sage.position.x += (D.P.x - sage.position.x) * Math.min(1, dt * 4); sage.position.z += (D.P.z - sage.position.z) * Math.min(1, dt * 4);
       turnTo(camYaw(), dt, 2.2);
       if (J.t > 0.9) {
         sage.position.y = 0; SH.job = null; SH.lastEnd = D.clock; SH.done++; SH.log.push([+D.clock.toFixed(1), J.req.target, J.req.src]); if (SH.log.length > 20) SH.log.shift();
@@ -3336,13 +3403,13 @@ async function boot() {
     if (D.talk && (m === "sitting" || m === "rising" || m === "sit_turn" || m === "w_turn" || m === "writing")) D.talkUntil += dt; /* a reply never runs out while she is still getting up or down */
     if (m === "standing") {
       if (SH.q.length && shelveCalm(SH.q[0].src === "debug") && shelveStart()) return;
+      const moving = standMove(dt);
       if (FW.self) { /* standing on her own to stretch and shift; then she sits back down and goes on reading */
-        turnTo(D.A.yaw + 0.5, dt, 1.2);
+        if (!moving) turnTo(camYaw() + 0.5, dt, 1.2);
         const st = D.t; FW.stretch = st < 0.6 ? 0 : st < 3.6 ? Math.sin(Math.min(1, (st - 0.6) / 3) * Math.PI) : 0;
         if (D.t > FW.standDur || D.talk || busy) { FW.self = false; FW.stretch = 0; if (!D.talk && !busy && CAN_SIT && idleS > 2) { fwLog("sit_back"); rigGo("sit_turn"); return; } }
-      } else turnTo(camYaw(), dt, 2.2);
+      } else if (!moving) turnTo(camYaw(), dt, 2.2);
       D.standRead = (D.clock < (D.cmdReadUntil || 0) && !busy) || (!FW.self && !D.talk && !busy && idleS > 8 && D.clock - G.lastType > 8); /* nothing asked of her: she opens the book rather than stare */
-      sage.position.x += (D.A.x - sage.position.x) * Math.min(1, dt * 4); sage.position.z += (D.A.z - sage.position.z) * Math.min(1, dt * 4);
       const wantTalk = D.talk && D.clock < D.talkUntil;
       /* With the library idle available she keeps it while replying (hands relaxed at her sides; the face and head carry the talk).
          The old talk clip held both forearms up in fists, and the waist clasp used to hide that by pulling her hands onto her stomach.
@@ -3354,8 +3421,16 @@ async function boot() {
       if (wantWrite && !reduce.matches) { D.forceWrite = false; D.noteUntil = 0; rigGo("writing"); D.leaving = false; }
       else if (!FW.self && CAN_SIT && (D.forceSit || (D.auto && !busy && !D.talk && !chatOpen() && idleS > IDLE_SIT_S && D.clock >= (D.cmdStandUntil || 0)))) { D.forceSit = false; D.standRead = false; rigGo("sit_turn"); }
     } else if (m === "sit_turn") {
+      if (D.wantStand && D.auto) { D.wantStand = false; FW.self = false; D.mv = null; rigGo("standing"); return; }
+      /* first glide to the seat spot through the gate (she stands clear of the furniture until she means to sit) */
+      if (Math.hypot(sage.position.x - D.A.x, sage.position.z - D.A.z) > 0.02) {
+        if (!D.mv) D.mv = { path: pathToSeat({ x: sage.position.x, z: sage.position.z }), v: 0, wait: 0, hov: 0 };
+        D.mv.hov += (1 - D.mv.hov) * Math.min(1, dt * 3); sage.position.y = D.mv.hov * 0.04;
+        if (shelveGlide(D.mv, dt, 0.7)) { D.mv = null; sage.position.x = D.A.x; sage.position.z = D.A.z; }
+        D.t = 0; return;
+      }
+      sage.position.y += (0 - sage.position.y) * Math.min(1, dt * 6);
       const d = turnTo(D.A.yaw, dt, 2.6);
-      if (D.wantStand && D.auto) { D.wantStand = false; FW.self = false; rigGo("standing"); return; }
       if (d < 0.04 && D.t > 0.25) { D.wantStand = false; rigGo("sitting"); playT("Sit_Down"); D.dur = clipDur("Sit_Down"); }
     } else if (m === "sitting") {
       if (D.t >= D.dur - 0.05) { D.wantStand = false; rigGo("seated"); playClip("Sit_Idle", true); }
@@ -3387,7 +3462,7 @@ async function boot() {
       if (D.t >= D.dur - 0.05) { D.lastActive = Math.max(D.lastActive, D.clock - 10); rigGo("standing"); playClip(standingIdleClip(), true); if (FACE && !FW.self && Math.random() < 0.8) FACE.cue("smile", 2.2); } /* a small smile as she greets you */ /* stay up at least ~15 s after rising */
     } else if (m === "writing") { /* standing, mind-quill: she stays up facing the visitor, arms at rest, the open book floats in front and the quill writes itself */
       turnTo(camYaw(), dt, 2.2);
-      sage.position.x += (D.A.x - sage.position.x) * Math.min(1, dt * 4); sage.position.z += (D.A.z - sage.position.z) * Math.min(1, dt * 4);
+      standMove(dt);
       playClip(standingIdleClip(), true);
       if ((!busy && D.t > 2.4 && D.clock >= D.noteUntil) || (D.talk && D.clock < D.talkUntil) || D.leaving) { D.leaving = false; rigGo("standing"); }
     }
@@ -3561,6 +3636,7 @@ async function boot() {
     if (RIG) { director(dt); if (ALIVE) { ALIVE.limit(); ALIVE.apply(dt, D.mode); } applyGaze(dt); if (ALIVE) ALIVE.post(); if (FACE) FACE.update(dt); }
     applyWingTuck(dt);
     if (COLL) { COLL.wings(dt); COLL.root(D.mode); }
+    if (RIG && D.P) physFrame();
 
     if (RIG) { key.target.position.set(sage.position.x, 1.0, sage.position.z); renderSageView(dt); return; }
     if (!NO_PACING && !posed && !busy && !quietRoom && !reduce.matches && !staticModel && !ix && flags.nofree !== "1") {

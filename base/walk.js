@@ -2,11 +2,13 @@
    Desktop: W A S D or Up / Down walk, A / D strafe, Left / Right arrows turn, drag on the room to look,
    click the floor to walk there, M for full mouse-look (Esc lets go), R or Home to go back to where you started.
    Phones and tablets: a thumb stick at bottom left walks, one-finger drag on the room looks, tap the floor to walk there.
-   Walls and the round table stop you (you slide along them). Slow, steady pace. Nothing here touches the login, Essence Tracks,
+   Walls, the round table, the chair, the bookcases and Sage herself stop you (you slide along them): the shared physics layer
+   (base/physics.js, round 2) holds the solids, the same ones Sage keeps clear of. Slow, steady pace. Nothing here touches the login, Essence Tracks,
    Sage chat or the clover button, and it stands down while the study, a tour or the snow globe is on screen.
    Plain module, same-origin only (CSP script-src 'self'). It drives the camera through one hook that sage-3d.js calls just
    before each frame is drawn, so there is no second render loop. */
 import * as THREE from "./vendor/three.module.min.js";
+import PHYS from "./physics.js?v=1";
 
 const SPEED = 1.5;          /* metres per second, a calm stroll */
 const ACCEL = 9;            /* how fast speed eases in and out (higher = snappier) */
@@ -41,7 +43,16 @@ function boot() {
   }
   const outerR = () => WALL_R - 0.6;           /* 5.0 m from the middle: a hand clear of the stone and the bookcases */
   let obs = null, obsAt = 0;
+  /* the visitor's body: a 0.3 m circle from knee to head height */
+  const physReady = () => !!PHYS.get("table");
   function solid(x, z) {
+    if (physReady()) {
+      const R = Math.max(outerR(), S.limit || 0); let r = Math.hypot(x, z);
+      if (r > R) { x *= R / r; z *= R / r; }
+      const q = PHYS.resolve(x, z, BODY, 0.3, 1.8, ["visitor"]);
+      r = Math.hypot(q[0], q[1]); if (r > R) { q[0] *= R / r; q[1] *= R / r; }
+      return q;
+    }
     const t = performance.now();
     if (!obs || t - obsAt > 2000) { obs = obstacles(); obsAt = t; }
     const R = Math.max(outerR(), S.limit || 0);
@@ -55,6 +66,7 @@ function boot() {
   }
   /* if the straight line to the goal would cut through a solid circle, step round its nearer side first */
   function route(fx, fz, gx, gz) {
+    if (physReady()) { const p = PHYS.route({ x: fx, z: fz }, { x: gx, z: gz }, BODY, { y0: 0.3, y1: 1.8, pad: 0.1, skip: ["visitor"] }); if (p) return p.map((q) => ({ x: q.x, z: q.z })); }
     const pts = [];
     for (const o of (obs || (obs = obstacles()))) {
       const R = o.r + BODY + 0.15, sx = gx - fx, sz = gz - fz, len2 = sx * sx + sz * sz;
