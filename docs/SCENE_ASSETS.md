@@ -58,3 +58,15 @@ Debug: `__CKW_SAGE3D.wings()` / `.wings("spread")`, `__CKW_SAGE3D.hair()`, `__CK
 
 Flags: `?p2=0` (pass 1 look), `?skin=0`, `?fill=`, `?skinrough=`, `?scatter=`, `?hairshadow=0`, `?skinenv=1` (room probe on Sage for phones; tried, greys her skin, off), `?tm=aces|agx|neutral`, `?exp=` (tried: AgX washes the gold out, Neutral yellows the white wings and armour; ACES stays).
 No skin pore image was downloaded. CC0 skin sets do exist (for example LivePBR's human skin PBR set and BlendKit's "Simple Skin 01"), but her face sits on a Meshy texture atlas whose UV islands have no common scale or direction, so a tiling pore map would need triplanar sampling (more phone cost) and at room distance a pore is smaller than a pixel anyway. Procedural pores do the same job at no download and only switch on in close-ups.
+
+### Pass 3 (2026-12-10): hair cards, desktop bloom, contact shadow (preview branch)
+| Change | Files | Source | License |
+|---|---|---|---|
+| Hair cards: about 260 strand cards on desktop and 120 on phones, grown over her hair shell at load and skinned with the shell's own weights. They carry the same sway as the shell, and the strand texture is drawn on a canvas at load. Colour comes from her own hair texture. No new download. | base/sage-hair-cards.js | procedural | ours |
+| Desktop-only bloom (threshold 2.2 linear, strength 0.3; only real light sources glow), loaded on demand, so phones never fetch it. The governor drops it first on a slow PC. | base/sage-post.js | three.js 0.187.0 postprocessing addons (EffectComposer, RenderPass, UnrealBloomPass, OutputPass + deps), vendored unchanged except import paths in base/vendor/post/ | MIT |
+| Soft contact shadow under her (one quad, phones too) | base/sage-3d.js | procedural | ours |
+
+Flags: `?p3=0` (pass 2 look), `?cards=0`, `?cardn=` (card count), `?post=0`, `?bloom=strength,radius,threshold`, `?contact=0`.
+Tried and left off:
+- Screen-space ambient occlusion (GTAO). It re-renders the scene with an override material that can't see the hair-card alpha or the hair sway.
+- Hairline cards. The skin mask stops below her real hairline, so they landed on the temples.

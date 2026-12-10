@@ -105,6 +105,9 @@ export function installHair(THREE, root, opts = {}) {
   let lastYaw = null;
   return {
     uniforms: U, state: S,
+    /* pass 3: give another material (the hair cards and their shadow material) the very same sway, so the loose strands move with the shell */
+    flow(m, key) { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); vpatch(sh); };
+      const pk = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => ""; m.customProgramCacheKey = () => pk() + "|sage-hair-flow-" + (key || "x"); m.needsUpdate = true; return m; },
     /* call once per frame after the skeleton is posed. wrap = Sage's wrapper group (her frame), dt seconds. */
     update(dt, wrap, still) {
       if (!head || dt <= 0) return;

@@ -71,7 +71,7 @@ export function installSkin(THREE, root, opts = {}) {
   const U = {
     uSkFill: { value: new THREE.Color(1.0, 0.86, 0.72).multiplyScalar(fill) },
     uSkScatter: { value: new THREE.Color(0.55, 0.16, 0.08).multiplyScalar(opts.scatter != null ? opts.scatter : 0.2) },
-    uSkPore: { value: opts.pore != null ? opts.pore : 0.00015 },
+    uSkPore: { value: opts.pore != null ? opts.pore : 0.00008 },
     uSkRough: { value: opts.rough != null ? opts.rough : 0.54 },
   };
   patch(body.material, U, false, "b1");

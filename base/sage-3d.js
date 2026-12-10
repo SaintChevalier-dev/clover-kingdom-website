@@ -18,9 +18,11 @@ import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
 import { installHands } from "./sage-hands.js?v=1";
-import { installHair } from "./sage-hair.js?v=2";
+import { installHair } from "./sage-hair.js?v=3";
 import { installWings } from "./sage-wings.js?v=1";
-import { installSkin } from "./sage-skin.js?v=1";
+import { installSkin } from "./sage-skin.js?v=2";
+import { installHairCards } from "./sage-hair-cards.js?v=1";
+import { makePost } from "./sage-post.js?v=1";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -47,6 +49,8 @@ const LITE = window.innerWidth <= 900 || (navigator.hardwareConcurrency || 8) <=
 const REAL = flags.real !== "0";
 /* realism pass 2 (skin, camera fill, hair highlight + strand shading + moving hair shadow, phone env light, tone curve). ?p2=0 = pass 1 */
 const P2 = flags.p2 !== "0";
+/* realism pass 3 (hair cards over the fused hair, desktop bloom + ambient occlusion). ?p3=0 = pass 2 */
+const P3 = flags.p3 !== "0" && P2;
 const TM_DEFAULT = "aces";
 const TM_EXP = { agx: 1.5, neutral: 1.0 };
 
@@ -1142,7 +1146,7 @@ async function boot() {
   const motes = LITE ? makeMotes(24) : makeMotes(160); /* kept for the API, not added: the scene has no extra props */
   motes.visible = false;
 
-  let HAIR = null, WINGS = null;
+  let HAIR = null, WINGS = null, POST = null, CONTACT = null;
   let sage = null, usingGLB = false, mixer = null, clips = {}, staticModel = false; /* staticModel: unrigged Meshy model, so she holds her place (no wandering) until it is rigged */
   try {
     // Only request the model when index.html opts in (data-glb on the canvas, or ?glb=1),
@@ -1169,6 +1173,28 @@ async function boot() {
         const sk = installSkin(THREE, sage, { skinRGB: ex.skinRGB, env, envI: 0.45, fill: flags.fill != null ? +flags.fill : (LITE ? 0.08 : 0.07), rough: flags.skinrough != null ? +flags.skinrough : undefined, scatter: flags.scatter != null ? +flags.scatter : undefined });
         if (sk) sage.userData.skin = sk;
       } catch (e) { console.warn("ckw: skin", e); }
+    }
+    /* pass 3 hair cards (base/sage-hair-cards.js): loose strand cards grown over her hair shell at load, same sway; ?cards=0 off */
+    if (P3 && HAIR && flags.cards !== "0") {
+      try { const hc = installHairCards(THREE, sage, HAIR, { lite: LITE, msaa: !LITE, fill: sage.userData.skin ? sage.userData.skin.uniforms.uSkFill : null, count: flags.cardn ? +flags.cardn : undefined }); if (hc) sage.userData.hairCards = hc; }
+      catch (e) { console.warn("ckw: hair cards", e); }
+    }
+    /* pass 3 soft contact shadow: a feathered dark pool right under her (the key light's shadow map is soft and offset, so her feet
+       floated a little); costs one quad, phones too. ?contact=0 off */
+    if (P3 && flags.contact !== "0") {
+      try {
+        const c = document.createElement("canvas"); c.width = c.height = 128; const g2 = c.getContext("2d");
+        const gr = g2.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, "rgba(0,0,0,0.62)"); gr.addColorStop(0.35, "rgba(0,0,0,0.34)"); gr.addColorStop(0.7, "rgba(0,0,0,0.1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+        g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128);
+        const tx = new THREE.CanvasTexture(c);
+        CONTACT = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.75), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false }));
+        CONTACT.rotation.x = -Math.PI / 2; CONTACT.position.y = 0.004; CONTACT.renderOrder = 0; CONTACT.name = "SageContact";
+        scene.add(CONTACT);
+      } catch (e) { console.warn("ckw: contact", e); }
+    }
+    if (P3 && !LITE && flags.post !== "0") {
+      const bq = flags.bloom && /^[\d.]+,[\d.]+,[\d.]+$/.test(flags.bloom) ? flags.bloom.split(",").map(Number) : undefined;
+      makePost(THREE, renderer, scene, camera, { bloom: bq }).then((p) => { POST = p; if (GOV.stepped) POST.on = false; }).catch((e) => console.warn("ckw: post", e));
     }
     /* living wings (base/sage-wings.js): breath, slow partial spreads, feather-tip sway on the existing wing bones; ?wings=0 off */
     if (flags.wings !== "0") { try { WINGS = installWings(THREE, sage); } catch (e) { console.warn("ckw: wings", e); } }
@@ -1897,6 +1923,8 @@ async function boot() {
     openBook: () => +openT.toFixed(2),
     camera: () => camera,
     model: () => sage, /* debug: her model group (review tools) */
+    post: () => (POST ? { on: POST.on, bloom: [POST.bloom.strength, POST.bloom.radius, POST.bloom.threshold] } : null),
+    cards: () => (sage && sage.userData.hairCards ? { cards: sage.userData.hairCards.cards, hairline: sage.userData.hairCards.hairline, verts: sage.userData.hairCards.verts, hairPts: sage.userData.hairCards.hairPts } : null),
     phys: () => (D && D.P ? { P: D.P, A: { x: D.A.x, z: D.A.z }, gate: D.gate, clear: +PHYS.fpClear(FP, sage.position.x, sage.position.z, yaw, SELF_V).toFixed(3), visitorGap: +PHYS.fpClear(FP, sage.position.x, sage.position.z, yaw, (o) => o.id !== "visitor").toFixed(3), mv: D.mv ? D.mv.path.length : 0, colliders: PHYS.list().map((o) => o.id) } : null),
     relax: (o) => { if (!ALIVE || !ALIVE.RELAX) return null; const R = ALIVE.RELAX; if (o) for (const k in o) { if (R[k] && typeof R[k] === "object" && !Array.isArray(R[k])) Object.assign(R[k], o[k]); else R[k] = o[k]; } return JSON.parse(JSON.stringify(R)); }, /* debug: tune the relaxed hands */
     bone: (n) => { if (!sage) return null; let b = null; sage.traverse((o) => { if (!b && o.isBone && o.name.replace(/^mixamorig:?/, "") === n) b = o; }); if (!b) return null; sage.updateMatrixWorld(true); const v = b.getWorldPosition(new THREE.Vector3()); return [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)]; }, /* debug: a bone's world position */
@@ -3870,6 +3898,7 @@ async function boot() {
     }
     if (studyStep() > 0.001 && poseStudyCam()) { renderer.render(scene, studyCam); return; }
     if (tourStep() > 0.001 && poseTourCam()) { renderer.render(scene, tourCam); return; }
+    if (POST && POST.on) { try { POST.render(camera); return; } catch (e) { POST.on = false; console.warn("ckw: post", e); } }
     renderer.render(scene, camera);
   }
   function tick() {
@@ -3889,6 +3918,7 @@ async function boot() {
     if (WINGS && !reduce.matches) WINGS.update(dt, { tuck, mode: RIG ? D.mode : state, speed: ALIVE && ALIVE.GT ? ALIVE.GT.speed : 0, spread: wingSpread });
     if (COLL) { COLL.wings(dt); COLL.root(D.mode); }
     if (HAIR && !reduce.matches) HAIR.update(dt, sage, !(ALIVE && ALIVE.GT && ALIVE.GT.speed > 0.05));
+    if (CONTACT && sage) { CONTACT.visible = sage.visible !== false; CONTACT.position.x = sage.position.x; CONTACT.position.z = sage.position.z; CONTACT.rotation.z = sage.rotation.y; }
     if (RIG && D.P) physFrame();
     /* round 2 quality governor (desktop only): if this machine can't hold ~30 fps for 4 s with the full room, step down once:
        render at 1x, drop the moonbeam/dust, the candle and bounce point lights, and halve the shadow map. ?govern=0 disables it. */
@@ -3900,6 +3930,7 @@ async function boot() {
         const avg = GOV.sum / GOV.n; GOV.done = true; GOV.avg = Math.round(avg * 1000);
         if (avg > 0.034) {
           GOV.stepped = true;
+          if (POST) POST.on = false; /* pass 3: the bloom is the first thing to go on a slow machine */
           renderer.setPixelRatio(1);
           if (hallGrp) { const mb = hallGrp.getObjectByName("MoonBeam"); if (mb) mb.visible = false; hallGrp.traverse((o) => { if (o.name === "CandleLight") o.visible = false; }); }
           if (bounce) bounce.visible = false;
