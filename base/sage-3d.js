@@ -1808,6 +1808,7 @@ async function boot() {
     return !!(g && g.userData.hitMeshes && ray.intersectObjects(g.userData.hitMeshes, true).some((h) => !h.object.isSprite));
   };
   window.__CKW_SAGE3D = {
+    gait: (log) => { const G = ALIVE && ALIVE.GT; if (!G) return null; if (log === "start") G.log = []; const out = { w: +G.w.toFixed(2), m: +G.m.toFixed(2), ph: +G.ph.toFixed(3), speed: +G.speed.toFixed(2), S: +G.S.toFixed(2), steps: G.steps, settle: G.settle, hipDrop: +G.hipDrop.toFixed(3), ankH: +G.ankH.toFixed(3), feet: { L: G.feet.L.p.toArray().map((v) => +v.toFixed(3)), R: G.feet.R.p.toArray().map((v) => +v.toFixed(3)) } }; if (log === "take") { out.log = G.log; G.log = null; } return out; },
     quality: () => ({ lite: LITE, pbr: !PBR_OFF, governor: { on: GOV.on, done: GOV.done, avgMs: GOV.avg, steppedDown: GOV.stepped } }),
     walkHook: (fn) => { WALK_PRE = typeof fn === "function" ? fn : null; },
     walkBlocked, walkInfo, walkPick,
@@ -2850,6 +2851,177 @@ async function boot() {
       ST.plant.R = [mid.x - 0.115, ST.footY, mid.z - 0.03]; /* her right, slightly back (default support) */
       ST.ready = true;
     }
+    /* ================= Walk cycle (round 3, 2026-12-09) =================
+       She has no walking clip, so the walk is procedural and driven by her real travel along the physics path (no fixed loop):
+       - a gait phase advances with distance walked (stride matched to speed), with turning (small steps when she turns in place), and with a
+         settle step after she stops, so her feet always finish side by side;
+       - each foot is PLANTED in world space while it carries her (it cannot slide), and swings from where it lifted to where it will land
+         (predicted from her velocity), with a lift, a toe-off and a heel-strike;
+       - two-bone leg IK (hip, knee, ankle) reaches each foot; the hips drop just enough that the far foot is reachable (no straight-leg pop),
+         plus a small bob, a sway over the support foot, a pelvis turn and a drop of the free hip; the spine counters the pelvis;
+       - the arms counter-swing (opposite arm to leg), small enough to stay off the armour (the body guard still runs after this).
+       It is on while she is on her feet (standing, writing, shelving, the walk to the seat) and fades out under Sit_Down / Stand_Up.
+       ?walk=0 restores the old glide. window.__CKW_SAGE3D.gait() reports it. */
+    const GT = { w: 0, init: false, ph: 0.95, last: new THREE.Vector3(), vel: new THREE.Vector3(), yawPrev: 0, yawRate: 0, m: 0, hipDrop: 0,
+      ankH: 0.188, feet: { L: { p: new THREE.Vector3(), from: new THREE.Vector3(), yaw: 0, fromYaw: 0, sw: false, s: 0 }, R: { p: new THREE.Vector3(), from: new THREE.Vector3(), yaw: 0, fromYaw: 0, sw: false, s: 0 } },
+      S: 0.3, speed: 0, settle: false, steps: 0, slide: 0, sink: 0, log: null };
+    const GAIT_OFF = flags.walk === "0";
+    const SWING = 0.42, LIFT = 0.07, HALF_W = 0.105, FOOT_V = [0.10, -0.12]; /* ankle-to-toe (forward, down), measured from the clip */
+    const _gv = Array.from({ length: 10 }, () => new THREE.Vector3()), _gq = [new THREE.Quaternion(), new THREE.Quaternion()];
+    const UPV = new THREE.Vector3(0, 1, 0);
+    const swingStart = (side) => (side === "L" ? 0 : 0.5);
+    function inSwing(side, ph) { const a = swingStart(side); const u = ph - a; return u >= 0 && u < SWING ? u / SWING : -1; }
+    function rotWorld(b, axis, ang) { /* rotate bone b about a world axis */
+      if (!b || Math.abs(ang) < 1e-5) return;
+      _gq[0].setFromAxisAngle(axis, ang); b.getWorldQuaternion(_gq[1]); b.parent.getWorldQuaternion(_iq[2]);
+      b.quaternion.copy(_iq[2].invert().multiply(_gq[0]).multiply(_gq[1])); b.updateWorldMatrix(false, true);
+    }
+    function moveHipsWorld(off) {
+      const hip = by.Hips; hip.updateWorldMatrix(true, false);
+      const p = hip.getWorldPosition(_gv[9]).add(off);
+      if (hip.parent) { hip.parent.worldToLocal(p); hip.position.copy(p); } else hip.position.add(off);
+      hip.updateWorldMatrix(false, true);
+    }
+    /* where a foot rests relative to her body: hip-width, its own side, a little ahead when walking */
+    function homeSpot(side, P, fwd, left, lead, out) {
+      return out.copy(P).addScaledVector(left, side === "L" ? HALF_W : -HALF_W).addScaledVector(fwd, lead);
+    }
+    function gait(dt, mode) {
+      const want = !GAIT_OFF && !reduce.matches && (mode === "standing" || mode === "writing" || mode === "shelve" || mode === "sit_turn") && by.LeftUpLeg && by.RightUpLeg ? 1 : 0;
+      GT.w += Math.max(-dt * 4, Math.min(dt * 2.5, want - GT.w));
+      const P = _gv[0].set(sage.position.x, 0, sage.position.z);
+      if (GT.w < 0.003) { GT.init = false; GT.w = want ? GT.w : 0; GT.last.copy(P); GT.m = 0; return; }
+      const k = GT.w * GT.w * (3 - 2 * GT.w);
+      sage.updateMatrixWorld(true);
+      const Q = sage.getWorldQuaternion(_iq[0]).clone();
+      const fwd = _gv[1].set(0, 0, 1).applyQuaternion(Q); fwd.y = 0; fwd.normalize();
+      const left = _gv[2].set(1, 0, 0).applyQuaternion(Q); left.y = 0; left.normalize();
+      const by_ = yaw;
+      if (!GT.init) {
+        /* start from wherever the clip has her feet (after Stand_Up or on load): no pop */
+        for (const side of ["L", "R"]) {
+          const F = by[(side === "L" ? "Left" : "Right") + "Foot"], f = GT.feet[side];
+          F.getWorldPosition(f.p); f.yaw = by_; f.sw = false; f.s = 0;
+        }
+        GT.ankH = THREE.MathUtils.clamp(((GT.feet.L.p.y + GT.feet.R.p.y) / 2) - sage.position.y, 0.14, 0.23);
+        GT.feet.L.p.y = GT.feet.R.p.y = GT.ankH;
+        GT.last.copy(P); GT.vel.set(0, 0, 0); GT.yawPrev = by_; GT.ph = 0.95; GT.init = true; GT.hipDrop = 0;
+      }
+      /* her real travel this frame (director + physics), smoothed */
+      const dP = _gv[3].copy(P).sub(GT.last); GT.last.copy(P);
+      if (dt > 0) { const inst = dP.clone().divideScalar(Math.max(dt, 1e-3)); if (inst.length() > 4) inst.setLength(4); GT.vel.lerp(inst, Math.min(1, dt * 8)); }
+      let dy = by_ - GT.yawPrev; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; GT.yawPrev = by_;
+      GT.yawRate += ((dt > 0 ? dy / dt : 0) - GT.yawRate) * Math.min(1, dt * 8);
+      const speed = GT.vel.length(); GT.speed = speed;
+      /* step length grows with speed (about 1.8 steps/s at 1 m/s); turning in place takes short steps */
+      const S = THREE.MathUtils.clamp(0.26 + 0.3 * speed, 0.26, 0.6); GT.S = S;
+      const turnDist = Math.abs(dy) * 0.3;
+      let adv = (dP.length() + turnDist) / (2 * S);
+      /* settle: after she stops, finish the step in flight and bring the trailing foot alongside */
+      const err = (side) => { const h = homeSpot(side, P, fwd, left, 0, _gv[4]); const f = GT.feet[side]; return Math.hypot(f.p.x - h.x, f.p.z - h.z); };
+      const swingingNow = inSwing("L", GT.ph) >= 0 || inSwing("R", GT.ph) >= 0;
+      const unsettled = err("L") > 0.07 || err("R") > 0.07 || Math.abs(angDiff(GT.feet.L.yaw, by_)) > 0.35 || Math.abs(angDiff(GT.feet.R.yaw, by_)) > 0.35;
+      GT.settle = speed < 0.08 && Math.abs(GT.yawRate) < 0.25 && (swingingNow || unsettled);
+      if (GT.settle) adv = Math.max(adv, dt * 1.5);
+      else if (speed < 0.08 && Math.abs(GT.yawRate) < 0.25 && !swingingNow) adv = 0; /* standing: hold the double-support pose */
+      const ph0 = GT.ph; GT.ph = (GT.ph + adv) % 1;
+      GT.m += ((THREE.MathUtils.clamp(speed / 0.45, 0, 1)) - GT.m) * Math.min(1, dt * 4); /* how much of the walking body motion to show */
+      const tSwingLeft = (side) => { const s = inSwing(side, GT.ph); return s < 0 ? 0 : (1 - s) * SWING * 2 * S; }; /* distance left in this swing */
+      const vdir = speed > 0.05 ? _gv[5].copy(GT.vel).setY(0).normalize() : _gv[5].set(0, 0, 0);
+      /* feet: lift, carry, land */
+      let swingY = 0, swingSide = null, swingS = 0;
+      for (const side of ["L", "R"]) {
+        const f = GT.feet[side], s = inSwing(side, GT.ph);
+        if (s >= 0 && !f.sw) { f.sw = true; f.from.copy(f.p); f.fromYaw = f.yaw; f.land = null; GT.steps++; }
+        if (f.sw) {
+          const sNow = s >= 0 ? s : 1;
+          const lead = THREE.MathUtils.clamp(speed / 0.5, 0, 1) * 0.5 * S;
+          const raw = homeSpot(side, P, fwd, left, lead, _gv[6]).addScaledVector(vdir, tSwingLeft(side));
+          /* the landing spot is predicted from her velocity; it is smoothed so a turn in the path (a waypoint) never makes the foot jump */
+          if (!f.land) f.land = raw.clone(); else f.land.lerp(raw, Math.min(1, dt * 10));
+          const land = f.land;
+          const e = 0.5 - 0.5 * Math.cos(Math.PI * sNow); /* sine ease: no jerk at lift-off or touch-down */
+          const nx = f.from.x + (land.x - f.from.x) * e, nz = f.from.z + (land.z - f.from.z) * e;
+          { const mx = nx - f.p.x, mz = nz - f.p.z, ml = Math.hypot(mx, mz), cap = 3.6 * dt; /* a foot never moves faster than a real swing */
+            if (ml > cap && s >= 0) { f.p.x += mx / ml * cap; f.p.z += mz / ml * cap; } else { f.p.x = nx; f.p.z = nz; } }
+          const span = Math.hypot(land.x - f.from.x, land.z - f.from.z);
+          f.p.y = GT.ankH + Math.sin(Math.PI * Math.pow(sNow, 0.85)) * Math.min(LIFT, 0.025 + span * 0.25);
+          f.yaw = f.fromYaw + angDiff(by_, f.fromYaw) * e;
+          swingY = f.p.y - GT.ankH; swingSide = side; swingS = sNow;
+          if (s < 0) { f.sw = false; f.p.y = GT.ankH; }
+        }
+      }
+      /* toe-off (heel rises as the foot trails) and heel-strike (toes up as it lands): pitch about the foot's own lateral axis */
+      const pitch = { L: 0, R: 0 }, heelUp = { L: 0, R: 0 };
+      for (const side of ["L", "R"]) {
+        const f = GT.feet[side], s = inSwing(side, GT.ph);
+        const rel = (f.p.x - P.x) * fwd.x + (f.p.z - P.z) * fwd.z; /* + ahead of her, - behind */
+        if (s < 0) { const behind = THREE.MathUtils.clamp((-rel - 0.12 * S) / (0.45 * S), 0, 1); const a = 0.42 * behind * behind * GT.m; pitch[side] = a; heelUp[side] = 0.13 * Math.sin(a); }
+        else if (s < 0.35) { const a = 0.42 * Math.pow(1 - s / 0.35, 1.5) * GT.m; pitch[side] = a; heelUp[side] = 0.13 * Math.sin(a); }
+        else if (s > 0.7) pitch[side] = -0.22 * ((s - 0.7) / 0.3) * GT.m;
+      }
+      /* ---- hips ---- */
+      const hipW = by.Hips.getWorldPosition(_gv[7]);
+      const legL = (side) => { const P_ = side === "L" ? "Left" : "Right"; const a = by[P_ + "UpLeg"].getWorldPosition(_gv[8]), b = by[P_ + "Leg"].getWorldPosition(_gv[9]); const l1 = a.distanceTo(b); const c = by[P_ + "Foot"].getWorldPosition(_gv[9]); return l1 + by[P_ + "Leg"].getWorldPosition(_gv[8]).distanceTo(c); };
+      let drop = 0;
+      for (const side of ["L", "R"]) {
+        const P_ = side === "L" ? "Left" : "Right", hj = by[P_ + "UpLeg"].getWorldPosition(_gv[8]), f = GT.feet[side];
+        const L = legL(side) * 0.975, hx = Math.hypot(f.p.x - hj.x, f.p.z - hj.z), ty = f.p.y + heelUp[side];
+        const maxY = ty + Math.sqrt(Math.max(0, L * L - hx * hx));
+        drop = Math.max(drop, hj.y - maxY);
+      }
+      GT.hipDrop += (drop - GT.hipDrop) * Math.min(1, dt * (drop > GT.hipDrop ? 14 : 5));
+      const stanceSide = swingSide === "L" ? "R" : swingSide === "R" ? "L" : null;
+      const bob = GT.m * (0.018 * Math.sin(Math.PI * swingS) * (swingSide ? 1 : 0) - 0.01);
+      const sway = GT.m * (stanceSide ? (stanceSide === "L" ? 1 : -1) * 0.022 * Math.sin(Math.PI * swingS) : 0);
+      const off = _gv[8].set(0, (bob - Math.max(0, GT.hipDrop)) * k, 0).addScaledVector(left, sway * k);
+      moveHipsWorld(off);
+      /* pelvis turns with the forward leg, the free hip drops a little; the spine takes most of it back so the shoulders counter-rotate */
+      const relL = (GT.feet.L.p.x - P.x) * fwd.x + (GT.feet.L.p.z - P.z) * fwd.z, relR = (GT.feet.R.p.x - P.x) * fwd.x + (GT.feet.R.p.z - P.z) * fwd.z;
+      const lead = THREE.MathUtils.clamp((relL - relR) / (2 * S), -1, 1) * GT.m;
+      const pelvisYaw = -0.13 * lead * k, roll = (swingSide ? (swingSide === "L" ? -1 : 1) * 0.045 * Math.sin(Math.PI * swingS) : 0) * GT.m * k;
+      rotWorld(by.Hips, UPV, pelvisYaw); rotWorld(by.Hips, fwd, roll);
+      if (by.Spine) { rotWorld(by.Spine, UPV, -pelvisYaw * 0.8); rotWorld(by.Spine, fwd, -roll * 0.8); }
+      if (by.Spine2) rotWorld(by.Spine2, UPV, -pelvisYaw * 0.6);
+      /* forward lean into the walk */
+      if (by.Spine) rotWorld(by.Spine, left, 0.05 * GT.m * k);
+      sage.updateMatrixWorld(true);
+      /* ---- legs: IK to the feet ---- */
+      for (const side of ["L", "R"]) {
+        const P_ = side === "L" ? "Left" : "Right", f = GT.feet[side];
+        const fy = f.yaw, ff = _gv[4].set(Math.sin(fy), 0, Math.cos(fy));
+        /* the foot rolls about its toe (toe-off) or heel (heel-strike): the ankle moves so that pivot stays put, so a planted toe never slides */
+        const a = pitch[side], ca = Math.cos(a), sa = Math.sin(a), tgt = _gv[3].copy(f.p);
+        if (a > 0) { /* toe-off: rotate the ankle about the toe */
+          const fx = FOOT_V[0], fyv = FOOT_V[1]; /* toe relative to ankle at rest; after pitching the foot down by a: */
+          const rx = fx * ca + fyv * sa, ry = -fx * sa + fyv * ca;
+          tgt.addScaledVector(ff, fx - rx); tgt.y += fyv - ry;
+        } else if (a < 0) tgt.y += -a * 0.05; /* heel-strike: toes up, the heel leads down */
+        const pole = _gv[5].copy(ff).addScaledVector(left, side === "L" ? 0.12 : -0.12);
+        ST.err[side] = ikTwoBone(by[P_ + "UpLeg"], by[P_ + "Leg"], by[P_ + "Foot"], tgt, pole, k);
+        const Foot = by[P_ + "Foot"], Toe = by[P_ + "ToeBase"];
+        if (Foot && Toe) {
+          sage.updateMatrixWorld(true);
+          const fp = Foot.getWorldPosition(_gv[6]), tp = Toe.getWorldPosition(_gv[7]);
+          const cur = _gv[8].copy(tp).sub(fp);
+          /* the measured clip toe offset (down and forward), turned to the foot's own heading, then pitched */
+          const wantV = _gv[9].copy(ff).multiplyScalar(0.10); wantV.y = -0.12;
+          const lat = _gv[5].crossVectors(UPV, ff).normalize(); wantV.applyAxisAngle(lat, pitch[side]);
+          if (cur.lengthSq() > 1e-8) turnBoneWorld(Foot, cur, wantV, k);
+        }
+      }
+      /* ---- arms: counter-swing (left arm with the right leg) ---- */
+      const asw = 0.2 * lead * k;
+      for (const side of ["L", "R"]) {
+        const P_ = side === "L" ? "Left" : "Right", sgn = side === "L" ? -1 : 1; /* left arm forward when the right leg is forward */
+        const a = asw * sgn; /* + = forward */
+        if (by[P_ + "Arm"]) rotWorld(by[P_ + "Arm"], left, -a);
+        if (by[P_ + "ForeArm"]) rotWorld(by[P_ + "ForeArm"], left, -Math.max(0, a) * 0.6 - 0.06 * GT.m * k);
+      }
+      /* QA: planted-foot slide and sink (world, per frame) */
+      if (GT.log) GT.log.push([+GT.ph.toFixed(3), +speed.toFixed(2), +GT.feet.L.p.x.toFixed(3), +GT.feet.L.p.z.toFixed(3), +GT.feet.R.p.x.toFixed(3), +GT.feet.R.p.z.toFixed(3), +(ST.err.L || 0).toFixed(3), +(ST.err.R || 0).toFixed(3), +GT.hipDrop.toFixed(3)]);
+    }
+    function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
     function applyStance(dt, standing, moving, w, br) {
       if (STANCE_OLD || T.off) return 0;
       const on = standing && !moving ? 1 : 0;
@@ -2899,7 +3071,7 @@ async function boot() {
       return k;
     }
     return {
-      T, by, solveArms, RELAX, HOLDIK, HANG, ST, STANCE_OLD, GUARD, MH, SR, boneAngles, HOLD, WN, PALM,
+      GT, T, by, solveArms, RELAX, HOLDIK, HANG, ST, STANCE_OLD, GUARD, MH, SR, boneAngles, HOLD, WN, PALM,
       restore() { if (saved) { for (const [b, q] of base) b.quaternion.copy(q); for (const [b, p] of basePos) b.position.copy(p); } },
       apply(dt, mode) {
         for (const b of used) { if (!base.has(b)) base.set(b, new THREE.Quaternion()); base.get(b).copy(b.quaternion); }
@@ -2967,6 +3139,7 @@ async function boot() {
            rotation (x, y, z) is (x, -y, -z) on the right). A resting hand's natural cascade: the knuckles bend a little, the middle
            joints more, the pinky curls most, the thumb lies alongside the index. Small slow per-finger drift so they never freeze.
            Seated, the hands rest on the thighs a bit more open. ?relax=0 compares (fingers straight at the bind pose). */
+        gait(dt, mode); /* round 3: the walk (legs, hips, arm swing); before the hands and the body guard so they see it */
         if (flags.relax !== "0") relaxHands(seated ? 0.8 : 1, t);
         for (const k in T.tweak) { const v = T.tweak[k]; rot(by[k], v[0] || 0, v[1] || 0, v[2] || 0); }
         seatedRest(dt);
@@ -3195,7 +3368,7 @@ async function boot() {
     const dx = D.P.x - sage.position.x, dz = D.P.z - sage.position.z, d = Math.hypot(dx, dz);
     if (!D.mv && d > 0.12) D.mv = { path: pathTo({ x: sage.position.x, z: sage.position.z }, D.P), v: 0, wait: 0, hov: 0 };
     if (D.mv) {
-      D.mv.hov += (1 - D.mv.hov) * Math.min(1, dt * 3); sage.position.y = D.mv.hov * (0.04 + 0.01 * Math.sin(tAll * 2.4));
+      D.mv.hov += (HOVER - D.mv.hov) * Math.min(1, dt * 3); sage.position.y = D.mv.hov * (0.04 + 0.01 * Math.sin(tAll * 2.4));
       if (shelveGlide(D.mv, dt, 0.8)) D.mv = null;
       return true;
     }
@@ -3240,6 +3413,8 @@ async function boot() {
      idle clip. The camera and walking controls are never touched; if the visitor stands in her way she steers round them or waits. Requests are
      queued (3 at most) and only start when she is not answering the visitor. Reduced motion: no movement, the case just glows. */
   const SH = { q: [], job: null, lastEnd: -99, done: 0, log: [] };
+  /* round 3: she walks (procedural walk cycle in ALIVE.gait). A natural, unhurried indoor pace; no hover unless ?walk=0. */
+  const HOVER = flags.walk === "0" ? 1 : 0, WALK_V = flags.walk === "0" ? 1.2 : 1.0;
   const _ha = new THREE.Vector3(), _hb = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hq2 = new THREE.Quaternion(), _he = new THREE.Euler(), _hv = new THREE.Vector3(), _hc = new THREE.Color();
   const shelfLib = () => (hallGrp && hallGrp.userData.library) || null;
   const E3 = (t) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -3314,21 +3489,21 @@ async function boot() {
       if (J.ph === "go" || J.ph === "face") { J.ph = "back"; J.t = 0; J.path = shelfPathHome({ x: sage.position.x, z: sage.position.z }); }
       else if (J.ph === "pull" || J.ph === "bring" || J.ph === "hold") { J.dest = sl; J.ph = "return"; J.t = 0; J.from.copy(lib.active.position); J.q0.copy(lib.active.quaternion); J.fast = true; }
     }
-    const hovTarget = (J.ph === "go" || J.ph === "back") ? 1 : 0.4;
+    const hovTarget = ((J.ph === "go" || J.ph === "back") ? 1 : 0.4) * HOVER; /* round 3: she walks on the floor now (?walk=0: the old hover) */
     J.hov += (hovTarget - J.hov) * Math.min(1, dt * 2.5);
     sage.position.y = J.hov * (0.05 + 0.014 * Math.sin(tAll * 2.4));
     playClip(standingIdleClip(), true);
     const slotFront = (s, out, off) => { c.slotFront(s, out); c.outDir(_hv); out.addScaledVector(_hv, off || 0); return out; };
     const bookQuatShelf = () => c.quat();
     if (J.ph === "go") {
-      if (shelveGlide(J, dt, 1.2)) { J.ph = "face"; J.t = 0; }
+      if (shelveGlide(J, dt, WALK_V)) { J.ph = "face"; J.t = 0; }
     } else if (J.ph === "face") {
-      const err = shelveFace(c.faceYaw(sage.position, sl), dt, 3.2);
+      const err = shelveFace(c.faceYaw(sage.position, sl), dt, 2.4);
       lib.caseGlow(c.id, E3(J.t / 0.8));
       if (err < 0.05 && J.t > 0.7) { J.ph = "pull"; J.t = 0; c.take(sl); lib.activeSet(sl, sl.color); }
     } else if (J.ph === "pull") {
       const T = 0.9, u = E3(J.t / T);
-      shelveFace(c.faceYaw(sage.position, sl), dt, 3.2);
+      shelveFace(c.faceYaw(sage.position, sl), dt, 2.4);
       c.local(sl.x, 0, 0, _hb);
       const y = (ROWY(sl) + sl.h / 2);
       c.local(sl.x, y, 0.045 + sl.d / 2 + 0.01, _ha); c.outDir(_hv); _ha.addScaledVector(_hv, 0.26 * u);
@@ -3381,7 +3556,7 @@ async function boot() {
       }
     } else if (J.ph === "back") {
       lib.work(c.id, 0); lib.caseGlow(c.id, 0);
-      if (shelveGlide(J, dt, 1.2)) { J.ph = "settle"; J.t = 0; }
+      if (shelveGlide(J, dt, WALK_V)) { J.ph = "settle"; J.t = 0; }
     } else if (J.ph === "settle") {
       sage.position.x += (D.P.x - sage.position.x) * Math.min(1, dt * 4); sage.position.z += (D.P.z - sage.position.z) * Math.min(1, dt * 4);
       turnTo(camYaw(), dt, 2.2);
@@ -3424,6 +3599,7 @@ async function boot() {
     if (busy && D.clock - D.busyClock > 60) busy = false; /* never stay stuck if a reply never lands */
     const m = D.mode;
     D.tuckT = (m === "standing") ? 0.5 : 1;
+    if (ALIVE && ALIVE.GT && ALIVE.GT.m > 0.05) D.tuckT = Math.max(D.tuckT, 0.5 + 0.4 * ALIVE.GT.m); /* round 3: the wings settle in while she walks */
     const seatWriting = m === "seated" && (busy || D.clock < D.noteUntil) && !(D.talk && D.clock < D.talkUntil);
     D.bookMode = seatWriting ? "seatwrite" : (m === "seated" || m === "sitting" || m === "sit_turn") ? "read" : (m === "writing") ? "write" : (m === "standing" && D.standRead) ? "standread" : "float";
     if (D.talk && (m === "sitting" || m === "rising" || m === "sit_turn" || m === "w_turn" || m === "writing")) D.talkUntil += dt; /* a reply never runs out while she is still getting up or down */
@@ -3451,7 +3627,7 @@ async function boot() {
       /* first glide to the seat spot through the gate (she stands clear of the furniture until she means to sit) */
       if (Math.hypot(sage.position.x - D.A.x, sage.position.z - D.A.z) > 0.02) {
         if (!D.mv) D.mv = { path: pathToSeat({ x: sage.position.x, z: sage.position.z }), v: 0, wait: 0, hov: 0 };
-        D.mv.hov += (1 - D.mv.hov) * Math.min(1, dt * 3); sage.position.y = D.mv.hov * 0.04;
+        D.mv.hov += (HOVER - D.mv.hov) * Math.min(1, dt * 3); sage.position.y = D.mv.hov * 0.04;
         if (shelveGlide(D.mv, dt, 0.7)) { D.mv = null; sage.position.x = D.A.x; sage.position.z = D.A.z; }
         D.t = 0; return;
       }
