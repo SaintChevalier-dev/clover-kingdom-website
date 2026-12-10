@@ -276,3 +276,18 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   margin-right: auto;
 }
 .ck-topbar-login:hover { background: rgba(201,164,76,.15); }
+
+/* First-room polish: "See membership" opens this card inside the scroll (Sage's invitation, no link out, no price) */
+.msg-membership-card { border: 1px solid #c9a44c; box-shadow: inset 0 0 0 1px rgba(201, 164, 76, .25); }
+.msg-membership-card .membership-card-title { display: block; color: #c9a44c; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; margin-bottom: 4px; }
+
+/* First-room polish: first-visit hint that Sage's board is behind the spawn view (once per session, fades by itself) */
+.ckw-board-hint {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); transform: translateX(-50%); z-index: 12;
+  max-width: calc(100vw - 32px); padding: 7px 16px; border-radius: 999px; cursor: pointer;
+  background: rgba(10, 10, 11, .66); color: #e8e4d8; border: 1px solid rgba(201, 164, 76, .55); font: inherit; font-size: 14px; line-height: 1.3; text-align: center;
+  opacity: 0; transition: opacity .6s ease;
+}
+.ckw-board-hint.show { opacity: .95; }
+@media (prefers-reduced-motion: reduce) { .ckw-board-hint { transition: none; } }
+@media (max-width: 900px) { .ckw-board-hint { top: calc(env(safe-area-inset-top, 0px) + 118px); } }   /* below the login-status line */

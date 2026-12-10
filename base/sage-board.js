@@ -303,7 +303,8 @@ export function makeBoard(opts = {}) {
   function parts(spec, o) { return draw(Object.assign({}, spec, { kind: "parts" }), o); }
   function clear() { S.want = null; S.title = ""; S.lines = []; S.items = []; S.total = 0; S.animating = false; S.mode = "text"; wipe(); S.dirty = true; tex.needsUpdate = true; return state(); }
   function skip() { if (S.want) { S.want.instant = true; } else { S.t = S.total + 1; S.animating = false; } }
-  function state() { return { title: S.title, lines: S.lines.slice(), mode: S.mode, total: S.items.length, shown: S.drawn, done: !S.want && !S.animating && S.drawn >= S.items.length, ready: S.fontOK, pending: !!S.want, atBoard: facing() }; }
+  function fovState() { const A = window.__CKW_SAGE3D; const cam = A && A.camera && A.camera(); return { fov: cam ? +cam.fov.toFixed(1) : null, base: baseFov == null ? null : +baseFov.toFixed(1), wide: fovOn }; }
+  function state() { return { title: S.title, lines: S.lines.slice(), mode: S.mode, total: S.items.length, shown: S.drawn, done: !S.want && !S.animating && S.drawn >= S.items.length, ready: S.fontOK, pending: !!S.want, atBoard: facing(), view: fovState() }; }
   /* Sage's reply: a fenced ```board block draws; anything else falls back to the key-line note. Returns what it wrote, or null. */
   function say(reply, question) {
     const b = parseBoardBlock(reply);
@@ -341,6 +342,41 @@ export function makeBoard(opts = {}) {
     const d = Math.max((1.7 / 0.8) / (2 * th), (2.7 / 0.8) / (2 * th * asp)), tz = Math.max(1.3, Math.min(3.4, 5.49 - d));
     return glide({ x: 0, z: tz, yaw: Math.PI, pitch: 0.02 });
   }
+  /* Phone portrait board view: the table keeps the reading spot at z 1.3, so a portrait phone (narrow aspect) sees only the middle of the
+     board. While the visitor faces the board from the reading side on a portrait phone, the field of view eases wider until the whole
+     frame and ledge fit across; it eases back to the normal view (50 on phones) as soon as they turn away or press Turn back. */
+  const BOARD_Z = R - 0.05 - 0.1;                     /* the slate's face */
+  const FIT_W = FW + T * 2 + 0.1 + 0.16;              /* frame + ledge, plus a little stone on each side */
+  let baseFov = null, fovOn = false;
+  function wantBoardFov(cam) {
+    if (!(window.innerHeight > window.innerWidth) || window.innerWidth > 900) return false;
+    const a = camPose(); if (!a || a.dz <= 0.6) return false;
+    return BOARD_Z - cam.position.z > 2.2;            /* reading side only: turned around at spawn (0.8 m from the wall) stays as it is */
+  }
+  function fitFov(cam) {
+    const d = BOARD_Z - cam.position.z, asp = cam.aspect || 0.5;
+    const tanV = (FIT_W / 2) / (d * asp);
+    return Math.min(80, Math.max(baseFov || 50, 2 * Math.atan(tanV) * 180 / Math.PI));
+  }
+  let fovLast = 0;
+  function fovTick() {
+    const A = window.__CKW_SAGE3D; if (!A || !A.camera) return;
+    const cam = A.camera(), now = performance.now(), dt = fovLast ? Math.min(0.1, (now - fovLast) / 1000) : 0.016; fovLast = now;
+    const want = wantBoardFov(cam);
+    if (want && baseFov == null) baseFov = cam.fov;
+    const target = want ? fitFov(cam) : (baseFov != null ? baseFov : cam.fov);
+    if (!want && baseFov == null) return;
+    const k = reduce ? 1 : 1 - Math.exp(-dt * 5);
+    const next = cam.fov + (target - cam.fov) * k;
+    if (Math.abs(next - target) < 0.05) {
+      if (cam.fov !== target) { cam.fov = target; cam.updateProjectionMatrix(); }
+      if (!want) { baseFov = null; fovOn = false; }
+    } else { cam.fov = next; cam.updateProjectionMatrix(); }
+    if (want) fovOn = true;
+  }
+  setInterval(fovTick, 40);                           /* cheap: a few numbers; keeps easing even when the board is off-screen */
+  window.addEventListener("resize", () => { if (baseFov != null) setTimeout(fovTick, 0); });
+
   /* back(): the way back, to exactly where you stood and looked before show() (or the spawn view if you never used it) */
   function back() { const b = S.back || { x: 0.4, z: 4.8, yaw: 0, pitch: -0.25 }; const ok = glide(b); S.back = null; return ok; }
   function toggle() { return facing() ? back() : show(); }
@@ -356,6 +392,7 @@ export function makeBoard(opts = {}) {
   } catch (_) { finish(); }
 
   window.sageBoard = api;
+  try { boardHint(api); } catch (e) { console.warn("board hint", e && e.message); }
   window.addEventListener("ckw:board", (ev) => { if (ev && ev.detail) { const d = ev.detail; if (typeof d === "string") say(d, ""); else write(d); } });
   hookChat(api);
   window.addEventListener("keydown", (e) => {
@@ -411,4 +448,29 @@ function hookChat(api) {
     return true;
   };
   if (!attach()) document.addEventListener("DOMContentLoaded", attach, { once: true });
+}
+
+/* First visit, once per browser session: a small tappable line under the top bar, "Turn around: Sage's board is behind you". Tapping it
+   walks to the reading spot in front of the board. It goes away by itself after 12 s, or as soon as the visitor turns to the board. */
+function boardHint(api) {
+  const KEY = "ckw-board-hint";
+  try { if (sessionStorage.getItem(KEY) === "1") return; } catch (_) {}
+  const coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  const el = document.createElement("button");
+  el.type = "button"; el.id = "ckw-board-hint"; el.className = "ckw-board-hint";
+  el.textContent = coarse ? "Turn around: Sage's board is behind you" : "Turn around: Sage's board is behind you (B)";
+  let gone = false, poll = 0;
+  const hide = () => { if (gone) return; gone = true; clearInterval(poll); el.classList.remove("show"); setTimeout(() => el.remove(), 700); };
+  el.addEventListener("click", () => { hide(); api.show(); });
+  const place = () => {
+    const start = () => {
+      try { sessionStorage.setItem(KEY, "1"); } catch (_) {}   /* counted as shown only once it is on screen */
+      document.body.appendChild(el);
+      requestAnimationFrame(() => el.classList.add("show"));
+      setTimeout(hide, 12000);
+      poll = setInterval(() => { if (api.state().atBoard) hide(); }, 500);
+    };
+    setTimeout(start, 2500);                          /* let the room and the walk hint settle first */
+  };
+  if (document.body) place(); else document.addEventListener("DOMContentLoaded", place, { once: true });
 }

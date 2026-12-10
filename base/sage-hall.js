@@ -11,7 +11,7 @@
    ?hall=0 hides the hall; ?props=0 keeps the bare hall (no furniture) for comparison. */
 import * as THREE from "./vendor/three.module.min.js";
 import { makeShelves } from "./sage-shelves.js?v=2";
-import { makeBoard } from "./sage-board.js?v=2";
+import { makeBoard } from "./sage-board.js?v=3";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }

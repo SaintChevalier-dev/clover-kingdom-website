@@ -1111,7 +1111,7 @@ const MEMBERSHIP_INVITE = "Here is the invitation as I hold it. Become a member.
 /* Sage's next steps: one or two tappable doors after an answer that comes near them. Real published pages only (same places the
    server's own place chips use); "Essence Tracks" opens the top-bar list. Never shown on a crisis message or to an SI visitor. */
 const STEP_CHIPS = {
-  membership: { label: "See membership", href: "/classic/#/join", re: /member|join|become|invit|sign ?up/i },
+  membership: { label: "See membership", act: "membership", re: /member|join|become|invit|sign ?up/i },
   archetypes: { label: "Meet the archetypes", href: "/classic/#/archetypes", re: /archetype|\bsis?\b|teacher|knight|painter|healer|seat/i },
   offers: { label: "Explore the offers", href: "/classic/#/offers", re: /offer|price|cost|how much|pack|\$\d|paid|buy/i },
   essence: { label: "See Essence Tracks", act: "essence", re: /essence|\bess\b|earn|points|vessel/i },
@@ -1136,6 +1136,10 @@ function showNextSteps(q, reply, used, forced) {
     const c = STEP_CHIPS[k]; let el;
     if (c.href) {
       el = document.createElement("a"); el.href = c.href; el.target = "_blank"; el.rel = "noopener noreferrer";
+    } else if (c.act === "membership") {
+      el = document.createElement("button"); el.type = "button";      /* stays in the scroll: opens Sage's membership card, never the old join page */
+      el.setAttribute("aria-controls", "sage-log");
+      el.addEventListener("click", (e) => { e.stopPropagation(); showMembershipCard(); });
     } else {
       el = document.createElement("button"); el.type = "button";
       el.addEventListener("click", (e) => { e.stopPropagation(); /* the page closes the list on any outside click */ const b = document.getElementById("essence-tracks-btn"), d = document.getElementById("essence-drop"); if (b && d && d.hidden) b.click(); });
@@ -1148,6 +1152,22 @@ function showNextSteps(q, reply, used, forced) {
   if (near) log.scrollTop = log.scrollHeight;
   return wrap;
 }
+/* "See membership" in the scroll: a small card in the chat with Sage's invitation (MEMBERSHIP_INVITE, Jacob's line). No link out, no price.
+   One card only; tapping again brings the same card back into view. */
+function showMembershipCard() {
+  if (!log) return null;
+  let card = log.querySelector(".msg-membership-card");
+  if (!card) {
+    card = document.createElement("p");
+    card.className = "msg msg-sage msg-membership-card"; card.setAttribute("data-source", "invitation");
+    const h = document.createElement("strong"); h.className = "membership-card-title"; h.textContent = "Membership";
+    card.appendChild(h); card.appendChild(document.createTextNode("\n" + MEMBERSHIP_INVITE));
+    log.appendChild(card);
+  }
+  log.scrollTop = Math.max(0, card.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 6);
+  return card;
+}
+
 async function answer(q, pageEvent) {
   data_last = null;
   const who = visitor();

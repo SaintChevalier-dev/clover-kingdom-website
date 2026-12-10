@@ -11,8 +11,8 @@ test("the hall mounts the board, and the cache versions moved together", () => {
   const hall = read("base/sage-hall.js"), s3d = read("base/sage-3d.js"), idx = read("index.html");
   assert.match(hall, /import \{ makeBoard \} from "\.\/sage-board\.js\?v=\d+"/);
   assert.match(hall, /makeBoard\(\{ lite: LITE, R \}\)/);
-  assert.match(s3d, /sage-hall\.js\?v=14/);
-  assert.match(idx, /sage-3d\.js\?v=82/);
+  assert.match(s3d, /sage-hall\.js\?v=15/);
+  assert.match(idx, /sage-3d\.js\?v=83/);
 });
 
 test("the board is on the wall behind the spawn camera, self-hosted font, no CSP loosening", () => {
@@ -85,4 +85,22 @@ test("chat hook hides the board block and offers the turn-to-board note without 
   assert.match(b, /Turn to the board/); assert.match(b, /Turn back/);
   assert.match(b, /getElementById\("sage-log"\)/);
   assert.doesNotMatch(b, /innerHTML/);
+});
+
+test("first-room polish: membership chip stays in the scroll, portrait board fov, first-visit hint, versions", () => {
+  const b = read("base/base.js"), bd = read("base/sage-board.js"), idx = read("index.html"), css = read("base/base.css");
+  assert.match(b, /membership: \{ label: "See membership", act: "membership"/);
+  assert.doesNotMatch(b, /membership: \{ label: "See membership", href/);
+  assert.match(b, /function showMembershipCard\(\)/);
+  assert.match(b, /MEMBERSHIP_INVITE/);
+  assert.match(css, /\.msg-membership-card/);
+  assert.match(bd, /function wantBoardFov\(cam\)/);
+  assert.match(bd, /window\.innerHeight > window\.innerWidth/);
+  assert.match(bd, /function boardHint\(api\)/);
+  assert.match(bd, /sessionStorage\.getItem\(KEY\)/);
+  assert.match(css, /\.ckw-board-hint/);
+  assert.match(idx, /sage-3d\.js\?v=83/);
+  assert.match(idx, /base\.js\?v=48/);
+  assert.match(idx, /base\.css\?v=33/);
+  assert.doesNotMatch(bd, /innerHTML|insertAdjacentHTML|eval\(|new Function/);
 });
