@@ -46,3 +46,15 @@ candle/bounce lights, 1.5x pixel ratio and shadow size if a desktop can't hold ~
 
 Compare flags: `?hands=old` (old paddle + round-2 finger values), `?hair=0`, `?wings=0`, `?handcut=` (paddle cut line, default 0.003 m past the wrist).
 Debug: `__CKW_SAGE3D.wings()` / `.wings("spread")`, `__CKW_SAGE3D.hair()`, `__CKW_SAGE3D.relax({...})`.
+
+### Pass 2 (2026-12-10): skin, fill light, hair shading, cuff shade (preview branch)
+| Change | Files | Source | License |
+|---|---|---|---|
+| Skin mask `_SKINW` (face + front of neck) and her median skin colour (`asset.extras.skinRGB`) baked into both GLBs | tools/sage-skin-bake.py | Sage's own texture | ours |
+| Skin model on her face and the real hands: satin roughness with fine variation, close-up-only pores (procedural, no image download), warm edge scatter, softer terminator; hands tinted to her exact face colour | base/sage-skin.js | procedural | ours |
+| Camera-side soft fill on Sage only, so her face stays readable with the candle key behind her | base/sage-skin.js | procedural | ours |
+| Hair: strand and clump shading (brightness only, golden hue untouched), anisotropic highlight from the key, shadow pass follows the hair motion | base/sage-hair.js | procedural | ours |
+| Wrist darkens into the armour cuff (shade under the cuff hides the seam) | tools/sage-hands-bake.py | MakeHuman CC0 hands (above) | CC0 |
+
+Flags: `?p2=0` (pass 1 look), `?skin=0`, `?fill=`, `?skinrough=`, `?scatter=`, `?hairshadow=0`, `?skinenv=1` (room probe on Sage for phones; tried, greys her skin, off), `?tm=aces|agx|neutral`, `?exp=` (tried: AgX washes the gold out, Neutral yellows the white wings and armour; ACES stays).
+No skin pore image was downloaded. CC0 skin sets do exist (for example LivePBR's human skin PBR set and BlendKit's "Simple Skin 01"), but her face sits on a Meshy texture atlas whose UV islands have no common scale or direction, so a tiling pore map would need triplanar sampling (more phone cost) and at room distance a pore is smaller than a pixel anyway. Procedural pores do the same job at no download and only switch on in close-ups.

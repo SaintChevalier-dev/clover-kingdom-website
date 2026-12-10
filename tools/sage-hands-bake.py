@@ -130,6 +130,9 @@ def build_side(V, F, J, side, sb):
     pd = (P - wr) @ palmN_mh
     palm = (pd > 0.12) & (np.min(D[:, :5], 1) < 0.5)
     col[palm] *= [1.07, 1.0, 0.98]
+    # pass 2: the wrist darkens into the cuff (the cuff's own shadow), so any sliver at the seam reads as shade under the armour, not a gap
+    cuff = np.clip((0.02 - back) / 0.12, 0, 1); cuff = cuff * cuff * (3 - 2 * cuff)
+    col *= (1 - 0.62 * cuff)[:, None]
     return out, tris, un, top, WT, fw, col
 
 def process(obj, path):

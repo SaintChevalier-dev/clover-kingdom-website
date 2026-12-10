@@ -18,8 +18,9 @@ import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
 import { installHands } from "./sage-hands.js?v=1";
-import { installHair } from "./sage-hair.js?v=1";
+import { installHair } from "./sage-hair.js?v=2";
 import { installWings } from "./sage-wings.js?v=1";
+import { installSkin } from "./sage-skin.js?v=1";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -44,6 +45,10 @@ if (+flags.dtmax > 0) DT_MAX = Math.min(0.25, +flags.dtmax);
 const LITE = window.innerWidth <= 900 || (navigator.hardwareConcurrency || 8) <= 4;
 /* Realism pass (Dec 9): Sage and the room share one light. ?real=0 brings back the old flat look for comparison. */
 const REAL = flags.real !== "0";
+/* realism pass 2 (skin, camera fill, hair highlight + strand shading + moving hair shadow, phone env light, tone curve). ?p2=0 = pass 1 */
+const P2 = flags.p2 !== "0";
+const TM_DEFAULT = "aces";
+const TM_EXP = { agx: 1.5, neutral: 1.0 };
 
 function hasWebGL() {
   try {
@@ -876,6 +881,12 @@ async function boot() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = REAL ? 1.18 : 1.3;
+  /* realism pass 2 (2026-12-10): ?tm=aces|agx|neutral and ?exp= compare tone curves (review only; the default is chosen below) */
+  { const TM = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping };
+    const tm = flags.tm || (P2 && REAL ? TM_DEFAULT : "aces");
+    if (TM[tm]) renderer.toneMapping = TM[tm];
+    if (tm !== "aces" && TM_EXP[tm] && REAL) renderer.toneMappingExposure = TM_EXP[tm];
+    if (flags.exp && isFinite(+flags.exp)) renderer.toneMappingExposure = +flags.exp; }
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0c0d14);
@@ -1147,7 +1158,18 @@ async function boot() {
     /* realism pass 2026-12-10: real five-finger hands on the existing skeleton (base/sage-hands.js); ?hands=old compares */
     try { const hr = installHands(THREE, sage, { old: flags.hands === "old", cut: flags.handcut != null ? +flags.handcut : undefined }); if (hr) sage.userData.hands = hr; } catch (e) { console.warn("ckw: hands", e); }
     /* flowing hair (base/sage-hair.js): shader secondary motion on the baked hair weights; ?hair=0 off */
-    if (flags.hair !== "0") { try { HAIR = installHair(THREE, sage); } catch (e) { console.warn("ckw: hair", e); } }
+    if (flags.hair !== "0") { try { HAIR = installHair(THREE, sage, P2 ? { shadow: flags.hairshadow !== "0" } : { spec: 0, strand: 0, shadow: false }); if (HAIR) HAIR.uniforms.uHairKey.value.copy(key.position); } catch (e) { console.warn("ckw: hair", e); } }
+    /* pass 2 skin (base/sage-skin.js): skin model on her face + the real hands, hands tinted to her exact face colour, camera-side fill
+       so her face never goes black with the candle behind her. (?skinenv=1 gives phones the room probe on Sage only: tried, it greyed her skin and hair, so it is off.) */
+    if (P2 && flags.skin !== "0") {
+      try {
+        let env = null;
+        if (!scene.environment && flags.skinenv === "1") { try { env = makeEnvironment(renderer); } catch (e) {} }
+        const ex = (gltf.asset && gltf.asset.extras) || (gltf.parser && gltf.parser.json && gltf.parser.json.asset && gltf.parser.json.asset.extras) || {};
+        const sk = installSkin(THREE, sage, { skinRGB: ex.skinRGB, env, envI: 0.45, fill: flags.fill != null ? +flags.fill : (LITE ? 0.08 : 0.07), rough: flags.skinrough != null ? +flags.skinrough : undefined, scatter: flags.scatter != null ? +flags.scatter : undefined });
+        if (sk) sage.userData.skin = sk;
+      } catch (e) { console.warn("ckw: skin", e); }
+    }
     /* living wings (base/sage-wings.js): breath, slow partial spreads, feather-tip sway on the existing wing bones; ?wings=0 off */
     if (flags.wings !== "0") { try { WINGS = installWings(THREE, sage); } catch (e) { console.warn("ckw: wings", e); } }
     mixer = new THREE.AnimationMixer(gltf.scene);
@@ -1840,6 +1862,12 @@ async function boot() {
     clip: () => currentClip,
     wingTuck: () => tuck,
     wings: (o) => (WINGS ? (o === "spread" ? (WINGS.spreadNow(), WINGS.state()) : WINGS.state()) : null),
+    skin: (o) => { const k = sage && sage.userData.skin; if (!k) return null; const U = k.uniforms;
+      if (o && o.fill != null) U.uSkFill.value.setRGB(1.0, 0.86, 0.72).multiplyScalar(+o.fill);
+      if (o && o.tm) { const TM = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping }; if (TM[o.tm]) renderer.toneMapping = TM[o.tm]; }
+      if (o && o.exp != null) renderer.toneMappingExposure = +o.exp;
+      if (o && o.pore != null) U.uSkPore.value = +o.pore; if (o && o.rough != null) U.uSkRough.value = +o.rough;
+      return { fill: +U.uSkFill.value.r.toFixed(3), pore: U.uSkPore.value, rough: U.uSkRough.value, tm: renderer.toneMapping, exp: renderer.toneMappingExposure }; },
     hair: () => (HAIR ? { off: HAIR.uniforms.uHairOff.value.toArray().map((v) => +v.toFixed(4)), t: +HAIR.state.t.toFixed(2) } : null),
     lean: () => leanS,
     feet: () => { const r = []; sage.updateMatrixWorld(true); sage.traverse((o) => { if (o.isBone && /^mixamorig:?(left|right)foot$/i.test(o.name)) { const v = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); r.push([+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)]); } }); return r; },
@@ -1868,6 +1896,7 @@ async function boot() {
     scrub: (name, t) => { if (!RIG) return; D.mode = "debug"; mixer.stopAllAction(); action = null; playClip(name, false); if (action) { action.stop(); action.play(); action.setEffectiveWeight(1); action.time = t; action.paused = true; } },
     openBook: () => +openT.toFixed(2),
     camera: () => camera,
+    model: () => sage, /* debug: her model group (review tools) */
     phys: () => (D && D.P ? { P: D.P, A: { x: D.A.x, z: D.A.z }, gate: D.gate, clear: +PHYS.fpClear(FP, sage.position.x, sage.position.z, yaw, SELF_V).toFixed(3), visitorGap: +PHYS.fpClear(FP, sage.position.x, sage.position.z, yaw, (o) => o.id !== "visitor").toFixed(3), mv: D.mv ? D.mv.path.length : 0, colliders: PHYS.list().map((o) => o.id) } : null),
     relax: (o) => { if (!ALIVE || !ALIVE.RELAX) return null; const R = ALIVE.RELAX; if (o) for (const k in o) { if (R[k] && typeof R[k] === "object" && !Array.isArray(R[k])) Object.assign(R[k], o[k]); else R[k] = o[k]; } return JSON.parse(JSON.stringify(R)); }, /* debug: tune the relaxed hands */
     bone: (n) => { if (!sage) return null; let b = null; sage.traverse((o) => { if (!b && o.isBone && o.name.replace(/^mixamorig:?/, "") === n) b = o; }); if (!b) return null; sage.updateMatrixWorld(true); const v = b.getWorldPosition(new THREE.Vector3()); return [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)]; }, /* debug: a bone's world position */

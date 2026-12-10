@@ -8,17 +8,59 @@
        different heights move out of phase (reads as flowing, not as one rigid sheet);
      - weight^1.6 so roots barely move and the ends swing most; offsets stay a few cm, so the hair never leaves her shoulders.
    ?hair=0 turns it off. Colour is untouched (pure golden, from her texture). */
+const HAIR_FRAG_HEAD = `varying float vHairW;
+varying vec3 vHairP;
+uniform vec3 uHairKey;
+uniform float uHairSpec;
+uniform float uHairStrand;
+float hrH( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
+float hrN( vec2 x ) { vec2 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( hrH( i ), hrH( i + vec2( 1, 0 ) ), f.x ), mix( hrH( i + vec2( 0, 1 ) ), hrH( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+`;
+/* strands and clumps: the painted hair is one smooth shell, so locks never separated. Darken thin strands and the gaps between clumps
+   (an ambient-occlusion stand-in) along the fall direction; brightness only, the golden hue is untouched. */
+const HAIR_STRANDS = `#include <map_fragment>
+  float hrM = smoothstep( 0.03, 0.25, vHairW ) * uHairStrand;
+  float hrAng = atan( vHairP.x, vHairP.z );
+  if ( hrM > 0.0 ) {
+    float st = hrN( vec2( hrAng * 70.0, vHairP.y * 5.0 ) ) * 0.6 + hrN( vec2( hrAng * 160.0, vHairP.y * 9.0 ) ) * 0.4;
+    float cl = hrN( vec2( hrAng * 12.0 + vHairP.y * 2.0, vHairP.y * 1.4 ) );
+    float ao = ( 0.8 + 0.2 * st ) * ( 0.7 + 0.3 * smoothstep( 0.22, 0.7, cl ) );
+    diffuseColor.rgb *= mix( 1.0, ao, hrM );
+  }`;
+/* anisotropic (Kajiya-Kay style) highlight: a band across the locks from the candle key, a bright primary lobe and a softer golden
+   secondary, the tangent along the fall and jittered per strand so the band breaks up like real hair */
+const HAIR_SPEC = `#include <lights_fragment_end>
+  if ( hrM > 0.0 && uHairSpec > 0.0 ) {
+    vec3 hrTd = normalize( ( viewMatrix * vec4( 0.0, -1.0, 0.0, 0.0 ) ).xyz );
+    vec3 hrT = normalize( hrTd - normal * dot( normal, hrTd ) + vec3( 1e-4 ) );
+    float hrJ = hrN( vec2( hrAng * 110.0, vHairP.y * 7.0 ) ) - 0.5;
+    vec3 hrL = normalize( ( viewMatrix * vec4( uHairKey, 1.0 ) ).xyz + vViewPosition );
+    vec3 hrHv = normalize( hrL + geometryViewDir );
+    float hrNL = saturate( dot( normal, hrL ) * 0.6 + 0.4 );
+    vec3 t1 = normalize( hrT + normal * ( 0.1 + hrJ * 0.35 ) ), t2 = normalize( hrT + normal * ( -0.15 + hrJ * 0.35 ) );
+    float d1 = dot( t1, hrHv ), d2 = dot( t2, hrHv );
+    float s1 = pow( sqrt( max( 0.0, 1.0 - d1 * d1 ) ), 140.0 ), s2 = pow( sqrt( max( 0.0, 1.0 - d2 * d2 ) ), 30.0 );
+    reflectedLight.directSpecular += ( vec3( 1.0, 0.86, 0.58 ) * s1 * 0.22 + diffuseColor.rgb * s2 * 0.55 ) * hrNL * uHairSpec * hrM;
+  }`;
 export function installHair(THREE, root, opts = {}) {
   let mesh = null;
   root.traverse((o) => { if (!mesh && o.isSkinnedMesh && o.geometry && (o.geometry.attributes._hairw || o.geometry.attributes.hairW)) mesh = o; });
   if (!mesh || Array.isArray(mesh.material)) return null;
   const g = mesh.geometry; if (!g.attributes.hairW) { g.setAttribute("hairW", g.attributes._hairw); g.deleteAttribute("_hairw"); }
-  const U = { uHairOff: { value: new THREE.Vector3() }, uHairT: { value: 0 }, uHairWave: { value: new THREE.Vector3(0.007, 0.003, 0.009) } };
+  const U = { uHairOff: { value: new THREE.Vector3() }, uHairT: { value: 0 }, uHairWave: { value: new THREE.Vector3(0.007, 0.003, 0.009) },
+    /* pass 2: head centre (bind space) for strand coordinates, the key light (world) for the anisotropic highlight */
+    uHairC: { value: new THREE.Vector3(0, 1.5, 0) }, uHairKey: { value: new THREE.Vector3(-1.9, 3.7, 2.4) }, uHairSpec: { value: opts.spec != null ? opts.spec : 1 }, uHairStrand: { value: opts.strand != null ? opts.strand : 1 } };
+  {
+    const sk = mesh.skeleton, i = sk ? sk.bones.findIndex((b) => /^mixamorig:?Head$/i.test(b.name)) : -1;
+    if (i >= 0) { const m = sk.boneInverses[i].clone().invert().premultiply(mesh.bindMatrixInverse); U.uHairC.value.setFromMatrixPosition(m); }
+  }
   const mat = mesh.material;
-  const hook = (sh) => {
-    sh.uniforms.uHairOff = U.uHairOff; sh.uniforms.uHairT = U.uHairT; sh.uniforms.uHairWave = U.uHairWave;
-    sh.vertexShader = "attribute float hairW;\nvarying float vHairW;\nuniform vec3 uHairOff;\nuniform float uHairT;\nuniform vec3 uHairWave;\n" + sh.vertexShader.replace("#include <skinning_vertex>", `#include <skinning_vertex>
+  const vpatch = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = "attribute float hairW;\nvarying float vHairW;\nvarying vec3 vHairP;\nuniform vec3 uHairOff;\nuniform float uHairT;\nuniform vec3 uHairWave;\nuniform vec3 uHairC;\n" + sh.vertexShader.replace("#include <skinning_vertex>", `#include <skinning_vertex>
   vHairW = hairW;
+  vHairP = position - uHairC;
   if ( hairW > 0.001 ) {
     float hw = pow( hairW, 1.6 );
     float ph = uHairT * 1.45 + position.y * 14.0 + position.x * 9.0;
@@ -32,16 +74,30 @@ export function installHair(THREE, root, opts = {}) {
     hoff.z = mix( hoff.z, min( hoff.z, 0.004 ), bk );
     transformed += hoff;
   }`);
-    /* a touch more sheen on the hair lengths (real hair is glossier than the baked roughness reads); colour untouched */
-    sh.fragmentShader = "varying float vHairW;\n" + sh.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix( roughnessFactor, roughnessFactor * 0.72, smoothstep( 0.04, 0.35, vHairW ) );");
+  };
+  const hook = (sh) => {
+    vpatch(sh);
+    /* a touch more sheen on the hair lengths (real hair is glossier than the baked roughness reads); hue untouched (pure golden) */
+    sh.fragmentShader = HAIR_FRAG_HEAD + sh.fragmentShader
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix( roughnessFactor, roughnessFactor * 0.72, smoothstep( 0.04, 0.35, vHairW ) );")
+      .replace("#include <map_fragment>", HAIR_STRANDS)
+      .replace("#include <lights_fragment_end>", HAIR_SPEC);
   };
   /* chain with any other skin-shader hook (the painted eyelids also patch this material) */
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); hook(sh); };
   const prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => "";
-  mat.customProgramCacheKey = () => prevKey() + "|sage-hair-3";
+  mat.customProgramCacheKey = () => prevKey() + "|sage-hair-4";
   mat.needsUpdate = true;
   mat.userData.hairHook = hook;
+
+  /* pass 2: the shadow pass draws the same swayed hair (the key light's shadow map used the rigid pose, so her hair's shadow froze) */
+  if (opts.shadow !== false) {
+    const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    dm.onBeforeCompile = (sh) => vpatch(sh);
+    dm.customProgramCacheKey = () => "sage-hair-depth-1";
+    mesh.customDepthMaterial = dm;
+  }
 
   let head = null; root.traverse((o) => { if (!head && o.isBone && /^mixamorig:?Head$/i.test(o.name)) head = o; });
   const S = { p: new THREE.Vector3(), v: new THREE.Vector3(), last: null, t: 0, k: 26, c: 4.2, max: 0.07 };
