@@ -22,3 +22,5 @@
   background: rgba(201, 164, 76, .55); border: 1px solid rgba(232, 228, 216, .6); pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) { .ckw-walk-ring { animation: none; opacity: 0; } .ckw-walk-hint, .ckw-walk-joy { transition: none; } }
+/* the thumb stick never sits over the open chat (it covered the input and the question chips on a phone) */
+body.sage-open .ckw-walk-joy { opacity: 0; pointer-events: none; }

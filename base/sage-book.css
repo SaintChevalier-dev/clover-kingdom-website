@@ -292,3 +292,14 @@ body.sage-globe #sage-scroll.sage-rolling-up::after { display: none; }
 .offer-chip:hover, .offer-chip:focus-visible { background: rgba(201,164,76,.22); outline: none; border-color: #e8c877; }
 body.sage-open #sage-scroll .offer-chip { color: #6b1d12; border-color: rgba(122,72,28,.75); background: rgba(255,248,228,.45); text-shadow: none; }
 body.sage-open #sage-scroll .offer-chip:hover, body.sage-open #sage-scroll .offer-chip:focus-visible { background: rgba(255,240,200,.8); }
+
+/* Chat next steps, essence line, long words (2026-12-10 playtest) */
+.sage-scroll .msg { overflow-wrap: anywhere; }
+.sage-scroll .msg-essence { align-self: flex-end; font-size: 12.5px; opacity: .85; font-style: italic; padding-right: 8px; }
+body.sage-open #sage-scroll .msg-essence { color: #6b4a14; }
+.sage-scroll .msg-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.offer-chip.step-chip { text-decoration: none; display: inline-block; }
+@keyframes ck-essence-pulse { 0% { transform: scale(1); } 40% { transform: scale(1.35); color: #ffd98a; } 100% { transform: scale(1); } }
+#essence-count { display: inline-block; }
+#essence-count.essence-pulse { animation: ck-essence-pulse .8s ease-out; }
+@media (prefers-reduced-motion: reduce) { #essence-count.essence-pulse { animation: none; } }
