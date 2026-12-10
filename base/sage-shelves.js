@@ -7,6 +7,7 @@
    No lights are added here except one small warm shelf light that moves to the case she is working at (see makeShelves().work).
    Procedural only: canvas textures and primitive boxes, no image files. */
 import * as THREE from "./vendor/three.module.min.js";
+import { roomSet, roomTex, PBR_OFF } from "./room-tex.js?v=1";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
@@ -104,8 +105,13 @@ export function makeShelves(opts = {}) {
   const R = opts.R || 5.6, LITE = !!opts.lite;
   const group = new THREE.Group(); group.name = "LibraryShelves";
   const wood = woodTex();
-  const caseMat = new THREE.MeshLambertMaterial({ map: wood, color: LITE ? 0xa88a6a : 0xd8b890, emissive: 0x160d06 });
-  const spineMat = new THREE.MeshLambertMaterial({ map: spineTex(), color: 0xffffff, emissive: 0x1c130b });
+  /* Round 2: CC0 "Fine Grained Wood" (Poly Haven) on the cases; desktop adds its normal, AO and roughness, and the book spines get a
+     leather grain (normal + roughness) under their own colours. Phones: the colour map only. ?pbr=0 compares. */
+  const caseMat = PBR_OFF ? new THREE.MeshLambertMaterial({ map: wood, color: LITE ? 0xa88a6a : 0xd8b890, emissive: 0x160d06 })
+    : LITE ? new THREE.MeshLambertMaterial({ map: roomTex("wood_diff_256.jpg", true), color: 0xd0b498, emissive: 0x120a05 })
+    : new THREE.MeshStandardMaterial(Object.assign(roomSet("wood", false, null, { norRes: "512", armRes: "512" }), { color: 0xe6d2bc, roughness: 1, metalness: 0, envMapIntensity: 0.5, emissive: 0x0c0703 }));
+  const spineMat = (LITE || PBR_OFF) ? new THREE.MeshLambertMaterial({ map: spineTex(), color: 0xffffff, emissive: 0x1c130b })
+    : new THREE.MeshStandardMaterial({ map: spineTex(), normalMap: roomTex("leather_nor_256.jpg", false, [1, 3]), roughnessMap: roomTex("leather_arm_256.jpg", false, [1, 3]), roughness: 1, metalness: 0, envMapIntensity: 0.6, emissive: 0x140d07 });
   const glow = glowTex();
   const bookGeo = new THREE.BoxGeometry(1, 1, 1);
   const cases = {};
