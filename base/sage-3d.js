@@ -13,9 +13,10 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=12";
+import { makeHall } from "./sage-hall.js?v=13";
 import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
+import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -993,16 +994,19 @@ async function boot() {
   const _gLook = new THREE.Vector3(), _gDir = new THREE.Vector3(), _gBook = new THREE.Vector3();
   let narrow = layoutYard(yard, camera, renderer);
 
-  scene.add(new THREE.HemisphereLight(0x3a3f55, 0x1f160b, REAL ? (LITE ? 0.85 : 0.6) : (LITE ? 1.35 : 1.1)));
+  /* round 2: the ground colour is the warm bounce off the rug and the candle-lit stone (it was nearly black), so her underside and the
+     chair's shadow side read warm instead of dead */
+  scene.add(new THREE.HemisphereLight(0x3a3f55, REAL && !PBR_OFF ? 0x3a2412 : 0x1f160b, REAL ? (LITE ? 0.85 : 0.6) : (LITE ? 1.35 : 1.1)));
   /* Key: warm, one candle-chandelier source up and to the left of the camera, so her form is shaded (lit side, shadow side) and her shadow lands
      on the rug where the camera can see it. It is the only light that casts shadows (phones: a 512 px map). */
   const key = new THREE.SpotLight(REAL ? 0xffd6a4 : 0xffd6a0, REAL ? 26 : 20, 12, REAL ? 0.62 : 0.5, 0.8, 1.4);
   if (REAL) key.position.set(-1.9, 3.7, 2.4); else key.position.set(1.4, 3.4, 3.2);
   key.castShadow = REAL || !LITE;
-  key.shadow.mapSize.set(LITE ? 512 : 1024, LITE ? 512 : 1024);
+  key.shadow.mapSize.set(LITE ? 512 : 2048, LITE ? 512 : 2048);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
-  key.shadow.radius = 5;
+  key.shadow.radius = LITE ? 4 : 7; /* round 2: 2048 px and a wider filter on desktop: a soft penumbra that still reads as her contact shadow on the rug */
+  key.shadow.camera.near = 1.2; key.shadow.camera.far = 9; /* tight depth range: no acne, crisper contact */
   scene.add(key);
   scene.add(key.target);
   /* Rim: cool moonlight from behind, separates the robe and wings from the wall. */
@@ -1015,6 +1019,11 @@ async function boot() {
   const lantern = new THREE.PointLight(0xe8b25a, REAL ? 2.2 : 3.4, 7, 1.6);
   lantern.position.set(0.2, 1.9, 0.9);
   scene.add(lantern);
+  lantern.userData.base = lantern.intensity;
+  /* round 2, desktop: a faint warm bounce up off the rug and floor in front of her (the light the candles and key throw back up) */
+  const bounce = (REAL && !LITE && !PBR_OFF) ? new THREE.PointLight(0xffb070, 0.9, 3.2, 2) : null;
+  if (bounce) { bounce.position.set(0.9, 0.2, 0.9); scene.add(bounce); }
+  const GOV = { on: !/(?:^|[?&])govern=0(?:&|$)/.test(location.search), t: 0, n: 0, sum: 0, done: false, stepped: false, avg: 0 };
   /* Table key: a warm spot on the round table and chair. It no longer casts a second shadow map (the key light's shadow covers the table). */
   const tableKey = new THREE.SpotLight(0xffd9a8, REAL ? 11 : 15, 10, 0.62, 0.7, 1.3);
   tableKey.position.set(0.3, 3.3, 2.7);
@@ -1023,10 +1032,26 @@ async function boot() {
   tableKey.shadow.mapSize.set(1024, 1024); tableKey.shadow.bias = -0.0004; tableKey.shadow.normalBias = 0.02; tableKey.shadow.radius = 4;
   scene.add(tableKey); scene.add(tableKey.target);
 
-  const floorTex = makeFlagstones(LITE ? 256 : 1024);
-  floorTex.anisotropy = Math.min(LITE ? 1 : 4, renderer.capabilities.getMaxAnisotropy());
-  const floorMat = new THREE.MeshLambertMaterial({ map: floorTex, color: 0xffffff }); /* matte stone, no grazing sheen */
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(8, LITE ? 48 : 72), floorMat);
+  /* round 2: CC0 photo-scanned flagstones (Poly Haven "Large Grey Tiles"), PBR on desktop, colour-only on phones. The old canvas floor
+     painted the light falloff into the texture; now the falloff is a radial vertex colour (bright round the table, dark at the wall)
+     and the real lights do the rest. ?pbr=0 keeps the canvas floor. */
+  const FLOOR_PBR = REAL && !PBR_OFF;
+  let floorMat, floorGeo;
+  if (FLOOR_PBR) {
+    floorGeo = new THREE.RingGeometry(0.0001, 8, LITE ? 48 : 72, 12);
+    const fp = floorGeo.attributes.position, fc = new Float32Array(fp.count * 3);
+    for (let i = 0; i < fp.count; i++) { const r = Math.hypot(fp.getX(i), fp.getY(i)), t = Math.min(1, Math.max(0, (r - 1.4) / 5.0)), f = 0.22 + 0.78 * (1 - t * t * (3 - 2 * t)); fc[i * 3] = f; fc[i * 3 + 1] = f * 0.98; fc[i * 3 + 2] = f * 0.95; }
+    floorGeo.setAttribute("color", new THREE.BufferAttribute(fc, 3));
+    const set = roomSet("floor", LITE, [7, 7]);
+    floorMat = LITE ? new THREE.MeshLambertMaterial(Object.assign(set, { color: 0x8a847c, vertexColors: true }))
+      : new THREE.MeshStandardMaterial(Object.assign(set, { color: 0x9c958b, roughness: 1, metalness: 0, envMapIntensity: 0.3, vertexColors: true }));
+  } else {
+    const floorTex = makeFlagstones(LITE ? 256 : 1024);
+    floorTex.anisotropy = Math.min(LITE ? 1 : 4, renderer.capabilities.getMaxAnisotropy());
+    floorMat = new THREE.MeshLambertMaterial({ map: floorTex, color: 0xffffff }); /* matte stone, no grazing sheen */
+    floorGeo = new THREE.CircleGeometry(8, LITE ? 48 : 72);
+  }
+  const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = REAL || !LITE;
   scene.add(floor);
@@ -1684,14 +1709,14 @@ async function boot() {
   function onResize() {
     narrow = layoutYard(yard, camera, renderer);
     closeCam();
-    renderer.setPixelRatio(Math.min(LITE ? 1 : 1.5, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(GOV.stepped ? 1 : Math.min(LITE ? 1 : 1.5, window.devicePixelRatio || 1));
     updateChatViewOffset(0);
   }
   window.addEventListener("resize", onResize);
 
   document.addEventListener("visibilitychange", () => {
     hidden = document.hidden;
-    if (!hidden) lastT = performance.now();
+    if (!hidden) { lastT = performance.now(); GOV.prev = 0; }
   });
 
   let tWalkFixed = 0;
@@ -1783,6 +1808,7 @@ async function boot() {
     return !!(g && g.userData.hitMeshes && ray.intersectObjects(g.userData.hitMeshes, true).some((h) => !h.object.isSprite));
   };
   window.__CKW_SAGE3D = {
+    quality: () => ({ lite: LITE, pbr: !PBR_OFF, governor: { on: GOV.on, done: GOV.done, avgMs: GOV.avg, steppedDown: GOV.stepped } }),
     walkHook: (fn) => { WALK_PRE = typeof fn === "function" ? fn : null; },
     walkBlocked, walkInfo, walkPick,
     shelves: () => (hallGrp && hallGrp.userData.shelves ? hallGrp.userData.shelves.state() : null),
@@ -3637,6 +3663,25 @@ async function boot() {
     applyWingTuck(dt);
     if (COLL) { COLL.wings(dt); COLL.root(D.mode); }
     if (RIG && D.P) physFrame();
+    /* round 2 quality governor (desktop only): if this machine can't hold ~30 fps for 4 s with the full room, step down once:
+       render at 1x, drop the moonbeam/dust, the candle and bounce point lights, and halve the shadow map. ?govern=0 disables it. */
+    if (!LITE && GOV.on && !GOV.done && !reduce.matches) {
+      /* wall-clock (dt is capped, so it can't measure a slow machine): skip the first 3 s of loading, then average ~4 s of real frames */
+      if (!GOV.t0) GOV.t0 = now; const el = (now - GOV.t0) / 1000;
+      if (el > 3) { if (GOV.prev) { GOV.n++; GOV.sum += (now - GOV.prev) / 1000; } GOV.prev = now; }
+      if (el > 7 && GOV.n >= 3) {
+        const avg = GOV.sum / GOV.n; GOV.done = true; GOV.avg = Math.round(avg * 1000);
+        if (avg > 0.034) {
+          GOV.stepped = true;
+          renderer.setPixelRatio(1);
+          if (hallGrp) { const mb = hallGrp.getObjectByName("MoonBeam"); if (mb) mb.visible = false; hallGrp.traverse((o) => { if (o.name === "CandleLight") o.visible = false; }); }
+          if (bounce) bounce.visible = false;
+          key.shadow.mapSize.set(1024, 1024); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; }
+        }
+      }
+    }
+    /* round 2: the lantern breathes very slightly (two slow sines + a faster shimmer), never a strobe */
+    if (!reduce.matches) lantern.intensity = lantern.userData.base * (1 + 0.035 * Math.sin(tAll * 2.3) + 0.025 * Math.sin(tAll * 5.1 + 1.7) + 0.012 * Math.sin(tAll * 13.7));
 
     if (RIG) { key.target.position.set(sage.position.x, 1.0, sage.position.z); renderSageView(dt); return; }
     if (!NO_PACING && !posed && !busy && !quietRoom && !reduce.matches && !staticModel && !ix && flags.nofree !== "1") {

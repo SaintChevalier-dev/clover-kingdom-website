@@ -20,3 +20,19 @@ points (`?points=1`). Sage uses sage/sage_rigged.glb and sage_rigged_lite.glb (M
 ## Meshy sit clips update (local, not pushed)
 sage_rigged(.glb / _lite.glb) now carry Meshy's own Sit_Down / Sit_Idle / Stand_Up / Sit_Talk (re-rooted so she sits on the 0.45 m seat) plus a procedural Table_Lean with the hands on the table top.
 Chair moved to the back-right of the table at 1.22 m from its centre. Wing tuck is applied in sage-3d.js (bones Bone_038 / Bone_042). See SAGE_3D_SME.md.
+
+## Round 2 room realism (2026-12-09)
+Photo-scanned PBR sets from Poly Haven, all CC0 (public domain), served same-origin from base/assets/room/ (loader: base/room-tex.js; `?pbr=0` keeps the old canvas look).
+
+| Use | Files | Source | License |
+|---|---|---|---|
+| Stone wall | wall_{diff,nor,arm}_1k.jpg, wall_diff_512.jpg (phones) | Poly Haven "Medieval Blocks 03", https://polyhaven.com/a/medieval_blocks_03 | CC0 |
+| Floor | floor_{diff,nor,arm}_1k.jpg, floor_diff_512.jpg (phones) | Poly Haven "Large Grey Tiles", https://polyhaven.com/a/large_grey_tiles | CC0 |
+| Shelf / case wood | wood_diff_1k.jpg, wood_{nor,arm}_512.jpg, wood_diff_256.jpg (phones) | Poly Haven "Fine Grained Wood", https://polyhaven.com/a/fine_grained_wood | CC0 |
+| Rug weave | rug_{nor,arm}_512.jpg (colour stays the painted Kingdom rug) | Poly Haven "Quatrefoil Jacquard Fabric", https://polyhaven.com/a/quatrefoil_jacquard_fabric | CC0 |
+| Book spines | leather_{nor,arm}_256.jpg | Poly Haven "Brown Leather", https://polyhaven.com/a/brown_leather | CC0 |
+
+ARM = R ambient occlusion, G roughness, B metal (unused). Desktop gets colour + normal + ARM; phones get one 512/256 px colour map only. Total ~1.5 MB, JPEG.
+Lighting: two real candle point lights (desktop) with flicker, warm bounce (hemisphere ground + a faint point light by the rug), 2048 px soft key shadow on desktop,
+a cheap moonbeam (3 crossed additive quads + floor pool + ~90 dust motes) from the lancet window on desktop only. A one-shot quality governor drops the beam,
+candle/bounce lights, 1.5x pixel ratio and shadow size if a desktop can't hold ~30 fps (`?govern=0` disables it; `window.__CKW_SAGE3D.quality()` reports it).

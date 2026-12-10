@@ -10,7 +10,8 @@
      for a signed-in visitor who has asked Sage what comes next; everyone else sees the same closed door.
    ?hall=0 hides the hall; ?props=0 keeps the bare hall (no furniture) for comparison. */
 import * as THREE from "./vendor/three.module.min.js";
-import { makeShelves } from "./sage-shelves.js?v=1";
+import { makeShelves } from "./sage-shelves.js?v=2";
+import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
@@ -185,7 +186,13 @@ export function makeHall(opts = {}) {
     g.quadraticCurveTo(cx - pw / 2, h - ph * 0.97, cx, h - ph); g.quadraticCurveTo(cx + pw / 2, h - ph * 0.97, cx + pw / 2, h - spring);
     g.lineTo(cx + pw / 2, h); g.closePath(); g.fill();
   }, false);
-  const wall = new THREE.Mesh(wallGeo, new Mat({ map: sTex, alphaMap: holeTex, alphaTest: 0.5, vertexColors: true, side: THREE.BackSide }));
+  /* Round 2: photo-scanned CC0 ashlar (Poly Haven "Medieval Blocks 03", ~2 m tile). Desktop: lit PBR (colour, normal, AO, roughness), so
+     the candles and the key light rake across real block relief. Phones: its 512 px colour map, unlit, light baked in the vertex colour. */
+  const PBR = !PBR_OFF, WREP = [(R * SPAN * 2) / 2.2, H / 2.2];
+  const wallMat = !PBR ? new Mat({ map: sTex, alphaMap: holeTex, alphaTest: 0.5, vertexColors: true, side: THREE.BackSide })
+    : LITE ? new THREE.MeshBasicMaterial(Object.assign(roomSet("wall", true, WREP), { color: 0xd8d0c4, alphaMap: holeTex, alphaTest: 0.5, vertexColors: true, side: THREE.BackSide }))
+    : new THREE.MeshStandardMaterial(Object.assign(roomSet("wall", false, WREP), { color: 0xcfc6b8, roughness: 1, metalness: 0, envMapIntensity: 0.35, alphaMap: holeTex, alphaTest: 0.5, vertexColors: true, side: THREE.BackSide }));
+  const wall = new THREE.Mesh(wallGeo, wallMat);
   wall.position.y = H / 2;
   wall.receiveShadow = !LITE;
   hall.add(wall);
@@ -254,7 +261,10 @@ export function makeHall(opts = {}) {
     onWall(g, R - 0.12, th, y);
     hall.add(g);
     const pool = onWall(new THREE.Mesh(cardGeo, poolMat.clone()), R - 0.07, th, y + 0.35); pool.scale.set(2.1, 2.4, 1); hall.add(pool);
-    flickers.push({ flame, core, pool, seed: k * 3.7 });
+    /* desktop (PBR): a real warm point light at the flame, so the stone relief, the banner and the room pick up moving candlelight */
+    let light = null;
+    if (!LITE && PBR) { light = new THREE.PointLight(0xff9a48, 1.5, 5.0, 2); light.name = "CandleLight"; light.position.set(0, 0.33, 0.36); g.add(light); }
+    flickers.push({ flame, core, pool, light, seed: k * 3.7 });
   });
   if (!reduce) {
     const t0 = performance.now();
@@ -266,6 +276,7 @@ export function makeHall(opts = {}) {
         f.flame.scale.set(0.09 * (1.5 - 0.5 * s), 0.17 * s, 1);
         f.core.scale.set(0.035, 0.07 * s, 1);
         f.pool.material.opacity = 0.44 + 0.08 * (s - 1) * 4;
+        if (f.light) f.light.intensity = 1.5 * (0.8 + 0.2 * s + 0.06 * Math.sin(t * 7.7 + f.seed * 3));
       });
     };
   }
@@ -274,6 +285,7 @@ export function makeHall(opts = {}) {
      (the wall is the biggest surface on screen; drawn first, it would be shaded and then painted over). */
   hall.add(makePassage(R, LITE, Mat, glow, sTex, PASS_A, PASS_W, PASS_H, reduce));
   const furniture = makeFurniture(R, LITE, Mat, glow);
+  if (!LITE && PBR) hall.add(makeMoonBeam(R, reduce));
   if (opts.props === false) furniture.visible = false;
   hall.add(furniture);
   hall.userData.library = furniture.userData.library; /* (the old Library-source-shelf API, userData.shelves, was lost with the hall rewrite: its callers now see null instead of throwing) */
@@ -336,6 +348,57 @@ function moonShaftTex() {
   }, false);
 }
 
+/* Round 2, desktop only: a cheap volumetric moonbeam. Three crossed additive quads along the line the moon rim light travels (from the
+   back-left lancet down to the floor behind the table), soft across and fading toward the floor, a lancet-shaped pool where it lands,
+   and ~90 dust motes drifting slowly inside it. Ambient motion only; 3 quads + 1 card + 1 point cloud, no post-processing. */
+function makeMoonBeam(R, reduce) {
+  const g = new THREE.Group(); g.name = "MoonBeam";
+  const th = Math.PI + 0.53, top = new THREE.Vector3((R - 0.1) * Math.sin(th), 2.25, (R - 0.1) * Math.cos(th));
+  const dir = new THREE.Vector3(3.5, -3.2, 3.5).normalize();
+  const len = top.y / -dir.y, end = top.clone().addScaledVector(dir, len), mid = top.clone().lerp(end, 0.5);
+  const beamTex = canvasTex(64, 256, (c, w, h) => {
+    const img = c.createImageData(w, h), d = img.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const u = (x + 0.5) / w - 0.5, v = y / h;                                   /* v: 0 at the window, 1 at the floor */
+      const across = Math.exp(-(u * u) / 0.045), along = Math.pow(1 - v, 1.3) * Math.min(1, v * 8 + 0.2);
+      const streak = 0.75 + 0.25 * Math.sin(u * 38 + Math.sin(u * 11) * 2);      /* faint lattice streaks */
+      const a = across * along * streak, i = (y * w + x) * 4;
+      d[i] = 190; d[i + 1] = 206; d[i + 2] = 240; d[i + 3] = Math.round(255 * a);
+    }
+    c.putImageData(img, 0, 0);
+  }, false);
+  const bm = new THREE.MeshBasicMaterial({ map: beamTex, color: 0x9fb4e6, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
+  const quad = new THREE.PlaneGeometry(1.05, len);
+  const q0 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+  for (let k = 0; k < 3; k++) {
+    const m = new THREE.Mesh(quad, bm); m.position.copy(mid);
+    m.quaternion.copy(q0).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (k * Math.PI) / 3));
+    m.renderOrder = 4; g.add(m);
+  }
+  /* where it lands: the lancet's light on the flagstones, stretched along the beam */
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.9), new THREE.MeshBasicMaterial({ map: moonShaftTex(), color: 0xb8c8ee, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  pool.rotation.set(-Math.PI / 2, 0, Math.atan2(dir.x, dir.z) + Math.PI); pool.position.set(end.x - dir.x * 0.4, 0.025, end.z - dir.z * 0.4); pool.renderOrder = 3; g.add(pool);
+  /* dust in the beam */
+  const N = 90, pos = new Float32Array(N * 3), base = new Float32Array(N * 4), side = new THREE.Vector3(), up = new THREE.Vector3();
+  side.crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(); up.crossVectors(side, dir).normalize();
+  for (let i = 0; i < N; i++) { base[i * 4] = 0.08 + hn(i * 3.3) * 0.84; base[i * 4 + 1] = (hn(i * 7.1) - 0.5) * 0.5; base[i * 4 + 2] = (hn(i * 5.7) - 0.5) * 0.5; base[i * 4 + 3] = hn(i * 9.2) * 6.28; }
+  const dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 0.014, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
+  dust.frustumCulled = false; dust.renderOrder = 5; g.add(dust);
+  const place = (t) => {
+    for (let i = 0; i < N; i++) {
+      const ph = base[i * 4 + 3], a = (base[i * 4] + (reduce ? 0 : t * 0.006 * (0.5 + hn(i)))) % 1;
+      const sx = base[i * 4 + 1] + 0.05 * Math.sin(t * 0.21 + ph), sy = base[i * 4 + 2] + 0.05 * Math.cos(t * 0.17 + ph * 1.3);
+      const p = top.clone().addScaledVector(dir, a * len).addScaledVector(side, sx * (0.4 + a * 0.6)).addScaledVector(up, sy * (0.4 + a * 0.6));
+      pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+    }
+    dg.attributes.position.needsUpdate = true;
+  };
+  place(0);
+  if (!reduce) { const t0 = performance.now(); let last = 0; dust.onBeforeRender = () => { const t = (performance.now() - t0) / 1000; if (t - last > 0.05) { last = t; place(t); } }; }
+  return g;
+}
+
 function makePassage(R, LITE, Mat, glow, sTex, PASS_A, PASS_W, PASS_H, reduce) {
   const th = Math.PI + PASS_A;
   const g = new THREE.Group();
@@ -362,13 +425,16 @@ function makeFurniture(R, LITE, Mat, glow) {
   g.add(library.group);
   g.userData.library = library;
   /* rug under the table */
-  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.8, 32), new THREE.MeshLambertMaterial({ map: rugTex(512), side: THREE.DoubleSide }));
+  /* desktop: the woven crest rug gets a real jacquard weave (CC0 normal + roughness, 6 repeats across it) so light grazes the pile */
+  const rugMat = (LITE || PBR_OFF) ? new THREE.MeshLambertMaterial({ map: rugTex(512), side: THREE.DoubleSide })
+    : new THREE.MeshStandardMaterial(Object.assign(roomSet("rug", false, [6, 6], { noColor: true, norRes: "512", armRes: "512" }), { map: rugTex(1024), roughness: 1, metalness: 0, envMapIntensity: 0.2, normalScale: new THREE.Vector2(0.8, 0.8), side: THREE.DoubleSide }));
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.8, LITE ? 32 : 64), rugMat);
   rug.rotation.x = -Math.PI / 2;
   rug.position.set(0, 0.01, 0.8);
   rug.receiveShadow = true; /* her shadow and the table's land on the rug */
   g.add(rug);
-  /* moonlight shaft */
-  if (!LITE) {
+  /* moonlight: desktop (PBR) gets a true beam from the window (makeMoonBeam); the old flat card stays for ?pbr=0 */
+  if (!LITE && PBR_OFF) {
     const shaft = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 3.5), new THREE.MeshBasicMaterial({ map: moonShaftTex(), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
     shaft.rotation.x = -Math.PI / 2.2;
     shaft.position.set(2.2, 0.02, 1.5);
