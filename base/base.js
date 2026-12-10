@@ -316,29 +316,74 @@ function mergeProgress(a, b) {
 }
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 function firstIso(...xs) { return xs.filter((x) => typeof x === "string" && ISO_RE.test(x)).sort()[0]; }
-function pushEssence(p) {
+/* Saves steps and the passage on the account. Turns are NOT sent here (the server awards chat turns itself, see serverTurn) except
+   for the connection doors, which pass withTurns and which the server limits to a few at a time. */
+function pushEssence(p, withTurns) {
   if (!session) return Promise.resolve(null);
-  const body = { progress: Object.assign(mergeProgress(p, {}), { passage: !!p.passage, turns: +p.turns || 0 }) };
+  const prog = Object.assign(mergeProgress(p, {}), { passage: !!p.passage });
+  if (withTurns) prog.turns = +p.turns || 0; else delete prog.turns;
+  const body = { progress: prog };
   return fetch(CKW_AUTH + "/api/essence", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+}
+/* The server awards one essence per real chat turn for the signed-in member (3 s apart, 60 a day) and tells us the new total. */
+function serverTurn() {
+  if (!session) return;
+  const me = session;
+  fetch(CKW_AUTH + "/api/essence/turn", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: "{}" })
+    .then((r) => (r.ok ? r.json() : (r.status === 404 ? "old" : null)))
+    .then((d) => {
+      if (session !== me) return;
+      /* a worker without the turn endpoint yet: keep the older behaviour (save the total every 5th turn) */
+      if (d === "old") { const q = loadProgress(); if (q.turns === 1 || q.turns % 5 === 0) pushEssence(q, true); return; }
+      if (!d || !d.progress || !Number.isInteger(d.progress.turns)) return;
+      const p = loadProgress();
+      if (p.turns !== d.progress.turns) { p.turns = d.progress.turns; saveProgress(p); publishEssence(); if (log && log.querySelector(".msg-essence")) essenceToast(p); }
+    }).catch(() => {});
+}
+/* One time, on the first login after a guest visit: the essence earned as a guest (at most 20; the server clamps it too). */
+function carryGuest(turns) {
+  return fetch(CKW_AUTH + "/api/essence/carry", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ turns: Math.min(Math.max(0, turns | 0), 20) }) })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+}
+/* A guest's turns also wait two hours in this browser so they survive an email login link opened in a new tab. Used once, then removed. */
+const GUEST_CARRY = "ckw-guest-carry";
+function guestCarryTurns() {
+  try { const v = JSON.parse(localStorage.getItem(GUEST_CARRY) || "null"); return v && Date.now() - (+v.at || 0) < 2 * 3600e3 ? Math.max(0, Math.floor(+v.turns || 0)) : 0; } catch (_) { return 0; }
+}
+function carryNotice(n, capped) {
+  if (!log || !n) return;
+  const el = document.createElement("p");
+  el.className = "msg msg-essence";
+  el.textContent = "\u2726 " + n + " essence carried over from your visit" + (capped ? " (the most I can carry is 20)" : "") + ". It stays on your account now.";
+  log.appendChild(el);
 }
 function syncEssence() {
   const me = session;
   fetch(CKW_AUTH + "/api/essence", { credentials: "include" })
     .then((r) => (r.ok ? r.json() : null))
-    .then((d) => {
+    .then(async (d) => {
       if (!d || session !== me) return;
       let guest = {};
       try { guest = JSON.parse(sessionStorage.getItem(PROGRESS_GUEST) || "null") || {}; } catch (_) {}
+      let carryFailed = false;
+      const gt = Math.max(Math.max(0, Math.floor(+guest.turns || 0)), guestCarryTurns());
+      if (gt > 0 && !(d.progress && d.progress.carriedAt)) {
+        const r = await carryGuest(gt);
+        if (session !== me) return;
+        if (r && r.progress) { d.progress = r.progress; carryNotice(r.carried, r.capped || gt > 20); }
+        else carryFailed = true; /* a worker without the carry endpoint yet: fall back to the older merge below */
+      }
+      if (!carryFailed) { try { localStorage.removeItem(GUEST_CARRY); } catch (_) {} }
       essenceMeta = { joinedAt: typeof d.joinedAt === "string" ? d.joinedAt : null, lastSavedAt: typeof d.updatedAt === "string" ? d.updatedAt : null };
-      const local = mergeProgress(loadProgress(), { turns: guest.turns, askedNextAt: guest.askedNextAt, firstTalkAt: guest.firstTalkAt });
+      const local = mergeProgress(loadProgress(), { turns: carryFailed ? guest.turns : undefined, askedNextAt: guest.askedNextAt, firstTalkAt: guest.firstTalkAt }); /* guest turns went through the carry above */
       const merged = mergeProgress(d.progress, local);
       /* "come back another day": taken when they're here on a later calendar day than the day Sage offered it */
       const ret = (merged.steps || {}).return;
       if (ret && ret.offeredAt && !ret.takenAt && dayKey(new Date()) !== dayKey(new Date(ret.offeredAt)) && Date.now() > Date.parse(ret.offeredAt)) ret.takenAt = new Date().toISOString();
       saveProgress(merged);
       try { sessionStorage.removeItem(PROGRESS_GUEST); } catch (_) {}
-      if (JSON.stringify(mergeProgress(d.progress, {})) !== JSON.stringify(merged)) pushEssence(merged);
+      if (JSON.stringify(mergeProgress(d.progress, {})) !== JSON.stringify(merged)) pushEssence(merged, carryFailed);
       setPassage(!!merged.passage);
       publishEssence();
       greetReturning(d.progress, essenceMeta.lastSavedAt);
@@ -426,9 +471,10 @@ function countTurn(q) {
   const p = loadProgress();
   if (!takeTurn(p, q)) return false;
   saveProgress(p);
-  if (session && (p.turns % 5 === 0 || p.turns === 1)) pushEssence(p);
+  if (!session) { try { localStorage.setItem(GUEST_CARRY, JSON.stringify({ turns: +p.turns || 0, at: Date.now() })); } catch (_) {} }
   publishEssence();
   essenceToast(p);
+  serverTurn(); /* members: the account's total comes back from the server */
   return true;
 }
 document.addEventListener("click", (e) => {
@@ -699,7 +745,7 @@ function awardConnectionEssence(doors) {
   for (const door of ["email", "github", "discord"]) {
     if (doors[door] && !p.connections[door]) { p.connections[door] = true; added += 1; }
   }
-  if (added) { p.turns = (+p.turns || 0) + added; saveProgress(p); pushEssence(p); publishEssence(); }
+  if (added) { p.turns = (+p.turns || 0) + added; saveProgress(p); pushEssence(p, true); publishEssence(); }
 }
 function showSignedIn(me) {
   session = me;
@@ -1170,7 +1216,7 @@ if (form) form.addEventListener("submit", async (e) => {
     const line = nextReply(q);
     const last = say("sage", line);
     publishEssence();
-    if (nextAwarded) essenceToast(loadProgress());
+    if (nextAwarded) { essenceToast(loadProgress()); serverTurn(); }
     showNextSteps(q, line, 0, ["membership", "archetypes"]);
     if (session && window.CKW_PASSAGE_OPEN && window.matchMedia && window.matchMedia("(min-width: 900px)").matches) setTimeout(() => goPlace({ type: "goto", place: "door" }), 350);
     if (last) last.setAttribute("data-source", "next");
