@@ -36,3 +36,13 @@ ARM = R ambient occlusion, G roughness, B metal (unused). Desktop gets colour + 
 Lighting: two real candle point lights (desktop) with flicker, warm bounce (hemisphere ground + a faint point light by the rug), 2048 px soft key shadow on desktop,
 a cheap moonbeam (3 crossed additive quads + floor pool + ~90 dust motes) from the lancet window on desktop only. A one-shot quality governor drops the beam,
 candle/bounce lights, 1.5x pixel ratio and shadow size if a desktop can't hold ~30 fps (`?govern=0` disables it; `window.__CKW_SAGE3D.quality()` reports it).
+
+## Sage realism pass: hands, hair, wings (2026-12-10, preview branch)
+| Change | Files | Source | License |
+|---|---|---|---|
+| Real five-finger hands (palm, knuckles, thenar, web, nails) baked into both Sage GLBs as node `SageHands`, skinned to her existing Hand / finger / thumb bones (no new bones, no re-rig) | tools/sage-hands-bake.py, base/sage-hands.js | MakeHuman base mesh hands, `makehuman/data/3dobjs/base.obj`, https://github.com/makehumancommunity/makehuman | CC0 (explicitly released Sept 2020, noted in the file header) |
+| Hair-flow weights `_HAIRW` per body vertex (texture colour x region, smoothed, 0 at the scalp to 1 at the ends) | tools/sage-hair-bake.py, base/sage-hair.js | Sage's own texture | ours |
+| Living wings: breath, slow partial spreads, feather-tip sway on the existing wing bones | base/sage-wings.js | procedural | ours |
+
+Compare flags: `?hands=old` (old paddle + round-2 finger values), `?hair=0`, `?wings=0`, `?handcut=` (paddle cut line, default 0.003 m past the wrist).
+Debug: `__CKW_SAGE3D.wings()` / `.wings("spread")`, `__CKW_SAGE3D.hair()`, `__CKW_SAGE3D.relax({...})`.

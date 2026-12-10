@@ -17,6 +17,9 @@ import { makeHall } from "./sage-hall.js?v=14";
 import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
+import { installHands } from "./sage-hands.js?v=1";
+import { installHair } from "./sage-hair.js?v=1";
+import { installWings } from "./sage-wings.js?v=1";
 
 const GLB_URL = "/base/assets/sage/sage.glb";
 /* Glyph meanings panel hook: keys match glyphParts below. Empty until the mapping from Sage's
@@ -1128,6 +1131,7 @@ async function boot() {
   const motes = LITE ? makeMotes(24) : makeMotes(160); /* kept for the API, not added: the scene has no extra props */
   motes.visible = false;
 
+  let HAIR = null, WINGS = null;
   let sage = null, usingGLB = false, mixer = null, clips = {}, staticModel = false; /* staticModel: unrigged Meshy model, so she holds her place (no wandering) until it is rigged */
   try {
     // Only request the model when index.html opts in (data-glb on the canvas, or ?glb=1),
@@ -1140,6 +1144,12 @@ async function boot() {
     const gltf = await new Promise((ok, err) => new GLTFLoader().load(url && url !== "" ? url : GLB_URL, ok, undefined, err));
     sage = prepareGLB(gltf.scene);
     usingGLB = true;
+    /* realism pass 2026-12-10: real five-finger hands on the existing skeleton (base/sage-hands.js); ?hands=old compares */
+    try { const hr = installHands(THREE, sage, { old: flags.hands === "old", cut: flags.handcut != null ? +flags.handcut : undefined }); if (hr) sage.userData.hands = hr; } catch (e) { console.warn("ckw: hands", e); }
+    /* flowing hair (base/sage-hair.js): shader secondary motion on the baked hair weights; ?hair=0 off */
+    if (flags.hair !== "0") { try { HAIR = installHair(THREE, sage); } catch (e) { console.warn("ckw: hair", e); } }
+    /* living wings (base/sage-wings.js): breath, slow partial spreads, feather-tip sway on the existing wing bones; ?wings=0 off */
+    if (flags.wings !== "0") { try { WINGS = installWings(THREE, sage); } catch (e) { console.warn("ckw: wings", e); } }
     mixer = new THREE.AnimationMixer(gltf.scene);
     staticModel = !(gltf.animations && gltf.animations.length);
     /* Finger tracks are dropped from every clip: the Meshy clips' finger keys were authored against the old broken hand skin (and the
@@ -1829,6 +1839,8 @@ async function boot() {
     lite: () => LITE,
     clip: () => currentClip,
     wingTuck: () => tuck,
+    wings: (o) => (WINGS ? (o === "spread" ? (WINGS.spreadNow(), WINGS.state()) : WINGS.state()) : null),
+    hair: () => (HAIR ? { off: HAIR.uniforms.uHairOff.value.toArray().map((v) => +v.toFixed(4)), t: +HAIR.state.t.toFixed(2) } : null),
     lean: () => leanS,
     feet: () => { const r = []; sage.updateMatrixWorld(true); sage.traverse((o) => { if (o.isBone && /^mixamorig:?(left|right)foot$/i.test(o.name)) { const v = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); r.push([+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)]); } }); return r; },
     wingSpan: () => { /* debug: wing bone extents in her own frame (x sideways, y up, z forward), metres */
@@ -2812,10 +2824,15 @@ async function boot() {
       }
       WN.last = { L: boneAngles(by.LeftHand), R: boneAngles(by.RightHand), LF: boneAngles(by.LeftForeArm), RF: boneAngles(by.RightForeArm) };
     }
-    /* measured on the re-skinned hands (round 2): small angles spread over all three joints read as relaxed; past ~0.3 rad per joint the
-       low-poly fingers fold at the knuckles. Thumb (-x, -z) draws it in alongside the index instead of jutting out. */
-    const RELAX = { curl: { Index: 0.12, Middle: 0.15, Ring: 0.18, Pinky: 0.22 }, k2: 0.8, k3: 0.5, spread: { Index: 0, Middle: 0, Ring: 0, Pinky: 0 },
-      thumb: [-0.25, 0, -0.15], thumb2: -0.08, thumb3: 0, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } };
+    /* realism pass 2026-12-10: the hands are now real five-finger meshes (tools/sage-hands-bake.py), so the fingers can take a true
+       resting cascade: knuckles bend a little, the middle joints most, the pinky curls deepest, fingers drift slightly together, and
+       the thumb lies in alongside the index. (The old paddle folded like cardboard past ~0.3 rad, hence the tiny round-2 values.)
+       ?hands=old restores the old paddle, and these round-2 values with it. */
+    const RELAX = flags.hands === "old"
+      ? { curl: { Index: 0.12, Middle: 0.15, Ring: 0.18, Pinky: 0.22 }, k2: 0.8, k3: 0.5, spread: { Index: 0, Middle: 0, Ring: 0, Pinky: 0 },
+        thumb: [-0.25, 0, -0.15], thumb2: -0.08, thumb3: 0, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } }
+      : { curl: { Index: 0.3, Middle: 0.33, Ring: 0.36, Pinky: 0.39 }, k2: 1.1, k3: 0.7, spread: { Index: 0.06, Middle: 0.02, Ring: -0.03, Pinky: -0.08 },
+        thumb: [-0.25, 0, -0.5], thumb2: -0.12, thumb3: -0.1, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } };
     function relaxHands(k, t) {
       for (const [P, m] of [["Left", 1], ["Right", -1]]) {
         if (!by[P + "HandIndex1"]) continue;
@@ -3256,7 +3273,9 @@ async function boot() {
     const LIDS = (() => {
       if (flags.lids === "0" || (LITE && flags.lids !== "1") || !mesh.material || !mesh.material.map || Array.isArray(mesh.material)) return null;
       const u = { uLid: { value: new THREE.Vector4() } }, mat = mesh.material;
-      mat.onBeforeCompile = (sh) => {
+      const prevHook = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : null; /* chain: the hair hook also patches this material */
+      mat.onBeforeCompile = (sh, rr) => {
+        if (prevHook) prevHook(sh, rr);
         sh.uniforms.uLid = u.uLid;
         sh.vertexShader = "varying vec3 vEyeP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvEyeP = position;");
         sh.fragmentShader = "varying vec3 vEyeP;\nuniform vec4 uLid;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#ifdef USE_MAP
@@ -3286,7 +3305,7 @@ async function boot() {
   diffuseColor *= sampledDiffuseColor;
 #endif`);
       };
-      mat.customProgramCacheKey = () => "sage-lids-1";
+      mat.customProgramCacheKey = () => (prevKey ? prevKey() + "|" : "") + "sage-lids-1";
       mat.needsUpdate = true;
       return u.uLid.value;
     })();
@@ -3834,10 +3853,13 @@ async function boot() {
     stateT += dt;
     if (!reduce.matches) tAll += dt;
     if (RIG) { gazeRestore(); if (ALIVE) ALIVE.restore(); }
+    if (WINGS) WINGS.restore();
     if (mixer) mixer.update(dt);
     if (RIG) { director(dt); if (ALIVE) { ALIVE.limit(); ALIVE.apply(dt, D.mode); } applyGaze(dt); if (ALIVE) ALIVE.post(); if (FACE) FACE.update(dt); }
     applyWingTuck(dt);
+    if (WINGS && !reduce.matches) WINGS.update(dt, { tuck, mode: RIG ? D.mode : state, speed: ALIVE && ALIVE.GT ? ALIVE.GT.speed : 0, spread: wingSpread });
     if (COLL) { COLL.wings(dt); COLL.root(D.mode); }
+    if (HAIR && !reduce.matches) HAIR.update(dt, sage, !(ALIVE && ALIVE.GT && ALIVE.GT.speed > 0.05));
     if (RIG && D.P) physFrame();
     /* round 2 quality governor (desktop only): if this machine can't hold ~30 fps for 4 s with the full room, step down once:
        render at 1x, drop the moonbeam/dust, the candle and bounce point lights, and halve the shadow map. ?govern=0 disables it. */

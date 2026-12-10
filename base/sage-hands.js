@@ -1,0 +1,46 @@
+/* Sage hands (2026-12-10, realism pass).
+   The Meshy mesh fused her fingers into one low-poly paddle (~260 vertices a hand), so no bone posing could make a real hand.
+   tools/sage-hands-bake.py now ships a real five-finger hand per side inside her GLB (node "SageHands": MakeHuman CC0 hands retargeted
+   onto her EXISTING bind skeleton and skinned to her existing Hand / finger / thumb bones; no new bones, no re-rig). At load this:
+     1. gives SageHands a skin material (warm sheen for the soft light-through-skin look, vertex colours for nails, tips and palm),
+     2. hides the old paddle: body triangles whose three corners are hand-skinned and past the dark wrist cuff are dropped from the
+        body's index (the cuff and bracer stay; the new wrist tucks inside the cuff).
+   ?hands=old shows the old paddle and hides the new hands, for comparison. */
+export function installHands(THREE, root, opts = {}) {
+  let base = null, hands = null;
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    if (/^SageHands/.test(o.name) || (o.parent && /^SageHands/.test(o.parent.name))) hands = hands || o;
+    else if (!base && o.skeleton && o.skeleton.bones.some((b) => /RightHandIndex1$/.test(b.name))) base = o;
+  });
+  if (!base || !hands) return null;
+  if (opts.old) { hands.visible = false; return { old: true }; }
+  const skin = opts.skin || [138, 102, 82];
+  const c = new THREE.Color().setRGB(skin[0] / 255, skin[1] / 255, skin[2] / 255, THREE.SRGBColorSpace);
+  hands.material = new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, roughness: 0.5, metalness: 0,
+    sheen: 0.6, sheenRoughness: 0.42, sheenColor: new THREE.Color(0.85, 0.4, 0.3), clearcoat: 0.06, clearcoatRoughness: 0.55,
+    envMapIntensity: opts.env != null ? opts.env : 0.55 });
+  hands.castShadow = true; hands.receiveShadow = true; hands.frustumCulled = false;
+  const sk = base.skeleton, bones = sk.bones, nm = (b) => b.name.replace(/^mixamorig:?/, "");
+  const g = base.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
+  const _m = new THREE.Matrix4();
+  const bpos = (n) => { const i = bones.findIndex((b) => nm(b) === n); if (i < 0) return null; _m.copy(sk.boneInverses[i]).invert().premultiply(base.bindMatrixInverse); return new THREE.Vector3().setFromMatrixPosition(_m); };
+  const cut = opts.cut != null ? opts.cut : 0.003; /* just past the cuff line: drops the old paddle, keeps the dark cuff (?handcut= tunes) */
+  const tests = [];
+  for (const side of ["Left", "Right"]) {
+    const H = bpos(side + "Hand"), M1 = bpos(side + "HandMiddle1"); if (!H || !M1) continue;
+    const X = M1.clone().sub(H).normalize();
+    const set = new Set(bones.map((b, i) => (nm(b).startsWith(side + "Hand") ? i : -1)).filter((i) => i >= 0));
+    tests.push((v) => {
+      const dx = P.getX(v) - H.x, dy = P.getY(v) - H.y, dz = P.getZ(v) - H.z;
+      if (dx * dx + dy * dy + dz * dz > 0.0625 || dx * X.x + dy * X.y + dz * X.z < cut) return false;
+      let w = 0; for (let k = 0; k < 4; k++) if (set.has(SI.getComponent(v, k))) w += SW.getComponent(v, k);
+      return w > 0.25;
+    });
+  }
+  const flag = new Uint8Array(P.count); for (let v = 0; v < P.count; v++) flag[v] = tests.some((t) => t(v)) ? 1 : 0;
+  const I = g.index, keep = []; let dropped = 0;
+  for (let t = 0; t < I.count; t += 3) { const a = I.getX(t), b = I.getX(t + 1), d = I.getX(t + 2); if (flag[a] && flag[b] && flag[d]) { dropped++; continue; } keep.push(a, b, d); }
+  g.setIndex(keep);
+  return { mesh: hands, dropped };
+}
