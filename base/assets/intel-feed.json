@@ -54,6 +54,18 @@
       "target": "github",
       "title": "Walk QA tools: virtual-clock frame capture and…",
       "ts": "2026-12-10T00:30:33-06:00"
+    },
+    {
+      "id": "commit-9cbd6bc5988f",
+      "target": "github",
+      "title": "Sage chat: guest essence shows, +1 essence line per…",
+      "ts": "2026-12-10T12:41:22-06:00"
+    },
+    {
+      "id": "commit-12989c4f644f",
+      "target": "github",
+      "title": "Sage chat: members' chat essence is awarded by the…",
+      "ts": "2026-12-10T13:52:28-06:00"
     }
   ]
 }
