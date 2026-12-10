@@ -1920,6 +1920,7 @@ async function boot() {
       dest = null; setState(name); nextAt = name === "idle_pages" ? 3 : 7;
     },
     setYaw: (r) => { manualYaw = (r == null || isNaN(r)) ? null : r; },
+    lockYaw: (r) => { reviewYaw = (r == null || isNaN(r)) ? null : r; }, /* review shots only */
     yaw: () => yaw,
     upgrade: (key, val) => applyUpgrade(sage, key, val),
     /* touch a part (also fired by clicking her in the 3D view): she reacts, the page says why */
@@ -2273,7 +2274,8 @@ async function boot() {
     let d = target - yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
     yaw += THREE.MathUtils.clamp(d, -rate * dt, rate * dt); sage.rotation.y = yaw; return Math.abs(d);
   };
-  const camYaw = () => Math.atan2(camera.position.x - sage.position.x, camera.position.z - sage.position.z);
+  let reviewYaw = null; /* review shots only (__CKW_SAGE3D.lockYaw): she keeps this facing instead of turning to the moved camera */
+  const camYaw = () => (reviewYaw != null ? reviewYaw : Math.atan2(camera.position.x - sage.position.x, camera.position.z - sage.position.z));
   const tblYaw = () => Math.atan2(D.tb.position.x - sage.position.x, D.tb.position.z - sage.position.z);
   const rigGo = (m) => { D.mode = m; D.t = 0; };
   function noteActive() {
@@ -2814,6 +2816,10 @@ async function boot() {
     }
     /* measured on the re-skinned hands (round 2): small angles spread over all three joints read as relaxed; past ~0.3 rad per joint the
        low-poly fingers fold at the knuckles. Thumb (-x, -z) draws it in alongside the index instead of jutting out. */
+    /* Dec 10 (Jacob 3:09 PM: "the hand is still a little messed up"): tried stronger cascades (0.18-0.52 at the knuckle, more on the
+       middle joints). On the full GLB every one of them tears the low-poly finger skin apart between the ring and pinky (shards at the
+       knuckles, seen from the side), because the fingers are one fused surface with no knuckle edge loops. The original curl below is the
+       most that holds; a real hand curl needs a re-modelled hand (Painter). */
     const RELAX = { curl: { Index: 0.12, Middle: 0.15, Ring: 0.18, Pinky: 0.22 }, k2: 0.8, k3: 0.5, spread: { Index: 0, Middle: 0, Ring: 0, Pinky: 0 },
       thumb: [-0.25, 0, -0.15], thumb2: -0.08, thumb3: 0, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } };
     function relaxHands(k, t) {
@@ -3343,6 +3349,7 @@ async function boot() {
      footprint, wings included, clears the table, the chair and everything else by 10 cm at ANY facing (she turns to follow the visitor).
      D.gate is the open side of the chair-table gap: she always leaves and enters the seat spot through it. */
   function placeSpots() {
+    if (reviewYaw != null && D.P) return; /* review shots: the moved camera must not send her to the chair's other side */
     const tx = D.tb.position.x - D.chairBase.x, tz = D.tb.position.z - D.chairBase.z, tl = Math.hypot(tx, tz) || 1;
     const lat = { x: -tz / tl, z: tx / tl };
     const side = ((camera.position.x - D.A.x) * lat.x + (camera.position.z - D.A.z) * lat.z) >= 0 ? 1 : -1;
@@ -3382,7 +3389,7 @@ async function boot() {
     if (!PHYS.get("sage")) PHYS.add("sage", { type: "circle", x: 0, z: 0, r: 0.32, y0: 0, y1: 1.8, tag: "sage" });
     PHYS.set("sage", { x: sage.position.x, z: sage.position.z });
     if (!PHYS.get("visitor")) PHYS.add("visitor", { type: "circle", x: 0, z: 0, r: 0.3, y0: 0, y1: 1.9, tag: "visitor" });
-    { const cx = camera.position.x, cz = camera.position.z, inRoom = Math.hypot(cx, cz) < 5.3; PHYS.set("visitor", { x: inRoom ? cx : 99, z: inRoom ? cz : 99 }); }
+    { const cx = camera.position.x, cz = camera.position.z, inRoom = Math.hypot(cx, cz) < 5.3 && reviewYaw == null; /* review close-ups park the camera inside her space */ PHYS.set("visitor", { x: inRoom ? cx : 99, z: inRoom ? cz : 99 }); }
     const m = D.mode, mv = (D.mv && D.mv.path[0]) || (SH.job && SH.job.path && SH.job.path[0]);
     if ((m === "standing" || m === "writing" || m === "shelve") && !(mv && mv.free) && Math.hypot(sage.position.x - D.A.x, sage.position.z - D.A.z) > 0.3) {
       const q = PHYS.fpResolve(FP, sage.position.x, sage.position.z, yaw, SELF_V); sage.position.x = q[0]; sage.position.z = q[1];
@@ -3604,7 +3611,7 @@ async function boot() {
     D.bookMode = seatWriting ? "seatwrite" : (m === "seated" || m === "sitting" || m === "sit_turn") ? "read" : (m === "writing") ? "write" : (m === "standing" && D.standRead) ? "standread" : "float";
     if (D.talk && (m === "sitting" || m === "rising" || m === "sit_turn" || m === "w_turn" || m === "writing")) D.talkUntil += dt; /* a reply never runs out while she is still getting up or down */
     if (m === "standing") {
-      if (SH.q.length && shelveCalm(SH.q[0].src === "debug") && shelveStart()) return;
+      if (SH.q.length && (reviewYaw == null || SH.q[0].src === "debug") && shelveCalm(SH.q[0].src === "debug") && shelveStart()) return; /* review shots: only a requested walk */
       const moving = standMove(dt);
       if (FW.self) { /* standing on her own to stretch and shift; then she sits back down and goes on reading */
         if (!moving) turnTo(camYaw() + 0.5, dt, 1.2);
