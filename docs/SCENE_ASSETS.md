@@ -70,3 +70,10 @@ Flags: `?p3=0` (pass 2 look), `?cards=0`, `?cardn=` (card count), `?post=0`, `?b
 Tried and left off:
 - Screen-space ambient occlusion (GTAO). It re-renders the scene with an override material that can't see the hair-card alpha or the hair sway.
 - Hairline cards. The skin mask stops below her real hairline, so they landed on the temples.
+
+### Pass 4 (2026-12-10): natural arms, relaxed hands, arm life (preview branch)
+Code only. No new assets, no GLB change, no Meshy use.
+- Arms: the standing hang targets moved in and forward. Wrists now sit about 3 cm inside the shoulder line, beside the thigh and about 13 cm forward. Upper arms come in toward the ribs and elbows soften to about 135-140 deg (it was about 155 deg with the wrists 9 cm outside the shoulder line, which read as an A-pose). Wrists stay neutral: the hand follows 0.8 of the forearm line, as before, and the wrist clamps are kept.
+- Hands: a deeper resting finger cascade on both hands (pinky most), fingers drawn slightly together, thumb folded in toward the index.
+- Life: each arm has a slow pendulum of about 1 cm. Every 6-14 s she does one small action: a hand drifts up onto the thigh, the fingers open and settle, both forearms come forward a touch, or the thumb brushes the index. Each eases in and out. Breathing and weight shift still come from the Idle_4 clip.
+- Flags: `?p4=0` shows pass 3 and `?armlife=0` holds the new pose still. Debug: `__CKW_SAGE3D.life()`.

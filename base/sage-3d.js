@@ -51,6 +51,8 @@ const REAL = flags.real !== "0";
 const P2 = flags.p2 !== "0";
 /* realism pass 3 (hair cards over the fused hair, desktop bloom + ambient occlusion). ?p3=0 = pass 2 */
 const P3 = flags.p3 !== "0" && P2;
+/* realism pass 4 (2026-12-10): arms in close with a soft elbow, curled fingers with a tucked thumb, and arm/hand life. ?p4=0 compares (pass 3). ?armlife=0 keeps the new pose but holds it still. */
+const P4 = flags.p4 !== "0" && P3;
 const TM_DEFAULT = "aces";
 const TM_EXP = { agx: 1.5, neutral: 1.0 };
 
@@ -1926,6 +1928,7 @@ async function boot() {
     post: () => (POST ? { on: POST.on, bloom: [POST.bloom.strength, POST.bloom.radius, POST.bloom.threshold] } : null),
     cards: () => (sage && sage.userData.hairCards ? { cards: sage.userData.hairCards.cards, hairline: sage.userData.hairCards.hairline, verts: sage.userData.hairCards.verts, hairPts: sage.userData.hairCards.hairPts } : null),
     phys: () => (D && D.P ? { P: D.P, A: { x: D.A.x, z: D.A.z }, gate: D.gate, clear: +PHYS.fpClear(FP, sage.position.x, sage.position.z, yaw, SELF_V).toFixed(3), visitorGap: +PHYS.fpClear(FP, sage.position.x, sage.position.z, yaw, (o) => o.id !== "visitor").toFixed(3), mv: D.mv ? D.mv.path.length : 0, colliders: PHYS.list().map((o) => o.id) } : null),
+    life: (o) => { if (!ALIVE || !ALIVE.LIFE) return null; const L = ALIVE.LIFE; if (o) { if ("on" in o) L.on = !!o.on; if (o.g) L.g = Object.assign({ side: "L", age: 0, a: 1, h: 1, b: 1 }, o.g); if (o.next != null) L.next = o.next; } return { on: L.on, g: L.g && { kind: L.g.kind, side: L.g.side, age: +L.g.age.toFixed(2) }, last: L.last, next: +L.next.toFixed(1), L: L.L.o.map((v) => +v.toFixed(3)), R: L.R.o.map((v) => +v.toFixed(3)) }; }, /* debug: arm life (pass 4) */
     relax: (o) => { if (!ALIVE || !ALIVE.RELAX) return null; const R = ALIVE.RELAX; if (o) for (const k in o) { if (R[k] && typeof R[k] === "object" && !Array.isArray(R[k])) Object.assign(R[k], o[k]); else R[k] = o[k]; } return JSON.parse(JSON.stringify(R)); }, /* debug: tune the relaxed hands */
     bone: (n) => { if (!sage) return null; let b = null; sage.traverse((o) => { if (!b && o.isBone && o.name.replace(/^mixamorig:?/, "") === n) b = o; }); if (!b) return null; sage.updateMatrixWorld(true); const v = b.getWorldPosition(new THREE.Vector3()); return [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)]; }, /* debug: a bone's world position */
     quill: () => (quill ? { a: +quill.alpha.toFixed(2), on: quill.on, vis: quill.root.visible, trail: quillTrail.length } : null),
@@ -2585,6 +2588,7 @@ async function boot() {
       }
       if (mode === "hang" || mode === "hangL") {
         Object.assign(HOLDIK.L, HANG.L); Object.assign(HOLDIK.R, HANG.R);
+        if (LIFE.on) for (const sd of ["L", "R"]) { const a = HANG[sd].t, o = LIFE[sd].o, d = _lifeT[sd]; d[0] = a[0] + o[0]; d[1] = a[1] + o[1]; d[2] = a[2] + o[2]; HOLDIK[sd].t = d; }
         /* Both-arm hang, or left-only: the library clips abduct the left upper arm. No post-IK wrist droop. */
         if (mode === "hangL") {
           const savedR = { t: HOLDIK.R.t, pole: HOLDIK.R.pole, fd: HOLDIK.R.fd, up: HOLDIK.R.up };
@@ -2650,10 +2654,51 @@ async function boot() {
     const HANG = flags.hang === "old" ? {
       L: { t: [0.21, -0.13, 0.06], pole: [0.85, -0.1, -0.15], fd: [0.12, -0.94, 0.32], up: [-0.55, 0.05, -0.83] },
       R: { t: [-0.20, -0.12, 0.05], pole: [-0.85, -0.1, -0.15], fd: [-0.10, -0.94, 0.30], up: [0.55, 0.05, -0.83] }
+    } : P4 ? {
+      /* pass 4 (Jacob Dec 10: "the hands just stay str8 out to the side always"): the Nov 29 targets put each wrist ~9 cm outside the
+         shoulder line with the elbow at ~155 deg, which reads as an A-pose from the front. Now the wrists hang ~3 cm inside the shoulder
+         line, at the side of the thigh and ~13 cm forward, the upper arms come in to the ribs (pole back, barely out) and the elbows soften
+         to ~135-140 deg. The body guard still keeps the fingers off the hip armour. */
+      L: { t: [0.215, -0.012, 0.125], pole: [0.18, -0.1, -1], fd: [-0.05, -0.93, 0.36], up: [-0.94, 0, -0.34], fdFollow: 0.8 },
+      R: { t: [-0.215, -0.012, 0.125], pole: [-0.18, -0.1, -1], fd: [0.05, -0.93, 0.36], up: [0.94, 0, -0.34], fdFollow: 0.8 }
     } : {
       L: { t: [0.285, -0.05, 0.085], pole: [0.45, 0, -0.9], fd: [-0.05, -0.93, 0.36], up: [-0.94, 0, -0.34], fdFollow: 0.8 },
       R: { t: [-0.28, -0.04, 0.08], pole: [-0.45, 0, -0.9], fd: [0.05, -0.93, 0.36], up: [0.94, 0, -0.34], fdFollow: 0.8 }
     };
+    /* ---- pass 4 arm life: the hang targets never sit still. A slow pendulum (two incommensurate sines per arm, a centimetre or so),
+       and every 6-14 s one small, unforced action: a hand drifts up and in as if about to rest on the thigh, the fingers open and settle,
+       both forearms come forward a touch (posture shift), or the thumb brushes along the index. Each has an eased in / hold / out envelope,
+       so nothing snaps. Offsets are in her frame (x her left, y up, z forward), added to the hip-relative wrist targets. ---- */
+    const LIFE = { on: P4 && flags.armlife !== "0", t: 0, next: 4 + Math.random() * 5, g: null, last: "",
+      L: { o: [0, 0, 0], dc: 0, th: 0 }, R: { o: [0, 0, 0], dc: 0, th: 0 } };
+    const _lifeT = { L: [0, 0, 0], R: [0, 0, 0] };
+    function lifeEnv(g) { const u = g.age; if (u < g.a) { const x = u / g.a; return x * x * (3 - 2 * x); } if (u < g.a + g.h) return 1; const x = Math.min(1, (u - g.a - g.h) / g.b); return 1 - x * x * (3 - 2 * x); }
+    function armLife(dt, t) {
+      for (const sd of ["L", "R"]) { const S = LIFE[sd]; S.o[0] = S.o[1] = S.o[2] = 0; S.dc = 0; S.th = 0; }
+      if (!LIFE.on) return;
+      for (const [sd, ph] of [["L", 0], ["R", 2.3]]) { /* pendulum: forward/back most, a little in/out and up/down */
+        const o = LIFE[sd].o, m = sd === "L" ? 1 : -1;
+        o[2] += 0.011 * Math.sin(t * 0.53 + ph) + 0.006 * Math.sin(t * 0.21 + ph * 1.7);
+        o[0] += m * (0.004 * Math.sin(t * 0.37 + ph * 0.6));
+        o[1] += 0.004 * Math.sin(t * 0.29 + ph * 1.3);
+        LIFE[sd].dc += 0.05 * Math.sin(t * 0.33 + ph * 2.1);
+      }
+      if (!LIFE.g) { LIFE.next -= dt; if (LIFE.next <= 0) {
+          const kinds = ["lift", "flex", "fore", "thumb"].filter((k) => k !== LIFE.last);
+          const kind = kinds[Math.floor(Math.random() * kinds.length)], side = Math.random() < 0.5 ? "L" : "R";
+          LIFE.g = kind === "lift" ? { kind, side, age: 0, a: 1.3, h: 1.2 + Math.random() * 1.8, b: 1.6 }
+            : kind === "flex" ? { kind, side, age: 0, a: 0.55, h: 0.35, b: 1.0 }
+            : kind === "fore" ? { kind, side, age: 0, a: 1.6, h: 2 + Math.random() * 2, b: 1.8 }
+            : { kind, side, age: 0, a: 0.5, h: 1.2, b: 0.6 };
+          LIFE.last = kind; } }
+      const g = LIFE.g; if (!g) return;
+      g.age += dt; const e = lifeEnv(g), S = LIFE[g.side], m = g.side === "L" ? 1 : -1;
+      if (g.kind === "lift") { S.o[1] += 0.035 * e; S.o[2] += 0.03 * e; S.o[0] -= m * 0.01 * e; S.dc += 0.18 * e; }
+      else if (g.kind === "flex") { S.dc -= 0.3 * e; S.th += 0.25 * e; }
+      else if (g.kind === "fore") { for (const sd of ["L", "R"]) { LIFE[sd].o[2] += 0.03 * e; LIFE[sd].o[1] += 0.01 * e; } }
+      else { S.th -= 0.18 * e * (0.5 + 0.5 * Math.sin(g.age * 7)); S.dc -= 0.1 * e * (0.5 + 0.5 * Math.sin(g.age * 7 + 1)); }
+      if (g.age > g.a + g.h + g.b) { LIFE.g = null; LIFE.next = 6 + Math.random() * 8; }
+    }
     /* Nov 29 b (Jacob 3:05 AM: "left hand curls in at the hip, right hand clips into the armour"): the wrist now continues the
        forearm line (fdFollow 0.8 of the forearm direction, so it never kinks in), palms only just turned to the thighs, hands 1 cm
        further out. Clipping anywhere in the cycle (sitting, seated, talking) is handled by the body clearance guard below. */
@@ -2888,19 +2933,27 @@ async function boot() {
     const RELAX = flags.hands === "old"
       ? { curl: { Index: 0.12, Middle: 0.15, Ring: 0.18, Pinky: 0.22 }, k2: 0.8, k3: 0.5, spread: { Index: 0, Middle: 0, Ring: 0, Pinky: 0 },
         thumb: [-0.25, 0, -0.15], thumb2: -0.08, thumb3: 0, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } }
+      : P4 ? { thumbRz: 1.25, curl: { Index: 0.45, Middle: 0.52, Ring: 0.6, Pinky: 0.68 }, k2: 1.25, k3: 0.75, spread: { Index: -0.05, Middle: -0.01, Ring: 0.03, Pinky: 0.07 },
+        /* pass 4: a deeper resting cascade (a relaxed hand is never flat), the fingers drawn slightly together (the pass-3 fan read as splayed), and
+           the thumb folded in toward the index (thumb z: - tucks, + sticks out; measured) */
+        thumb: [-0.3, 0, -0.85], thumb2: -0.25, thumb3: -0.2, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } }
       : { curl: { Index: 0.3, Middle: 0.33, Ring: 0.36, Pinky: 0.39 }, k2: 1.1, k3: 0.7, spread: { Index: 0.06, Middle: 0.02, Ring: -0.03, Pinky: -0.08 },
         thumb: [-0.25, 0, -0.5], thumb2: -0.12, thumb3: -0.1, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } };
     function relaxHands(k, t) {
       for (const [P, m] of [["Left", 1], ["Right", -1]]) {
         if (!by[P + "HandIndex1"]) continue;
+        const LS = LIFE[m > 0 ? "L" : "R"];
         for (const f of ["Index", "Middle", "Ring", "Pinky"]) {
-          const a = (RELAX.curl[f] + 0.04 * Math.sin(t * 0.41 + RELAX.phase[f] + (m < 0 ? 1.7 : 0))) * k;
+          const a = Math.max(0, RELAX.curl[f] + 0.04 * Math.sin(t * 0.41 + RELAX.phase[f] + (m < 0 ? 1.7 : 0)) + LS.dc * (f === "Index" ? 0.8 : 1)) * k;
           rot(by[P + "Hand" + f + "1"], 0, RELAX.spread[f] * m * k, -a * m); /* -z curls toward the palm (measured) */
           rot(by[P + "Hand" + f + "2"], 0, 0, -a * RELAX.k2 * m);
           rot(by[P + "Hand" + f + "3"], 0, 0, -a * RELAX.k3 * m);
         }
+        /* pass 4: the right thumb's curl axis is not the mirror of the left on this mesh. Mirroring the left thumb's z (-0.85) sent it
+           forward like a hitchhiker. thumbRz gives the right thumb its own z (its local z: + folds it back toward the cuff, measured). */
         const th = RELAX.thumb, d = 0.03 * Math.sin(t * 0.37 + (m < 0 ? 2.1 : 0.4));
-        rot(by[P + "HandThumb1"], th[0] * k, th[1] * m * k, (th[2] + d) * m * k);
+        const tz = (m < 0 && RELAX.thumbRz != null) ? RELAX.thumbRz : (th[2] + d + LS.th) * m;
+        rot(by[P + "HandThumb1"], th[0] * k, th[1] * m * k, (tz + (m < 0 && RELAX.thumbRz != null ? d + LS.th : 0)) * k);
         rot(by[P + "HandThumb2"], 0, 0, RELAX.thumb2 * m * k);
         rot(by[P + "HandThumb3"], 0, 0, RELAX.thumb3 * m * k);
       }
@@ -3145,7 +3198,7 @@ async function boot() {
       return k;
     }
     return {
-      GT, T, by, solveArms, RELAX, HOLDIK, HANG, ST, STANCE_OLD, GUARD, MH, SR, boneAngles, HOLD, WN, PALM,
+      GT, T, by, solveArms, RELAX, HOLDIK, HANG, LIFE, ST, STANCE_OLD, GUARD, MH, SR, boneAngles, HOLD, WN, PALM,
       restore() { if (saved) { for (const [b, q] of base) b.quaternion.copy(q); for (const [b, p] of basePos) b.position.copy(p); } },
       apply(dt, mode) {
         for (const b of used) { if (!base.has(b)) base.set(b, new THREE.Quaternion()); base.get(b).copy(b.quaternion); }
@@ -3179,6 +3232,7 @@ async function boot() {
         /* the idle arm fix eases in and out (~0.5 s) with the clip instead of switching in one frame (it popped the hands ~20 cm when she
            turned to sit or stood up). It follows the clip, not the mode, so it stays on through the sit turn and blends out under Sit_Down. */
         { const goal = mocapIdle && (standing || mode === "sit_turn") ? 1 : 0; MH.p += Math.max(-dt * 2, Math.min(dt * 2, goal - MH.p)); MH.w = MH.p * MH.p * (3 - 2 * MH.p); }
+        armLife(dt, t);
         if (MH.w > 0.002) fixMocapArms(br, MH.w);
         /* left fingers: a mild even curl here as a fallback (the natural hang applies a stronger cascade after the arm IK, so it is not wiped). */
         /* a stretch when she stands on her own: chest opens, shoulders roll back, arms ease outward */
