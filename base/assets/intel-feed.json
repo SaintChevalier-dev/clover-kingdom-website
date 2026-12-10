@@ -30,6 +30,18 @@
       "target": "github",
       "title": "Add intel-feed workflow: append sanitized github…",
       "ts": "2026-12-09T08:13:23-06:00"
+    },
+    {
+      "id": "commit-56304344a2ee",
+      "target": "github",
+      "title": "Sage room round 2: shared physics layer…",
+      "ts": "2026-12-09T20:58:45-06:00"
+    },
+    {
+      "id": "commit-db6280631cf1",
+      "target": "github",
+      "title": "Sage room round 2: CC0 PBR room (wall, floor, wood,…",
+      "ts": "2026-12-09T21:14:48-06:00"
     }
   ]
 }
