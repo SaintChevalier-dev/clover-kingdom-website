@@ -376,10 +376,10 @@ function takeStep(id) {
   st.takenAt = nowIso();
   saveProgress(p); pushEssence(p); publishEssence();
 }
-function nextReply() {
+let nextAwarded = false;
+function nextReply(q) {
   const p = loadProgress();
-  p.turns = (p.turns || 0) + 1;
-  if (!p.firstTalkAt && p.turns === 1) p.firstTalkAt = nowIso();
+  nextAwarded = takeTurn(p, q);
   p.askedNextAt = p.askedNextAt || nowIso();
   if (!session) { saveProgress(p); return NEXT_GUEST; }
   if (!p.passage) {
@@ -394,7 +394,43 @@ function nextReply() {
   saveProgress(p); pushEssence(p); publishEssence();
   return (again ? "Your next step is still waiting: " : "Your next step: ") + STEPS[id].offer.charAt(0).toUpperCase() + STEPS[id].offer.slice(1) + " When you do, " + STEPS[id].object.toLowerCase().replace(/^/, "the ") + " appears in your study.";
 }
-function countTurn() { const p = loadProgress(); p.turns = (p.turns || 0) + 1; if (!p.firstTalkAt && p.turns === 1) p.firstTalkAt = nowIso(); saveProgress(p); if (session && (p.turns % 5 === 0 || p.turns === 1)) pushEssence(p); if (session) publishEssence(); }
+/* Essence: one for each real conversation turn. A turn is real when it has some substance (two words or eight characters) and
+   comes a few seconds after the last one, so mashing Send or an empty ping earns nothing. Counted when Sage answers. */
+let lastTurnAt = 0;
+function takeTurn(p, q) {
+  const text = String(q || "").trim(), now = Date.now();
+  if (text.length < 8 && text.split(/\s+/).filter(Boolean).length < 2) return false;
+  if (now - lastTurnAt < 3000) return false;
+  lastTurnAt = now;
+  p.turns = (p.turns || 0) + 1;
+  if (!p.firstTalkAt && p.turns === 1) p.firstTalkAt = nowIso();
+  return true;
+}
+/* The visible "+1 essence" line under Sage's answer, and a pulse on the Essence Tracks counter. Guests are told once that it
+   is kept for this visit only; members, that it is kept on their account. */
+let guestToldEssence = false;
+function essenceToast(p) {
+  if (!log) return;
+  log.querySelectorAll(".msg-essence").forEach((n) => n.remove());
+  const el = document.createElement("p");
+  el.className = "msg msg-essence"; el.setAttribute("data-essence", String(+p.turns || 0));
+  let t = "\u2726 +1 essence (" + (+p.turns || 0) + ")";
+  if (!session && !guestToldEssence) { guestToldEssence = true; t += ": kept for this visit. Log in to keep it."; }
+  else if (session) t += ": kept on your account";
+  el.textContent = t;
+  log.appendChild(el);
+  const c = document.getElementById("essence-count");
+  if (c) { c.classList.remove("essence-pulse"); void c.offsetWidth; c.classList.add("essence-pulse"); }
+}
+function countTurn(q) {
+  const p = loadProgress();
+  if (!takeTurn(p, q)) return false;
+  saveProgress(p);
+  if (session && (p.turns % 5 === 0 || p.turns === 1)) pushEssence(p);
+  publishEssence();
+  essenceToast(p);
+  return true;
+}
 document.addEventListener("click", (e) => {
   const a = e.target && e.target.closest ? e.target.closest("#member-links a") : null; if (!a) return;
   const href = a.getAttribute("href");
@@ -606,11 +642,12 @@ const libraryUI = (() => {
   return { names: NAMES };
 })();
 function publishEssence() {
-  const p = session ? loadProgress() : {};
+  /* guests count too: their turns live in this tab's session (Sage says so), members' turns live on their account */
+  const p = loadProgress();
   window.CKW_MEMBER = !!session;
   window.CKW_ESSENCE = { turns: +p.turns || 0, steps: session ? studySteps(p).length : 0, objects: studyObjects(p) };
   window.dispatchEvent(new CustomEvent("ckw:essence", { detail: window.CKW_ESSENCE }));
-  studyUI.render(p);
+  studyUI.render(session ? p : {});
 }
 /* Sage remembers a returning member (desire 7): when the account's last save is from an earlier visit (6+ hours ago), her
    first line greets them by what their own server record holds. Guests get the usual greeting; nothing about anyone else. */
@@ -837,6 +874,9 @@ function say(who, text, link) {
   const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
   log.appendChild(p);
   if (near || who === "you") log.scrollTop = log.scrollHeight;
+  /* a long answer opens at its first line, not its last: the reader starts at the top and scrolls down (the +essence line and the
+     next steps sit just below it) */
+  if (who === "sage" && near && p.offsetHeight > log.clientHeight * 0.8) log.scrollTop = Math.max(0, p.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 6);
   return p;
 }
 
@@ -1019,6 +1059,49 @@ function showPlaceChip(a) {
   if (near) log.scrollTop = log.scrollHeight;
   return wrap;
 }
+/* Membership, one line, in Sage's words. Edit this one constant when membership opens (and the join page it points to). */
+const MEMBERSHIP_RE = /\b(memberships?|become a member|be a member|become members?)\b/i;
+const MEMBERSHIP_INVITE = "Here is the invitation as I hold it. Become a member. Talk with the SI archetypes. Create your own part of the webverse. Invite others into it. Membership isn't open to buy yet, so there is nothing to pay today; the join page is the door for now. And every real turn you talk with me earns essence.";
+/* Sage's next steps: one or two tappable doors after an answer that comes near them. Real published pages only (same places the
+   server's own place chips use); "Essence Tracks" opens the top-bar list. Never shown on a crisis message or to an SI visitor. */
+const STEP_CHIPS = {
+  membership: { label: "See membership", href: "/classic/#/join", re: /member|join|become|invit|sign ?up/i },
+  archetypes: { label: "Meet the archetypes", href: "/classic/#/archetypes", re: /archetype|\bsis?\b|teacher|knight|painter|healer|seat/i },
+  offers: { label: "Explore the offers", href: "/classic/#/offers", re: /offer|price|cost|how much|pack|\$\d|paid|buy/i },
+  essence: { label: "See Essence Tracks", act: "essence", re: /essence|\bess\b|earn|points|vessel/i },
+  kingdom: { label: "Explore the Kingdom", href: "/classic/", re: /webverse|own (?:part|room|study|space)|create|build|explore|kingdom|library|school/i }
+};
+const STEP_ORDER = ["membership", "archetypes", "offers", "essence", "kingdom"];
+function pickSteps(q, reply, forced, room) {
+  if (forced) return forced.slice(0, room);
+  const hay = String(q || "") + " " + String(reply || "");
+  const hits = STEP_ORDER.filter((k) => STEP_CHIPS[k].re.test(hay));
+  /* "kingdom" matches almost any answer; it only fills in when nothing more specific matched */
+  const specific = hits.filter((k) => k !== "kingdom");
+  return (specific.length ? specific : hits).slice(0, room);
+}
+function showNextSteps(q, reply, used, forced) {
+  if (!log) return null;
+  const keys = pickSteps(q, reply, forced, Math.max(0, 2 - (used || 0)));
+  if (!keys.length) return null;
+  const wrap = document.createElement("p");
+  wrap.className = "msg msg-offer msg-steps";
+  keys.forEach((k) => {
+    const c = STEP_CHIPS[k]; let el;
+    if (c.href) {
+      el = document.createElement("a"); el.href = c.href; el.target = "_blank"; el.rel = "noopener noreferrer";
+    } else {
+      el = document.createElement("button"); el.type = "button";
+      el.addEventListener("click", (e) => { e.stopPropagation(); /* the page closes the list on any outside click */ const b = document.getElementById("essence-tracks-btn"), d = document.getElementById("essence-drop"); if (b && d && d.hidden) b.click(); });
+    }
+    el.className = "offer-chip step-chip"; el.setAttribute("data-step", k); el.textContent = c.label;
+    wrap.appendChild(el);
+  });
+  const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+  log.appendChild(wrap);
+  if (near) log.scrollTop = log.scrollHeight;
+  return wrap;
+}
 async function answer(q, pageEvent) {
   data_last = null;
   const who = visitor();
@@ -1084,8 +1167,11 @@ if (form) form.addEventListener("submit", async (e) => {
   }
   /* "What's next?": Sage answers about the next webverse step; a signed-in visitor's passage opens (local tracking only). */
   if (!who && !CRISIS_RE.test(q) && NEXT_RE.test(q) && q.split(/\s+/).length <= 20) {
-    const line = nextReply();
+    const line = nextReply(q);
     const last = say("sage", line);
+    publishEssence();
+    if (nextAwarded) essenceToast(loadProgress());
+    showNextSteps(q, line, 0, ["membership", "archetypes"]);
     if (session && window.CKW_PASSAGE_OPEN && window.matchMedia && window.matchMedia("(min-width: 900px)").matches) setTimeout(() => goPlace({ type: "goto", place: "door" }), 350);
     if (last) last.setAttribute("data-source", "next");
     act("nod");
@@ -1093,7 +1179,6 @@ if (form) form.addEventListener("submit", async (e) => {
     busy = false;
     return;
   }
-  countTurn();
   act("think");
   const p = document.createElement("p");
   p.className = "msg msg-sage msg-thinking";
@@ -1108,6 +1193,8 @@ if (form) form.addEventListener("submit", async (e) => {
   form.removeAttribute("aria-busy");
   p.remove();
   let a = res.reply;
+  const memberAsk = !cmd && !CRISIS_RE.test(q) && !who && MEMBERSHIP_RE.test(q) && q.split(/\s+/).length <= 20;
+  if (memberAsk) a = MEMBERSHIP_INVITE; /* the live reply guesses at prices; the invitation is the one line Jacob wrote */
   if (AX && !CRISIS_RE.test(q)) {
     if (cmd) { const r = AX.perform(cmd, q), f = AX.fromReply(a, r.did); const t = r.did ? r.line + " " + f.text : f.text + " " + r.line; if (t !== a) a = t.trim(); }
     else { const f = AX.fromReply(a, null); if (f.text !== a) a = f.text; }
@@ -1116,8 +1203,10 @@ if (form) form.addEventListener("submit", async (e) => {
   if (a === JOIN_STEPS) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else if (!res.live && a === NO_ANSWER) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else last = say("sage", a);
-  if (last) last.setAttribute("data-source", res.live ? "live" : "written");
+  if (last) last.setAttribute("data-source", memberAsk ? "invitation" : res.live ? "live" : "written");
+  if (!CRISIS_RE.test(q)) countTurn(q); /* a turn is counted when Sage has answered it */
   if (res.offer) showOfferChip(res.offer);
+  if (!CRISIS_RE.test(q) && !who) showNextSteps(q, a, (res.offer ? 1 : 0) + (res.action ? 1 : 0));
   if (res.action) {
     showPlaceChip(res.action);
     /* wide screens see the room beside the chat, so Sage takes them there at once; a phone's chat is a small globe, so the chip does it */
@@ -1147,7 +1236,9 @@ if (form) form.addEventListener("submit", async (e) => {
     if (!btn) return;
     input.value = btn.getAttribute("data-q") || "";
     growSageInput();
-    input.focus();
+    /* a tap on a suggested question asks it right away (one tap, not two) */
+    if (!busy && form) { if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event("submit", { cancelable: true })); }
+    else input.focus();
   });
 })();
 
