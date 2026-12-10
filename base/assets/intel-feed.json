@@ -42,6 +42,18 @@
       "target": "github",
       "title": "Sage room round 2: CC0 PBR room (wall, floor, wood,…",
       "ts": "2026-12-09T21:14:48-06:00"
+    },
+    {
+      "id": "commit-f3ef154b82cd",
+      "target": "github",
+      "title": "Sage walks: procedural walk cycle driven by her real…",
+      "ts": "2026-12-09T23:38:25-06:00"
+    },
+    {
+      "id": "commit-7c7c3b3e3d48",
+      "target": "github",
+      "title": "Walk QA tools: virtual-clock frame capture and…",
+      "ts": "2026-12-10T00:30:33-06:00"
     }
   ]
 }
