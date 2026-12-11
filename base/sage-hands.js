@@ -51,10 +51,23 @@ export function installHands(THREE, root, opts = {}) {
      small (about 2 cm at most), so any triangle that touches the hand and has an edge past SHARD, or whose three corners are all hand-skinned (it only survived by sitting on the cut line), is a leftover shard and goes too. ?shards=1 keeps them. */
   const SHARD = opts.shard != null ? opts.shard : 0.025, ed = (u, v) => Math.hypot(P.getX(u) - P.getX(v), P.getY(u) - P.getY(v), P.getZ(u) - P.getZ(v));
   let shards = 0;
+  /* Dec 10 last pass: the left wrist kept small pale slivers and a tiny spike, leftover paddle skin under 2.5 cm. They are skin-coloured in her
+     texture (mean brightness about 110-135) while the dark cuff triangles are darker (about 14-86), so a triangle that touches the hand, is
+     skin-coloured and has an edge past 0.6 cm is a sliver too. The dark cuff band stays, so the wrist looks like main's. */
+  const UV = g.attributes.uv, im = base.material && base.material.map && base.material.map.image; let px = null, IW = 0, IH = 0;
+  try {
+    if (UV && im && (im.width || im.videoWidth)) {
+      IW = im.width || im.videoWidth; IH = im.height || im.videoHeight;
+      const cv = (typeof OffscreenCanvas !== "undefined") ? new OffscreenCanvas(IW, IH) : Object.assign(document.createElement("canvas"), { width: IW, height: IH });
+      const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(im, 0, 0); px = cx.getImageData(0, 0, IW, IH).data;
+    }
+  } catch (e) { px = null; }
+  const lum = (v) => { if (!px) return -1; const x = Math.min(IW - 1, Math.floor(((UV.getX(v) % 1) + 1) % 1 * IW)), y = Math.min(IH - 1, Math.floor(((UV.getY(v) % 1) + 1) % 1 * IH)); const o = (y * IW + x) * 4; return (px[o] + px[o + 1] + px[o + 2]) / 3; };
+  const LUM = 100, SLIVER = 0.006;
   for (let t = 0; t < I.count; t += 3) {
     const a = I.getX(t), b = I.getX(t + 1), d = I.getX(t + 2);
     if (flag[a] && flag[b] && flag[d]) { dropped++; continue; }
-    if (!opts.keepShards && (flag[a] || flag[b] || flag[d]) && (Math.max(ed(a, b), ed(b, d), ed(a, d)) > SHARD || Math.min(hand[a], hand[b], hand[d]) > 0.3)) { shards++; dropped++; continue; }
+    if (!opts.keepShards && (flag[a] || flag[b] || flag[d]) && (Math.max(ed(a, b), ed(b, d), ed(a, d)) > SHARD || Math.min(hand[a], hand[b], hand[d]) > 0.3 || ((lum(a) + lum(b) + lum(d)) / 3 > LUM && Math.max(ed(a, b), ed(b, d), ed(a, d)) > SLIVER))) { shards++; dropped++; continue; }
     keep.push(a, b, d);
   }
   g.setIndex(keep);
