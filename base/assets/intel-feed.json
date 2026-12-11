@@ -102,6 +102,36 @@
       "target": "github",
       "title": "Board test: follow sage-3d cache version to v85…",
       "ts": "2026-12-10T17:18:28-06:00"
+    },
+    {
+      "id": "commit-eb6b941a9e4f",
+      "target": "github",
+      "title": "Sage left thumb: pull back the skin needle on the…",
+      "ts": "2026-12-10T21:11:32-06:00"
+    },
+    {
+      "id": "commit-e5970a3eb569",
+      "target": "github",
+      "title": "Sage hands: drop leftover paddle shards at the wrists…",
+      "ts": "2026-12-10T21:23:27-06:00"
+    },
+    {
+      "id": "commit-321e34a9d887",
+      "target": "github",
+      "title": "Sage hands: drop small skin-coloured slivers at the…",
+      "ts": "2026-12-10T21:33:44-06:00"
+    },
+    {
+      "id": "commit-eb0141feeea1",
+      "target": "github",
+      "title": "Sage hands: review-only ?iso hands / ?iso body to show…",
+      "ts": "2026-12-10T21:42:14-06:00"
+    },
+    {
+      "id": "commit-3babe5733932",
+      "target": "github",
+      "title": "Sage left wrist: drop the pale shard on the back of…",
+      "ts": "2026-12-10T22:10:00-06:00"
     }
   ]
 }
