@@ -26,7 +26,7 @@ export function installHands(THREE, root, opts = {}) {
   const _m = new THREE.Matrix4();
   const bpos = (n) => { const i = bones.findIndex((b) => nm(b) === n); if (i < 0) return null; _m.copy(sk.boneInverses[i]).invert().premultiply(base.bindMatrixInverse); return new THREE.Vector3().setFromMatrixPosition(_m); };
   const cut = opts.cut != null ? opts.cut : 0.003; /* just past the cuff line: drops the old paddle, keeps the dark cuff (?handcut= tunes) */
-  const tests = [];
+  const tests = [], hw = [];
   for (const side of ["Left", "Right"]) {
     const H = bpos(side + "Hand"), M1 = bpos(side + "HandMiddle1"); if (!H || !M1) continue;
     const X = M1.clone().sub(H).normalize();
@@ -37,10 +37,26 @@ export function installHands(THREE, root, opts = {}) {
       let w = 0; for (let k = 0; k < 4; k++) if (set.has(SI.getComponent(v, k))) w += SW.getComponent(v, k);
       return w > 0.25;
     });
+    hw.push((v) => {
+      const dx = P.getX(v) - H.x, dy = P.getY(v) - H.y, dz = P.getZ(v) - H.z;
+      if (dx * dx + dy * dy + dz * dz > 0.0625) return 0;
+      let w = 0; for (let k = 0; k < 4; k++) if (set.has(SI.getComponent(v, k))) w += SW.getComponent(v, k);
+      return w;
+    });
   }
-  const flag = new Uint8Array(P.count); for (let v = 0; v < P.count; v++) flag[v] = tests.some((t) => t(v)) ? 1 : 0;
+  const flag = new Uint8Array(P.count), hand = new Float32Array(P.count); for (let v = 0; v < P.count; v++) { flag[v] = tests.some((t) => t(v)) ? 1 : 0; hand[v] = Math.max(0, ...hw.map((f) => f(v))); }
   const I = g.index, keep = []; let dropped = 0;
-  for (let t = 0; t < I.count; t += 3) { const a = I.getX(t), b = I.getX(t + 1), d = I.getX(t + 2); if (flag[a] && flag[b] && flag[d]) { dropped++; continue; } keep.push(a, b, d); }
+  /* Dec 10 (Jacob: pale shards at the wrists): a paddle triangle with only one or two hand-skinned corners survives the all-three test above and is
+     drawn as a long flat sheet of old skin hanging below the cuff (up to 10 cm on the left). The cuff and bracer triangles that border the cut are
+     small (about 2 cm at most), so any triangle that touches the hand and has an edge past SHARD, or whose three corners are all hand-skinned (it only survived by sitting on the cut line), is a leftover shard and goes too. ?shards=1 keeps them. */
+  const SHARD = opts.shard != null ? opts.shard : 0.025, ed = (u, v) => Math.hypot(P.getX(u) - P.getX(v), P.getY(u) - P.getY(v), P.getZ(u) - P.getZ(v));
+  let shards = 0;
+  for (let t = 0; t < I.count; t += 3) {
+    const a = I.getX(t), b = I.getX(t + 1), d = I.getX(t + 2);
+    if (flag[a] && flag[b] && flag[d]) { dropped++; continue; }
+    if (!opts.keepShards && (flag[a] || flag[b] || flag[d]) && (Math.max(ed(a, b), ed(b, d), ed(a, d)) > SHARD || Math.min(hand[a], hand[b], hand[d]) > 0.3)) { shards++; dropped++; continue; }
+    keep.push(a, b, d);
+  }
   g.setIndex(keep);
-  return { mesh: hands, dropped };
+  return { mesh: hands, dropped, shards };
 }
