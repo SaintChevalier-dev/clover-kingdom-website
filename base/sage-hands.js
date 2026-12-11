@@ -15,6 +15,9 @@ export function installHands(THREE, root, opts = {}) {
   });
   if (!base || !hands) return null;
   if (opts.old) { hands.visible = false; return { old: true }; }
+  /* review only: ?iso=hands shows only the new hands, ?iso=body shows only the body (to find which mesh a wrist shard belongs to) */
+  const iso = typeof location !== "undefined" ? new URLSearchParams(location.search).get("iso") : null;
+  if (iso === "hands") base.visible = false; else if (iso === "body") hands.visible = false;
   const skin = opts.skin || [138, 102, 82];
   const c = new THREE.Color().setRGB(skin[0] / 255, skin[1] / 255, skin[2] / 255, THREE.SRGBColorSpace);
   hands.material = new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, roughness: 0.5, metalness: 0,
