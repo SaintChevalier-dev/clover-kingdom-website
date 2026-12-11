@@ -17,7 +17,7 @@ import { makeHall } from "./sage-hall.js?v=14";
 import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
-import { installHands } from "./sage-hands.js?v=1";
+import { installHands } from "./sage-hands.js?v=5";
 import { installHair } from "./sage-hair.js?v=3";
 import { installWings } from "./sage-wings.js?v=1";
 import { installSkin } from "./sage-skin.js?v=2";
@@ -1162,7 +1162,7 @@ async function boot() {
     sage = prepareGLB(gltf.scene);
     usingGLB = true;
     /* realism pass 2026-12-10: real five-finger hands on the existing skeleton (base/sage-hands.js); ?hands=old compares */
-    try { const hr = installHands(THREE, sage, { old: flags.hands === "old", cut: flags.handcut != null ? +flags.handcut : undefined }); if (hr) sage.userData.hands = hr; } catch (e) { console.warn("ckw: hands", e); }
+    try { const hr = installHands(THREE, sage, { old: flags.hands === "old", cut: flags.handcut != null ? +flags.handcut : undefined, keepShards: flags.shards === "1" }); if (hr) sage.userData.hands = hr; } catch (e) { console.warn("ckw: hands", e); }
     /* flowing hair (base/sage-hair.js): shader secondary motion on the baked hair weights; ?hair=0 off */
     if (flags.hair !== "0") { try { HAIR = installHair(THREE, sage, P2 ? { shadow: flags.hairshadow !== "0" } : { spec: 0, strand: 0, shadow: false }); if (HAIR) HAIR.uniforms.uHairKey.value.copy(key.position); } catch (e) { console.warn("ckw: hair", e); } }
     /* pass 2 skin (base/sage-skin.js): skin model on her face + the real hands, hands tinted to her exact face colour, camera-side fill
@@ -1992,6 +1992,7 @@ async function boot() {
       dest = null; setState(name); nextAt = name === "idle_pages" ? 3 : 7;
     },
     setYaw: (r) => { manualYaw = (r == null || isNaN(r)) ? null : r; },
+    lockYaw: (r) => { reviewYaw = (r == null || isNaN(r)) ? null : r; }, /* review shots only */
     yaw: () => yaw,
     upgrade: (key, val) => applyUpgrade(sage, key, val),
     /* touch a part (also fired by clicking her in the 3D view): she reacts, the page says why */
@@ -2345,7 +2346,8 @@ async function boot() {
     let d = target - yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
     yaw += THREE.MathUtils.clamp(d, -rate * dt, rate * dt); sage.rotation.y = yaw; return Math.abs(d);
   };
-  const camYaw = () => Math.atan2(camera.position.x - sage.position.x, camera.position.z - sage.position.z);
+  let reviewYaw = null; /* review shots only (__CKW_SAGE3D.lockYaw): she keeps this facing instead of turning to the moved camera */
+  const camYaw = () => (reviewYaw != null ? reviewYaw : Math.atan2(camera.position.x - sage.position.x, camera.position.z - sage.position.z));
   const tblYaw = () => Math.atan2(D.tb.position.x - sage.position.x, D.tb.position.z - sage.position.z);
   const rigGo = (m) => { D.mode = m; D.t = 0; };
   function noteActive() {
@@ -2933,7 +2935,8 @@ async function boot() {
     const RELAX = flags.hands === "old"
       ? { curl: { Index: 0.12, Middle: 0.15, Ring: 0.18, Pinky: 0.22 }, k2: 0.8, k3: 0.5, spread: { Index: 0, Middle: 0, Ring: 0, Pinky: 0 },
         thumb: [-0.25, 0, -0.15], thumb2: -0.08, thumb3: 0, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } }
-      : P4 ? { thumbRz: 1.25, curl: { Index: 0.45, Middle: 0.52, Ring: 0.6, Pinky: 0.68 }, k2: 1.25, k3: 0.75, spread: { Index: -0.05, Middle: -0.01, Ring: 0.03, Pinky: 0.07 },
+      : P4 ? { thumbRz: 1.25, curl: { Index: 0.58, Middle: 0.66, Ring: 0.74, Pinky: 0.82 }, k2: 1.3, k3: 0.85, spread: { Index: -0.09, Middle: -0.03, Ring: 0.05, Pinky: 0.1 },
+        /* Dec 10 (Jacob: spider legs): a deeper curl and the fingers drawn closer together than pass 4, so the hand reads relaxed from the front */
         /* pass 4: a deeper resting cascade (a relaxed hand is never flat), the fingers drawn slightly together (the pass-3 fan read as splayed), and
            the thumb folded in toward the index (thumb z: - tucks, + sticks out; measured) */
         thumb: [-0.3, 0, -0.85], thumb2: -0.25, thumb3: -0.2, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } }
@@ -3473,6 +3476,7 @@ async function boot() {
      footprint, wings included, clears the table, the chair and everything else by 10 cm at ANY facing (she turns to follow the visitor).
      D.gate is the open side of the chair-table gap: she always leaves and enters the seat spot through it. */
   function placeSpots() {
+    if (reviewYaw != null && D.P) return; /* review shots: the moved camera must not send her to the chair's other side */
     const tx = D.tb.position.x - D.chairBase.x, tz = D.tb.position.z - D.chairBase.z, tl = Math.hypot(tx, tz) || 1;
     const lat = { x: -tz / tl, z: tx / tl };
     const side = ((camera.position.x - D.A.x) * lat.x + (camera.position.z - D.A.z) * lat.z) >= 0 ? 1 : -1;
@@ -3512,7 +3516,7 @@ async function boot() {
     if (!PHYS.get("sage")) PHYS.add("sage", { type: "circle", x: 0, z: 0, r: 0.32, y0: 0, y1: 1.8, tag: "sage" });
     PHYS.set("sage", { x: sage.position.x, z: sage.position.z });
     if (!PHYS.get("visitor")) PHYS.add("visitor", { type: "circle", x: 0, z: 0, r: 0.3, y0: 0, y1: 1.9, tag: "visitor" });
-    { const cx = camera.position.x, cz = camera.position.z, inRoom = Math.hypot(cx, cz) < 5.3; PHYS.set("visitor", { x: inRoom ? cx : 99, z: inRoom ? cz : 99 }); }
+    { const cx = camera.position.x, cz = camera.position.z, inRoom = Math.hypot(cx, cz) < 5.3 && reviewYaw == null; /* review close-ups park the camera inside her space */ PHYS.set("visitor", { x: inRoom ? cx : 99, z: inRoom ? cz : 99 }); }
     const m = D.mode, mv = (D.mv && D.mv.path[0]) || (SH.job && SH.job.path && SH.job.path[0]);
     if ((m === "standing" || m === "writing" || m === "shelve") && !(mv && mv.free) && Math.hypot(sage.position.x - D.A.x, sage.position.z - D.A.z) > 0.3) {
       const q = PHYS.fpResolve(FP, sage.position.x, sage.position.z, yaw, SELF_V); sage.position.x = q[0]; sage.position.z = q[1];
@@ -3734,7 +3738,8 @@ async function boot() {
     D.bookMode = seatWriting ? "seatwrite" : (m === "seated" || m === "sitting" || m === "sit_turn") ? "read" : (m === "writing") ? "write" : (m === "standing" && D.standRead) ? "standread" : "float";
     if (D.talk && (m === "sitting" || m === "rising" || m === "sit_turn" || m === "w_turn" || m === "writing")) D.talkUntil += dt; /* a reply never runs out while she is still getting up or down */
     if (m === "standing") {
-      if (SH.q.length && shelveCalm(SH.q[0].src === "debug") && shelveStart()) return;
+      if (reviewYaw != null) for (let i = SH.q.length - 1; i >= 0; i--) if (SH.q[i].src !== "debug") SH.q.splice(i, 1); /* review shots: drop auto-queued intel walks, keep a requested one */
+      if (SH.q.length && (reviewYaw == null || SH.q[0].src === "debug") && shelveCalm(SH.q[0].src === "debug") && shelveStart()) return; /* review shots: only a requested walk */
       const moving = standMove(dt);
       if (FW.self) { /* standing on her own to stretch and shift; then she sits back down and goes on reading */
         if (!moving) turnTo(camYaw() + 0.5, dt, 1.2);
