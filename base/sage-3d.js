@@ -18,6 +18,7 @@ import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
 import { installHands } from "./sage-hands.js?v=5";
+import { installArmorGloves } from "./sage-armor-gloves.js?v=1";
 import { installHair } from "./sage-hair.js?v=3";
 import { installWings } from "./sage-wings.js?v=1";
 import { installSkin } from "./sage-skin.js?v=2";
@@ -1163,6 +1164,8 @@ async function boot() {
     usingGLB = true;
     /* realism pass 2026-12-10: real five-finger hands on the existing skeleton (base/sage-hands.js); ?hands=old compares */
     try { const hr = installHands(THREE, sage, { old: flags.hands === "old", cut: flags.handcut != null ? +flags.handcut : undefined, keepShards: flags.shards === "1" }); if (hr) sage.userData.hands = hr; } catch (e) { console.warn("ckw: hands", e); }
+    /* armored gloves 2026-12-11 (base/sage-armor-gloves.js): Blender-modelled black glove + back-of-hand white-and-gold plates baked in her GLB; ?gauntlets=0 compares */
+    try { const ag = installArmorGloves(THREE, sage, { off: flags.gauntlets === "0" }); if (ag) sage.userData.armorGloves = ag; } catch (e) { console.warn("ckw: armor gloves", e); }
     /* flowing hair (base/sage-hair.js): shader secondary motion on the baked hair weights; ?hair=0 off */
     if (flags.hair !== "0") { try { HAIR = installHair(THREE, sage, P2 ? { shadow: flags.hairshadow !== "0" } : { spec: 0, strand: 0, shadow: false }); if (HAIR) HAIR.uniforms.uHairKey.value.copy(key.position); } catch (e) { console.warn("ckw: hair", e); } }
     /* pass 2 skin (base/sage-skin.js): skin model on her face + the real hands, hands tinted to her exact face colour, camera-side fill
