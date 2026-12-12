@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (p) => readFileSync(join(root, p), "utf8");
+
+test("AGENTIC CALENDAR: mounted in the hall, mirror of UNIVERSE_TH on the free arc beside the board, no network, no invented events", () => {
+  const c = read("base/sage-calendar.js"), hall = read("base/sage-hall.js"), s3d = read("base/sage-3d.js"), idx = read("index.html");
+  assert.match(hall, /import \{ makeAgenticCalendar \} from "\.\/sage-calendar\.js\?v=1"/);
+  assert.match(hall, /makeAgenticCalendar\(\{ lite: LITE, R \}\)/);
+  assert.match(s3d, /sage-hall\.js\?v=16/);
+  assert.match(idx, /sage-3d\.js\?v=94/);
+  assert.match(c, /export const CALENDAR_TH = -0\.96;/);
+  assert.match(c, /OW = 3\.6, OH = 2\.52, B = 0\.36/);              /* 3.60 x 2.52 m frame, 2.88 x 1.80 m (16:10) screen */
+  assert.match(c, /plaqueTex\("AGENTIC CALENDAR"\)/);
+  assert.match(c, /cvs\.width = LITE \? 1280 : 2048; cvs\.height = LITE \? 800 : 1280/);
+  assert.match(c, /calendarPreview=1/);
+  assert.doesNotMatch(c, /fetch\(|XMLHttpRequest|<iframe|innerHTML|eval\(|new Function|localStorage|document\.cookie/);
+  /* breathing room on the R = 5.6 wall: board edge 0.21 rad, PARAGON · D: edge 1.78 - 0.13 = 1.65 rad, frame half-width 1.8 m */
+  const R = 5.6, half = 1.8 / R, boardEdge = 1.2 / R, caseEdge = 1.78 - 0.71 / R, th = 0.96;
+  assert.ok(th - half - boardEdge > 0.3, "clear of the board");
+  assert.ok(caseEdge - (th + half) > 0.3, "clear of PARAGON · D:");
+});
+
+test("calendar data: 42-cell Sunday-first month grid, real dates", async () => {
+  const { monthGrid, keyOf } = await import(join(root, "base/sage-calendar-data.js"));
+  const g = monthGrid(2026, 11);                       /* December 2026 starts on a Tuesday */
+  assert.equal(g.length, 42);
+  assert.equal(g[0].key, "2026-11-29"); assert.equal(g[0].inMonth, false);
+  assert.equal(g[2].key, "2026-12-01"); assert.equal(g[2].inMonth, true);
+  assert.equal(g.filter((c) => c.inMonth).length, 31);
+  assert.equal(g.filter((c) => c.dow === 0).length, 6);
+  assert.equal(keyOf(new Date(2026, 11, 12)), "2026-12-12");
+  assert.equal(monthGrid(2028, 1).filter((c) => c.inMonth).length, 29);   /* leap February */
+});
+
+test("calendar feed is cleaned: plain text, clamped, real dates only, sorted; nothing invented", async () => {
+  const { cleanEvents, upcoming, LANES, MAX_EVENTS } = await import(join(root, "base/sage-calendar-data.js"));
+  assert.deepEqual(cleanEvents(null), []); assert.deepEqual(cleanEvents("x"), []);
+  const out = cleanEvents([
+    { date: "2026-12-14", time: "14:30", title: "B <b>run</b>", lane: "L" },
+    { date: "2026-02-30", title: "not a real day" },
+    { date: "2026-12-13", title: "A".repeat(200) },
+    { date: "2026-12-15", title: "   " },
+    { date: "2026-12-13", time: "25:99", title: "bad time" },
+    { date: "12/13/2026", title: "bad format" },
+    42, null
+  ]);
+  assert.equal(out.length, 3);
+  assert.deepEqual(out.map((e) => e.date), ["2026-12-13", "2026-12-13", "2026-12-14"]);
+  assert.ok(out[0].title.length <= 44);
+  assert.equal(out[1].time, "");
+  assert.doesNotMatch(out[2].title, /[<>]/);
+  assert.equal(upcoming(out, "2026-12-14", 5).length, 1);
+  assert.equal(cleanEvents(Array.from({ length: 500 }, () => ({ date: "2026-12-12", title: "x" }))).length, MAX_EVENTS);
+  assert.equal(LANES.length, 6);
+});
+
+test("public seal: no private names, paths, ages or secrets on the wall calendar", () => {
+  const all = read("base/sage-calendar.js") + read("base/sage-calendar-data.js");
+  assert.doesNotMatch(all, /Jacob|[A-Z]:\\|\/home\/|\/workspace|discord\.com|18\+|password|secret|api[_-]?key/i);
+});
