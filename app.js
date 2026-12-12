@@ -209,7 +209,7 @@ const FAQ = [
   { q: "What is this?", a: "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. It has a Discord community, a house of archetypes, librarians who serve the Kingdom and its people, and written intelligence the House keeps." },
   { q: "Is it free?", a: "The Discord and the community are free today. Paid offers are on the Offers page: SME Pack 1 and the book at $33 each, Spark at $27, Guided at $97, Done-for-you at $297, and Roster at $897." },
   { q: "Is everyone welcome?", a: "Yes. Everyone is welcome. Join our internet kingdom, and we help you build up your own kingdom in real life. The full rules live in #rules on the Clover Kingdom Discord. Breaking them puts your place in the Kingdom at risk." },
-  { q: "What is a Magic Knight?", a: "A rank. Every accepted member starts at MK E1 and rises by checkable work inside the Kingdom. A form is not a rank, so applying does not make you one. The ranks are on the Ranks page." },
+  { q: "What is a Magic Knight?", a: "Magic Knights is what the Discord community is called for now. On the website, people who join are simply Members. Nobody is handed a title they did not choose: if someone wants to be called a Magic Knight, that becomes clear over time through their own checkable work. A form is not a rank. The ranks are on the Ranks page." },
   { q: "What is an archetype? What is PSI?", a: "In the Kingdom, AI means archetype intelligence. A sovereign archetype is one you own, that outlives you and runs on your terms, not a chatbot you lease. A PSI is a Physically Sovereign Intelligence, meaning the person who works together with their archetype as one team." },
   { q: "What is the robot buddy?", a: "A robot buddy of your own. It is by ask or apply: tell us in the Discord or on the Apply form what you would want it to do. There is no price yet, and nothing is promised." },
   { q: "What is a glyph?", a: "A mark with meaning. Glyph houses are asked for, not made by a form. The Glyphs page shows the first two." },
@@ -507,7 +507,7 @@ const SAGE_NO_ANSWER =
 const SAGE_FAQ = [
   { re: /\b(free|cost|price|priced|pay|payment|subscription)\b/, a: "The Discord and the community are free today. Paid offers are on the Offers page: SME Pack 1 and the book at $33 each, Spark at $27, Guided at $97, Done-for-you at $297, and Roster at $897." },
   { re: /\b(welcome|who can join|anyone)\b/, a: "Yes. Everyone is welcome. Join our internet kingdom, and we help you build up your own kingdom in real life. The full rules live in #rules on the Clover Kingdom Discord. Breaking them puts your place in the Kingdom at risk." },
-  { re: /\b(magic knight|mk\b|what is a rank)\b/, a: "A rank. Every accepted member starts at MK E1 and rises by checkable work inside the Kingdom. A form is not a rank, so applying does not make you one. The ranks are on the Ranks page." },
+  { re: /\b(magic knight|mk\b|what is a rank)\b/, a: "Magic Knights is what the Discord community is called for now. On the website, people who join are simply Members. Nobody is handed a title they did not choose: if someone wants to be called a Magic Knight, that becomes clear over time through their own checkable work. A form is not a rank. The ranks are on the Ranks page." },
   { re: /\b(what is this|what is the clover kingdom|what is clover kingdom)\b/, a: "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. It has a Discord community, a house of archetypes, librarians who serve the Kingdom and its people, and written intelligence the House keeps." },
   { re: /\b(robot buddy|robot)\b/, a: "A robot buddy of your own. It is by ask or apply: tell us in the Discord or on the Apply form what you would want it to do. There is no price yet, and nothing is promised." },
   { re: /\b(delete|deleted|deleting)\b/, a: "Send a direct message to the Wizard King on the Clover Kingdom Discord, or message Saint Chevalier on X, @Saint_Chevalier. You can do either at any time." },
@@ -629,7 +629,7 @@ function buildRanks() {
           </li>
           <li>
             <span class="rank-name">Magic Knight</span>
-            <span class="rank-desc">The member grades, MK E1 to MK E9. You start at E1 when accepted and rise by checkable work inside the Kingdom.</span>
+            <span class="rank-desc">The Discord community's grades for now, MK E1 to MK E9. Nobody is assigned this title: anyone who wants it grows into it over time by checkable work inside the Kingdom. On the website, people who join are simply Members.</span>
           </li>
           <li>
             <span class="rank-name">Squad Leader</span>

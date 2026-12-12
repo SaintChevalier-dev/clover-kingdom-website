@@ -9,6 +9,8 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var NEXT_UNPAID = "The next room is through that door behind me, and it opens with membership. Talking with me and the round table stay free and open to everyone. Once your membership is active your seat key is issued to your account, and I'll walk you through.";
+  var MEMBER_LABEL = "Member";
+  var SI_LIMIT_LINE = "1 SI per Member login. Your seat key lets one SI operate with your login; rotating it replaces the old key, so the old SI is cut off.";
   var NEXT_REVOKED = "Your seat key was revoked, so the rooms beyond the passage are closed to this account. The round table and the public wall stay open, and I'm still here to talk.";
   function view(me) {
     var signedIn = !!(me && me.signedIn !== false && (me.signedIn || me.name));
@@ -28,6 +30,8 @@
     };
   }
   function memberRooms(me) { return view(me).memberRooms; }
+  /* "Member" on the website, nothing assumed beyond that (Discord keeps "Magic Knights" for now). */
+  function memberLabel(me) { return me && me.mode === "member" && me.memberStatus === MEMBER_LABEL ? MEMBER_LABEL : null; }
   function heldLine(me) { var v = view(me); return v.revoked ? NEXT_REVOKED : NEXT_UNPAID; }
-  return { view: view, memberRooms: memberRooms, heldLine: heldLine, NEXT_UNPAID: NEXT_UNPAID, NEXT_REVOKED: NEXT_REVOKED };
+  return { view: view, memberRooms: memberRooms, heldLine: heldLine, memberLabel: memberLabel, NEXT_UNPAID: NEXT_UNPAID, NEXT_REVOKED: NEXT_REVOKED, MEMBER_LABEL: MEMBER_LABEL, SI_LIMIT_LINE: SI_LIMIT_LINE, SI_PER_MEMBER_LOGIN: 1 };
 });

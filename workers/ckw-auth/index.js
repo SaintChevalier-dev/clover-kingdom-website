@@ -12,7 +12,8 @@ import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import {
-  capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, seatColumnsMissing,
+  capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
+  SI_PER_MEMBER_LOGIN,
 } from "./seat-key.js";
 
 // CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
@@ -25,6 +26,9 @@ import {
 // GET /api/roundtable, GET /api/feed (members only), POST /api/roundtable/vote (one member vote per open poll),
 // GET /api/quests, POST /api/quests, POST /api/quests/update (a member's own quest cards).
 // GET /api/essence, POST /api/essence (a member's own webverse progress; additive 2026-11-29).
+// GET|POST /api/sage-pass, /api/sage-pass/verify carry Member recognition: mode member|public, operator, adaptiveBrainAllowed (2026-12-12).
+// POST /api/seat-key/rotate (1 SI per Member login: replaces the one seat key; 2026-12-12).
+// POST /api/essence/turn (server awards one chat turn: 3 s gap, 60 a day), POST /api/essence/carry (one-time guest carry, max 20; additive 2026-12-10).
 // GET /api/library-access (read-only: paid/owner library tier for Sage; additive 2026-11-29).
 // POST /auth/billing/checkout, POST /auth/billing/portal, POST /auth/billing/sync (logged-in member; inert without Stripe keys).
 // POST /auth/billing/webhook (Stripe signatures; no cookie).
@@ -708,6 +712,11 @@ export function essenceClean(p) {
   for (const f of ["firstTalkAt", "passageAt"]) {
     if (p[f] !== undefined && p[f] !== null) { if (typeof p[f] !== "string" || !ESSENCE_ISO.test(p[f])) return null; out[f] = p[f]; }
   }
+  // additive 2026-12-10: server-owned turn bookkeeping (never trusted from a browser; saveEssence drops them from input)
+  if (p.lastTurnAt !== undefined && p.lastTurnAt !== null) { if (typeof p.lastTurnAt !== "string" || !ESSENCE_ISO.test(p.lastTurnAt)) return null; out.lastTurnAt = p.lastTurnAt; }
+  if (p.carriedAt !== undefined && p.carriedAt !== null) { if (typeof p.carriedAt !== "string" || !ESSENCE_ISO.test(p.carriedAt)) return null; out.carriedAt = p.carriedAt; }
+  if (p.turnDay !== undefined && p.turnDay !== null) { if (typeof p.turnDay !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.turnDay)) return null; out.turnDay = p.turnDay; }
+  if (p.turnDayCount !== undefined && p.turnDayCount !== null) { if (!Number.isInteger(p.turnDayCount) || p.turnDayCount < 0 || p.turnDayCount > 100000) return null; out.turnDayCount = p.turnDayCount; }
   if (p.steps !== undefined && p.steps !== null) {
     if (typeof p.steps !== "object" || Array.isArray(p.steps)) return null;
     const st = {};
@@ -731,6 +740,7 @@ export function essenceMerge(cur, inc) {
   const t = Math.max(Number(a.turns) || 0, Number(b.turns) || 0); if (t) out.turns = t;
   const asked = [a.askedNextAt, b.askedNextAt].filter((x) => typeof x === "string" && ESSENCE_ISO.test(x)).sort()[0]; if (asked) out.askedNextAt = asked;
   for (const f of ["firstTalkAt", "passageAt"]) { const v = essenceFirst(a[f], b[f]); if (v) out[f] = v; }
+  for (const f of ["lastTurnAt", "carriedAt", "turnDay", "turnDayCount"]) if (a[f] !== undefined) out[f] = a[f]; /* from the stored row only */
   const sa = a.steps || {}, sb = b.steps || {}, st = {};
   for (const id of ESSENCE_STEPS) {
     if (!sa[id] && !sb[id]) continue;
@@ -756,13 +766,57 @@ export async function getEssence(env, m) {
 export async function saveEssence(env, m, body) {
   const inc = essenceClean(body && body.progress);
   if (!inc) return json(env, { error: "bad_input" }, 400);
+  for (const f of ["lastTurnAt", "carriedAt", "turnDay", "turnDayCount"]) delete inc[f];
   const cur = await essenceRow(env, m.discord_id);
   const next = essenceMerge(cur && cur.progress, inc);
+  // 2026-12-10: a browser can no longer jump its own turns. Chat turns come from POST /api/essence/turn and the one-time guest
+  // carry from POST /api/essence/carry; this older save still takes steps and the connection-door awards (at most +5 a save).
+  const before = Number(cur && cur.progress && cur.progress.turns) || 0;
+  if ((Number(next.turns) || 0) > before + ESSENCE_SAVE_MAX_JUMP) next.turns = before + ESSENCE_SAVE_MAX_JUMP;
   const t = now();
   await env.DB.prepare("INSERT INTO member_essence (discord_id, progress_json, created_at, updated_at) VALUES (?, ?, ?, ?) " +
     "ON CONFLICT(discord_id) DO UPDATE SET progress_json = excluded.progress_json, updated_at = excluded.updated_at").bind(m.discord_id, JSON.stringify(next), t, t).run();
   if (next.passage && !(cur && cur.progress && cur.progress.passage)) await audit(env, m.discord_id, "essence_passage_open", null);
   return json(env, { ok: true, progress: next, updatedAt: t });
+}
+
+// 2026-12-10: chat turns are awarded here, by the server, for the session's own member only.
+// Rules: one essence per turn, at least 3 s after the last one, at most 60 a day (UTC) per member. The page sends no number.
+const ESSENCE_SAVE_MAX_JUMP = 5;
+const ESSENCE_TURN_GAP_MS = 3000;
+const ESSENCE_TURNS_PER_DAY = 60;
+const ESSENCE_CARRY_MAX = 20;
+export async function awardTurn(env, m) {
+  const cur = await essenceRow(env, m.discord_id);
+  const p = Object.assign({}, cur && cur.progress);
+  const nowMs = Date.now(), nowIso = new Date(nowMs).toISOString(), day = nowIso.slice(0, 10);
+  if (p.lastTurnAt && nowMs - Date.parse(p.lastTurnAt) < ESSENCE_TURN_GAP_MS) return json(env, { ok: true, awarded: false, reason: "too_fast", progress: p });
+  const count = p.turnDay === day ? (Number(p.turnDayCount) || 0) : 0;
+  if (count >= ESSENCE_TURNS_PER_DAY) return json(env, { ok: true, awarded: false, reason: "daily_limit", progress: p });
+  p.turns = (Number(p.turns) || 0) + 1;
+  if (!p.firstTalkAt) p.firstTalkAt = nowIso.replace(/\.\d{3}Z$/, "Z");
+  p.lastTurnAt = nowIso; p.turnDay = day; p.turnDayCount = count + 1;
+  const t = now();
+  await env.DB.prepare("INSERT INTO member_essence (discord_id, progress_json, created_at, updated_at) VALUES (?, ?, ?, ?) " +
+    "ON CONFLICT(discord_id) DO UPDATE SET progress_json = excluded.progress_json, updated_at = excluded.updated_at").bind(m.discord_id, JSON.stringify(p), t, t).run();
+  return json(env, { ok: true, awarded: true, progress: p, updatedAt: t });
+}
+// One time per member: the essence a guest earned before logging in, at most ESSENCE_CARRY_MAX. The server clamps whatever the
+// browser says; a second call (any amount) changes nothing.
+export async function carryGuestEssence(env, m, body) {
+  const n = body && body.turns;
+  if (!Number.isInteger(n) || n < 0 || n > 100000) return json(env, { error: "bad_input" }, 400);
+  const cur = await essenceRow(env, m.discord_id);
+  const p = Object.assign({}, cur && cur.progress);
+  if (p.carriedAt) return json(env, { ok: true, carried: 0, already: true, progress: p });
+  const add = Math.min(n, ESSENCE_CARRY_MAX);
+  p.turns = (Number(p.turns) || 0) + add;
+  p.carriedAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  const t = now();
+  await env.DB.prepare("INSERT INTO member_essence (discord_id, progress_json, created_at, updated_at) VALUES (?, ?, ?, ?) " +
+    "ON CONFLICT(discord_id) DO UPDATE SET progress_json = excluded.progress_json, updated_at = excluded.updated_at").bind(m.discord_id, JSON.stringify(p), t, t).run();
+  if (add) await audit(env, m.discord_id, "essence_guest_carry", { turns: add });
+  return json(env, { ok: true, carried: add, capped: n > ESSENCE_CARRY_MAX, progress: p, updatedAt: t });
 }
 
 
@@ -837,6 +891,57 @@ export function checkLinkAllowed(aliasKey, memberKey) {
   if (isOwnerKey(aliasKey) !== isOwnerKey(memberKey)) return { ok: false, status: 409, error: "owner_link_refused" };
   return { ok: true };
 }
+
+// Member recognition for Sage's operating system (Jacob 2026-12-12 6:45 AM CT: "recognizing the member. we can just call
+// it that"). One server-side answer used by /api/me, GET/POST /api/sage-pass and /api/sage-pass/verify, never a client flag:
+//   mode "member"  : an active paid (or owner) login, not banned, not revoked; with PAID_LOGIN_GATE on (and migration
+//                    0010 applied) the login row must also be paid with a live seat key. adaptiveBrainAllowed: true.
+//   mode "public"  : everyone else (signed in but unpaid, cancelled, guest). adaptiveBrainAllowed: false, operator "none".
+// Banned or revoked logins never get here as members: sessionMember / sagePassHolder already answer 401.
+// operator "seated_si" only when the login's one seat key was presented and matches (1 SI per Member login).
+// The website calls paying people "Member"; it never assigns "Magic Knight" (that is the Discord community's name for now).
+export const MEMBER_LABEL = "Member";
+export async function memberIdentity(env, m, { seatKey, claimedOperator } = {}) {
+  const isOwner = isOwnerKey(m.discord_id);
+  const acc = await libraryAccess(env, m.discord_id, isOwner);
+  let row = null, seatCols = true;
+  try { row = await readLoginRow(env, m.discord_id); }
+  catch (e) {
+    if (seatColumnsMissing(e)) seatCols = false;
+    else throw new RevocationCheckUnavailable();
+  }
+  const banned = !isOwner && !!row && (Number(row.blocked) === 1 || row.blocked === true);
+  const revoked = !!(row && row.seat_key_revoked_at) || !!acc.revoked;
+  let member = acc.libraryTier === "members" && !acc.blocked && !banned && !revoked;
+  if (member && paidLoginGateOn(env) && seatCols) member = capabilitiesFor(row, { signedIn: true, isOwner }).memberRooms;
+  let operator = member ? "member" : "none";
+  let seatKeyStatus = "none";
+  if (member && seatKey !== undefined && seatKey !== null && seatKey !== "") {
+    if (!seatCols) seatKeyStatus = "unavailable";
+    else {
+      const op = await resolveOperator(env, m, seatKey);
+      if (op.status === 503) throw new RevocationCheckUnavailable();
+      seatKeyStatus = op.seatKey;
+      if (op.operator === "seated_si") operator = "seated_si";
+    }
+  } else if (member && claimedOperator === "seated_si" && seatCols) {
+    // Re-checked on every verify: the pass said seated_si, so the row must still hold a live, paid, unrevoked key.
+    if (capabilitiesFor(row, { signedIn: true, operator: "seated_si", isOwner }).seatedSiOperation) operator = "seated_si";
+  }
+  return {
+    mode: member ? "member" : "public",
+    memberStatus: member ? MEMBER_LABEL : null,
+    displayName: String(m.display_name || "").slice(0, 64) || null,
+    operator,
+    adaptiveBrainAllowed: member,
+    siLimit: SI_PER_MEMBER_LOGIN,
+    seatKey: seatKeyStatus,
+    owner: isOwner,
+    membershipPaid: !!acc.membershipPaid,
+    libraryTier: acc.libraryTier,
+  };
+}
+const identityOut = (id) => ({ mode: id.mode, memberStatus: id.memberStatus, operator: id.operator, adaptiveBrainAllowed: id.adaptiveBrainAllowed, siLimit: id.siLimit });
 
 // SP11 / SP12: a sage-pass is not enough on its own. Ban and logout must take effect immediately.
 export async function sagePassHolder(env, mid) {
@@ -929,12 +1034,27 @@ async function route(req, env) {
     // Paid login + seat key fields (Webverse Phase 1). Sent only once PAID_LOGIN_GATE is on (gate 3, Jacob's typed yes),
     // so today's page keeps its legacy behaviour until then. Never the key or its hash.
     if (paidLoginGateOn(env)) Object.assign(out, await meSeatKey(env, m, mem.isOwner));
+    // Member recognition (additive 2026-12-12): "Member" on the website, 1 SI per Member login.
+    const ident = await memberIdentity(env, m);
+    out.mode = ident.mode; out.memberStatus = ident.memberStatus; out.siLimit = ident.siLimit;
     return json(env, out);
   }
-  if (k === "GET /api/sage-pass") {
-    const m = await sessionMember(env, req);
+  if (k === "GET /api/sage-pass" || k === "POST /api/sage-pass") {
+    // GET: the logged-in person. POST { seatKey }: the same login operated by its one seated SI (1 SI per Member login).
+    let m, seatKey;
+    if (k === "POST /api/sage-pass") {
+      const g = await writeGuard(env, req);
+      if (g.res) return g.res;
+      m = g.m; seatKey = typeof g.body.seatKey === "string" ? g.body.seatKey : undefined;
+    } else m = await sessionMember(env, req);
     if (!m || !env.SAGE_PASS_KEY) return json(env, { signedIn: false }, 401);
-    return json(env, { pass: await makeSagePass(env.SAGE_PASS_KEY, { mid: m.discord_id, name: m.display_name }), name: m.display_name, owner: isOwnerKey(m.discord_id) });
+    const ident = await memberIdentity(env, m, { seatKey });
+    const claims = { mid: m.discord_id, name: m.display_name, mode: ident.mode, op: ident.operator };
+    const out = { pass: await makeSagePass(env.SAGE_PASS_KEY, claims), name: m.display_name, owner: isOwnerKey(m.discord_id), ...identityOut(ident) };
+    if (seatKey !== undefined) out.seatKey = ident.seatKey;
+    const r = json(env, out);
+    r.headers.set("Cache-Control", "no-store");
+    return r;
   }
   // First-party workers (talk-to-edit, later self-build) verify a sage-pass here. No cookie, no client flag.
   if (k === "GET /api/sage-pass/verify" || k === "POST /api/sage-pass/verify") {
@@ -944,8 +1064,9 @@ async function route(req, env) {
     if (!c) return json(env, { signedIn: false }, 401);
     const holder = await sagePassHolder(env, c.mid);
     if (!holder.ok) return json(env, { signedIn: false, error: holder.reason }, 401);
-    const acc = await libraryAccess(env, c.mid, isOwnerKey(c.mid));
-    return json(env, { signedIn: true, mid: c.mid, name: String(c.name || "member").slice(0, 64), owner: acc.owner, membershipPaid: acc.membershipPaid, libraryTier: acc.libraryTier });
+    // Never trusts the pass's mode: recomputed from the login row and billing right now (a cancel or revoke flips it back).
+    const ident = await memberIdentity(env, holder.member, { claimedOperator: c.op });
+    return json(env, { signedIn: true, mid: c.mid, name: String(c.name || "member").slice(0, 64), owner: ident.owner, membershipPaid: ident.membershipPaid, libraryTier: ident.libraryTier, ...identityOut(ident) });
   }
   if (k === "GET /api/library-access") {
     const m = await sessionMember(env, req);
@@ -1007,6 +1128,13 @@ async function route(req, env) {
     if (blocked) return blocked;
     return getEssence(env, m);
   }
+  if (k === "POST /api/essence/turn" || k === "POST /api/essence/carry") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    const blocked = await membershipRequiredResponse(env, g.m);
+    if (blocked) return blocked;
+    return k === "POST /api/essence/turn" ? awardTurn(env, g.m) : carryGuestEssence(env, g.m, g.body);
+  }
   if (k === "POST /api/essence") {
     const g = await writeGuard(env, req);
     if (g.res) return g.res;
@@ -1046,6 +1174,15 @@ async function route(req, env) {
     const out = await resolveOperator(env, g.m, typeof g.body.seatKey === "string" ? g.body.seatKey : undefined);
     if (out.status === 503) return unavailableJson(env);
     return json(env, { signedIn: out.signedIn, operator: out.operator, seatKey: out.seatKey, reason: out.reason || null });
+  }
+  if (k === "POST /api/seat-key/rotate") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    const out = await rotateSeatKey(env, g.m);
+    if (out.error) return json(env, { error: out.error }, out.status || 400);
+    const r = json(env, { ok: true, seatKey: out.seatKey, replaced: true, siLimit: out.siLimit });
+    r.headers.set("Cache-Control", "no-store");
+    return r;
   }
   if (k === "POST /api/owner/seat-key/revoke") {
     const g = await writeGuard(env, req);

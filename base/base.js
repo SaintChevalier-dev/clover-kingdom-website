@@ -33,7 +33,7 @@ const SAGE_RESPONSES = [
 const SAGE_FAQ = [
   { re: /\b(free|cost|price|priced|pay|payment|subscription)\b/, a: "The Discord and the community are free today. Paid offers are on the Offers page: SME Pack 1 and the book at $33 each, Spark at $27, Guided at $97, Done-for-you at $297, and Roster at $897." },
   { re: /\b(welcome|who can join|anyone)\b/, a: "Yes. Everyone is welcome. Join our internet kingdom, and we help you build up your own kingdom in real life. The full rules live in #rules on the Clover Kingdom Discord. Breaking them puts your place in the Kingdom at risk." },
-  { re: /\b(magic knight|mk\b|what is a rank)\b/, a: "A rank. Every accepted member starts at MK E1 and rises by checkable work inside the Kingdom. A form is not a rank, so applying does not make you one. The ranks are on the Ranks page." },
+  { re: /\b(magic knight|mk\b|what is a rank)\b/, a: "Magic Knights is what the Discord community is called for now. On the website, people who join are simply Members. Nobody is handed a title they did not choose: if someone wants to be called a Magic Knight, that becomes clear over time through their own checkable work. A form is not a rank. The ranks are on the Ranks page." },
   { re: /\b(what is this|what is the clover kingdom|what is clover kingdom)\b/, a: "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. It has a Discord community, a house of archetypes, librarians who serve the Kingdom and its people, and written intelligence the House keeps." },
   { re: /\b(robot buddy|robot)\b/, a: "A robot buddy of your own. It is by ask or apply: tell us in the Discord or on the Apply form what you would want it to do. There is no price yet, and nothing is promised." },
   { re: /\b(delete|deleted|deleting)\b/, a: "Send a direct message to the Wizard King on the Clover Kingdom Discord, or message Saint Chevalier on X, @Saint_Chevalier. You can do either at any time." },
@@ -1068,18 +1068,29 @@ function visitor() {
 const liveHistory = []; // last 6 turns, this page only
 /* Sage-pass for the members library: fetched from auth with the session cookie, sent as Bearer.
    The page never sends a tier; ck-sage-live verifies the pass server-side. */
-let sagePass = null, sagePassUntil = 0;
+let sagePass = null, sagePassUntil = 0, sagePassFor = "";
 async function getSagePass() {
   /* used by sage-lease.js */
 
-  if (!session) { sagePass = null; sagePassUntil = 0; return null; }
-  if (sagePass && Date.now() < sagePassUntil) return sagePass;
+  if (!session) { sagePass = null; sagePassUntil = 0; sagePassFor = ""; return null; }
+  /* 1 SI per Member login: when the SI toggle holds this Member's own seat key (cks1_...), the pass is asked for as the
+     seated SI (POST, key in memory only). Otherwise the Member themself. The server decides mode and operator. */
+  const sk = (siBox && siBox.checked && (siKeyMem || (siKeyEl && siKeyEl.value.trim()))) || "";
+  const seat = /^cks1_[A-Za-z0-9_-]{43}$/.test(sk) ? sk : "";
+  if (sagePass && Date.now() < sagePassUntil && sagePassFor === seat) return sagePass;
   try {
-    const r = await fetch(CKW_AUTH + "/api/sage-pass", { credentials: "include" });
+    const r = seat
+      ? await fetch(CKW_AUTH + "/api/sage-pass", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seatKey: seat }) })
+      : await fetch(CKW_AUTH + "/api/sage-pass", { credentials: "include" });
     const j = await r.json().catch(() => null);
-    if (j && j.pass) { sagePass = j.pass; sagePassUntil = Date.now() + 8 * 60 * 1000; return sagePass; }
+    if (j && j.pass) {
+      sagePass = j.pass; sagePassUntil = Date.now() + 8 * 60 * 1000; sagePassFor = seat;
+      /* Member recognition, display only: the Sage worker re-verifies the pass server-side and never trusts these. */
+      window.CKW_SAGE_MODE = { mode: j.mode === "member" ? "member" : "public", memberStatus: j.memberStatus || null, operator: j.operator || "none", siLimit: 1 };
+      return sagePass;
+    }
   } catch (_) {}
-  sagePass = null; return null;
+  sagePass = null; sagePassFor = ""; return null;
 }
 try { window.CKWGetSagePass = getSagePass; } catch (_) {}
 async function askLive(userText, who, pageEvent) {

@@ -17,6 +17,11 @@ export const PAID_STATUSES = new Set(["active", "trialing"]);
 export const SEAT_KEY_PREFIX = "cks1_";
 export const SEAT_KEY_RE = /^cks1_[A-Za-z0-9_-]{43}$/;
 export const SEAT_KEY_SECRET_MIN = 32;
+// Jacob 2026-12-12 6:45 AM CT: each paid Member login can have 1 SI operating with it. The login row has exactly one
+// seat_key_hash column, so there is never a second live key: issuing keeps the one key, rotating replaces it in place
+// (the old key stops working the same instant), and a ban or owner revocation cuts the one key off.
+export const SI_PER_MEMBER_LOGIN = 1;
+export const SI_LIMIT_LINE = "1 SI per Member login. Your seat key lets one SI operate with your login; rotating it replaces the old key, so the old SI is cut off.";
 const DERIVE_LABEL = "ck-seat-key/v1";
 
 // The only columns Phase 1 adds, all on the existing members (login) row. See migrations/0010_login_row_seat_key.sql.
@@ -30,6 +35,7 @@ export const LOGIN_ROW_SEAT_COLUMNS = Object.freeze([
 export const SEAT_KEY_ROUTES = Object.freeze([
   Object.freeze({ method: "GET", path: "/api/seat-key", who: "signed-in paid member", does: "shows the member their own seat key (re-derived, never stored raw)", mounted: true }),
   Object.freeze({ method: "POST", path: "/api/seat-key/operator", who: "any signed-in session", does: "says who operates this account: member or seated_si", mounted: true }),
+  Object.freeze({ method: "POST", path: "/api/seat-key/rotate", who: "signed-in paid member", does: "replaces the member's one seat key (1 SI per Member login; the old key stops working)", mounted: true }),
   Object.freeze({ method: "POST", path: "/api/owner/seat-key/revoke", who: "owner session only", does: "revokes a member's seat key (sole cut-off)", mounted: true }),
 ]);
 
@@ -254,6 +260,37 @@ export async function revealSeatKey(env, member) {
   return { ok: true, seatKey: key };
 }
 
+// POST /api/seat-key/rotate: 1 SI per Member login. The member replaces their one seat key (for example to hand the
+// seat to a different SI). The new key overwrites the only seat_key_hash on the login row with a compare-and-swap on the
+// old hash, so two rotations racing can never leave two live keys, and the old key is rejected from that moment on.
+// Banned, revoked, unpaid or never-seated rows cannot rotate. Writes only the login row plus one audit_log line.
+export async function rotateSeatKey(env, member) {
+  if (!member || !member.discord_id) return { error: "signed_out", status: 401 };
+  const secret = seatKeySecret(env);
+  if (!secret) return { error: "missing_seat_key_secret", status: 503 };
+  let row;
+  try { row = await readLoginRow(env, member.discord_id); }
+  catch (e) { return { error: seatColumnsMissing(e) ? "membership_required" : "login_row_unavailable", status: seatColumnsMissing(e) ? 402 : 503 }; }
+  if (!row) return { error: "no_login_row", status: 404 };
+  if (isBannedRow(row)) return { error: "banned", status: 403 };
+  if (isRevokedRow(row)) return { error: "seat_key_revoked", status: 403 };
+  if (!hasKey(row) || Number(row.paid) !== 1) return { error: "membership_required", status: 402 };
+  const r = new Uint8Array(18); crypto.getRandomValues(r);
+  const sourceId = "rot_" + b64url(r);
+  const key = await deriveSeatKey(secret, member.discord_id, sourceId);
+  const keyHash = await hashSeatKey(key);
+  const at = nowIso();
+  const res = await env.DB.prepare(
+    "UPDATE members SET seat_key_hash = ?, seat_key_source = ?, seat_key_issued_at = ?, updated_at = ? " +
+    "WHERE discord_id = ? AND seat_key_hash = ? AND seat_key_revoked_at IS NULL AND blocked = 0 AND paid = 1"
+  ).bind(keyHash, sourceId, at, at, member.discord_id, row.seat_key_hash).run();
+  const changed = res && res.meta ? res.meta.changes : res && res.changes;
+  if (changed === 0) return { error: "seat_key_changed_retry", status: 409 };
+  await env.DB.prepare("INSERT INTO audit_log (at, actor_discord_id, action, detail) VALUES (?, ?, ?, ?)")
+    .bind(at, member.discord_id, "seat_key_rotate", JSON.stringify({ siLimit: SI_PER_MEMBER_LOGIN })).run();
+  return { ok: true, seatKey: key, replaced: true, siLimit: SI_PER_MEMBER_LOGIN };
+}
+
 // POST /api/owner/seat-key/revoke. The sole cut-off for rule violations. Owner session only; the owner's own keys can
 // never be revoked. Writes the login row plus one audit_log line (the table the worker already keeps).
 export async function revokeSeatKey(env, owner, body, { isOwnerKey } = {}) {
@@ -280,6 +317,8 @@ export function meSeatKeyFields(row, caps) {
     paid: !!(row && Number(row.paid) === 1),
     banned: !!caps.banned,
     seatKey: { issued: hasKey(row), revoked: isRevokedRow(row) },
+    // 1 SI per Member login: one live seat key at most, and none once banned, revoked or unpaid.
+    si: { limit: SI_PER_MEMBER_LOGIN, activeKeys: hasKey(row) && !isRevokedRow(row) && !caps.banned && Number(row && row.paid) === 1 ? 1 : 0 },
     operator: caps.operator,
     capabilities: {
       publicWall: caps.publicWall, memberRooms: caps.memberRooms, privateCalendar: caps.privateCalendar,

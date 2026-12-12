@@ -23,6 +23,7 @@ export class AuthDB {
     this.billingReadMode = null; // null | 'error' | 'no_table' (F3: member_billing cannot be read) // makes "FROM members WHERE discord_id" throw (transient D1 error)
     this.ops = []; // ordered log of writes, for "happens before" assertions
     this.seatColumnsMode = null; // null | 'missing' (migration 0010 not applied) | 'error' (seat key read fails)
+    this.essence = new Map(); // member_essence: discord_id -> { progress_json, created_at, updated_at } (D1 table, never a file)
   }
   prepare(sql) {
     const self = this;
@@ -31,6 +32,7 @@ export class AuthDB {
       bind(...args) { binds.push(...args); return stmt; },
       async first() {
         if (/FROM stripe_events WHERE event_id/.test(sql)) return self.events.get(binds[0]) || null;
+        if (/FROM member_essence WHERE discord_id/.test(sql)) return self.essence.get(binds[0]) || null;
         if (/FROM members WHERE discord_id/.test(sql) && /seat_key_|paid_at/.test(sql)) {
           if (self.seatColumnsMode === "missing") throw new Error("D1_ERROR: no such column: seat_key_revoked_at");
           if (self.seatColumnsMode === "error") throw new Error("D1_ERROR: network connection lost");
@@ -209,7 +211,21 @@ export class AuthDB {
           if (r) { r.stripe_cancel_pending = pending; r.stripe_cancel_error = err; r.canceled_at = canceled_at; }
           return { meta: { changes: r ? 1 : 0 } };
         }
+        if (/INSERT INTO member_essence/.test(sql)) {
+          const [id, json, created, updated] = binds;
+          const prev = self.essence.get(id);
+          self.essence.set(id, { discord_id: id, progress_json: json, created_at: prev ? prev.created_at : created, updated_at: updated });
+          return { meta: { changes: 1 } };
+        }
         // Webverse Phase 1 seat key writes (migration 0010 columns on the members login row).
+        if (/^UPDATE members SET seat_key_hash = \?, seat_key_source = \?/.test(sql)) {
+          const [hash, source, issuedAt, , id, oldHash] = binds;
+          const m = self.members.get(id);
+          if (!m || m.seat_key_hash !== oldHash || m.seat_key_revoked_at || Number(m.blocked) === 1 || Number(m.paid) !== 1) return { meta: { changes: 0 } };
+          Object.assign(m, { seat_key_hash: hash, seat_key_source: source, seat_key_issued_at: issuedAt });
+          self.ops.push("seat_key_rotate");
+          return { meta: { changes: 1 } };
+        }
         if (/^UPDATE members SET seat_key_revoked_at = \?/.test(sql)) {
           const [at, reason, by, , id] = binds;
           const m = self.members.get(id);
