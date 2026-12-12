@@ -379,3 +379,28 @@ test("invoice.paid reads the 2026 parent.subscription_details subscription id", 
   assert.equal(out.ok, true);
   assert.equal((await membershipRow(env, "m-2026")).status, "active");
 });
+
+
+test("sync after live checkout: the success-page sync grants a live session on the live price (livemode comes from the Stripe session)", async () => {
+  const env = {
+    STRIPE_SECRET_KEY_LIVE: "sk_live_dummy", STRIPE_LIVE_CHARGES: "1", STRIPE_WEBHOOK_SECRET: "whsec_live",
+    SITE_ORIGIN: "https://cloverkingdom.net", DB: new FakeDB(),
+  };
+  const request = async (_e, _m, path) => {
+    if (path.startsWith("/v1/checkout/sessions/")) {
+      return { data: { id: "cs_live_abc", livemode: true, mode: "subscription", payment_status: "paid", customer: "cus_live", subscription: "sub_live", metadata: { member_key: "m-live" } } };
+    }
+    if (path.startsWith("/v1/subscriptions/")) return { data: paidSub("sub_live", "cus_live", "m-live", LIVE_PRICE_ID) };
+    return { error: "unexpected " + path, status: 500 };
+  };
+  const out = await syncCheckoutSession(env, { discord_id: "m-live" }, "cs_live_abc", request);
+  assert.equal(out.ok, true);
+  assert.equal(out.result.skipped, undefined, "live session on the live price must not be skipped as wrong_price");
+  const row = await membershipRow(env, "m-live");
+  assert.equal(row && row.status, "active");
+  // A live session on any other price is still refused.
+  const env2 = { ...env, DB: new FakeDB() };
+  const bad = await syncCheckoutSession(env2, { discord_id: "m-live" }, "cs_live_abc", async (e, m, path) => path.startsWith("/v1/subscriptions/") ? { data: paidSub("sub_live", "cus_live", "m-live", "price_other") } : request(e, m, path));
+  assert.equal(bad.result.skipped, "wrong_price");
+});
+

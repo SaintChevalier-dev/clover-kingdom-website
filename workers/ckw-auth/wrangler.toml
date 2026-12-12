@@ -2,8 +2,8 @@ name = "ckw-auth"
 main = "index.js"
 compatibility_date = "2026-10-01"
 # Deploy target: auth.cloverkingdom.net ONLY. Never workers.dev (cookie would be cross-site).
-# Do not wrangler deploy this as live-chargeable. Inert without Stripe secrets.
-# Live charges stay off until STRIPE_LIVE_CHARGES=1 is set after test mode has passed.
+# LIVE since 2026-12-12: production runs PAID_LOGIN_GATE=on and STRIPE_LIVE_CHARGES=1 (vars below mirror production so a
+# plain "wrangler deploy" cannot flip the gate off or turn live checkout off). Secrets live only in Cloudflare.
 workers_dev = false
 routes = [{ pattern = "auth.cloverkingdom.net", custom_domain = true }]
 
@@ -12,11 +12,13 @@ SITE_ORIGIN = "https://cloverkingdom.net"
 AUTH_ORIGIN = "https://auth.cloverkingdom.net"
 CKD_GUILD_ID = "1401040418690568294"
 DISCORD_CLIENT_ID = "1569761836360798308"
-# Keep the public Sage door open. Joining unlocks member tier; it does not block guests.
-PAID_LOGIN_GATE = "off"
+# ON (production, 2026-12-12): anyone can still sign in (so an unpaid person can reach $33/mo checkout, SL9);
+# member-tier routes (essence, quests, feed, roundtable) answer 402 until paid. Public Sage stays open to guests.
+PAID_LOGIN_GATE = "on"
+# Live $33/mo checkout is open. Needs the STRIPE_SECRET_KEY_LIVE secret.
+STRIPE_LIVE_CHARGES = "1"
 # STRIPE_PRICE_ID_TEST is required for test-mode checkout (never use the live price with a test key).
 # Live catalog price (used only with a live key after go-live): price_1UgzW4Fk3QjSH3ekTmwqlaEs
-# STRIPE_LIVE_CHARGES must stay unset until test mode has passed and Jacob confirms go-live.
 # Secrets (never commit). Put these with the secure form / wrangler secret put, never in this file:
 #   Existing: DISCORD_CLIENT_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, RESEND_API_KEY, SAGE_PASS_KEY
 #   Test loop: STRIPE_SECRET_KEY_TEST, STRIPE_WEBHOOK_SECRET (or STRIPE_WEBHOOK_SECRET_TEST), STRIPE_PRICE_ID_TEST

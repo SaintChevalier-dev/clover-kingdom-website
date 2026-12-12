@@ -890,6 +890,8 @@ export async function syncCheckoutSession(env, member, sessionId, request = stri
   const session = got.data;
   const key = memberKeyFromMetadata(session);
   if (key !== memberKey) return { error: "session_mismatch", status: 403 };
-  const result = await fulfillCheckoutSession(env, session, request);
+  // The price check needs the session's own mode (webhooks pass event.livemode). Without it a LIVE session is checked
+  // against the TEST price and skipped as wrong_price, so the success-page sync never granted anything.
+  const result = await fulfillCheckoutSession(env, session, request, typeof session.livemode === "boolean" ? session.livemode : undefined);
   return { ok: true, result };
 }
