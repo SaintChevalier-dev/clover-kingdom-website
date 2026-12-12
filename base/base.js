@@ -390,7 +390,15 @@ function syncEssence() {
     })
     .catch(() => {});
 }
+/* Webverse Phase 1: member rooms open for the account the auth worker says is paid with a live seat key (base/seat-key.js).
+   Who operates the account (member or seated SI) never changes this: same rooms, same Sage-guided path, no side doors. */
+function roomsOpen() {
+  if (!session) return false;
+  const sk = window.CKW_SEAT_KEY;
+  return sk && typeof sk.memberRooms === "function" ? sk.memberRooms(session) : true;
+}
 function setPassage(open) {
+  open = !!open && roomsOpen();
   window.CKW_PASSAGE_OPEN = !!open;
   try { window.dispatchEvent(new CustomEvent("ckw:passage", { detail: { open: !!open } })); } catch (_) {}
 }
@@ -427,6 +435,7 @@ function nextReply(q) {
   nextAwarded = takeTurn(p, q);
   p.askedNextAt = p.askedNextAt || nowIso();
   if (!session) { saveProgress(p); return NEXT_GUEST; }
+  if (!roomsOpen()) { saveProgress(p); return window.CKW_SEAT_KEY ? window.CKW_SEAT_KEY.heldLine(session) : NEXT_GUEST; }
   if (!p.passage) {
     p.passage = true; p.passageAt = p.passageAt || nowIso();
     const st = stepOf(p, "study"); st.offeredAt = st.offeredAt || nowIso();
@@ -579,7 +588,7 @@ const studyUI = (() => {
   function frame() {
     raf = 0;
     const api = window.__CKW_SAGE3D;
-    if (!(session && window.CKW_PASSAGE_OPEN)) { enter.hidden = true; return; }
+    if (!(roomsOpen() && window.CKW_PASSAGE_OPEN)) { enter.hidden = true; return; }
     if (!api || !api.anchors) { raf = requestAnimationFrame(frame); return; } /* the 3D view is still loading */
     if (!inStudy) {
       const a = chatIsOpen() ? null : api.anchors("door");
@@ -690,7 +699,7 @@ const libraryUI = (() => {
 function publishEssence() {
   /* guests count too: their turns live in this tab's session (Sage says so), members' turns live on their account */
   const p = loadProgress();
-  window.CKW_MEMBER = !!session;
+  window.CKW_MEMBER = roomsOpen();
   window.CKW_ESSENCE = { turns: +p.turns || 0, steps: session ? studySteps(p).length : 0, objects: studyObjects(p) };
   window.dispatchEvent(new CustomEvent("ckw:essence", { detail: window.CKW_ESSENCE }));
   studyUI.render(session ? p : {});
@@ -749,7 +758,8 @@ function awardConnectionEssence(doors) {
 }
 function showSignedIn(me) {
   session = me;
-  window.CKW_MEMBER = true;
+  window.CKW_MEMBER = roomsOpen();
+  window.CKW_OPERATOR = window.CKW_SEAT_KEY ? window.CKW_SEAT_KEY.view(me).operator : "member";
   setPassage(!!loadProgress().passage);
   renderConnections(me.doors);
   awardConnectionEssence(me.doors);
@@ -1060,7 +1070,7 @@ function actionOf(d) {
   if (!a || typeof a !== "object") return null;
   const label = (typeof a.label === "string" ? a.label : "").replace(/\s+/g, " ").trim().slice(0, 60);
   if (a.type === "goto" && Object.prototype.hasOwnProperty.call(GOTO_PLACES, a.place)) {
-    if (a.place === "study" && !session) return null; /* the server already checked membership; a signed-out page can't open it anyway */
+    if (a.place === "study" && !roomsOpen()) return null; /* the server already checked membership; a signed-out page can't open it anyway */
     return { type: "goto", place: a.place, label: label || GOTO_PLACES[a.place] };
   }
   if (a.type === "link" && Object.prototype.hasOwnProperty.call(LINK_PLACES, a.place) && a.href === LINK_PLACES[a.place]) return { type: "link", place: a.place, href: LINK_PLACES[a.place], label: label || a.place };
@@ -1069,6 +1079,7 @@ function actionOf(d) {
 function goPlace(a) {
   if (!a || a.type !== "goto") return;
   if (a.place === "study") {
+    if (!roomsOpen()) return; /* Sage walks in only an account whose rooms are open; no other way in */
     if (!window.CKW_PASSAGE_OPEN) { const p = loadProgress(); p.passage = true; p.passageAt = p.passageAt || nowIso(); const st = stepOf(p, "study"); st.offeredAt = st.offeredAt || nowIso(); saveProgress(p); setPassage(true); pushEssence(p); publishEssence(); }
     window.dispatchEvent(new CustomEvent("ckw:sage-goto", { detail: { place: "study" } }));
     setTimeout(() => { try { window.dispatchEvent(new CustomEvent("ckw:study", { detail: { enter: true } })); } catch (_) {} }, 60);
