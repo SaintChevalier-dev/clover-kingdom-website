@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=14";
+import { makeHall } from "./sage-hall.js?v=15";
 import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";

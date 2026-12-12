@@ -12,6 +12,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { makeShelves } from "./sage-shelves.js?v=2";
 import { makeBoard } from "./sage-board.js?v=2";
+import { makeUniversePortal } from "./sage-universe.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -427,6 +428,8 @@ function makeFurniture(R, LITE, Mat, glow) {
   g.userData.library = library;
   /* the Writing Wall: Sage's chalkboard on the wall behind the visitor at spawn (see sage-board.js) */
   try { g.add(makeBoard({ lite: LITE, R })); } catch (e) { console.warn("board failed", e && e.message); }
+  /* THE UNIVERSE: obsidian portal between the board and GITHUB · CLOUD (see sage-universe.js); idle purple glow while the server shelf is off */
+  try { const uni = makeUniversePortal({ lite: LITE, R }); g.add(uni.group); g.userData.universe = uni; } catch (e) { console.warn("universe portal failed", e && e.message); }
   /* rug under the table */
   /* desktop: the woven crest rug gets a real jacquard weave (CC0 normal + roughness, 6 repeats across it) so light grazes the pile */
   const rugMat = (LITE || PBR_OFF) ? new THREE.MeshLambertMaterial({ map: rugTex(512), side: THREE.DoubleSide })
