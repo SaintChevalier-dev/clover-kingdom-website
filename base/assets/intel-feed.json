@@ -2,60 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-eb1c61f3f5a2",
-      "target": "github",
-      "title": "Valhalla realism pass + Library shelves: PBR…",
-      "ts": "2026-12-09T07:54:54-06:00"
-    },
-    {
-      "id": "commit-916890903250",
-      "target": "github",
-      "title": "Intel feed: drop browser commit polling and CSP…",
-      "ts": "2026-12-09T07:57:12-06:00"
-    },
-    {
-      "id": "commit-8c604acc0043",
-      "target": "github",
-      "title": "Shelving: held book floats beside her on the visitor…",
-      "ts": "2026-12-09T08:10:13-06:00"
-    },
-    {
-      "id": "commit-629400e049f1",
-      "target": "github",
-      "title": "Remove intel-feed workflow from branch (kept locally;…",
-      "ts": "2026-12-09T08:11:38-06:00"
-    },
-    {
-      "id": "commit-d45305c61201",
-      "target": "github",
-      "title": "Add intel-feed workflow: append sanitized github…",
-      "ts": "2026-12-09T08:13:23-06:00"
-    },
-    {
-      "id": "commit-56304344a2ee",
-      "target": "github",
-      "title": "Sage room round 2: shared physics layer…",
-      "ts": "2026-12-09T20:58:45-06:00"
-    },
-    {
-      "id": "commit-db6280631cf1",
-      "target": "github",
-      "title": "Sage room round 2: CC0 PBR room (wall, floor, wood,…",
-      "ts": "2026-12-09T21:14:48-06:00"
-    },
-    {
-      "id": "commit-f3ef154b82cd",
-      "target": "github",
-      "title": "Sage walks: procedural walk cycle driven by her real…",
-      "ts": "2026-12-09T23:38:25-06:00"
-    },
-    {
-      "id": "commit-7c7c3b3e3d48",
-      "target": "github",
-      "title": "Walk QA tools: virtual-clock frame capture and…",
-      "ts": "2026-12-10T00:30:33-06:00"
-    },
-    {
       "id": "commit-9cbd6bc5988f",
       "target": "github",
       "title": "Sage chat: guest essence shows, +1 essence line per…",
@@ -186,6 +132,174 @@
       "target": "github",
       "title": "HALL CLOCKS side by side: keep the analog clock…",
       "ts": "2026-12-12T08:14:54-06:00"
+    },
+    {
+      "id": "commit-95735906a614",
+      "target": "github",
+      "title": "Membership: 33 checkout, Terms, and Knight paid-gate…",
+      "ts": "2026-11-29T23:14:09-06:00"
+    },
+    {
+      "id": "commit-ea32984a10fb",
+      "target": "github",
+      "title": "Fix Stripe 2026 invoice subscription id on the…",
+      "ts": "2026-11-30T00:33:07-06:00"
+    },
+    {
+      "id": "commit-c2661bbec71d",
+      "target": "github",
+      "title": "Membership: owner-only revoke and unrevoke, plus draft…",
+      "ts": "2026-11-30T01:25:09-06:00"
+    },
+    {
+      "id": "commit-6ed825f32dc8",
+      "target": "github",
+      "title": "Membership: refund and dispute revoke now sticky;…",
+      "ts": "2026-12-08T07:13:50-06:00"
+    },
+    {
+      "id": "commit-fa22714ec8e2",
+      "target": "github",
+      "title": "Feed: hide quest cards of members with an active…",
+      "ts": "2026-12-08T07:16:37-06:00"
+    },
+    {
+      "id": "commit-fe92fe4c508d",
+      "target": "github",
+      "title": "Knight amber: 0008-before-deploy note, fail-closed…",
+      "ts": "2026-12-08T07:19:43-06:00"
+    },
+    {
+      "id": "commit-a4ad09c670a1",
+      "target": "github",
+      "title": "Knight amber B1-B4: a failed revocation check is not a…",
+      "ts": "2026-12-08T07:29:10-06:00"
+    },
+    {
+      "id": "commit-026657a931eb",
+      "target": "github",
+      "title": "Knight amber C1-C4: atomic email-link claim before…",
+      "ts": "2026-12-08T07:34:50-06:00"
+    },
+    {
+      "id": "commit-250eafa73d8a",
+      "target": "github",
+      "title": "Knight attack-list fixes: SL6 ban follows linked…",
+      "ts": "2026-12-08T07:54:24-06:00"
+    },
+    {
+      "id": "commit-ec1dc4e76751",
+      "target": "github",
+      "title": "Knight E1-E3, WH8 b/c: ban follows links on every…",
+      "ts": "2026-12-08T08:04:12-06:00"
+    },
+    {
+      "id": "commit-f269c99a7384",
+      "target": "github",
+      "title": "Knight F1-F4: pending revoked-member cancel skipped…",
+      "ts": "2026-12-08T08:16:27-06:00"
+    },
+    {
+      "id": "commit-b8515f275026",
+      "target": "github",
+      "title": "Knight G1-G2: checkout and BR14 duplicate check read…",
+      "ts": "2026-12-08T08:31:31-06:00"
+    },
+    {
+      "id": "commit-c7918dbfca29",
+      "target": "github",
+      "title": "Knight H1: never move a non-owner door key onto an…",
+      "ts": "2026-12-08T08:39:23-06:00"
+    },
+    {
+      "id": "commit-8d6131445116",
+      "target": "github",
+      "title": "GO_LIVE: H1 note on sessions issued before the fix",
+      "ts": "2026-12-08T08:39:56-06:00"
+    },
+    {
+      "id": "commit-bb30437d741c",
+      "target": "github",
+      "title": "Knight ambers after H1: owner door never moved onto…",
+      "ts": "2026-12-08T08:46:04-06:00"
+    },
+    {
+      "id": "commit-c5aaed8e11b1",
+      "target": "github",
+      "title": "Knight: owner revoke refuses all three owner keys (409…",
+      "ts": "2026-12-08T08:55:03-06:00"
+    },
+    {
+      "id": "commit-56de1adda1da",
+      "target": "github",
+      "title": "Knight: refund/dispute resolves the member from the…",
+      "ts": "2026-12-08T09:01:25-06:00"
+    },
+    {
+      "id": "commit-e5b9fa3370e1",
+      "target": "github",
+      "title": "Knight: checkout reuses only the payer's own Stripe…",
+      "ts": "2026-12-08T09:06:27-06:00"
+    },
+    {
+      "id": "commit-fc62b08fc2cc",
+      "target": "github",
+      "title": "Docs: seat key after membership Webverse build order…",
+      "ts": "2026-12-11T19:22:40-06:00"
+    },
+    {
+      "id": "commit-142d0b5e41f2",
+      "target": "github",
+      "title": "Docs: add SAGE ADAPTIVE BRAIN rule to the seat key…",
+      "ts": "2026-12-11T19:25:25-06:00"
+    },
+    {
+      "id": "commit-794fb61ded11",
+      "target": "github",
+      "title": "Docs: add MEMBERSHIP FEE AND ENFORCEMENT to the seat…",
+      "ts": "2026-12-11T19:27:18-06:00"
+    },
+    {
+      "id": "commit-db201592b75d",
+      "target": "github",
+      "title": "Webverse Phase 1: paid 33 login issues the seat key on…",
+      "ts": "2026-12-11T19:35:18-06:00"
+    },
+    {
+      "id": "commit-e0955db9f248",
+      "target": "github",
+      "title": "Webverse: remove the WASD movement pop-up; add a…",
+      "ts": "2026-12-11T20:26:37-06:00"
+    },
+    {
+      "id": "commit-ab78f3865bd6",
+      "target": "github",
+      "title": "Webverse P1 ready on main: Knight's three fixes on the…",
+      "ts": "2026-12-12T06:04:13-06:00"
+    },
+    {
+      "id": "commit-394cd1a1b27e",
+      "target": "github",
+      "title": "Webverse: Jacob's 6:45 AM CT locks (2026-12-12) -…",
+      "ts": "2026-12-12T06:51:32-06:00"
+    },
+    {
+      "id": "commit-5dc069bd7362",
+      "target": "github",
+      "title": "Website copy: sweep remaining Magic Knight assumptions…",
+      "ts": "2026-12-12T07:01:19-06:00"
+    },
+    {
+      "id": "commit-b5a116d6190a",
+      "target": "github",
+      "title": "Webverse: unify P1 with origin/main (UNIVERSE portal +…",
+      "ts": "2026-12-12T08:36:35-06:00"
+    },
+    {
+      "id": "commit-076102e7d2d9",
+      "target": "github",
+      "title": "Webverse: live UNIVERSE Portal (Jacob 2026-12-12).…",
+      "ts": "2026-12-12T09:00:25-06:00"
     }
   ]
 }
