@@ -2345,9 +2345,23 @@ async function boot() {
     if (FACEG) { FACEG.guard(dt); if (COLL && COLL.st.on) { COLL.book(bookNode.position); FACEG.guard(0); } } /* never across her face: ease around her head, then keep clear of the furniture */
     updateOpenBook(dt); updatePageFlip(dt); updateQuill(dt);
   }
+  /* Turning (natural-walk pass, 2026-12-11): the old turn was a constant angular rate that started and stopped in one frame. Now the turn rate
+     eases: it aims for a speed proportional to the angle left (capped at the caller's rate), the real angular speed ramps toward it with a limited
+     acceleration, and she settles onto the exact target at the end, so every turn (to the visitor, to a shelf, onto the seat) starts and ends soft.
+     ?walkpass=0 restores the constant-rate turn. */
+  const TURN = { v: 0, at: -9 };
   const turnTo = (target, dt, rate) => {
     let d = target - yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
-    yaw += THREE.MathUtils.clamp(d, -rate * dt, rate * dt); sage.rotation.y = yaw; return Math.abs(d);
+    if (flags.walkpass === "0") { yaw += THREE.MathUtils.clamp(d, -rate * dt, rate * dt); sage.rotation.y = yaw; return Math.abs(d); }
+    if (tAll - TURN.at > 0.25) TURN.v = 0; /* a fresh turn starts from rest */
+    TURN.at = tAll;
+    const ad = Math.abs(d);
+    let want = THREE.MathUtils.clamp(d * 3.2, -rate, rate);
+    if (ad > 0.012 && Math.abs(want) < 0.3) want = 0.3 * Math.sign(d); /* never crawl: finish the last few degrees in a beat */
+    const acc = rate * 3.5 * dt; /* rad/s gained per frame: about 0.3 s to full turn speed */
+    TURN.v += THREE.MathUtils.clamp(want - TURN.v, -acc, acc);
+    if (ad <= 0.012 || Math.abs(TURN.v * dt) >= ad) { yaw = target; TURN.v = 0; } else yaw += TURN.v * dt;
+    sage.rotation.y = yaw; return ad;
   };
   let reviewYaw = null; /* review shots only (__CKW_SAGE3D.lockYaw): she keeps this facing instead of turning to the moved camera */
   const camYaw = () => (reviewYaw != null ? reviewYaw : Math.atan2(camera.position.x - sage.position.x, camera.position.z - sage.position.z));
@@ -3002,8 +3016,8 @@ async function boot() {
        ?walk=0 restores the old glide. window.__CKW_SAGE3D.gait() reports it. */
     const GT = { w: 0, init: false, ph: 0.95, last: new THREE.Vector3(), vel: new THREE.Vector3(), yawPrev: 0, yawRate: 0, m: 0, hipDrop: 0,
       ankH: 0.188, feet: { L: { p: new THREE.Vector3(), from: new THREE.Vector3(), yaw: 0, fromYaw: 0, sw: false, s: 0 }, R: { p: new THREE.Vector3(), from: new THREE.Vector3(), yaw: 0, fromYaw: 0, sw: false, s: 0 } },
-      S: 0.3, speed: 0, settle: false, steps: 0, slide: 0, sink: 0, log: null };
-    const GAIT_OFF = flags.walk === "0";
+      S: 0.3, speed: 0, settle: false, steps: 0, slide: 0, sink: 0, log: null, aLP: { L: 0, R: 0 } };
+    const GAIT_OFF = flags.walk === "0", NW = flags.walkpass !== "0"; /* NW: natural-walk pass (2026-12-11) */
     const SWING = 0.42, LIFT = 0.07, HALF_W = 0.105, FOOT_V = [0.10, -0.12]; /* ankle-to-toe (forward, down), measured from the clip */
     const _gv = Array.from({ length: 10 }, () => new THREE.Vector3()), _gq = [new THREE.Quaternion(), new THREE.Quaternion()];
     const UPV = new THREE.Vector3(0, 1, 0);
@@ -3117,12 +3131,17 @@ async function boot() {
       /* pelvis turns with the forward leg, the free hip drops a little; the spine takes most of it back so the shoulders counter-rotate */
       const relL = (GT.feet.L.p.x - P.x) * fwd.x + (GT.feet.L.p.z - P.z) * fwd.z, relR = (GT.feet.R.p.x - P.x) * fwd.x + (GT.feet.R.p.z - P.z) * fwd.z;
       const lead = THREE.MathUtils.clamp((relL - relR) / (2 * S), -1, 1) * GT.m;
-      const pelvisYaw = -0.13 * lead * k, roll = (swingSide ? (swingSide === "L" ? -1 : 1) * 0.045 * Math.sin(Math.PI * swingS) : 0) * GT.m * k;
+      /* natural-walk pass (2026-12-11): the pelvis turns with the forward leg (about 8 deg at a stroll) and the thorax answers against it
+         (spine, spine1, spine2 together counter about 1.9x), so the shoulders swing opposite the hips; the head is then handed back most of
+         that twist and roll, and the forward lean, so it rides steady on top (a walking head floats, it does not wag). ?walkpass=0 compares. */
+      const pelvisYaw = -(NW ? 0.15 : 0.13) * lead * k, roll = (swingSide ? (swingSide === "L" ? -1 : 1) * 0.045 * Math.sin(Math.PI * swingS) : 0) * GT.m * k;
       rotWorld(by.Hips, UPV, pelvisYaw); rotWorld(by.Hips, fwd, roll);
       if (by.Spine) { rotWorld(by.Spine, UPV, -pelvisYaw * 0.8); rotWorld(by.Spine, fwd, -roll * 0.8); }
-      if (by.Spine2) rotWorld(by.Spine2, UPV, -pelvisYaw * 0.6);
+      if (NW && by.Spine1) rotWorld(by.Spine1, UPV, -pelvisYaw * 0.35);
+      if (by.Spine2) rotWorld(by.Spine2, UPV, -pelvisYaw * (NW ? 0.75 : 0.6));
       /* forward lean into the walk */
       if (by.Spine) rotWorld(by.Spine, left, 0.05 * GT.m * k);
+      if (NW && by.Head) { rotWorld(by.Head, UPV, pelvisYaw * 0.75); rotWorld(by.Head, fwd, -roll * 0.2); rotWorld(by.Head, left, -0.04 * GT.m * k); }
       sage.updateMatrixWorld(true);
       /* ---- legs: IK to the feet ---- */
       for (const side of ["L", "R"]) {
@@ -3148,13 +3167,26 @@ async function boot() {
           if (cur.lengthSq() > 1e-8) turnBoneWorld(Foot, cur, wantV, k);
         }
       }
-      /* ---- arms: counter-swing (left arm with the right leg) ---- */
-      const asw = 0.2 * lead * k;
+      /* ---- arms: counter-swing (left arm with the right leg) ----
+         natural-walk pass: the swing is about +-26 deg at a stroll (it grows and shrinks with her real speed), the elbow folds more as the hand comes
+         forward, the wrist trails the forearm a beat (follow-through), the shoulder girdle rocks with the arm, and the arm stands a few degrees out from
+         the body so the hand passes outside the hip plates, not through them. ?walkpass=0 restores the old +-11 deg stiff swing. */
+      const spd = THREE.MathUtils.clamp(speed / 0.9, 0.5, 1.4);
+      const asw = (NW ? 0.46 * spd : 0.2) * lead * k;
       for (const side of ["L", "R"]) {
         const P_ = side === "L" ? "Left" : "Right", sgn = side === "L" ? -1 : 1; /* left arm forward when the right leg is forward */
         const a = asw * sgn; /* + = forward */
-        if (by[P_ + "Arm"]) rotWorld(by[P_ + "Arm"], left, -a);
-        if (by[P_ + "ForeArm"]) rotWorld(by[P_ + "ForeArm"], left, -Math.max(0, a) * 0.6 - 0.06 * GT.m * k);
+        if (!NW) {
+          if (by[P_ + "Arm"]) rotWorld(by[P_ + "Arm"], left, -a);
+          if (by[P_ + "ForeArm"]) rotWorld(by[P_ + "ForeArm"], left, -Math.max(0, a) * 0.6 - 0.06 * GT.m * k);
+          continue;
+        }
+        const lp = GT.aLP[side] += (a - GT.aLP[side]) * Math.min(1, dt * 9);
+        const out = (0.05 + 0.05 * Math.min(1, Math.abs(a) / 0.46)) * GT.m * k; /* a few degrees out from the body, a little more at the extremes */
+        if (by[P_ + "Shoulder"]) rotWorld(by[P_ + "Shoulder"], UPV, (side === "L" ? -1 : 1) * a * 0.1);
+        if (by[P_ + "Arm"]) { rotWorld(by[P_ + "Arm"], fwd, side === "L" ? out : -out); rotWorld(by[P_ + "Arm"], left, -a); }
+        if (by[P_ + "ForeArm"]) rotWorld(by[P_ + "ForeArm"], left, -(0.12 * GT.m * k + 0.9 * Math.max(0, a) + 0.15 * Math.max(0, -a)));
+        if (by[P_ + "Hand"]) rotWorld(by[P_ + "Hand"], left, THREE.MathUtils.clamp((a - lp) * 1.3, -0.3, 0.3));
       }
       /* QA: planted-foot slide and sink (world, per frame) */
       if (GT.log) GT.log.push([+GT.ph.toFixed(3), +speed.toFixed(2), +GT.feet.L.p.x.toFixed(3), +GT.feet.L.p.z.toFixed(3), +GT.feet.R.p.x.toFixed(3), +GT.feet.R.p.z.toFixed(3), +(ST.err.L || 0).toFixed(3), +(ST.err.R || 0).toFixed(3), +GT.hipDrop.toFixed(3)]);
@@ -3590,7 +3622,7 @@ async function boot() {
     const last = J.path.length === 1;
     if (dist < 0.06) { J.path.shift(); return J.path.length === 0; }
     dx /= dist; dz /= dist;
-    let v = Math.min(vmax, last ? 0.35 + dist * 1.1 : vmax);
+    let v = Math.min(vmax, last ? (flags.walkpass === '0' ? 0.35 + dist * 1.1 : 0.14 + dist * 1.15) : vmax); /* natural-walk pass: she eases to a stop instead of arriving at a fixed crawl */
     /* the visitor: steer round them inside 1.7 m, wait if they are right ahead */
     const cx = camera.position.x - sage.position.x, cz = camera.position.z - sage.position.z, cd = Math.hypot(cx, cz);
     if (cd < 1.7 && cd > 0.001) {

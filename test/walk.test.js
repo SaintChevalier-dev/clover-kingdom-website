@@ -45,3 +45,19 @@ test("walk.css respects reduced motion and never blocks the page", () => {
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /\.ckw-walk-hint[^}]*pointer-events: none/);
 });
+
+test("natural-feel pass: eased look, ramped arrow turn, stop-clean decel, head-bob that honours reduced motion", () => {
+  assert.match(walk, /const LOOK_EASE = \d+/);
+  assert.match(walk, /S\.dyaw -= /);                       /* look input moves a target, not the camera */
+  assert.match(walk, /S\.turnV \+= \(turnIn \* TURN_KEYS - S\.turnV\)/); /* arrow turn ramps */
+  assert.match(walk, /const ACCEL = \d+, DECEL = \d+/);
+  assert.match(walk, /reduce\.matches \? 0 : /);           /* head-bob off for reduced motion */
+  assert.match(walk, /S\.y \+ S\.bobY/);                   /* eye height is only offset, never replaced */
+  assert.match(front, /\/base\/walk\.js\?v=5"/);
+});
+
+test("Sage natural-walk pass is on by default and ?walkpass=0 compares with the old gait", () => {
+  assert.match(sage3d, /NW = flags\.walkpass !== "0"/);
+  assert.match(sage3d, /const TURN = \{ v: 0, at: -9 \}/);
+  assert.match(sage3d, /GT\.aLP\[side\]/);
+});

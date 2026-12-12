@@ -3,7 +3,7 @@
    click the floor to walk there, M for full mouse-look (Esc lets go), R or Home to go back to where you started.
    Phones and tablets: a thumb stick at bottom left walks, one-finger drag on the room looks, tap the floor to walk there.
    Walls, the round table, the chair, the bookcases and Sage herself stop you (you slide along them): the shared physics layer
-   (base/physics.js, round 2) holds the solids, the same ones Sage keeps clear of. Slow, steady pace. Nothing here touches the login, Essence Tracks,
+   (base/physics.js, round 2) holds the solids, the same ones Sage keeps clear of. Slow, steady pace. Natural-feel pass (2026-12-11): eased look and arrow-turn, weighty accel / clean stop, sliding along solids, and a small walking head-bob (off for reduced motion). Nothing here touches the login, Essence Tracks,
    Sage chat or the clover button, and it stands down while the study, a tour or the snow globe is on screen.
    Plain module, same-origin only (CSP script-src 'self'). It drives the camera through one hook that sage-3d.js calls just
    before each frame is drawn, so there is no second render loop. */
@@ -11,7 +11,10 @@ import * as THREE from "./vendor/three.module.min.js";
 import PHYS from "./physics.js?v=1";
 
 const SPEED = 1.5;          /* metres per second, a calm stroll */
-const ACCEL = 9;            /* how fast speed eases in and out (higher = snappier) */
+const ACCEL = 10, DECEL = 14; /* how fast speed eases in (a little weight) and out (a clean stop); higher = snappier */
+const LOOK_EASE = 16;       /* how fast a mouse / touch look catches up with the hand (1/s): damped, never a snap */
+const TURN_RAMP = 9;        /* how fast the arrow-key turn ramps up and down (1/s): no on / off angular snap */
+const BOB_Y = 0.032, BOB_X = 0.014, STRIDE = 0.78; /* walking head-bob: vertical and sideways metres, and metres per full left+right stride */
 const TURN_KEYS = 1.7;      /* radians per second with the Left / Right arrows */
 const LOOK_MOUSE = 0.0045, LOOK_TOUCH = 0.006, PITCH_MAX = 0.85;
 const BODY = 0.3;           /* how close the eye may come to a wall or the table */
@@ -25,7 +28,7 @@ function boot() {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   const coarse = window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 
-  const S = { on: false, x: 0, z: 0, y: 1.7, yaw: 0, pitch: 0, vx: 0, vz: 0, home: null, path: [], keys: Object.create(null), joy: { x: 0, y: 0 }, locked: false, moved: false };
+  const S = { on: false, x: 0, z: 0, y: 1.7, yaw: 0, pitch: 0, vx: 0, vz: 0, dyaw: 0, dpitch: 0, turnV: 0, bobPh: 0, bobAmp: 0, bobY: 0, bobX: 0, home: null, path: [], keys: Object.create(null), joy: { x: 0, y: 0 }, locked: false, moved: false };
   const _d = new THREE.Vector3(), _o = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, "YXZ");
 
   /* ---------- the room: an outer wall circle and the round-table cluster ---------- */
@@ -107,17 +110,22 @@ function boot() {
   }
 
   function step(dt, blocked) {
-    let fwd = 0, str = 0;
+    let fwd = 0, str = 0, turnIn = 0;
     if (!blocked && !typing()) {
       const k = S.keys;
       if (k.w || k.arrowup) fwd += 1;
       if (k.s || k.arrowdown) fwd -= 1;
       if (k.d) str += 1;
       if (k.a) str -= 1;
-      if (k.arrowright) S.yaw -= TURN_KEYS * dt;
-      if (k.arrowleft) S.yaw += TURN_KEYS * dt;
+      turnIn = (k.arrowleft ? 1 : 0) - (k.arrowright ? 1 : 0);
       fwd += -S.joy.y; str += S.joy.x;
     }
+    /* turning eases up to speed and back down (about 0.3 s each way) instead of switching on and off */
+    S.turnV += (turnIn * TURN_KEYS - S.turnV) * (1 - Math.exp(-dt * TURN_RAMP));
+    if (Math.abs(S.turnV) < 0.002 && !turnIn) S.turnV = 0;
+    S.yaw += S.turnV * dt;
+    /* mouse / touch look: the hand moves a target, the view follows it with a short, damped ease */
+    { const kk = 1 - Math.exp(-dt * LOOK_EASE), ty = S.dyaw * kk, tp = S.dpitch * kk; S.yaw += ty; S.dyaw -= ty; S.pitch += tp; S.dpitch -= tp; }
     const manual = fwd !== 0 || str !== 0;
     let wx = 0, wz = 0;
     const sy = Math.sin(S.yaw), cy = Math.cos(S.yaw);
@@ -138,21 +146,34 @@ function boot() {
         wx = dx / d * sp; wz = dz / d * sp;
       }
     }
-    const k = 1 - Math.exp(-dt * ACCEL);
+    const accelling = Math.hypot(wx, wz) > Math.hypot(S.vx, S.vz);
+    const k = 1 - Math.exp(-dt * (accelling ? ACCEL : DECEL));
     S.vx += (wx - S.vx) * k; S.vz += (wz - S.vz) * k;
     if (Math.abs(S.vx) + Math.abs(S.vz) > 0.002) {
       const bx = S.x, bz = S.z;
       const p = solid(S.x + S.vx * dt, S.z + S.vz * dt);
       S.x = p[0]; S.z = p[1];
+      /* slide, don't grind: whatever the wall or table took away is taken out of the velocity too, so you glide along it without pushing into it */
+      { const ax = (p[0] - bx) / dt, az = (p[1] - bz) / dt;
+        if (Math.hypot(ax, az) < Math.hypot(S.vx, S.vz) * 0.97) { S.vx += (ax - S.vx) * 0.6; S.vz += (az - S.vz) * 0.6; } }
       if (!manual && S.path.length && Math.hypot(S.x - bx, S.z - bz) < Math.hypot(S.vx, S.vz) * dt * 0.15) { S.stuck = (S.stuck || 0) + dt; if (S.stuck > 0.5) { S.path.length = 0; S.stuck = 0; } } else S.stuck = 0;
       S.moved = true;
     }
+    /* head-bob: the phase follows real ground covered (so it never skates), the amount follows speed and fades to nothing when you stop */
+    { const sp = Math.hypot(S.vx, S.vz), want = reduce.matches ? 0 : Math.min(1, sp / (SPEED * 0.8));
+      S.bobAmp += (want - S.bobAmp) * (1 - Math.exp(-dt * (want > S.bobAmp ? 6 : 9)));
+      if (S.bobAmp < 0.002 && want === 0) { S.bobAmp = 0; S.bobPh = 0; }
+      S.bobPh += sp * dt / STRIDE * Math.PI * 2;
+      /* two vertical dips per full stride, one sideways sway; a hair of a rise-and-fall that follows the footfall */
+      const sc = Math.min(1.35, 0.7 + 0.3 * speedMul());
+      S.bobY = -Math.abs(Math.sin(S.bobPh * 0.5)) * BOB_Y * S.bobAmp * sc + BOB_Y * 0.5 * S.bobAmp * sc;
+      S.bobX = Math.sin(S.bobPh * 0.5) * BOB_X * S.bobAmp * sc; }
   }
 
   function place(cam, blocked) {
     S.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, S.pitch));
     S.yaw = wrap(S.yaw);
-    cam.position.set(S.x, S.y, S.z);
+    cam.position.set(S.x + Math.cos(S.yaw) * S.bobX, S.y + S.bobY, S.z - Math.sin(S.yaw) * S.bobX);
     _e.set(S.pitch, S.yaw, 0, "YXZ");
     cam.quaternion.setFromEuler(_e);
     cam.updateMatrixWorld(true);
@@ -188,7 +209,7 @@ function boot() {
       S.keys[k] = true; touch(); S.path.length = 0;
       e.preventDefault();
     } else if (k === "r" || k === "home") {
-      if (S.home && !api.walkBlocked()) { S.x = S.home.x; S.z = S.home.z; S.y = S.home.y; S.yaw = S.home.yaw; S.pitch = S.home.pitch; S.vx = S.vz = 0; S.path.length = 0; }
+      if (S.home && !api.walkBlocked()) { S.x = S.home.x; S.z = S.home.z; S.y = S.home.y; S.yaw = S.home.yaw; S.pitch = S.home.pitch; S.vx = S.vz = 0; S.dyaw = S.dpitch = S.turnV = 0; S.path.length = 0; }
     } else if (k === "m") {
       if (api.walkBlocked()) return;
       if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -200,7 +221,7 @@ function boot() {
   document.addEventListener("pointerlockchange", () => { S.locked = document.pointerLockElement === canvas; });
   document.addEventListener("mousemove", (e) => {
     if (!S.locked) return;
-    S.yaw -= (e.movementX || 0) * LOOK_MOUSE; S.pitch -= (e.movementY || 0) * LOOK_MOUSE;
+    S.dyaw -= (e.movementX || 0) * LOOK_MOUSE; S.dpitch -= (e.movementY || 0) * LOOK_MOUSE;
   });
 
   /* ---------- pointer: drag to look, tap the floor to walk ---------- */
@@ -218,7 +239,7 @@ function boot() {
       down.looking = true; touch(); S.path.length = 0;
     }
     const sens = down.touch ? LOOK_TOUCH : LOOK_MOUSE;
-    S.yaw -= (e.clientX - down.lx) * sens; S.pitch -= (e.clientY - down.ly) * sens * 0.8;
+    S.dyaw -= (e.clientX - down.lx) * sens; S.dpitch -= (e.clientY - down.ly) * sens * 0.8;
     down.lx = e.clientX; down.ly = e.clientY;
   }, true);
   function endPointer(e, cancelled) {
@@ -298,9 +319,9 @@ function boot() {
   api.walkHook(pre);
   window.__CKW_WALK = {
     speed: () => speedMul(),
-    state: () => ({ on: S.on, x: +S.x.toFixed(3), z: +S.z.toFixed(3), yaw: +S.yaw.toFixed(3), pitch: +S.pitch.toFixed(3), path: S.path.length, moved: S.moved, locked: S.locked }),
+    state: () => ({ on: S.on, x: +S.x.toFixed(3), z: +S.z.toFixed(3), yaw: +S.yaw.toFixed(3), pitch: +S.pitch.toFixed(3), path: S.path.length, moved: S.moved, locked: S.locked, eye: +(S.y + S.bobY).toFixed(4), bob: +S.bobAmp.toFixed(3), turnV: +S.turnV.toFixed(3), v: +Math.hypot(S.vx, S.vz).toFixed(3) }),
     teleport: (x, z) => { if (!S.home) adopt(api.camera()); touch(); const p = solid(x, z); S.x = p[0]; S.z = p[1]; },
-    look: (yaw, pitch) => { if (!S.home) adopt(api.camera()); touch(); S.yaw = +yaw || 0; S.pitch = +pitch || 0; }, /* review/debug: aim the view */
+    look: (yaw, pitch) => { if (!S.home) adopt(api.camera()); touch(); S.yaw = +yaw || 0; S.pitch = +pitch || 0; S.dyaw = S.dpitch = S.turnV = 0; }, /* review/debug: aim the view */
     walkTo
   };
 }
