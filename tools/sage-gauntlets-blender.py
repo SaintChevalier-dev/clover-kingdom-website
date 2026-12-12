@@ -67,7 +67,7 @@ for side, sg in (("Left", 1), ("Right", -1)):
         for p in pts: r = (p - a) - ax * (p - a).dot(ax); acc += r
         return acc.normalized()
 
-    def shell(name, bone, sample, nu, nv, thick, ridge, gold_rows, gold_center=0.0, flare=0.0):
+    def shell(name, bone, sample, nu, nv, thick, ridge, gold_rows, gold_center=0.0, flare=0.0, arch=0.0, glue=False):
         """sample(u, v) -> (ray origin, ray dir); hits the glove; builds a closed sculpted plate with bevelled rim."""
         G = [[None] * nv for _ in range(nu)]
         for i in range(nu):
@@ -101,7 +101,7 @@ for side, sg in (("Left", 1), ("Right", -1)):
             for j in range(nv):
                 v = j / (nv - 1) * 2 - 1
                 edge = 1 - abs(v) ** 6
-                lift = 0.0007 + flare * (1 - smooth(u / 0.35))
+                lift = 0.0007 + flare * (1 - smooth(u / 0.35)) + arch * max(0.0, 1 - v * v) ** 1.5 * (0.45 + 0.55 * math.sin(math.pi * min(max(u, 0.0), 1.0)))
                 rd = ridge * math.exp(-(v / 0.2) ** 2) * (0.35 + 0.65 * math.sin(math.pi * min(max(u, 0.02), 0.98)))
                 b0 = G[i][j] + N[i][j] * lift
                 bot[i, j] = bm.verts.new(b0)
@@ -123,9 +123,20 @@ for side, sg in (("Left", 1), ("Right", -1)):
         ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
         me.materials.append(M_ARMOR); me.materials.append(M_GOLD)
         for poly in me.polygons: poly.use_smooth = True
-        bv = ob.modifiers.new("bevel", "BEVEL"); bv.width = thick * 0.35; bv.segments = 2; bv.limit_method = "ANGLE"; bv.angle_limit = math.radians(50); bv.harden_normals = False
-        if not LITE: ss = ob.modifiers.new("sub", "SUBSURF"); ss.levels = 1; ss.render_levels = 1
-        ob.vertex_groups.new(name=bone).add(list(range(len(me.vertices))), 1.0, "REPLACE")
+        bv = ob.modifiers.new("bevel", "BEVEL"); bv.width = thick * 0.42; bv.segments = 3; bv.limit_method = "ANGLE"; bv.angle_limit = math.radians(50); bv.harden_normals = False
+        if not glue:
+            ob.vertex_groups.new(name=bone).add(list(range(len(me.vertices))), 1.0, "REPLACE")
+        else:
+            # the backplate follows the glove under it (same soft hand/wrist weights), so a wrist droop never lifts it off the hand
+            gg = {}
+            for vtx in me.vertices:
+                _, oi, _ = kd.find(vtx.co); o = vm[oi]
+                for kk in range(4):
+                    w = float(WW[o, kk])
+                    if w <= 0: continue
+                    n = jn[int(JJ[o, kk])]
+                    if n not in gg: gg[n] = ob.vertex_groups.new(name=n)
+                    gg[n].add([vtx.index], w, "ADD")
         ob["part"] = "plate"; objs.append(ob)
         return ob
 
@@ -136,11 +147,11 @@ for side, sg in (("Left", 1), ("Right", -1)):
     span = (B[side + "HandIndex1"] - B[side + "HandPinky1"]).length; HL = (K - W).length
     # ---- metacarpal backplate: arched, raised spine, gold border + gold spine, flares over the wrist cuff
     def back_sample(u, v):
-        uu = -0.16 + u * (0.86 + 0.16)
-        half = (0.5 * span) * (0.80 + 0.30 * smooth((uu + 0.1) / 0.9))
+        uu = -0.05 + u * (0.86 + 0.05)
+        half = (0.5 * span) * (0.80 + 0.30 * smooth((uu + 0.1) / 0.9)) * (0.80 + 0.20 * math.sqrt(max(0.0, 1 - (2 * u - 1) ** 6)))
         base = W + hax * (HL * uu) + across * (v * half)
         return base + dors * 0.06, -dors
-    shell(side + "Backplate", side + "Hand", back_sample, 13 if not LITE else 9, 15 if not LITE else 11, 0.0019, 0.0013, 1, gold_center=0.09, flare=0.0016)
+    shell(side + "Backplate", side + "Hand", back_sample, 18 if not LITE else 11, 19 if not LITE else 13, 0.0016, 0.0010, 1, gold_center=0.11, flare=0.0008, arch=0.0045, glue=True)
     # ---- fingers + thumb: knuckle crest cap, proximal / middle lames, distal tip cap (dorsal arc only)
     for f in ("Index", "Middle", "Ring", "Pinky", "Thumb"):
         nd = nail_dir(f)
@@ -151,24 +162,24 @@ for side, sg in (("Left", 1), ("Right", -1)):
                 def smp(u, v):
                     t = t0 + u * (t1 - t0); phi = 0.0
                     if cap and t > 0.62: phi = smooth((t - 0.62) / (t1 - 0.62)) * math.radians(78)
-                    th = v * arc * (1 - 0.55 * phi / math.radians(78))
+                    th = v * arc * (1 - 0.55 * phi / math.radians(78)) * (1 - 0.22 * u)
                     rdir = dd * math.cos(th) + ss_ * math.sin(th)
                     dirv = (rdir * math.cos(phi) + ax * math.sin(phi)).normalized()
                     base = a + ax * (L * min(t, 0.62 if cap else t))
                     return base + dirv * 0.035, -dirv
                 return smp
             bone = "%sHand%s%d" % (side, f, seg)
-            th = 0.0012 if f != "Thumb" else 0.0014
+            th = 0.0008 if f != "Thumb" else 0.0010
             if seg == 1:
                 if f != "Thumb":
-                    shell("%s%sKnuckle" % (side, f), bone, mk(-0.30, 0.22, math.radians(52)), 8, 10, 0.0017, 0.0012, 1)
-                    shell("%s%sLame1" % (side, f), bone, mk(0.27, 0.93, math.radians(44)), 8, 9, th, 0.0006, 0, flare=0.0004)
+                    shell("%s%sKnuckle" % (side, f), bone, mk(-0.30, 0.22, math.radians(46)), 9 if not LITE else 7, 11 if not LITE else 8, 0.0013, 0.0008, 1, arch=0.0006)
+                    shell("%s%sLame1" % (side, f), bone, mk(0.27, 0.93, math.radians(40)), 10 if not LITE else 7, 11 if not LITE else 8, th, 0.00035, 0, flare=0.0003, arch=0.0004)
                 else:
-                    shell("%s%sLame1" % (side, f), bone, mk(0.12, 0.92, math.radians(50)), 9, 10, th, 0.0008, 1)
+                    shell("%s%sLame1" % (side, f), bone, mk(0.12, 0.92, math.radians(40)), 10 if not LITE else 7, 11 if not LITE else 8, th, 0.0005, 1, arch=0.0004)
             elif seg == 2:
-                shell("%s%sLame2" % (side, f), bone, mk(0.06, 0.92, math.radians(43)), 8, 9, th, 0.0006, 0, flare=0.0004)
+                shell("%s%sLame2" % (side, f), bone, mk(0.06, 0.92, math.radians(38)), 10 if not LITE else 7, 11 if not LITE else 8, th, 0.00035, 0, flare=0.0003, arch=0.0004)
             else:
-                shell("%s%sTip" % (side, f), bone, mk(0.05, 1.0, math.radians(43), cap=True), 10, 9, th, 0.0005, 0, flare=0.0004)
+                shell("%s%sTip" % (side, f), bone, mk(0.05, 1.0, math.radians(38), cap=True), 12 if not LITE else 8, 11 if not LITE else 8, th, 0.0003, 0, flare=0.0003, arch=0.0003)
 
 # ---------------- apply modifiers, UV, export ----------------
 for ob in objs:

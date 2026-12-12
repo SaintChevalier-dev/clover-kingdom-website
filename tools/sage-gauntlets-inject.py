@@ -40,9 +40,12 @@ prims = []; allP = []
 for k, mi in mats.items():
     P = d[k + "_P"].astype(np.float32); N = d[k + "_N"].astype(np.float32); UV = d[k + "_UV"].astype(np.float32); J = d[k + "_J"].astype(np.uint16); W = d[k + "_W"].astype(np.float32); I = d[k + "_I"].astype(np.uint32)
     W /= W.sum(1, keepdims=True) + 1e-12; allP.append(P)
+    # lean: joints as bytes (skin has < 256 joints), weights as normalized bytes summing to exactly 255
+    J = J.astype(np.uint8); Wq = np.floor(W * 255 + 0.5).astype(np.int32); Wq[np.arange(len(Wq)), Wq.argmax(1)] += 255 - Wq.sum(1); W = Wq.astype(np.uint8)
     acc = lambda arr, ct, typ: hr.append_accessor(j, b, arr, ct, typ)
     pa = acc(P, 5126, "VEC3"); j["accessors"][pa]["min"] = P.min(0).tolist(); j["accessors"][pa]["max"] = P.max(0).tolist()
-    prims.append({"attributes": {"POSITION": pa, "NORMAL": acc(N, 5126, "VEC3"), "TEXCOORD_0": acc(UV, 5126, "VEC2"), "JOINTS_0": acc(J, 5123, "VEC4"), "WEIGHTS_0": acc(W, 5126, "VEC4")}, "indices": acc(I.ravel(), 5125, "SCALAR"), "material": mi})
+    prims.append({"attributes": {"POSITION": pa, "NORMAL": acc(N, 5126, "VEC3"), "TEXCOORD_0": acc(UV, 5126, "VEC2"), "JOINTS_0": acc(J, 5121, "VEC4"), "WEIGHTS_0": acc(W, 5121, "VEC4")}, "indices": acc(I.ravel(), 5123 if len(P) < 65535 else 5125, "SCALAR"), "material": mi})
+    j["accessors"][prims[-1]["attributes"]["WEIGHTS_0"]]["normalized"] = True
 j["meshes"].append({"name": "SageGauntlets", "primitives": prims})
 node = {"name": "SageGauntlets", "mesh": len(j["meshes"]) - 1, "skin": 0}; j["nodes"].append(node); ni = len(j["nodes"]) - 1
 hi = next(i for i, n in enumerate(j["nodes"]) if n.get("name") == "SageHands")
