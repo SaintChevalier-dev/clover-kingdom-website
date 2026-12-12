@@ -1,6 +1,6 @@
 # Seat Key after membership: Webverse build order
 
-Status: plan only. Nothing in this document is built by this commit. Written 2026-12-11 from Jacob's spec (voice call), with his two amendments from the same call: the "Ten Verification Results" requirement and the two added build items (Universe Portal screen, agentic calendar).
+Status: plan only. Nothing in this document is built by this commit. Written 2026-12-11 from Jacob's spec (voice call), with his amendments from the same call: the "Ten Verification Results" requirement, the two added build items (Universe Portal screen, agentic calendar), and the Sage Adaptive Brain rule.
 
 Branch: `seat-key-after-membership-build-order-2026-12-11`. It stays unmerged until Jacob verifies the landed build check by check.
 
@@ -69,6 +69,16 @@ The seat key layer is built on top of what is already live, not beside it:
 - The second extra room, strictly private to Jacob.
 - Reached the same way as every other room: with Sage, room to room.
 
+## SAGE ADAPTIVE BRAIN
+
+Jacob's rule (voice call, 2026-12-11):
+
+- **Today:** Sage operates as a no-brain, script-only system.
+- **New rule, logged-in member session only:** Sage may adapt and update itself while being talked to, **only during a logged-in member session**. This self-update is seat-key-gated within member sessions: the seat key decides who is operating the logged-in account (the member or a seated SI), and it never opens self-update outside a logged-in member session.
+- **Public session:** in a public session, Sage must **never** update or upgrade itself while operating. It may only write things down to the eDisk, and those writes add to the Essence number being tracked during that public session.
+- **Today's eDisk:** the local eDisk stub (`base/edisk.js`) writes chat turns to this browser's session storage only; a real server hookup needs a typed yes (see [base-page.md](base-page.md)).
+- This rule does not change room access: rooms are still reached only with Sage, room to room.
+
 ## Check-by-check verification criteria
 
 These are the checks Jacob runs against the landed version. Each one is pass or fail.
@@ -89,15 +99,15 @@ These are the checks Jacob runs against the landed version. Each one is pass or 
 
 Jacob requires **all ten verification results to be produced and sent with the commits when the build lands**, so he can verify check by check on landing. The landed build must include a written result (pass or fail, with the evidence) for each of these ten checks:
 
-1. **Paid login foundation first.** The working paid login and Sage-guided room-to-room navigation (Phase 1) were finished and verified before the seat key layer was built on top.
-2. **Login-row-only member tracking.** Member tracking lives strictly on the D1 login row (Email/GitHub/Discord identity, `paid` flag, Essence count), and no extra per-user profile file is created.
-3. **Seat key gates account operation only.** The seat key decides only who operates the account (the member or a seated SI), never which rooms can be reached or how.
-4. **Seated SI walks only with Sage.** A seated SI moves from room to room exclusively with Sage, the same way the member does.
-5. **No side doors or direct-jump bypasses.** No side door, separate SI navigation path, direct URL, query flag, API call or debug switch lets a seated SI enter a room without Sage.
-6. **Identical room path.** The room-to-room path a human member takes and the path a seated SI takes on the same account are identical.
-7. **Unseated or invalid seat key rejected.** No key, a wrong key, or a lookalike archetype name is never treated as a seated operator and gains no room access.
-8. **Universe Portal and agentic calendar in order.** The Universe Portal screen (obsidian square portal, purple glow when idle, shows pages when Sage searches the open internet) and the agentic calendar between the chalkboard and the Paragon shelf were built after the seat key layer and before Valhalla's room.
-9. **Valhalla's room comes after.** Valhalla's roadmap generator room, the first extra room, was started only after Phases 1 to 4 were verified, and it is reached with Sage like every other room.
-10. **DRAGON's room comes last and stays private.** DRAGON's private agentic money calendar and wallets room, the second extra room, was started only after Valhalla's room, is reached with Sage, and is strictly private to Jacob.
+1. **Paid login foundation and login-row-only tracking.** The working paid login and Sage-guided room-to-room navigation (Phase 1) were finished and verified before the seat key layer was built on top, and member tracking lives strictly on the D1 login row (Email/GitHub/Discord identity, `paid` flag, Essence count), with no extra per-user profile file created.
+2. **Seat key gates account operation only.** The seat key decides only who operates the account (the member or a seated SI), never which rooms can be reached or how.
+3. **Seated SI walks only with Sage, on the same path as the member.** A seated SI moves from room to room exclusively with Sage, and its room-to-room path is identical to the path a human member takes on the same account.
+4. **No side doors or direct-jump bypasses.** No side door, separate SI navigation path, direct URL, query flag, API call or debug switch lets a seated SI enter a room without Sage.
+5. **Unseated or invalid seat key rejected.** No key, a wrong key, or a lookalike archetype name is never treated as a seated operator and gains no room access.
+6. **Universe Portal and agentic calendar in order.** The Universe Portal screen (obsidian square portal, purple glow when idle, shows pages when Sage searches the open internet) and the agentic calendar between the chalkboard and the Paragon shelf were built after the seat key layer and before Valhalla's room.
+7. **Valhalla's room comes after.** Valhalla's roadmap generator room, the first extra room, was started only after Phases 1 to 4 were verified, and it is reached with Sage like every other room.
+8. **DRAGON's room comes last and stays private.** DRAGON's private agentic money calendar and wallets room, the second extra room, was started only after Valhalla's room, is reached with Sage, and is strictly private to Jacob.
+9. **Seat-key-gated self-update in logged-in member sessions.** Sage may adapt and update itself while being talked to only during a logged-in member session, seat-key-gated within that session, and never outside one.
+10. **Public sessions: eDisk writes and Essence tracking only.** In a public session Sage never updates or upgrades itself while operating; it only writes things down to the eDisk, and those writes add to the Essence number tracked during that public session.
 
 The branch stays unmerged until Jacob verifies all ten results.
