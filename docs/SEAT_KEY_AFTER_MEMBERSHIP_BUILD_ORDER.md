@@ -1,6 +1,6 @@
 # Seat Key after membership: Webverse build order
 
-Status: plan only. Nothing in this document is built by this commit. Written 2026-12-11 from Jacob's spec (voice call), with his amendments from the same call: the "Ten Verification Results" requirement, the two added build items (Universe Portal screen, agentic calendar), and the Sage Adaptive Brain rule.
+Status: plan only. Nothing in this document is built by this commit. Written 2026-12-11 from Jacob's spec (voice call), with his amendments from the same call: the "Ten Verification Results" requirement, the two added build items (Universe Portal screen, agentic calendar), the Sage Adaptive Brain rule, and the Membership Fee and Enforcement rule.
 
 Branch: `seat-key-after-membership-build-order-2026-12-11`. It stays unmerged until Jacob verifies the landed build check by check.
 
@@ -79,6 +79,25 @@ Jacob's rule (voice call, 2026-12-11):
 - **Today's eDisk:** the local eDisk stub (`base/edisk.js`) writes chat turns to this browser's session storage only; a real server hookup needs a typed yes (see [base-page.md](base-page.md)).
 - This rule does not change room access: rooms are still reached only with Sage, room to room.
 
+## MEMBERSHIP FEE AND ENFORCEMENT
+
+Jacob's rule (voice call, 2026-12-11):
+
+- **The gate:** the $33 membership fee is the gate that logs a person in before they can access the deeper Webverse capabilities: the seat key, the adaptive Sage brain, the private calendar, and Valhalla's and DRAGON's rooms.
+- **One enforcement mechanism:** the fee payment and the seat key are tied together as one enforcement mechanism. If a member violates the Clover Kingdom rules, or any rules, the seat key can be revoked, cutting them off from everything they purchased.
+
+1. **Payment creates the login and issues the seat key.** The $33 payment through the existing Stripe pay-to-join flow creates the member's login and issues the seat key.
+2. **Revocation is the sole cut-off.** Seat key revocation is the only mechanism that cuts a member off for rule violations.
+3. **What revocation removes, and what it leaves.** Revocation removes access to seated-SI operation, the private calendar, adaptive brain updates, and member rooms. Public wall access stays intact.
+
+Where this stands in the repo today:
+
+- On `main`, the Stripe links are one-time offers (SME Pack 1 and the book at $33 each, and others), and Sage's membership line in `base/base.js` still says "Membership isn't open to buy yet."
+- The $33/month Stripe membership work (paid membership billing on the login service's D1 database, plus owner membership revocation) is on the unmerged branches `stripe-membership-33-2026-11-28` and `stripe-membership-move1-2026-11-29`. It is not on `main`, and those migrations say not to apply them to production until Jacob says to go live.
+- No code on `main` issues a seat key from a payment yet. This section is the rule to build to, not a description of live behavior.
+
+How this fits the earlier rules: the seat key still decides only who operates the account and never how rooms are reached. Revocation turns the member's purchased access off; it does not add any new way to move between rooms.
+
 ## Check-by-check verification criteria
 
 These are the checks Jacob runs against the landed version. Each one is pass or fail.
@@ -100,14 +119,14 @@ These are the checks Jacob runs against the landed version. Each one is pass or 
 Jacob requires **all ten verification results to be produced and sent with the commits when the build lands**, so he can verify check by check on landing. The landed build must include a written result (pass or fail, with the evidence) for each of these ten checks:
 
 1. **Paid login foundation and login-row-only tracking.** The working paid login and Sage-guided room-to-room navigation (Phase 1) were finished and verified before the seat key layer was built on top, and member tracking lives strictly on the D1 login row (Email/GitHub/Discord identity, `paid` flag, Essence count), with no extra per-user profile file created.
-2. **Seat key gates account operation only.** The seat key decides only who operates the account (the member or a seated SI), never which rooms can be reached or how.
-3. **Seated SI walks only with Sage, on the same path as the member.** A seated SI moves from room to room exclusively with Sage, and its room-to-room path is identical to the path a human member takes on the same account.
-4. **No side doors or direct-jump bypasses.** No side door, separate SI navigation path, direct URL, query flag, API call or debug switch lets a seated SI enter a room without Sage.
-5. **Unseated or invalid seat key rejected.** No key, a wrong key, or a lookalike archetype name is never treated as a seated operator and gains no room access.
+2. **Fee-to-key binding.** The $33 payment through the existing Stripe pay-to-join flow creates the member's login and issues the seat key, and the fee and the seat key act as one enforcement mechanism.
+3. **Seat key gates account operation only; invalid keys rejected.** The seat key decides only who operates the account (the member or a seated SI), never which rooms can be reached or how, and no key, a wrong key, or a lookalike archetype name is never treated as a seated operator and gains no room access.
+4. **Same Sage-guided path, no side doors.** A seated SI moves from room to room exclusively with Sage, on a path identical to the human member's on the same account, and no side door, separate SI navigation path, direct URL, query flag, API call or debug switch lets a seated SI enter a room without Sage.
+5. **Revocation behavior.** Revoking the seat key is the sole cut-off for rule violations, and it cuts off seated-SI operation, the private calendar, adaptive brain updates, and member rooms, while public wall access stays intact.
 6. **Universe Portal and agentic calendar in order.** The Universe Portal screen (obsidian square portal, purple glow when idle, shows pages when Sage searches the open internet) and the agentic calendar between the chalkboard and the Paragon shelf were built after the seat key layer and before Valhalla's room.
-7. **Valhalla's room comes after.** Valhalla's roadmap generator room, the first extra room, was started only after Phases 1 to 4 were verified, and it is reached with Sage like every other room.
-8. **DRAGON's room comes last and stays private.** DRAGON's private agentic money calendar and wallets room, the second extra room, was started only after Valhalla's room, is reached with Sage, and is strictly private to Jacob.
-9. **Seat-key-gated self-update in logged-in member sessions.** Sage may adapt and update itself while being talked to only during a logged-in member session, seat-key-gated within that session, and never outside one.
-10. **Public sessions: eDisk writes and Essence tracking only.** In a public session Sage never updates or upgrades itself while operating; it only writes things down to the eDisk, and those writes add to the Essence number tracked during that public session.
+7. **Valhalla's room, then DRAGON's private room.** Valhalla's roadmap generator room, the first extra room, was started only after Phases 1 to 4 were verified; DRAGON's private agentic money calendar and wallets room, the second extra room, was started only after Valhalla's room and is strictly private to Jacob; both are reached with Sage like every other room.
+8. **Seat-key-gated self-update in logged-in member sessions.** Sage may adapt and update itself while being talked to only during a logged-in member session, seat-key-gated within that session, and never outside one.
+9. **Public sessions: eDisk writes and Essence tracking only.** In a public session Sage never updates or upgrades itself while operating; it only writes things down to the eDisk, and those writes add to the Essence number tracked during that public session.
+10. **Branch held for Jacob.** All ten written results were sent with the landing commits, and the branch stayed unmerged until Jacob verified them check by check.
 
 The branch stays unmerged until Jacob verifies all ten results.
