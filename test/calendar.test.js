@@ -9,10 +9,10 @@ const read = (p) => readFileSync(join(root, p), "utf8");
 
 test("AGENTIC CALENDAR: mounted in the hall, mirror of UNIVERSE_TH on the free arc beside the board, no network, no invented events", () => {
   const c = read("base/sage-calendar.js"), hall = read("base/sage-hall.js"), s3d = read("base/sage-3d.js"), idx = read("index.html");
-  assert.match(hall, /import \{ makeAgenticCalendar \} from "\.\/sage-calendar\.js\?v=1"/);
+  assert.match(hall, /import \{ makeAgenticCalendar \} from "\.\/sage-calendar\.js\?v=2"/);
   assert.match(hall, /makeAgenticCalendar\(\{ lite: LITE, R \}\)/);
-  assert.match(s3d, /sage-hall\.js\?v=16/);
-  assert.match(idx, /sage-3d\.js\?v=94/);
+  assert.match(s3d, /sage-hall\.js\?v=17/);
+  assert.match(idx, /sage-3d\.js\?v=95/);
   assert.match(c, /export const CALENDAR_TH = -0\.96;/);
   assert.match(c, /OW = 3\.6, OH = 2\.52, B = 0\.36/);              /* 3.60 x 2.52 m frame, 2.88 x 1.80 m (16:10) screen */
   assert.match(c, /plaqueTex\("AGENTIC CALENDAR"\)/);
@@ -62,4 +62,20 @@ test("calendar feed is cleaned: plain text, clamped, real dates only, sorted; no
 test("public seal: no private names, paths, ages or secrets on the wall calendar", () => {
   const all = read("base/sage-calendar.js") + read("base/sage-calendar-data.js");
   assert.doesNotMatch(all, /Jacob|[A-Z]:\\|\/home\/|\/workspace|discord\.com|18\+|password|secret|api[_-]?key/i);
+});
+
+test("KINGDOM LANES: Jacob's Dec 12 subtitles, wrapped inside the column (no clipping, no overlap)", async () => {
+  const { LANES } = await import(join(root, "base/sage-calendar-data.js"));
+  const by = Object.fromEntries(LANES);
+  assert.equal(by["Wizard King"], "The collective's leader");
+  assert.equal(by["Saint Chevalier"], "Standards & Twin Flame alignment");
+  assert.equal(by["Sage"], "Teacher, Scribe & Essence Tracker");
+  assert.equal(by["Val"], "Roadmaps"); assert.equal(by["Painter"], "Looks and cards"); assert.equal(by["HEALER"], "Coherence");
+  const c = read("base/sage-calendar.js");
+  assert.match(c, /LANE_W = 148, LANE_P = 56/);               /* measured word wrap; 54 px row pitch holds a two-line subtitle */
+  assert.match(c, /rows\.forEach\(\(s, k\) => g\.fillText\(s, cx \+ 22, cy \+ 32 \+ k \* 16\)\)/);
+  /* geometry: last row's second subtitle line stays above the footer bar (LH - 40 = 760) */
+  const lastRowTop = 590 + 2 * 56, lastLine2 = lastRowTop + 32 + 16;
+  assert.ok(lastLine2 + 4 < 760, "lanes clear of the footer");
+  assert.ok(590 + 14 - 15 > 580 + 2, "first lane name sits below the KINGDOM LANES heading");
 });

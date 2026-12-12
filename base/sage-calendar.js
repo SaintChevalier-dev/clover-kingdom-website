@@ -7,7 +7,7 @@
    event with detail {events:[...]} (or the array). Everything is cleaned in sage-calendar-data.js first (plain text, clamped, real dates only).
    ?calendarPreview=1 shows three clearly labelled SAMPLE rows for local review only. */
 import * as THREE from "./vendor/three.module.min.js";
-import { MONTHS, DAYS, DAYS_LONG, LANES, monthGrid, keyOf, cleanEvents, upcoming, eventDays, previewEvents, pad2 } from "./sage-calendar-data.js?v=1";
+import { MONTHS, DAYS, DAYS_LONG, LANES, monthGrid, keyOf, cleanEvents, upcoming, eventDays, previewEvents, pad2 } from "./sage-calendar-data.js?v=2";
 
 export const CALENDAR_TH = -0.96;                 /* wall angle (three.js cylinder convention): mirror of UNIVERSE_TH, centre of the free arc between the board (edge -0.21) and PARAGON · D: (edge -1.65) */
 const OW = 3.6, OH = 2.52, B = 0.36;              /* outer frame 3.60 x 2.52 m, 0.36 m border (same footprint as the UNIVERSE portal) */
@@ -161,11 +161,17 @@ export function drawCalendar(g, w, h, st) {
   }
   /* lanes */
   g.font = "700 20px " + SANS; g.fillStyle = GOLD_D; spaced(g, "KINGDOM LANES", PX + 22, 580, 3.5, "left");
+  /* subtitles wrap inside the column (measured, never clipped): row pitch 56 leaves room for a two-line subtitle */
+  const LANE_W = 148, LANE_P = 56;
   LANES.forEach((l, i) => {
-    const cx = PX + 22 + (i % 2) * ((PW - 44) / 2), cy = 600 + Math.floor(i / 2) * 42;
+    const cx = PX + 22 + (i % 2) * ((PW - 44) / 2), cy = 590 + Math.floor(i / 2) * LANE_P;
     g.save(); g.translate(cx + 7, cy + 10); g.rotate(Math.PI / 4); g.fillStyle = "rgba(52,211,160,0.9)"; g.fillRect(-4.5, -4.5, 9, 9); g.restore();
     g.font = "700 18px " + SANS; g.fillStyle = CREAM; g.fillText(l[0], cx + 22, cy + 14);
-    g.font = "500 15px " + SANS; g.fillStyle = DIM; g.fillText(l[1], cx + 22, cy + 32);
+    g.font = "500 15px " + SANS; g.fillStyle = DIM;
+    const words = l[1].split(" "), rows = []; let cur = "";
+    words.forEach((w) => { const t = cur ? cur + " " + w : w; if (cur && g.measureText(t).width > LANE_W) { rows.push(cur); cur = w; } else cur = t; });
+    if (cur) rows.push(cur);
+    rows.forEach((s, k) => g.fillText(s, cx + 22, cy + 32 + k * 16));
   });
   /* footer */
   g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(0, LH - 40, LW, 40); g.fillStyle = "rgba(184,146,63,0.5)"; g.fillRect(0, LH - 40, LW, 1.5);
