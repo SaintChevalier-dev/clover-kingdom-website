@@ -18,6 +18,7 @@ import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
 import { installHands } from "./sage-hands.js?v=5";
+import { installArmorGloves } from "./sage-armor-gloves.js?v=2";
 import { installHair } from "./sage-hair.js?v=3";
 import { installWings } from "./sage-wings.js?v=1";
 import { installSkin } from "./sage-skin.js?v=2";
@@ -1162,7 +1163,9 @@ async function boot() {
     sage = prepareGLB(gltf.scene);
     usingGLB = true;
     /* realism pass 2026-12-10: real five-finger hands on the existing skeleton (base/sage-hands.js); ?hands=old compares */
-    try { const hr = installHands(THREE, sage, { old: flags.hands === "old", cut: flags.handcut != null ? +flags.handcut : undefined, keepShards: flags.shards === "1" }); if (hr) sage.userData.hands = hr; } catch (e) { console.warn("ckw: hands", e); }
+    try { const hr = installHands(THREE, sage, { old: flags.hands === "old", cut: flags.handcut != null ? +flags.handcut : (flags.gauntlets !== "0" ? -0.006 : undefined), keepShards: flags.shards === "1" }); if (hr) sage.userData.hands = hr; } catch (e) { console.warn("ckw: hands", e); }
+    /* armored gloves 2026-12-11 (base/sage-armor-gloves.js): Blender-modelled black glove + back-of-hand white-and-gold plates baked in her GLB; ?gauntlets=0 compares */
+    try { const ag = installArmorGloves(THREE, sage, { off: flags.gauntlets === "0" }); if (ag) sage.userData.armorGloves = ag; } catch (e) { console.warn("ckw: armor gloves", e); }
     /* flowing hair (base/sage-hair.js): shader secondary motion on the baked hair weights; ?hair=0 off */
     if (flags.hair !== "0") { try { HAIR = installHair(THREE, sage, P2 ? { shadow: flags.hairshadow !== "0" } : { spec: 0, strand: 0, shadow: false }); if (HAIR) HAIR.uniforms.uHairKey.value.copy(key.position); } catch (e) { console.warn("ckw: hair", e); } }
     /* pass 2 skin (base/sage-skin.js): skin model on her face + the real hands, hands tinted to her exact face colour, camera-side fill
@@ -2932,9 +2935,14 @@ async function boot() {
        resting cascade: knuckles bend a little, the middle joints most, the pinky curls deepest, fingers drift slightly together, and
        the thumb lies in alongside the index. (The old paddle folded like cardboard past ~0.3 rad, hence the tiny round-2 values.)
        ?hands=old restores the old paddle, and these round-2 values with it. */
+    const GLOVED = flags.gauntlets !== "0" && flags.hands !== "old";
     const RELAX = flags.hands === "old"
       ? { curl: { Index: 0.12, Middle: 0.15, Ring: 0.18, Pinky: 0.22 }, k2: 0.8, k3: 0.5, spread: { Index: 0, Middle: 0, Ring: 0, Pinky: 0 },
         thumb: [-0.25, 0, -0.15], thumb2: -0.08, thumb3: 0, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } }
+      /* Dec 11 (Jacob, armored gloves: "straighten out the fingers for sure they should not be curled"): with the gauntlets on, the fingers
+         hang straight and relaxed, only the slightest resting bend, and the thumb lies alongside the index. ?gauntlets=0 brings back pass 4's curl. */
+      : GLOVED ? { curl: { Index: 0.05, Middle: 0.06, Ring: 0.07, Pinky: 0.08 }, k2: 0.6, k3: 0.35, spread: { Index: -0.03, Middle: -0.01, Ring: 0.01, Pinky: 0.03 },
+        thumb: [-0.12, 0, -0.12], thumb2: -0.05, thumb3: -0.03, dc: 0.25, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } }
       : P4 ? { thumbRz: 1.25, curl: { Index: 0.58, Middle: 0.66, Ring: 0.74, Pinky: 0.82 }, k2: 1.3, k3: 0.85, spread: { Index: -0.09, Middle: -0.03, Ring: 0.05, Pinky: 0.1 },
         /* Dec 10 (Jacob: spider legs): a deeper curl and the fingers drawn closer together than pass 4, so the hand reads relaxed from the front */
         /* pass 4: a deeper resting cascade (a relaxed hand is never flat), the fingers drawn slightly together (the pass-3 fan read as splayed), and
@@ -2947,7 +2955,7 @@ async function boot() {
         if (!by[P + "HandIndex1"]) continue;
         const LS = LIFE[m > 0 ? "L" : "R"];
         for (const f of ["Index", "Middle", "Ring", "Pinky"]) {
-          const a = Math.max(0, RELAX.curl[f] + 0.04 * Math.sin(t * 0.41 + RELAX.phase[f] + (m < 0 ? 1.7 : 0)) + LS.dc * (f === "Index" ? 0.8 : 1)) * k;
+          const a = Math.max(0, RELAX.curl[f] + 0.04 * Math.sin(t * 0.41 + RELAX.phase[f] + (m < 0 ? 1.7 : 0)) + LS.dc * (f === "Index" ? 0.8 : 1) * (RELAX.dc != null ? RELAX.dc : 1)) * k;
           rot(by[P + "Hand" + f + "1"], 0, RELAX.spread[f] * m * k, -a * m); /* -z curls toward the palm (measured) */
           rot(by[P + "Hand" + f + "2"], 0, 0, -a * RELAX.k2 * m);
           rot(by[P + "Hand" + f + "3"], 0, 0, -a * RELAX.k3 * m);
