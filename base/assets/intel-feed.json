@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-9cbd6bc5988f",
-      "target": "github",
-      "title": "Sage chat: guest essence shows, +1 essence line per…",
-      "ts": "2026-12-10T12:41:22-06:00"
-    },
-    {
       "id": "commit-12989c4f644f",
       "target": "github",
       "title": "Sage chat: members' chat essence is awarded by the…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Webverse: live UNIVERSE Portal (Jacob 2026-12-12).…",
       "ts": "2026-12-12T09:00:25-06:00"
+    },
+    {
+      "id": "commit-3d975b29b5bd",
+      "target": "github",
+      "title": "ckw-auth: success-page billing sync passes the Stripe…",
+      "ts": "2026-12-12T10:45:20-06:00"
     }
   ]
 }
