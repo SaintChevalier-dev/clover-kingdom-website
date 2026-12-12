@@ -253,8 +253,8 @@ function boot() {
   }
 
   /* ---------- small on-screen helpers (additive; the existing UI is untouched) ---------- */
-  let hint = null, joy = null, knob = null, hintDone = false;
-  function touch() { S.touched = true; if (!hintDone) { hintDone = true; if (hint) hint.classList.remove("show"); } }
+  let joy = null, knob = null;
+  function touch() { S.touched = true; }
   function ring(x, y) {
     if (reduce.matches) return;
     const el = document.createElement("div");
@@ -263,12 +263,7 @@ function boot() {
     setTimeout(() => el.remove(), 700);
   }
   function build() {
-    hint = document.createElement("div");
-    hint.className = "ckw-walk-hint"; hint.setAttribute("aria-hidden", "true");
-    hint.textContent = coarse ? "Left thumb to walk. Drag to look. Tap the floor to go there." : "W A S D to walk. Drag to look. Click the floor to go there.";
-    document.body.appendChild(hint);
-    requestAnimationFrame(() => hint.classList.add("show"));
-    setTimeout(() => { if (hint) hint.classList.remove("show"); }, 9000);
+    /* No movement instructions pop-up (Jacob, 2026-12-11): the controls live in Essence Tracks > Controls. */
     if (!coarse) return;
     joy = document.createElement("div");
     joy.className = "ckw-walk-joy"; joy.setAttribute("aria-hidden", "true");

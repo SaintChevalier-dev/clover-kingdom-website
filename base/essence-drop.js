@@ -84,4 +84,17 @@
     btn.focus();
   });
   drop.addEventListener("click", function (e) { e.stopPropagation(); });
+
+  /* Controls (2026-12-11, Jacob): a view-only list of the current control scheme inside Essence Tracks.
+     It only shows or hides the list written in index.html; nothing here changes or rebinds a control. */
+  var controlsBtn = document.getElementById("controls-btn");
+  var controlsView = document.getElementById("controls-view");
+  if (controlsBtn && controlsView) {
+    controlsBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var show = controlsView.hidden;
+      controlsView.hidden = !show;
+      controlsBtn.setAttribute("aria-expanded", show ? "true" : "false");
+    });
+  }
 })();

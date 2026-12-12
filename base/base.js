@@ -33,7 +33,7 @@ const SAGE_RESPONSES = [
 const SAGE_FAQ = [
   { re: /\b(free|cost|price|priced|pay|payment|subscription)\b/, a: "The Discord and the community are free today. Paid offers are on the Offers page: SME Pack 1 and the book at $33 each, Spark at $27, Guided at $97, Done-for-you at $297, and Roster at $897." },
   { re: /\b(welcome|who can join|anyone)\b/, a: "Yes. Everyone is welcome. Join our internet kingdom, and we help you build up your own kingdom in real life. The full rules live in #rules on the Clover Kingdom Discord. Breaking them puts your place in the Kingdom at risk." },
-  { re: /\b(magic knight|mk\b|what is a rank)\b/, a: "A rank. Every accepted member starts at MK E1 and rises by checkable work inside the Kingdom. A form is not a rank, so applying does not make you one. The ranks are on the Ranks page." },
+  { re: /\b(magic knight|mk\b|what is a rank)\b/, a: "Magic Knights is what the Discord community is called for now. On the website, people who join are simply Members. Nobody is handed a title they did not choose: if someone wants to be called a Magic Knight, that becomes clear over time through their own checkable work. A form is not a rank. The ranks are on the Ranks page." },
   { re: /\b(what is this|what is the clover kingdom|what is clover kingdom)\b/, a: "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. It has a Discord community, a house of archetypes, librarians who serve the Kingdom and its people, and written intelligence the House keeps." },
   { re: /\b(robot buddy|robot)\b/, a: "A robot buddy of your own. It is by ask or apply: tell us in the Discord or on the Apply form what you would want it to do. There is no price yet, and nothing is promised." },
   { re: /\b(delete|deleted|deleting)\b/, a: "Send a direct message to the Wizard King on the Clover Kingdom Discord, or message Saint Chevalier on X, @Saint_Chevalier. You can do either at any time." },
@@ -271,15 +271,17 @@ function showSignedOut(msg) {
   window.CKW_MEMBER = false;
   setPassage(false);
   publishEssence();
-  if (!hasLogin) { setGuestChrome(); return; }
+  if (!hasLogin) { setGuestChrome(); setMembershipChrome(null); return; }
   setMemberLinks(false);
   if (statusEl) statusEl.textContent = msg || "";
   loginBtn.hidden = false;
   logoutBtn.hidden = true;
   if (loginOptions) loginOptions.hidden = true;
   setGuestChrome();
+  setMembershipChrome(null);
 }
-/* Webverse progress. Guests: this tab's session only, so it resets when they leave; Sage tells them to log in or make an
+/* Webverse progress. Guests: kept in this browser for a short while (this tab's session, plus a 2-hour carry copy), and the
+   first login carries up to 20 of it onto the account once; Sage tells them to log in or make an
    account to keep it. Signed in: kept on their account by the login worker (GET/POST /api/essence, the member's own row
    only, progress only ratchets forward), with this browser as a cache. A guest's steps from this tab carry into the
    account when they log in. The passage beyond the round table opens (sage-hall.js, event "ckw:passage") for a signed-in
@@ -390,13 +392,21 @@ function syncEssence() {
     })
     .catch(() => {});
 }
+/* Webverse Phase 1: member rooms open for the account the auth worker says is paid with a live seat key (base/seat-key.js).
+   Who operates the account (member or seated SI) never changes this: same rooms, same Sage-guided path, no side doors. */
+function roomsOpen() {
+  if (!session) return false;
+  const sk = window.CKW_SEAT_KEY;
+  return sk && typeof sk.memberRooms === "function" ? sk.memberRooms(session) : true;
+}
 function setPassage(open) {
+  open = !!open && roomsOpen();
   window.CKW_PASSAGE_OPEN = !!open;
   try { window.dispatchEvent(new CustomEvent("ckw:passage", { detail: { open: !!open } })); } catch (_) {}
 }
-const NEXT_RE = /\b(what'?s next|what is next|what comes next|what now|what else (?:can|could) (?:i|we) do|what (?:can|could) (?:i|we) do(?: here| in (?:the )?webverse)?|next (?:steps?|things?|room)|where (?:does|do) (?:that|the|this) (?:door|passage|arch|archway) (?:go|lead)|what'?s (?:behind|beyond|through) (?:the|that|this) (?:door|passage|arch|archway)|open (?:the |that )?(?:door|passage))\b/i;
+const NEXT_RE = /\b(what'?s next(?! to\b)|what is next(?! to\b)|what comes next|what now\b(?! is\b)|next (?:steps?|room)|where (?:does|do) (?:that|the|this) (?:door|passage|arch|archway) (?:go|lead)|what'?s (?:behind|beyond|through) (?:the|that|this) (?:door|passage|arch|archway)|open (?:the |that )?(?:door|passage))\b/i;
 const NEXT_MEMBER = "Next in the webverse: the passage behind me leads to the next room, and that's where your own webverse begins. The round table stays where we learn together. From now on your steps are kept on your account, so they don't reset and they're here whenever you log in, on any device. I've opened the way for you: tap the door to step into your study.";
-const NEXT_GUEST = "The next room is through that door behind me, and it opens once you log in. As a guest, what we do here resets when you leave. Log in or make an account to keep your essence and step through. The round table is open to everyone, so we can keep learning right here.";
+const NEXT_GUEST = "The next room is through that door behind me, and it opens once you log in. As a guest, your essence is only kept in this browser for a little while. Log in or make an account to keep it for good (up to 20 from this visit carries over once) and step through. The round table is open to everyone, so we can keep learning right here.";
 /* Sage's next steps, offered one at a time in this order once the passage is open. Each one the member takes adds a real
    object to their study. Only ids and dates are stored on the account (the login worker accepts these ids only). */
 const STEP_IDS = ["study", "archetypes", "join", "return"];
@@ -427,6 +437,7 @@ function nextReply(q) {
   nextAwarded = takeTurn(p, q);
   p.askedNextAt = p.askedNextAt || nowIso();
   if (!session) { saveProgress(p); return NEXT_GUEST; }
+  if (!roomsOpen()) { saveProgress(p); return window.CKW_SEAT_KEY ? window.CKW_SEAT_KEY.heldLine(session) : NEXT_GUEST; }
   if (!p.passage) {
     p.passage = true; p.passageAt = p.passageAt || nowIso();
     const st = stepOf(p, "study"); st.offeredAt = st.offeredAt || nowIso();
@@ -452,7 +463,7 @@ function takeTurn(p, q) {
   return true;
 }
 /* The visible "+1 essence" line under Sage's answer, and a pulse on the Essence Tracks counter. Guests are told once that it
-   is kept for this visit only; members, that it is kept on their account. */
+   is kept in this browser only for now (up to 20 carries over at login); members, that it is kept on their account. */
 let guestToldEssence = false;
 function essenceToast(p) {
   if (!log) return;
@@ -460,7 +471,7 @@ function essenceToast(p) {
   const el = document.createElement("p");
   el.className = "msg msg-essence"; el.setAttribute("data-essence", String(+p.turns || 0));
   let t = "\u2726 +1 essence (" + (+p.turns || 0) + ")";
-  if (!session && !guestToldEssence) { guestToldEssence = true; t += ": kept for this visit. Log in to keep it."; }
+  if (!session && !guestToldEssence) { guestToldEssence = true; t += ": kept in this browser for now. Log in to keep it (up to 20 carries over once)."; }
   else if (session) t += ": kept on your account";
   el.textContent = t;
   log.appendChild(el);
@@ -579,7 +590,7 @@ const studyUI = (() => {
   function frame() {
     raf = 0;
     const api = window.__CKW_SAGE3D;
-    if (!(session && window.CKW_PASSAGE_OPEN)) { enter.hidden = true; return; }
+    if (!(roomsOpen() && window.CKW_PASSAGE_OPEN)) { enter.hidden = true; return; }
     if (!api || !api.anchors) { raf = requestAnimationFrame(frame); return; } /* the 3D view is still loading */
     if (!inStudy) {
       const a = chatIsOpen() ? null : api.anchors("door");
@@ -690,7 +701,7 @@ const libraryUI = (() => {
 function publishEssence() {
   /* guests count too: their turns live in this tab's session (Sage says so), members' turns live on their account */
   const p = loadProgress();
-  window.CKW_MEMBER = !!session;
+  window.CKW_MEMBER = roomsOpen();
   window.CKW_ESSENCE = { turns: +p.turns || 0, steps: session ? studySteps(p).length : 0, objects: studyObjects(p) };
   window.dispatchEvent(new CustomEvent("ckw:essence", { detail: window.CKW_ESSENCE }));
   studyUI.render(session ? p : {});
@@ -749,19 +760,21 @@ function awardConnectionEssence(doors) {
 }
 function showSignedIn(me) {
   session = me;
-  window.CKW_MEMBER = true;
+  window.CKW_MEMBER = roomsOpen();
+  window.CKW_OPERATOR = window.CKW_SEAT_KEY ? window.CKW_SEAT_KEY.view(me).operator : "member";
   setPassage(!!loadProgress().passage);
   renderConnections(me.doors);
   awardConnectionEssence(me.doors);
   publishEssence();
   syncEssence();
-  if (!hasLogin) { setGuestChrome(); return; }
+  if (!hasLogin) { setGuestChrome(); setMembershipChrome(me); return; }
   setMemberLinks(true);
   if (statusEl) statusEl.textContent = "";
   loginBtn.hidden = true;
   logoutBtn.hidden = true;
   logoutBtn.dataset.signedin = "1";
   setGuestChrome();
+  setMembershipChrome(me);
 }
 function checkLogin() {
   fetch(CKW_AUTH + "/api/me", { credentials: "include" })
@@ -781,6 +794,103 @@ if (logoutBtn) logoutBtn.addEventListener("click", () => {
 });
 setGuestChrome();
 if (hasLogin) checkLogin();
+
+/* Membership checkout (2026-11-29). Join is on this screen. PAID_LOGIN_GATE stays off, so Sage stays open to guests.
+   The full membership panel is shown with ?membership=review (for captures) or when someone taps Become a member. */
+const membershipPanel = document.getElementById("membership-required");
+const joinBtn = document.getElementById("join-membership-btn");
+const manageBtn = document.getElementById("manage-membership-btn");
+const membershipJoinBtn = document.getElementById("membership-join-btn");
+const membershipNote = document.getElementById("membership-note");
+function billingQuery(name) { return new URLSearchParams(location.search).get(name); }
+function membershipReviewOn() { return billingQuery("membership") === "review"; }
+function hasWebverse(me) { return !!(me && (me.webverse || me.isOwner || me.membershipPaid)); }
+function setMembershipNote(text) { if (membershipNote) membershipNote.textContent = text || ""; }
+function openMembershipScreen() {
+  if (!membershipPanel) return;
+  membershipPanel.hidden = false;
+  const close = membershipPanel.querySelector("[data-membership-close]");
+  if (close) close.focus();
+}
+function closeMembershipScreen() {
+  if (!membershipPanel) return;
+  membershipPanel.hidden = true;
+}
+function setMembershipChrome(me) {
+  const signed = !!(me && me.signedIn);
+  const paid = hasWebverse(me);
+  if (joinBtn) joinBtn.hidden = paid;
+  if (manageBtn) manageBtn.hidden = !(signed && paid);
+}
+function stripeHostOk(url, kind) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return false;
+    if (kind === "portal") return u.hostname === "billing.stripe.com" || u.hostname.endsWith(".stripe.com");
+    return u.hostname === "checkout.stripe.com" || u.hostname.endsWith(".stripe.com");
+  } catch (_) { return false; }
+}
+async function postBilling(path, body) {
+  const r = await fetch(CKW_AUTH + path, {
+    method: "POST", credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await r.json().catch(() => null);
+  return { r, data };
+}
+async function startCheckout() {
+  if (!session || !session.signedIn) {
+    setMembershipNote("Log in first, then join. Login is what ties the membership to you.");
+    if (loginBtn) loginBtn.click();
+    return;
+  }
+  setMembershipNote("Opening checkout…");
+  const { r, data } = await postBilling("/auth/billing/checkout", { returnTo: "/" });
+  if (data && data.url && stripeHostOk(data.url, "checkout")) { location.href = data.url; return; }
+  const err = data && data.error;
+  if (err === "already_active") setMembershipNote("You're already a member.");
+  else if (err === "missing_stripe_key" || err === "live_charges_disabled" || err === "missing_price_id" || r.status === 503) {
+    setMembershipNote("Membership checkout isn't open yet.");
+  } else setMembershipNote("Checkout couldn't start. Please try again in a bit.");
+}
+async function startPortal() {
+  if (!session || !session.signedIn) return;
+  const { data } = await postBilling("/auth/billing/portal", { returnTo: "/" });
+  if (data && data.url && stripeHostOk(data.url, "portal")) { location.href = data.url; return; }
+  setMembershipNote((data && data.error) === "no_customer" ? "There's no billing account to manage yet." : "The membership portal couldn't be opened.");
+  openMembershipScreen();
+}
+async function syncBillingReturn() {
+  const why = billingQuery("billing");
+  const sessionId = billingQuery("session_id") || "";
+  if (why === "cancel") {
+    openMembershipScreen();
+    setMembershipNote("Checkout was canceled. You can try again whenever you're ready.");
+    return;
+  }
+  if (why !== "success") return;
+  openMembershipScreen();
+  setMembershipNote("Thanks. We're confirming your membership…");
+  if (!sessionId) return;
+  const { data } = await postBilling("/auth/billing/sync", { sessionId, returnTo: "/" });
+  if (data && (data.membershipPaid || data.webverse)) {
+    if (session) { session.membershipPaid = true; session.webverse = true; }
+    setMembershipChrome(session);
+    setMembershipNote("Your membership is active. Welcome in.");
+  } else setMembershipNote("We're still confirming your membership. Refresh in a moment, or write to the Wizard King if it stays stuck.");
+}
+if (joinBtn) joinBtn.addEventListener("click", () => { setMembershipNote(""); openMembershipScreen(); });
+if (membershipJoinBtn) membershipJoinBtn.addEventListener("click", startCheckout);
+if (manageBtn) manageBtn.addEventListener("click", startPortal);
+if (membershipPanel) {
+  membershipPanel.addEventListener("click", (e) => {
+    if (e.target === membershipPanel || (e.target.closest && e.target.closest("[data-membership-close]"))) closeMembershipScreen();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && membershipPanel && !membershipPanel.hidden) closeMembershipScreen(); });
+}
+if (membershipReviewOn()) { setMembershipNote(""); openMembershipScreen(); }
+syncBillingReturn();
 
 /* Email login without a page reload (2026-11-28). Before, Continue posted the form, the page reloaded signed out and
    the panel closed, which looked like "it reset". Now the panel stays open, says where the link went (Hotmail/Outlook
@@ -959,20 +1069,65 @@ function visitor() {
 const liveHistory = []; // last 6 turns, this page only
 /* Sage-pass for the members library: fetched from auth with the session cookie, sent as Bearer.
    The page never sends a tier; ck-sage-live verifies the pass server-side. */
-let sagePass = null, sagePassUntil = 0;
+let sagePass = null, sagePassUntil = 0, sagePassFor = "";
 async function getSagePass() {
   /* used by sage-lease.js */
 
-  if (!session) { sagePass = null; sagePassUntil = 0; return null; }
-  if (sagePass && Date.now() < sagePassUntil) return sagePass;
+  if (!session) { sagePass = null; sagePassUntil = 0; sagePassFor = ""; return null; }
+  /* 1 SI per Member login: when the SI toggle holds this Member's own seat key (cks1_...), the pass is asked for as the
+     seated SI (POST, key in memory only). Otherwise the Member themself. The server decides mode and operator. */
+  const sk = (siBox && siBox.checked && (siKeyMem || (siKeyEl && siKeyEl.value.trim()))) || "";
+  const seat = /^cks1_[A-Za-z0-9_-]{43}$/.test(sk) ? sk : "";
+  if (sagePass && Date.now() < sagePassUntil && sagePassFor === seat) return sagePass;
   try {
-    const r = await fetch(CKW_AUTH + "/api/sage-pass", { credentials: "include" });
+    const r = seat
+      ? await fetch(CKW_AUTH + "/api/sage-pass", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seatKey: seat }) })
+      : await fetch(CKW_AUTH + "/api/sage-pass", { credentials: "include" });
     const j = await r.json().catch(() => null);
-    if (j && j.pass) { sagePass = j.pass; sagePassUntil = Date.now() + 8 * 60 * 1000; return sagePass; }
+    if (j && j.pass) {
+      sagePass = j.pass; sagePassUntil = Date.now() + 8 * 60 * 1000; sagePassFor = seat;
+      /* Member recognition, display only: the Sage worker re-verifies the pass server-side and never trusts these. */
+      window.CKW_SAGE_MODE = { mode: j.mode === "member" ? "member" : "public", memberStatus: j.memberStatus || null, operator: j.operator || "none", siLimit: 1 };
+      return sagePass;
+    }
   } catch (_) {}
-  sagePass = null; return null;
+  sagePass = null; sagePassFor = ""; return null;
 }
 try { window.CKWGetSagePass = getSagePass; } catch (_) {}
+/* A refusal or a failed/fallback reply is not a real turn: it earns no essence and never writes the chalkboard or offers "Turn to the board". */
+const REFUSAL_RE = /^\s*(?:that'?s not something i (?:share|can share|do)|i can'?t help with that here|i can'?t (?:share|do) that|i won'?t (?:share|do) that|i'?m not able to (?:share|help with) that)/i;
+function isRefusalReply(text, d) {
+  const s = String(text || "");
+  return REFUSAL_RE.test(s) || s === REFUSE || !!(d && (d.refusal === true || d.refused === true));
+}
+/* The living session chalkboard (base/sage-board.js owns the board; this only hands it Sage's optional reply.board object and the
+   visitor's own typed commands). Text only. If the board isn't mounted on this page, nothing is claimed. */
+function applyBoardAction(b) {
+  const B = window.sageBoard;
+  if (!b || typeof b !== "object" || !B || typeof B.applyAction !== "function") return null;
+  try { return B.applyAction(b); } catch (_) { return null; }
+}
+function boardCommand(q) {
+  const s = String(q || "").trim(); if (!s || s.length > 500) return null;
+  if (/^(?:please\s+)?(?:(?:can|could) you\s+)?(?:reset|clear|wipe|erase|restore)\s+(?:(?:the|my)\s+)?(?:chalk\s?board|board)(?:\s+(?:please|now|for me))?[.!]*$/i.test(s)) return { kind: "reset" };
+  const m = /^(?:please\s+)?(?:write|put|set)\s+(?:on\s+)?(?:(?:the|my)\s+)?(?:chalk\s?board|board)\s*(?:to|:|-)\s*([\s\S]+)$/i.exec(s);
+  if (m) { const lines = m[1].split(/[;\n|]+/).map((x) => x.trim()).filter(Boolean); if (lines.length) return { kind: "set", lines: lines }; }
+  return null;
+}
+/* THE UNIVERSE portal (base/sage-portal.js owns it; window.sagePortal validates every URL). This only hands it Sage's optional
+   reply.portal object ({action:"open",url,title} or {action:"close"}) on a real turn, and the visitor's own typed portal commands. */
+function applyPortalAction(p) {
+  const P = window.sagePortal;
+  if (!p || typeof p !== "object" || !P || typeof P.applyAction !== "function") return null;
+  try { return P.applyAction(p); } catch (_) { return null; }
+}
+function portalCommand(q) {
+  const P = window.sagePortal;
+  if (!P || typeof P.command !== "function") return null;
+  try { return P.command(q); } catch (_) { return null; }
+}
+const PORTAL_LINES = { close: "Done. The Universe portal is closed and back to its idle purple glow.", launcher: "The Universe portal is open. Pick a quick portal, or tell me a site to open.",
+  open: "Opening it in the Universe portal now.", fail: "I couldn't open the portal just now." };
 async function askLive(userText, who, pageEvent) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 15000);
@@ -1060,7 +1215,7 @@ function actionOf(d) {
   if (!a || typeof a !== "object") return null;
   const label = (typeof a.label === "string" ? a.label : "").replace(/\s+/g, " ").trim().slice(0, 60);
   if (a.type === "goto" && Object.prototype.hasOwnProperty.call(GOTO_PLACES, a.place)) {
-    if (a.place === "study" && !session) return null; /* the server already checked membership; a signed-out page can't open it anyway */
+    if (a.place === "study" && !roomsOpen()) return null; /* the server already checked membership; a signed-out page can't open it anyway */
     return { type: "goto", place: a.place, label: label || GOTO_PLACES[a.place] };
   }
   if (a.type === "link" && Object.prototype.hasOwnProperty.call(LINK_PLACES, a.place) && a.href === LINK_PLACES[a.place]) return { type: "link", place: a.place, href: LINK_PLACES[a.place], label: label || a.place };
@@ -1069,6 +1224,7 @@ function actionOf(d) {
 function goPlace(a) {
   if (!a || a.type !== "goto") return;
   if (a.place === "study") {
+    if (!roomsOpen()) return; /* Sage walks in only an account whose rooms are open; no other way in */
     if (!window.CKW_PASSAGE_OPEN) { const p = loadProgress(); p.passage = true; p.passageAt = p.passageAt || nowIso(); const st = stepOf(p, "study"); st.offeredAt = st.offeredAt || nowIso(); saveProgress(p); setPassage(true); pushEssence(p); publishEssence(); }
     window.dispatchEvent(new CustomEvent("ckw:sage-goto", { detail: { place: "study" } }));
     setTimeout(() => { try { window.dispatchEvent(new CustomEvent("ckw:study", { detail: { enter: true } })); } catch (_) {} }, 60);
@@ -1200,12 +1356,37 @@ if (form) form.addEventListener("submit", async (e) => {
   const mine = say("you", q);
   /* Allowed actions by talking (sage-actions.js): a short ask for a whitelisted move is answered here and performed, so her words
      and her body agree; longer messages still go to the server and the move is added to her reply. Animation only. */
+  /* "reset chalkboard" / "write on the chalkboard: a; b" is answered here, on the visitor's own word. */
+  const bc = !CRISIS_RE.test(q) ? boardCommand(q) : null;
+  if (bc && window.sageBoard && typeof window.sageBoard.applyAction === "function") {
+    const r = bc.kind === "reset" ? applyBoardAction({ action: "reset" }) : applyBoardAction({ action: "update", title: "My board", lines: bc.lines });
+    const line = r ? (bc.kind === "reset" ? "Done. The chalkboard behind you is back to the welcome board." : "Done. It's written on the chalkboard behind you, and it stays for your next visit. Say \u201Creset chalkboard\u201D whenever you want it cleared.") : "I couldn't write on the chalkboard just now.";
+    const last = say("sage", line);
+    if (last) { last.setAttribute("data-source", "action"); last.setAttribute("data-board", r && bc.kind === "set" ? "applied" : "skip"); }
+    act("nod");
+    silentWrite(q, line);
+    busy = false;
+    return;
+  }
+  /* "close portal" / "open the portal" / "open Wikipedia in the portal" (quick-launch names only) is answered here, on the visitor's own word. */
+  const pc = !CRISIS_RE.test(q) ? portalCommand(q) : null;
+  if (pc) {
+    const P = window.sagePortal; let r = null;
+    try { r = pc.kind === "close" ? P.close() : pc.kind === "launcher" ? P.showLauncher() : P.open({ url: pc.portal.url, title: pc.portal.title }, { source: "command" }); } catch (_) { r = null; }
+    const line = r ? (pc.kind === "open" ? "Opening " + pc.portal.title + " in the Universe portal now." : PORTAL_LINES[pc.kind]) : PORTAL_LINES.fail;
+    const last = say("sage", line);
+    if (last) { last.setAttribute("data-source", "action"); last.setAttribute("data-board", "skip"); last.setAttribute("data-portal", r ? (pc.kind === "close" ? "closed" : "opened") : "skip"); }
+    act("nod");
+    silentWrite(q, line);
+    busy = false;
+    return;
+  }
   const AX = window.CKWSageActions; let cmd = AX && !CRISIS_RE.test(q) ? AX.match(q) : null;
   if (cmd && cmd.kind === "notyet" && NAV_HINT.test(q)) cmd = null; /* "go to the shelf" is a place ask for Sage, not a body move */
   if (cmd && AX.words(q) <= 16) {
     const r = AX.perform(cmd, q);
     const last = say("sage", r.line);
-    if (last) last.setAttribute("data-source", "action");
+    if (last) { last.setAttribute("data-source", "action"); last.setAttribute("data-board", "skip"); }
     if (r.did !== "stand" && r.did !== "stretch") act("nod"); /* she answers as she moves; getting up needs no talk pause */
     silentWrite(q, r.line);
     busy = false;
@@ -1219,7 +1400,7 @@ if (form) form.addEventListener("submit", async (e) => {
     if (nextAwarded) { essenceToast(loadProgress()); serverTurn(); }
     showNextSteps(q, line, 0, ["membership", "archetypes"]);
     if (session && window.CKW_PASSAGE_OPEN && window.matchMedia && window.matchMedia("(min-width: 900px)").matches) setTimeout(() => goPlace({ type: "goto", place: "door" }), 350);
-    if (last) last.setAttribute("data-source", "next");
+    if (last) { last.setAttribute("data-source", "next"); last.setAttribute("data-board", "skip"); }
     act("nod");
     silentWrite(q, line);
     busy = false;
@@ -1245,14 +1426,24 @@ if (form) form.addEventListener("submit", async (e) => {
     if (cmd) { const r = AX.perform(cmd, q), f = AX.fromReply(a, r.did); const t = r.did ? r.line + " " + f.text : f.text + " " + r.line; if (t !== a) a = t.trim(); }
     else { const f = AX.fromReply(a, null); if (f.text !== a) a = f.text; }
   }
+  const refused = isRefusalReply(res.reply, data_last) || isRefusalReply(a, null);
+  const realTurn = res.live && !refused;   /* a refusal, error or written fallback is not a real turn */
+  let boardDone = null;
+  if (realTurn && data_last && data_last.board) boardDone = applyBoardAction(data_last.board);
+  /* Sage's reply.portal opens or closes the Universe portal, but never on a refusal, error or written fallback */
+  let portalDone = null;
+  if (realTurn && data_last && data_last.portal) portalDone = applyPortalAction(data_last.portal);
   let last;
   if (a === JOIN_STEPS) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else if (!res.live && a === NO_ANSWER) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else last = say("sage", a);
   if (last) last.setAttribute("data-source", memberAsk ? "invitation" : res.live ? "live" : "written");
-  if (!CRISIS_RE.test(q)) countTurn(q); /* a turn is counted when Sage has answered it */
+  if (last) last.setAttribute("data-portal", portalDone ? (portalDone.state === "active" ? "opened" : "closed") : (data_last && data_last.portal ? "skip" : "none"));
+  /* the chalkboard hook (sage-board.js) reads this: no board writes or "Turn to the board" note on a refusal, error or fallback */
+  if (last) last.setAttribute("data-board", !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");
+  if (!CRISIS_RE.test(q) && realTurn) countTurn(q); /* a turn is counted when Sage has really answered it */
   if (res.offer) showOfferChip(res.offer);
-  if (!CRISIS_RE.test(q) && !who) showNextSteps(q, a, (res.offer ? 1 : 0) + (res.action ? 1 : 0));
+  if (!CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer ? 1 : 0) + (res.action ? 1 : 0));
   if (res.action) {
     showPlaceChip(res.action);
     /* wide screens see the room beside the chat, so Sage takes them there at once; a phone's chat is a small globe, so the chip does it */

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://auth.cloverkingdom.net https://ck-sage-live.cloverkingdom.workers.dev https://ck-sage-library.cloverkingdom.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self' https://auth.cloverkingdom.net; frame-src 'none'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://auth.cloverkingdom.net https://ck-sage-live.cloverkingdom.workers.dev https://ck-sage-library.cloverkingdom.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self' https://auth.cloverkingdom.net; frame-src https://wikipedia.org https://*.wikipedia.org https://archive.org https://*.archive.org https://cloverkingdom.net https://*.cloverkingdom.net; upgrade-insecure-requests">
   <meta name="robots" content="index, follow">
   <meta name="description" content="Clover Kingdom. A place with a standard and a gate. Meet Sage in the Webverse, tap the clover glyph to talk, see how to join, and log in with Discord if you are a member.">
   <link rel="canonical" href="https://cloverkingdom.net/">
@@ -20,12 +20,13 @@
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
   <link rel="modulepreload" href="/base/vendor/three.module.min.js">
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
-  <link rel="stylesheet" href="/base/base.css?v=33">
+  <link rel="stylesheet" href="/base/base.css?v=35">
   <link rel="stylesheet" href="/base/login-options.css?v=26">
   <link rel="stylesheet" href="/base/sage-book.css?v=18">
   <link rel="stylesheet" href="/base/human-todo.css?v=2">
   <link rel="stylesheet" href="/base/sage-library.css?v=2">
-  <link rel="stylesheet" href="/base/walk.css?v=2">
+  <link rel="stylesheet" href="/base/walk.css?v=3">
+  <link rel="stylesheet" href="/base/sage-portal.css?v=1">
   <meta name="ck-sage-library-api" content="https://ck-sage-library.cloverkingdom.workers.dev">
   <meta name="ck-sage-pass-url" content="https://auth.cloverkingdom.net/api/sage-pass">
 </head>
@@ -41,6 +42,36 @@
         <input class="ck-speed-range" id="move-speed-range" type="range" min="1" max="4" step="1" value="1" aria-valuetext="1x">
         <div class="ck-speed-ticks" aria-hidden="true"><span>1x</span><span>2x</span><span>3x</span><span>4x</span></div>
       </div>
+      <!-- Controls (2026-12-11, Jacob): view-only list of the current control scheme, in place of the removed movement pop-up -->
+      <button class="ck-topbar-drop-item ck-controls-btn" id="controls-btn" type="button" aria-expanded="false" aria-controls="controls-view">Controls</button>
+      <div class="ck-controls" id="controls-view" role="region" aria-label="Controls (view only)" hidden>
+        <p class="ck-controls-title">Current controls <span class="ck-controls-ro">view only</span></p>
+        <p class="ck-controls-group">Desktop</p>
+        <dl class="ck-controls-list">
+          <div><dt>W / Up arrow</dt><dd>Walk forward</dd></div>
+          <div><dt>S / Down arrow</dt><dd>Walk backward</dd></div>
+          <div><dt>A / D</dt><dd>Step left / right</dd></div>
+          <div><dt>Left / Right arrows</dt><dd>Turn left / right</dd></div>
+          <div><dt>Drag on the room</dt><dd>Look around</dd></div>
+          <div><dt>Click the floor</dt><dd>Walk there</dd></div>
+          <div><dt>M</dt><dd>Mouse-look on / off (Esc lets go)</dd></div>
+          <div><dt>R / Home</dt><dd>Back to where you started</dd></div>
+          <div><dt>Esc</dt><dd>Stop walking to a clicked spot</dd></div>
+        </dl>
+        <p class="ck-controls-group">Phone / tablet</p>
+        <dl class="ck-controls-list">
+          <div><dt>Thumb stick (bottom left)</dt><dd>Walk</dd></div>
+          <div><dt>One-finger drag</dt><dd>Look around</dd></div>
+          <div><dt>Tap the floor</dt><dd>Walk there</dd></div>
+        </dl>
+        <p class="ck-controls-group">Sage</p>
+        <dl class="ck-controls-list">
+          <div><dt>Clover glyph button</dt><dd>Open or close the chat with Sage</dd></div>
+          <div><dt>Enter</dt><dd>Send your message (Shift+Enter for a new line)</dd></div>
+          <div><dt>Esc</dt><dd>Close the chat or this menu</dd></div>
+        </dl>
+        <p class="ck-controls-note">Movement speed: the 1x&ndash;4x slider above.</p>
+      </div>
       <a class="ck-topbar-drop-item" href="/classic/#/join">How to join</a>
       <a class="ck-topbar-drop-item" href="/classic/#/archetypes">The archetypes</a>
       <a class="ck-topbar-drop-item" href="/seats/">Day-one seats</a>
@@ -48,6 +79,7 @@
       <a class="ck-topbar-drop-item" href="/classic/#/faq">FAQ</a>
       <a class="ck-topbar-drop-item" href="/classic/">Full site</a>
       <a class="ck-topbar-drop-item" href="/privacy/">Privacy</a>
+      <a class="ck-topbar-drop-item" href="/terms/">Terms</a>
       <div class="ck-connections" id="ck-connections" hidden>
         <p class="ck-connections-title">Connections</p>
         <div class="ck-connection" data-door="email"><span class="ck-connection-light" aria-hidden="true"></span><span class="ck-connection-name">Email</span><button class="ck-connection-btn" type="button" data-connect="email" hidden>Connect</button><span class="ck-connection-ok" hidden>Connected</span></div>
@@ -66,6 +98,8 @@
   <main class="base">
     <section class="login" id="login" aria-label="Login" hidden>
       <p class="login-status" id="login-status">Login is optional. You can talk to Sage as a guest.</p>
+      <button class="btn" id="join-membership-btn" type="button" hidden>Become a member</button>
+      <button class="btn" id="manage-membership-btn" type="button" hidden>Manage membership</button>
       <div class="login-options" id="login-options" hidden>
         <form class="login-email" id="login-email-form" action="https://auth.cloverkingdom.net/auth/email" method="post">
           <label class="sr-only" for="login-email">Email</label>
@@ -79,6 +113,28 @@
       </div>
     </section>
 
+
+    <section class="membership-required" id="membership-required" hidden role="dialog" aria-modal="true" aria-labelledby="membership-title">
+      <div class="membership-required-card">
+        <p class="membership-draft">DRAFT — this wording is not final until the Wizard King says yes.</p>
+        <h2 id="membership-title">Become a Clover Kingdom member</h2>
+        <ul>
+          <li>Guests can talk to Sage and get a good answer. That visit stays in your browser and is gone when you leave.</li>
+          <li>Members get a teacher who remembers them, with their consent, and grows with them. Sage keeps a short record and picks up where the last session ended.</li>
+          <li>Members also get full Kingdom intel answers, and can make Kingdom requests: help planning toward a goal with Kingdom tools.</li>
+          <li>Paying people are called Members here. Nobody is given a title they did not choose; the Discord community goes by Magic Knights for now.</li>
+          <li>1 SI per Member login: your seat key lets one SI operate with your login. Rotating the key replaces it, so the old SI is cut off.</li>
+          <li>Your essence is kept on your Member login, so it does not reset when you reload or come back on another device.</li>
+          <li>Membership is $33 per month. Cancel anytime from the membership portal. Membership is never free.</li>
+        </ul>
+        <p id="membership-note" class="membership-note" role="status"></p>
+        <div class="membership-actions">
+          <button type="button" class="btn" id="membership-join-btn">Join for $33/month</button>
+          <button type="button" class="btn" data-membership-close>Close</button>
+        </div>
+        <p class="membership-terms"><a href="/terms/">Terms</a></p>
+      </div>
+    </section>
     <section class="sage" aria-label="Sage">
       <h1 class="sage-name sr-only" id="sage-name">Sage</h1>
       <button id="sage-book" class="sage-book" type="button" aria-label="Talk to Sage" aria-expanded="false" aria-controls="sage-scroll" hidden>
@@ -98,6 +154,7 @@
           <button type="button" data-q="What is the Clover Kingdom?">What is the Clover Kingdom?</button>
           <button type="button" data-q="How do I join?">How do I join?</button>
           <button type="button" data-q="Who are you?">Who are you?</button>
+          <button type="button" id="sage-board-reset" hidden aria-label="Reset the chalkboard to the welcome board" title="Clear your chalkboard and bring back the welcome board">Reset board</button>
         </div>
         <form class="sage-form" id="sage-form" autocomplete="off">
           <button class="btn btn-quiet" id="sage-plus" type="button" aria-label="Add a file or picture" title="Add file or picture">+</button>
@@ -142,19 +199,21 @@
     <footer class="base-foot">
       <p class="foot-links" id="member-links" hidden></p>
       <p class="privacy" id="privacy" hidden></p>
-      <p class="edited">Last edited Dec 5, 2026</p>
+      <p class="edited">Last edited Dec 12, 2026</p>
     </footer>
   </main>
   <script src="/base/sage-edits.js?v=3"></script>
   <script src="/base/sage-actions.js?v=1" defer></script>
   <script src="/base/sage-lease.js?v=1"></script>
-  <script type="module" src="/base/base.js?v=47"></script>
+  <script src="/base/seat-key.js?v=2"></script>
+  <script type="module" src="/base/sage-portal.js?v=1"></script>
+  <script type="module" src="/base/base.js?v=52"></script>
   <script src="/base/sage-book.js?v=9" defer></script>
   <script src="/base/human-todo.js?v=2" defer></script>
-  <script type="module" src="/base/sage-3d.js?v=96"></script>
+  <script type="module" src="/base/sage-3d.js?v=98"></script>
   <!-- local-move.js retired 2026-12-03 (camera hijack left a gray screen); walk.js replaces it and drives the camera through a hook inside sage-3d.js -->
-  <script type="module" src="/base/walk.js?v=4"></script>
-  <script src="/base/essence-drop.js?v=25" defer></script>
+  <script type="module" src="/base/walk.js?v=5"></script>
+  <script src="/base/essence-drop.js?v=26" defer></script>
   <script src="/base/sage-library.js?v=4" defer></script>
 </body>
 </html>

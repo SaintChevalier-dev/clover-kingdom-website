@@ -227,6 +227,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   flex-direction: column;
 }
 .ck-topbar-drop[hidden] { display: none; }
+/* 2026-12-11: with the Controls list open the dropdown can be taller than the window; scroll the whole dropdown */
+.ck-topbar-drop { max-height: calc(100vh - 36px); max-height: calc(100dvh - 36px); overflow-y: auto; overscroll-behavior: contain; }
 .ck-topbar-drop-item {
   display: block;
   padding: 6px 12px;
@@ -301,3 +303,80 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 }
 .ck-speed-range:focus-visible { outline: 1px solid #ffd98a; outline-offset: 2px; }
 .ck-speed-ticks { display: flex; justify-content: space-between; padding: 0 6px; font-size: 11px; opacity: .75; }
+
+/* Nov 29: note by the closed door (base.js doorNote) */
+.door-note { position: fixed; z-index: 21; max-width: min(300px, calc(100vw - 16px)); padding: 10px 14px; border-radius: 12px;
+  border: 1px solid rgba(201,164,76,.85); background: rgba(16,12,8,.88); color: #f0d898; font-size: 14px; line-height: 1.4;
+  box-shadow: 0 0 18px rgba(255,170,80,.25); }
+.door-note p { margin: 0; }
+.door-note button { margin-top: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid #c9a44c; background: rgba(40,28,14,.9);
+  color: #f0d898; font: inherit; font-weight: 600; cursor: pointer; }
+.door-note button:focus-visible { outline: 2px solid #c9a44c; outline-offset: 2px; }
+.door-note[hidden] { display: none; }
+
+/* v29 first-load veil (2026-11-29): while Sage's model downloads, the black room shows one centred real-text line and a thin
+   gold shimmer bar, instead of a tiny "3D draft" caption colliding with the footer. Hidden once she is in the room. */
+.ckw-yard-label.ckw-loading { left: 50%; top: 46%; bottom: auto; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; width: min(80vw, 360px); font-size: 0.72rem; animation: ckwLoadIn .6s ease-out both; }
+.ckw-yard-label.ckw-loading[hidden] { display: none; }
+.ckw-load-title { color: #e8c877; letter-spacing: 0.22em; font-size: 0.78rem; }
+.ckw-load-line { color: #b9b2a0; text-transform: none; letter-spacing: 0.02em; font-size: 0.95rem; }
+.ckw-load-bar { position: relative; display: block; width: 160px; height: 2px; background: #2a2620; border-radius: 2px; overflow: hidden; }
+.ckw-load-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, #6e5a2a, #ffd98a); box-shadow: 0 0 8px #ffcf7a; animation: ckwLoadSweep 1.4s ease-in-out infinite; }
+@keyframes ckwLoadSweep { 0% { left: -30%; } 100% { left: 100%; } }
+@keyframes ckwLoadIn { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 900px) { .ckw-yard-label.ckw-loading { left: 50%; bottom: auto; font-size: 0.66rem; } .ckw-load-line { font-size: 0.88rem; } }
+@media (prefers-reduced-motion: reduce) { .ckw-load-bar i { animation: none; left: 0; width: 100%; opacity: .5; } }
+
+/* Membership required screen (2026-11-29). Shown for review with ?membership=review, or when Join is opened. */
+.membership-required {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(6, 5, 3, .72);
+}
+.membership-required[hidden] { display: none; }
+.membership-required-card {
+  width: min(36rem, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 22px 24px 18px;
+  border: 1px solid rgba(232, 200, 119, .75);
+  border-radius: 10px;
+  background: rgba(16, 12, 8, .94);
+  color: #ddd6c4;
+  box-shadow: 0 0 28px rgba(0, 0, 0, .6);
+}
+.membership-required-card h2 { margin: 0 0 12px; color: #ffd98a; font-size: 1.35rem; }
+.membership-required-card ul { margin: 0 0 14px; padding-left: 1.2em; line-height: 1.5; }
+.membership-required-card li { margin: 0 0 8px; }
+.membership-draft, .draft-banner {
+  margin: 0 0 12px; padding: 8px 10px;
+  border: 1px solid rgba(232, 200, 119, .45);
+  color: #e8c877; font-size: 13px;
+}
+.membership-note { min-height: 1.2em; margin: 0 0 12px; color: #ffd98a; font-size: 14px; }
+.membership-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.membership-terms { margin: 14px 0 0; }
+.membership-terms a, .base-foot .privacy a { color: #d4a63a; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Controls: view-only control scheme inside the Essence Tracks dropdown (2026-12-11) */
+.ck-controls-btn { border-bottom: 1px solid rgba(201,164,76,.3); }
+.ck-controls-btn[aria-expanded="true"] { opacity: 1; background: rgba(201,164,76,.12); }
+.ck-controls {
+  padding: 8px 12px 9px;
+  min-width: 270px;
+  max-width: min(320px, calc(100vw - 24px));
+  flex: 0 0 auto; /* the dropdown is a flex column; without this the list shrinks and spills over the menu links */
+  border-bottom: 1px solid rgba(201,164,76,.3);
+  color: #e8d6a0;
+  font-size: 12px;
+  letter-spacing: .03em;
+}
+.ck-controls[hidden] { display: none; }
+.ck-controls-title { margin: 0 0 4px; color: #ffd98a; font-weight: 600; }
+.ck-controls-ro { font-weight: 400; opacity: .7; font-size: 11px; }
+.ck-controls-group { margin: 6px 0 2px; text-transform: uppercase; font-size: 10px; letter-spacing: .1em; opacity: .75; }
+.ck-controls-list { margin: 0; }
+.ck-controls-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 1px 0; }
+.ck-controls-list dt { flex: 0 0 auto; white-space: nowrap; color: #ffd98a; }
+.ck-controls-list dd { margin: 0; text-align: right; opacity: .9; }
+.ck-controls-note { margin: 6px 0 0; opacity: .7; font-size: 11px; }

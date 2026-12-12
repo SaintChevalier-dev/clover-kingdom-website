@@ -1,0 +1,1212 @@
+import {
+  chargesAllowed,
+  createCheckout,
+  createPortal,
+  handleWebhook,
+  billingAcrossGroup,
+  membershipRow,
+  membershipView,
+  syncCheckoutSession,
+} from "./billing.js";
+import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
+import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
+import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
+import {
+  capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
+  SI_PER_MEMBER_LOGIN,
+} from "./seat-key.js";
+
+// CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
+// Deploy target: auth.cloverkingdom.net ONLY (workers_dev = false). Never workers.dev.
+// Scopes: identify + guilds.members.read (user token checks CKD membership; no bot token in this Worker).
+// Routes: GET /auth/login, GET /auth/callback, POST /auth/logout, GET /api/me,
+// GET /auth/github, GET /auth/github/callback (GitHub OAuth, PKCE, same session as Discord),
+// POST /auth/email, GET /auth/email/verify (confirm page, read-only: mail scanners cannot burn the link),
+// POST /auth/email/verify (the one-time link is used only here, after a human taps the button; same session as Discord),
+// GET /api/roundtable, GET /api/feed (members only), POST /api/roundtable/vote (one member vote per open poll),
+// GET /api/quests, POST /api/quests, POST /api/quests/update (a member's own quest cards).
+// GET /api/essence, POST /api/essence (a member's own webverse progress; additive 2026-11-29).
+// GET|POST /api/sage-pass, /api/sage-pass/verify carry Member recognition: mode member|public, operator, adaptiveBrainAllowed (2026-12-12).
+// POST /api/seat-key/rotate (1 SI per Member login: replaces the one seat key; 2026-12-12).
+// POST /api/essence/turn (server awards one chat turn: 3 s gap, 60 a day), POST /api/essence/carry (one-time guest carry, max 20; additive 2026-12-10).
+// GET /api/library-access (read-only: paid/owner library tier for Sage; additive 2026-11-29).
+// POST /auth/billing/checkout, POST /auth/billing/portal, POST /auth/billing/sync (logged-in member; inert without Stripe keys).
+// POST /auth/billing/webhook (Stripe signatures; no cookie).
+// POST /api/owner/membership/revoke, POST /api/owner/membership/unrevoke (owner session only).
+// PAID_LOGIN_GATE stays off: guests keep free public Sage; joining unlocks member tier.
+// When the gate is later turned on, login still works so an unpaid person can check out (SL9: checkout requires a logged-in session, never anonymous).
+// Member-tier routes then re-check paid status on each request (SL8) instead of trusting an old session.
+// Owner keys stay exempt from the Sage lease and are not given a special rate-limit bypass in this Worker (design choice for Jacob; SL12/SL16 left as is).
+// No delete endpoints anywhere: quests archive by flag. Polls, seat votes and SI feed items stay read-only.
+// Tokens: the Discord access token is used once in memory; the refresh token is never read or stored.
+const COOKIE = "__Host-ckw_session";
+const FLOW = "__Host-ckw_oauth";
+const GH_FLOW = "__Host-ckw_ghoauth";
+const GITHUB = "https://github.com";
+const GH_API = "https://api.github.com";
+export const SESSION_HOURS = 24;
+// Owner recognition (Saint Chevalier, the Wizard King): Discord, email-door, and GitHub keys.
+// GitHub member key gh:223178989 is from the 2026-11-27 playtest record and the live library owner list.
+// Owner keys live in owner-keys.js (shared with billing.js and revoke-state.js). Re-exported for existing callers.
+export { isOwnerKey };
+const DISCORD = "https://discord.com";
+const API = "https://discord.com/api/v10";
+
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const rand = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+const sha256 = async (s) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+const now = () => new Date().toISOString();
+
+export function parseCookies(h) {
+  const out = {};
+  (h || "").split(/;\s*/).forEach((p) => { const i = p.indexOf("="); if (i > 0) out[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
+  return out;
+}
+const setCookie = (name, val, maxAge) => `${name}=${encodeURIComponent(val)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+
+export const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Cache-Control": "no-store",
+};
+// A route may set its own CSP / Referrer-Policy (the email confirm page does); everything else gets the strict defaults.
+function secure(res) { for (const [k, v] of Object.entries(SECURITY_HEADERS)) { if ((k === "Content-Security-Policy" || k === "Referrer-Policy") && res.headers.has(k)) continue; res.headers.set(k, v); } return res; }
+function cors(env, res) {
+  res.headers.set("Access-Control-Allow-Origin", env.SITE_ORIGIN);
+  res.headers.set("Access-Control-Allow-Credentials", "true");
+  res.headers.set("Vary", "Origin");
+  return res;
+}
+const json = (env, body, status = 200) => cors(env, new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
+const redirect = (url, cookies = []) => { const h = new Headers({ Location: url }); cookies.forEach((c) => h.append("Set-Cookie", c)); return new Response(null, { status: 302, headers: h }); };
+
+export async function audit(env, actor, action, detail) {
+  await env.DB.prepare("INSERT INTO audit_log (at, actor_discord_id, action, detail) VALUES (?, ?, ?, ?)").bind(now(), actor, action, detail ? JSON.stringify(detail) : null).run();
+}
+
+// B2: the revocation check could not be completed (database error, or the revocation table missing in live
+// mode). Access is not granted, but the session is kept and the caller gets 503 "try again shortly" instead of
+// being treated as logged out or revoked.
+export class RevocationCheckUnavailable extends Error {
+  constructor() { super("revocation_check_unavailable"); this.name = "RevocationCheckUnavailable"; }
+}
+export const TRY_AGAIN_MESSAGE = "Try again shortly.";
+function unavailableJson(env) {
+  const r = json(env, { error: "revocation_check_unavailable", message: TRY_AGAIN_MESSAGE }, 503);
+  r.headers.set("Retry-After", "30");
+  return r;
+}
+async function revocationGate(env, memberKey) {
+  const s = await revocationStatus(env, memberKey);
+  if (s.failed) throw new RevocationCheckUnavailable();
+  return s.revoked;
+}
+
+// E1: a ban follows the link on every request, not only at login. If ANY key in the member's linked group
+// (the session's own key, its canonical member, other aliases) is blocked, the session is not accepted. A failed
+// alias or members read is a failed check (RevocationCheckUnavailable, so retryable 503), never "not banned".
+// A missing member_aliases table just means there are no links (aliasGroupResult already treats it that way).
+export async function groupBlocked(env, memberKey) {
+  const group = await aliasGroupResult(env, memberKey);
+  if (group.failed) throw new RevocationCheckUnavailable();
+  for (const k of group.keys) {
+    let r;
+    try { r = await env.DB.prepare("SELECT blocked FROM members WHERE discord_id = ?").bind(k).first(); }
+    catch (_) { throw new RevocationCheckUnavailable(); }
+    if (r && r.blocked) return true;
+  }
+  return false;
+}
+
+// Knight fix 2 (2026-12-12): a revoked seat key beats an active paid subscription. If the member's own login row,
+// or any row in its linked group, has seat_key_revoked_at, the session is not accepted (same reach as E1 bans).
+// Owner keys can never be seat-key revoked and ignore revocations inherited from linked keys (G2 rule).
+// Migration 0010 not applied yet ("no such column") means no seat key data: not revoked. Any other read error is a
+// failed check (retryable 503), never "not revoked".
+export async function groupSeatKeyRevoked(env, memberKey) {
+  if (!memberKey || isOwnerKey(memberKey)) return false;
+  const group = await aliasGroupResult(env, memberKey);
+  if (group.failed) throw new RevocationCheckUnavailable();
+  for (const k of [memberKey, ...group.keys]) {
+    if (isOwnerKey(k)) continue;
+    let r;
+    try { r = await env.DB.prepare("SELECT seat_key_revoked_at FROM members WHERE discord_id = ?").bind(k).first(); }
+    catch (e) {
+      if (seatColumnsMissing(e)) return false;
+      throw new RevocationCheckUnavailable();
+    }
+    if (r && r.seat_key_revoked_at) return true;
+  }
+  return false;
+}
+
+export async function sessionMember(env, req) {
+  const tok = parseCookies(req.headers.get("Cookie"))[COOKIE];
+  if (!tok) return null;
+  let row;
+  try {
+    row = await env.DB.prepare(
+      "SELECT m.discord_id, m.display_name, m.is_si, m.owner_discord_id FROM sessions s JOIN members m ON m.discord_id = s.discord_id " +
+      "WHERE s.id_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND m.blocked = 0 AND s.session_epoch = m.session_epoch"
+    ).bind(await sha256(tok), now()).first();
+  } catch (err) {
+    // F3: the session lookup could not be read. That is not "signed out": throw so the caller answers a retryable
+    // 503 (Retry-After: 30) instead of 401. A genuinely missing, expired, revoked or banned session is still null.
+    console.error("[auth][db-error] session lookup failed; answering 503 try again: " + String((err && err.message) || err).slice(0, 160));
+    throw new RevocationCheckUnavailable();
+  }
+  if (!row) return null;
+  if (await revocationGate(env, row.discord_id)) return null;
+  // G2: an owner key is exempt from bans inherited from OTHER keys in its linked group (a blocked alias must not lock
+  // the owner out). A ban on the owner key itself still applies: the session query above requires m.blocked = 0.
+  if (!isOwnerKey(row.discord_id) && await groupBlocked(env, row.discord_id)) return null;
+  if (await groupSeatKeyRevoked(env, row.discord_id)) return null;
+  return row;
+}
+
+// Rate limit (Workers rate-limit binding). Missing binding = fail closed (deploy gate).
+async function limited(env, req, route) {
+  if (!env.AUTH_LIMITER) return true;
+  const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+  const { success } = await env.AUTH_LIMITER.limit({ key: route + ":" + ip });
+  return !success;
+}
+
+async function login(env) {
+  const state = rand(), verifier = rand(48);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const u = new URL(DISCORD + "/oauth2/authorize");
+  u.search = new URLSearchParams({ response_type: "code", client_id: env.DISCORD_CLIENT_ID, scope: "identify guilds.members.read",
+    redirect_uri: env.AUTH_ORIGIN + "/auth/callback", state, code_challenge: challenge, code_challenge_method: "S256" }).toString();
+  return redirect(u.toString(), [setCookie(FLOW, state + "." + verifier, 600)]);
+}
+
+// Revoke the session from any previous cookie (flag, not delete).
+async function revokePrev(env, req) {
+  const prev = parseCookies(req.headers.get("Cookie"))[COOKIE];
+  if (prev) await env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE id_hash = ? AND revoked_at IS NULL").bind(now(), await sha256(prev)).run();
+}
+
+// Audit-safe error code: only our own short snake_case codes pass; anything else (which could carry a token) becomes "unexpected".
+export function safeErr(err) {
+  const m = String((err && err.message) || "");
+  return /^[a-z_]{1,32}(_\d{3})?$/.test(m) ? m : "unexpected";
+}
+
+async function callback(env, req, url) {
+  const clear = setCookie(FLOW, "", 0);
+  const back = (why) => redirect(env.SITE_ORIGIN + "/base/?login=" + why, [clear]);
+  let actor = null;
+  try {
+    const flow = parseCookies(req.headers.get("Cookie"))[FLOW] || "";
+    const [state, verifier] = flow.split(".");
+    const code = url.searchParams.get("code");
+    if (!state || !verifier || !code || url.searchParams.get("state") !== state) { await audit(env, null, "login_bad_state", null); return back("failed"); }
+    const tr = await fetch(API + "/oauth2/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: env.AUTH_ORIGIN + "/auth/callback",
+        client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET, code_verifier: verifier }) });
+    if (!tr.ok) throw new Error("token_status_" + tr.status);
+    const access_token = (await tr.json()).access_token; // refresh_token deliberately ignored, never stored
+    if (typeof access_token !== "string" || !access_token) throw new Error("no_access_token");
+    const auth = { headers: { Authorization: "Bearer " + access_token } };
+    const ur = await fetch(API + "/users/@me", auth);
+    if (!ur.ok) throw new Error("user_status_" + ur.status);
+    const user = await ur.json();
+    if (!user || typeof user.id !== "string") throw new Error("no_user_id");
+    actor = user.id;
+    // Server-side gate, re-checked on every login: must be in the CKD server.
+    const gr = await fetch(`${API}/users/@me/guilds/${env.CKD_GUILD_ID}/member`, auth);
+    if (!gr.ok) { await revokePrev(env, req); await audit(env, user.id, "login_not_ckd_member", null); return back("not_member"); }
+    const gm = await gr.json();
+    const name = String(gm.nick || user.global_name || user.username || "member").slice(0, 64);
+    const avatar = typeof user.avatar === "string" && /^(a_)?[0-9a-f]{32}$/.test(user.avatar) ? user.avatar : null; // identify scope, no new scope
+    const t = now();
+    // Add or edit, never delete. is_si stays 0 (no setter until an owner-confirm flow exists).
+    await env.DB.prepare("INSERT INTO members (discord_id, display_name, is_si, owner_discord_id, blocked, session_epoch, last_verified_at, created_at, updated_at) VALUES (?, ?, 0, NULL, 0, 0, ?, ?, ?) " +
+      "ON CONFLICT(discord_id) DO UPDATE SET display_name = excluded.display_name, last_verified_at = excluded.last_verified_at, updated_at = excluded.updated_at")
+      .bind(user.id, name, t, t, t).run();
+    let m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(user.id).first();
+    if (!m || m.blocked) { await audit(env, user.id, "login_blocked", null); return back("failed"); }
+    try {
+      if (await revocationGate(env, user.id)) { await audit(env, user.id, "login_revoked", null); return back("failed"); }
+    } catch (e) {
+      if (e instanceof RevocationCheckUnavailable) return unavailableJson(env);
+      throw e;
+    }
+    // C2: resolve a Discord id that is an alias to its canonical member, same as the GitHub and email doors.
+    // Revocation on the alias pair is already covered by revocationGate above (it reads every alias key).
+    const canon = await canonicalFor(env, user.id, m);
+    if (canon.denied) { await audit(env, user.id, "login_blocked", { linked: true }); return back("failed"); }
+    const sessionId = canon.sessionId;
+    m = canon.member;
+    const paidGate = await mayIssueSession(env, sessionId);
+    if (!paidGate.ok) { await audit(env, sessionId, "login_not_paid", null); return back("not_paid"); }
+    await env.DB.prepare("INSERT INTO member_profile (discord_id, avatar_hash, updated_at) VALUES (?, ?, ?) ON CONFLICT(discord_id) DO UPDATE SET avatar_hash = excluded.avatar_hash, updated_at = excluded.updated_at")
+      .bind(user.id, avatar, t).run();
+    // Revoke the session from any previous cookie (flag, not delete).
+    await revokePrev(env, req);
+    const tok = rand(32);
+    const exp = new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString();
+    await env.DB.prepare("INSERT INTO sessions (id_hash, discord_id, session_epoch, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(tok), sessionId, m.session_epoch, t, exp).run();
+    await audit(env, user.id, "login", null);
+    return redirect(env.SITE_ORIGIN + "/base/?login=ok", [clear, setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
+  } catch (err) {
+    if (err instanceof RevocationCheckUnavailable) return unavailableJson(env);
+    try { await audit(env, actor, "login_error", { error: safeErr(err) }); } catch (_) { /* still fail closed */ }
+    return back("failed");
+  }
+}
+
+// One member, every door: if this door key is a proven alias of a canonical member, the session belongs to the
+// canonical member. Used by the Discord callback and by the GitHub/email path (issueSession).
+// SL6: a ban follows the link. If ANY member in the alias group (door key, canonical member, other aliases) is
+// blocked, the login is denied ({ denied: "blocked" }); a blocked canonical member is never skipped.
+// D1: an alias read error is a failed check (RevocationCheckUnavailable, so 503 "try again"), never a silent
+// fall back to the door key. A missing member_aliases table just means there are no links.
+export async function canonicalFor(env, id, m) {
+  const group = await aliasGroupResult(env, id);
+  if (group.failed) throw new RevocationCheckUnavailable();
+  // G2: a login door that is an owner key skips bans inherited from linked keys (its own ban was checked by the
+  // caller: `if (!m || m.blocked)`). A non-owner door still follows every linked ban, even one linked to the owner.
+  const doorIsOwner = isOwnerKey(id);
+  for (const k of group.keys) {
+    if (doorIsOwner) break;
+    const r = await env.DB.prepare("SELECT blocked FROM members WHERE discord_id = ?").bind(k).first();
+    if (r && r.blocked) return { denied: "blocked", sessionId: id, member: m };
+  }
+  let al = null;
+  try {
+    al = await env.DB.prepare("SELECT member_key FROM member_aliases WHERE alias_key = ?").bind(id).first();
+  } catch (err) {
+    const msg = String((err && err.message) || err || "");
+    if (!(/no such table/i.test(msg) && /member_aliases/i.test(msg))) throw new RevocationCheckUnavailable();
+  }
+  let sessionId = id;
+  if (al && al.member_key && al.member_key !== id) {
+    const cm = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(al.member_key).first();
+    // H1: never move a non-owner door key onto an owner main account. Owner rights come only from a door key that is
+    // itself in the owner list. The session stays on the door key (no owner rights). Choice documented in GO_LIVE.md.
+    if (isOwnerKey(al.member_key) && !doorIsOwner) { /* stay on the non-owner door key */ }
+    // Amber 1: an owner door key is never moved onto a non-owner main account (it would lose its owner rights).
+    else if (doorIsOwner && !isOwnerKey(al.member_key)) { /* stay on the owner door key */ }
+    // G2: an owner door never takes a session on a blocked canonical member; it keeps its own (unbanned) key.
+    else if (cm && cm.blocked && doorIsOwner) { /* stay on the owner door key */ }
+    else if (cm) { if (cm.blocked) return { denied: "blocked", sessionId: id, member: m }; sessionId = al.member_key; m = cm; }
+  }
+  return { sessionId, member: m };
+}
+
+// Shared member upsert + session issue for the non-Discord doors (GitHub, email).
+// Same members/sessions tables, same hashed-token session, same 24h window as the Discord callback.
+// The member key rides the discord_id column with a provider prefix: "gh:<github id>", "em:<sha256 of email>".
+async function issueSession(env, req, id, name) {
+  const t = now();
+  await env.DB.prepare("INSERT INTO members (discord_id, display_name, is_si, owner_discord_id, blocked, session_epoch, last_verified_at, created_at, updated_at) VALUES (?, ?, 0, NULL, 0, 0, ?, ?, ?) " +
+    "ON CONFLICT(discord_id) DO UPDATE SET display_name = excluded.display_name, last_verified_at = excluded.last_verified_at, updated_at = excluded.updated_at")
+    .bind(id, String(name || "member").slice(0, 64), t, t, t).run();
+  let m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(id).first();
+  if (!m || m.blocked) return null;
+  if (await revocationGate(env, id)) { try { await audit(env, id, "login_revoked", null); } catch (_) {} return null; }
+  // One member, every door: if this door key is a proven alias of a canonical member,
+  // the session is issued to the canonical member, so the instance is one and persistent.
+  const canon = await canonicalFor(env, id, m);
+  if (canon.denied) { try { await audit(env, id, "login_blocked", { linked: true }); } catch (_) {} return null; }
+  const sessionId = canon.sessionId;
+  m = canon.member;
+  if (await revocationGate(env, sessionId)) { try { await audit(env, sessionId, "login_revoked", null); } catch (_) {} return null; }
+  const paidGate = await mayIssueSession(env, sessionId);
+  if (!paidGate.ok) { try { await audit(env, sessionId, "login_not_paid", null); } catch (_) {} return null; }
+  await revokePrev(env, req);
+  const tok = rand(32);
+  const exp = new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString();
+  await env.DB.prepare("INSERT INTO sessions (id_hash, discord_id, session_epoch, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(tok), sessionId, m.session_epoch, t, exp).run();
+  return tok;
+}
+
+async function githubLogin(env) {
+  const back = () => redirect(env.SITE_ORIGIN + "/base/?login=failed");
+  if (!env.GITHUB_CLIENT_ID) return back();
+  const state = rand(), verifier = rand(48);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const u = new URL(GITHUB + "/login/oauth/authorize");
+  u.search = new URLSearchParams({ response_type: "code", client_id: env.GITHUB_CLIENT_ID, scope: "read:user",
+    redirect_uri: env.AUTH_ORIGIN + "/auth/github/callback", state, code_challenge: challenge, code_challenge_method: "S256" }).toString();
+  return redirect(u.toString(), [setCookie(GH_FLOW, state + "." + verifier, 600)]);
+}
+
+async function githubCallback(env, req, url) {
+  const clear = setCookie(GH_FLOW, "", 0);
+  const back = (why) => redirect(env.SITE_ORIGIN + "/base/?login=" + why, [clear]);
+  let actor = null;
+  try {
+    if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) { await audit(env, null, "login_github_not_configured", null); return back("failed"); }
+    const flow = parseCookies(req.headers.get("Cookie"))[GH_FLOW] || "";
+    const [state, verifier] = flow.split(".");
+    const code = url.searchParams.get("code");
+    if (!state || !verifier || !code || url.searchParams.get("state") !== state) { await audit(env, null, "login_github_bad_state", null); return back("failed"); }
+    const tr = await fetch(GITHUB + "/login/oauth/access_token", { method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+      body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: env.AUTH_ORIGIN + "/auth/github/callback",
+        client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code_verifier: verifier }) });
+    if (!tr.ok) throw new Error("token_status_" + tr.status);
+    const access_token = (await tr.json()).access_token;
+    if (typeof access_token !== "string" || !access_token) throw new Error("no_access_token");
+    const ur = await fetch(GH_API + "/user", { headers: { Authorization: "Bearer " + access_token, "User-Agent": "ckw-auth", "Accept": "application/vnd.github+json" } });
+    if (!ur.ok) throw new Error("user_status_" + ur.status);
+    const user = await ur.json();
+    if (!user || (typeof user.id !== "number" && typeof user.id !== "string")) throw new Error("no_user_id");
+    actor = "gh:" + user.id;
+    const tok = await issueSession(env, req, actor, user.name || user.login || "member");
+    if (!tok) { await audit(env, actor, "login_blocked", null); return back("failed"); }
+    await audit(env, actor, "login_github", null);
+    return redirect(env.SITE_ORIGIN + "/base/?login=ok", [clear, setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
+  } catch (err) {
+    if (err instanceof RevocationCheckUnavailable) return unavailableJson(env);
+    try { await audit(env, actor, "login_github_error", { error: safeErr(err) }); } catch (_) { /* still fail closed */ }
+    return back("failed");
+  }
+}
+
+async function emailRequest(env, req) {
+  // The site sends the form with fetch + Accept: application/json so the page never reloads (2026-11-28 fix);
+  // a plain form post (no JS) still gets the old redirect.
+  const wantsJson = (req.headers.get("Accept") || "").includes("application/json");
+  const back = (why) => wantsJson ? json(env, { ok: why === "email_sent", login: why }, why === "email_sent" ? 200 : 400) : redirect(env.SITE_ORIGIN + "/base/?login=" + why);
+  if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { error: "bad_origin" }, 403);
+  let email = "";
+  try { const fd = await req.formData(); email = String(fd.get("email") || "").trim().toLowerCase(); } catch (_) { email = ""; }
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return back("failed");
+  if (!env.RESEND_API_KEY) { await audit(env, null, "email_login_not_configured", null); return json(env, { error: "email_not_configured" }, 503); }
+  const token = rand(32);
+  const t = now();
+  const exp = new Date(Date.now() + 15 * 60e3).toISOString();
+  await env.DB.prepare("DELETE FROM email_tokens WHERE email = ?").bind(email).run();
+  await env.DB.prepare("INSERT INTO email_tokens (token_hash, email, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)").bind(await sha256(token), email, t, exp).run();
+  const link = env.AUTH_ORIGIN + "/auth/email/verify?token=" + encodeURIComponent(token);
+  const sr = await fetch("https://api.resend.com/emails", { method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.RESEND_API_KEY },
+    body: JSON.stringify({ from: "Clover Kingdom <login@cloverkingdom.net>", to: [email],
+      subject: "Your Clover Kingdom login link",
+      text: "Here is your one-time login link for the Clover Kingdom. It works once and expires in 15 minutes.\n\n" + link + "\n\nOpen it in the same browser you used on cloverkingdom.net, then tap Log me in.\nIf you did not ask for this, ignore this email.",
+      html: "<p>Here is your one-time login link for the Clover Kingdom. It works once and expires in 15 minutes.</p><p><a href=\"" + link + "\">Log in to the Clover Kingdom</a></p><p>Open it in the same browser you used on cloverkingdom.net, then tap <b>Log me in</b>.</p><p>If you did not ask for this, ignore this email.</p>" }) });
+  if (!sr.ok) { await audit(env, null, "email_send_error", { error: "send_status_" + sr.status }); return json(env, { error: "email_send_failed" }, 502); }
+  await audit(env, null, "email_login_sent", null);
+  return back("email_sent");
+}
+
+// GET: a read-only confirm page. Mail scanners and link previews (Outlook, Gmail, Defender) fetch links with GET;
+// before 2026-11-28 that GET used the one-time token. Now GET only checks it and shows a button.
+async function emailVerifyPage(env, url) {
+  const token = url.searchParams.get("token") || "";
+  const ok = /^[A-Za-z0-9_-]{20,64}$/.test(token) &&
+    !!(await env.DB.prepare("SELECT 1 AS x FROM email_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?").bind(await sha256(token), now()).first());
+  const site = env.SITE_ORIGIN;
+  const body = ok
+    ? '<h1>Log in to the Clover Kingdom</h1><p>Tap the button to finish logging in.</p>' +
+      '<form method="post" action="/auth/email/verify"><input type="hidden" name="token" value="' + token + '"><button type="submit">Log me in</button></form>'
+    : '<h1>This login link has expired or was already used</h1><p>Links work once and last 15 minutes. Ask for a new one on the site.</p>' +
+      '<p><a href="' + site + '/">Back to cloverkingdom.net</a></p>';
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="robots" content="noindex"><title>Clover Kingdom login</title><style>' +
+    'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0a0b;color:#e8e4d8;font:16px/1.5 system-ui,sans-serif}' +
+    'main{max-width:420px;padding:28px;border:1px solid rgba(201,164,76,.5);border-radius:10px;text-align:center}' +
+    'h1{font-size:1.25rem;color:#ffd98a;margin:0 0 8px}a{color:#ffd98a}' +
+    'button{margin-top:12px;font:inherit;font-weight:600;padding:10px 22px;border-radius:8px;border:1px solid #c9a44c;background:#c9a44c;color:#111;cursor:pointer}' +
+    '</style></head><body><main>' + body + '</main></body></html>';
+  return new Response(html, { status: ok ? 200 : 410, headers: {
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' " + site + "; frame-ancestors 'none'; base-uri 'none'",
+    "Referrer-Policy": "same-origin",
+  } });
+}
+
+// POST (from the confirm page): uses the one-time token, issues the session cookie, sends the visitor home signed in.
+async function emailVerify(env, req) {
+  const back = (why) => redirect(env.SITE_ORIGIN + "/base/?login=" + why);
+  const origin = req.headers.get("Origin");
+  if (origin && origin !== env.AUTH_ORIGIN) return json(env, { error: "bad_origin" }, 403);
+  let token = "";
+  try { const fd = await req.formData(); token = String(fd.get("token") || ""); } catch (_) { token = ""; }
+  if (!token) return back("failed");
+  const row = await env.DB.prepare("SELECT email FROM email_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?").bind(await sha256(token), now()).first();
+  if (!row) { await audit(env, null, "email_verify_bad", null); return back("failed"); }
+  const email = String(row.email);
+  const id = "em:" + (await sha256(email));
+  const name = email.split("@")[0] || "member";
+  const tokenHash = await sha256(token);
+  // C1: atomic claim BEFORE the session is issued. Of two concurrent posts of the same link, only the one
+  // whose UPDATE changes a row goes on; the other is refused.
+  const claimedAt = now();
+  const claim = await env.DB.prepare(
+    "UPDATE email_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?"
+  ).bind(claimedAt, tokenHash, claimedAt).run();
+  if (!claim || !claim.meta || Number(claim.meta.changes || 0) !== 1) {
+    await audit(env, null, "email_verify_already_used", null);
+    return back("failed");
+  }
+  // B2/C1: if the revocation check cannot be completed, answer 503 "try again" and release the claim
+  // (only if it still holds the value this request set), so the link can be retried.
+  const releaseClaim = async () => {
+    try {
+      await env.DB.prepare("UPDATE email_tokens SET used_at = NULL WHERE token_hash = ? AND used_at = ?").bind(tokenHash, claimedAt).run();
+    } catch (_) { /* link stays used; the member can ask for a new one */ }
+  };
+  let tok;
+  try {
+    tok = await issueSession(env, req, id, name);
+  } catch (e) {
+    if (e instanceof RevocationCheckUnavailable) { await releaseClaim(); return unavailableJson(env); }
+    throw e;
+  }
+  if (!tok) { await audit(env, id, "login_blocked", null); return back("failed"); }
+  await audit(env, id, "login_email", null);
+  const res = redirect(env.SITE_ORIGIN + "/base/?login=ok", [setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
+  return new Response(null, { status: 303, headers: res.headers }); // 303: the browser follows with GET
+}
+
+async function logout(env, req) {
+  if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { error: "bad_origin" }, 403); // CSRF guard
+  const tok = parseCookies(req.headers.get("Cookie"))[COOKIE];
+  if (tok) {
+    let m = null;
+    // Logging out must always work: an unreadable revocation log only costs the audit name, not the logout.
+    try { m = await sessionMember(env, req); } catch (e) { if (!(e instanceof RevocationCheckUnavailable)) throw e; }
+    await env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE id_hash = ? AND revoked_at IS NULL").bind(now(), await sha256(tok)).run();
+    await audit(env, m ? m.discord_id : null, "logout", null);
+  }
+  const res = json(env, { ok: true });
+  res.headers.append("Set-Cookie", setCookie(COOKIE, "", 0));
+  return res;
+}
+
+// Members-only reads. Same session check as /api/me; 401 with no data otherwise.
+export async function roundtable(env, member) {
+  const seats = (await env.DB.prepare("SELECT seat, lane, crest FROM roundtable_seats ORDER BY sort_key").all()).results || [];
+  const polls = (await env.DB.prepare("SELECT id, title, question, opened_on, venue, status, outcome, human_note, tally_note, options_json FROM roundtable_polls ORDER BY sort_key DESC").all()).results || [];
+  const votes = (await env.DB.prepare("SELECT poll_id, seat, pick, backup, reason FROM roundtable_votes").all()).results || [];
+  const mv = (await env.DB.prepare("SELECT poll_id, pick, COUNT(*) AS n FROM member_votes GROUP BY poll_id, pick").all()).results || [];
+  const mine = member ? ((await env.DB.prepare("SELECT poll_id, pick FROM member_votes WHERE discord_id = ?").bind(member.discord_id).all()).results || []) : [];
+  const tally = {}, my = {};
+  for (const r of mv) (tally[r.poll_id] = tally[r.poll_id] || {})[r.pick] = Number(r.n) || 0;
+  for (const r of mine) my[r.poll_id] = r.pick;
+  const by = {};
+  for (const v of votes) (by[v.poll_id] = by[v.poll_id] || []).push({ seat: v.seat, pick: v.pick, backup: v.backup, reason: v.reason });
+  return {
+    seats,
+    polls: polls.map((p) => {
+      let options = [];
+      try { options = JSON.parse(p.options_json); } catch (_) { options = []; }
+      return { id: p.id, title: p.title, question: p.question, openedOn: p.opened_on, venue: p.venue, status: p.status,
+        outcome: p.outcome, humanNote: p.human_note, tallyNote: p.tally_note, options, votes: by[p.id] || [],
+        memberVotes: tally[p.id] || {}, myPick: my[p.id] || null };
+    }),
+  };
+}
+// Member quest cards for the members-only feed. Hides banned members (m.blocked) and members with an
+// active revocation, decided from the revocation log by the same check the access paths use
+// (isRevokedForMember: targeted unrevokes, legacy unrevokes, aliases and email-hash keys).
+// The revocation filter runs before the 100 cap, so hidden cards do not take a visible slot.
+export async function feedMemberQuests(env) {
+  const rows = (await env.DB.prepare("SELECT q.id, q.discord_id, q.title, q.note, q.status, q.bot_name, q.updated_at, m.display_name FROM member_quests q JOIN members m ON m.discord_id = q.discord_id " +
+    "WHERE q.archived = 0 AND m.blocked = 0 ORDER BY q.updated_at DESC").all()).results || [];
+  const decided = new Map();
+  const out = [];
+  for (const q of rows) {
+    if (out.length >= 100) break;
+    if (!decided.has(q.discord_id)) decided.set(q.discord_id, await revocationGate(env, q.discord_id));
+    if (decided.get(q.discord_id)) continue;
+    out.push(q);
+  }
+  return out;
+}
+
+export async function feed(env, member) {
+  const items = (await env.DB.prepare("SELECT id, seat, quest, status, detail, updated_on FROM feed_items ORDER BY sort_key").all()).results || [];
+  const mq = await feedMemberQuests(env);
+  return { items: items.map((i) => ({ id: i.id, seat: i.seat, quest: i.quest, status: i.status, detail: i.detail, updatedOn: i.updated_on })),
+    memberItems: mq.map((q) => questOut(q, member)) };
+}
+
+/* ---- Member writes (Round Table votes, My Quests). Same guards on every write:
+   POST only, Origin must be the site, Content-Type application/json, body <= 4 KB, rate limited, session required. ---- */
+export const QUEST_LIMITS = { title: 120, note: 500, bot: 40, activeCap: 20, totalCap: 200 };
+const QUEST_STATUS = ["active", "waiting", "done"];
+const questOut = (q, member) => ({ id: q.id, by: q.display_name, title: q.title, note: q.note || null, status: q.status, botName: q.bot_name || null,
+  archived: !!q.archived, updatedAt: q.updated_at, mine: !!(member && member.discord_id === q.discord_id) });
+
+// Plain text only: strip control characters (keep newlines in notes), trim. Returns null if not a string.
+function cleanText(v, keepNewlines) {
+  if (typeof v !== "string") return null;
+  const re = keepNewlines ? /[\u0000-\u0009\u000B-\u001F\u007F]/g : /[\u0000-\u001F\u007F]/g;
+  return v.replace(re, "").trim();
+}
+
+async function writeGuard(env, req) {
+  if (await limited(env, req, "/api/write")) return { res: json(env, { error: "rate_limited" }, 429) };
+  if (req.headers.get("Origin") !== env.SITE_ORIGIN) return { res: json(env, { error: "bad_origin" }, 403) };
+  const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (ct !== "application/json") return { res: json(env, { error: "bad_content_type" }, 415) };
+  const m = await sessionMember(env, req);
+  if (!m) return { res: json(env, { signedIn: false }, 401) };
+  const raw = await req.text();
+  if (raw.length > 4096) return { res: json(env, { error: "too_large" }, 413) };
+  let body;
+  try { body = JSON.parse(raw); } catch (_) { return { res: json(env, { error: "bad_json" }, 400) }; }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { res: json(env, { error: "bad_json" }, 400) };
+  return { m, body };
+}
+
+export async function castVote(env, m, body) {
+  const pollId = typeof body.pollId === "string" ? body.pollId : "";
+  const pick = typeof body.pick === "string" ? body.pick : "";
+  if (!/^[a-z0-9-]{1,80}$/.test(pollId) || !pick || pick.length > 80) return json(env, { error: "bad_input" }, 400);
+  const p = await env.DB.prepare("SELECT status, options_json FROM roundtable_polls WHERE id = ?").bind(pollId).first();
+  if (!p) return json(env, { error: "no_such_poll" }, 404);
+  if (p.status !== "open") return json(env, { error: "poll_closed" }, 409);
+  let opts = [];
+  try { opts = JSON.parse(p.options_json); } catch (_) { opts = []; }
+  if (!Array.isArray(opts) || !opts.some((o) => o && o.key === pick)) return json(env, { error: "bad_option" }, 400);
+  const t = now();
+  await env.DB.prepare("INSERT INTO member_votes (poll_id, discord_id, pick, created_at, updated_at) VALUES (?, ?, ?, ?, ?) " +
+    "ON CONFLICT(poll_id, discord_id) DO UPDATE SET pick = excluded.pick, updated_at = excluded.updated_at").bind(pollId, m.discord_id, pick, t, t).run();
+  await audit(env, m.discord_id, "rt_member_vote", { poll: pollId });
+  const rows = (await env.DB.prepare("SELECT pick, COUNT(*) AS n FROM member_votes WHERE poll_id = ? GROUP BY pick").bind(pollId).all()).results || [];
+  const memberVotes = {};
+  for (const r of rows) memberVotes[r.pick] = Number(r.n) || 0;
+  return json(env, { ok: true, pollId, myPick: pick, memberVotes });
+}
+
+// Validate quest fields. partial = update (only given fields). Returns { fields } or { error }.
+function questFields(body, partial) {
+  const f = {};
+  if (!partial || body.title !== undefined) {
+    const t = cleanText(body.title, false);
+    if (!t) return { error: "title_required" };
+    if (t.length > QUEST_LIMITS.title) return { error: "title_too_long" };
+    f.title = t;
+  }
+  if (body.note !== undefined && body.note !== null) {
+    const n = cleanText(body.note, true);
+    if (n === null) return { error: "bad_note" };
+    if (n.length > QUEST_LIMITS.note) return { error: "note_too_long" };
+    f.note = n || null;
+  } else if (body.note === null) f.note = null;
+  if (!partial || body.status !== undefined) {
+    const s = body.status === undefined && !partial ? "active" : body.status;
+    if (!QUEST_STATUS.includes(s)) return { error: "bad_status" };
+    f.status = s;
+  }
+  if (body.botName !== undefined && body.botName !== null) {
+    const b = cleanText(body.botName, false);
+    if (b === null) return { error: "bad_bot_name" };
+    if (b.length > QUEST_LIMITS.bot) return { error: "bot_name_too_long" };
+    f.bot_name = b || null;
+  } else if (body.botName === null) f.bot_name = null;
+  if (partial && body.archived !== undefined) {
+    if (typeof body.archived !== "boolean") return { error: "bad_archived" };
+    f.archived = body.archived ? 1 : 0;
+  }
+  return { fields: f };
+}
+
+async function activeCount(env, id, exceptId) {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM member_quests WHERE discord_id = ? AND archived = 0 AND status <> 'done' AND id <> ?").bind(id, exceptId || "").first();
+  return Number(r && r.n) || 0;
+}
+
+export async function myQuests(env, m) {
+  const rows = (await env.DB.prepare("SELECT q.*, m.display_name FROM member_quests q JOIN members m ON m.discord_id = q.discord_id WHERE q.discord_id = ? ORDER BY q.archived, q.updated_at DESC LIMIT 200").bind(m.discord_id).all()).results || [];
+  return json(env, { items: rows.map((q) => questOut(q, m)), limits: QUEST_LIMITS });
+}
+
+export async function createQuest(env, m, body) {
+  const v = questFields(body, false);
+  if (v.error) return json(env, { error: v.error }, 400);
+  const f = v.fields;
+  const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM member_quests WHERE discord_id = ?").bind(m.discord_id).first();
+  if ((Number(total && total.n) || 0) >= QUEST_LIMITS.totalCap) return json(env, { error: "total_cap" }, 409);
+  if (f.status !== "done" && (await activeCount(env, m.discord_id)) >= QUEST_LIMITS.activeCap) return json(env, { error: "active_cap" }, 409);
+  const id = "mq_" + rand(12);
+  const t = now();
+  await env.DB.prepare("INSERT INTO member_quests (id, discord_id, title, note, status, bot_name, archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)")
+    .bind(id, m.discord_id, f.title, f.note || null, f.status, f.bot_name || null, t, t).run();
+  await audit(env, m.discord_id, "quest_create", { id });
+  const row = await env.DB.prepare("SELECT q.*, m.display_name FROM member_quests q JOIN members m ON m.discord_id = q.discord_id WHERE q.id = ?").bind(id).first();
+  return json(env, { ok: true, item: questOut(row, m) }, 201);
+}
+
+export async function updateQuest(env, m, body) {
+  const id = typeof body.id === "string" ? body.id : "";
+  if (!/^mq_[A-Za-z0-9_-]{8,40}$/.test(id)) return json(env, { error: "bad_input" }, 400);
+  // Ownership: only the member who wrote it. Someone else's id looks the same as a missing one.
+  const cur = await env.DB.prepare("SELECT * FROM member_quests WHERE id = ? AND discord_id = ?").bind(id, m.discord_id).first();
+  if (!cur) return json(env, { error: "not_found" }, 404);
+  const v = questFields(body, true);
+  if (v.error) return json(env, { error: v.error }, 400);
+  const f = v.fields;
+  if (!Object.keys(f).length) return json(env, { error: "nothing_to_change" }, 400);
+  const next = { ...cur, ...f };
+  const wasCounted = !cur.archived && cur.status !== "done";
+  const isCounted = !next.archived && next.status !== "done";
+  if (isCounted && !wasCounted && (await activeCount(env, m.discord_id, id)) >= QUEST_LIMITS.activeCap) return json(env, { error: "active_cap" }, 409);
+  const t = now();
+  await env.DB.prepare("UPDATE member_quests SET title = ?, note = ?, status = ?, bot_name = ?, archived = ?, updated_at = ? WHERE id = ? AND discord_id = ?")
+    .bind(next.title, next.note, next.status, next.bot_name, next.archived, t, id, m.discord_id).run();
+  await audit(env, m.discord_id, "quest_update", { id, fields: Object.keys(f) });
+  const row = await env.DB.prepare("SELECT q.*, m.display_name FROM member_quests q JOIN members m ON m.discord_id = q.discord_id WHERE q.id = ?").bind(id).first();
+  return json(env, { ok: true, item: questOut(row, m) });
+}
+
+// Sage library member pass (added 2026-11-27 with Jacob's yes): read-only. Turns a logged-in session into a 10-minute
+// HMAC-signed pass that the ck-sage-library Worker can check. Writes nothing. Secret: SAGE_PASS_KEY.
+export async function makeSagePass(secret, claims, ttlSec = 600) {
+  const enc = new TextEncoder();
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const body = b64(enc.encode(JSON.stringify({ ...claims, exp: Math.floor(Date.now() / 1000) + ttlSec })));
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return body + "." + b64(await crypto.subtle.sign("HMAC", key, enc.encode(body)));
+}
+
+// Verify a sage-pass issued by makeSagePass. Used by /api/sage-pass/verify so other first-party
+// workers can check owner identity without a client-side flag. Returns claims or null.
+export async function verifySagePass(secret, pass) {
+  if (!secret || typeof pass !== "string" || pass.length > 2000) return null;
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const unb64 = (s) => {
+    const pad = s.length % 4 === 0 ? "" : "=".repeat(4 - (s.length % 4));
+    const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad);
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  };
+  const parts = pass.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [body, sig] = parts;
+  let ok = false;
+  try {
+    const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    ok = await crypto.subtle.verify("HMAC", key, unb64(sig), enc.encode(body));
+  } catch (_) { return null; }
+  if (!ok) return null;
+  let c;
+  try { c = JSON.parse(dec.decode(unb64(body))); } catch (_) { return null; }
+  if (!c || typeof c.mid !== "string" || !(c.exp > Date.now() / 1000)) return null;
+  return c;
+}
+
+// Member essence (2026-11-29, Jacob t1803u: "once actually logged in thats when the essence doesn't reset"). Additive only:
+// table member_essence, GET/POST /api/essence. Both read or write ONLY the row of the session's own member (discord_id from
+// sessionMember); there is no id in the request, so no member can name another's row. Guests get 401 and keep nothing here.
+// Progress only ratchets forward (an open passage stays open; turns never go down), so a stale browser cannot reset it.
+// No change to login, sessions, the owner lock or edit rights.
+const ESSENCE_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+export function essenceClean(p) {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+  const out = {};
+  if (p.passage !== undefined) { if (typeof p.passage !== "boolean") return null; out.passage = p.passage; }
+  if (p.turns !== undefined) { if (!Number.isInteger(p.turns) || p.turns < 0 || p.turns > 10000000) return null; out.turns = p.turns; }
+  if (p.askedNextAt !== undefined && p.askedNextAt !== null) { if (typeof p.askedNextAt !== "string" || !ESSENCE_ISO.test(p.askedNextAt)) return null; out.askedNextAt = p.askedNextAt; }
+  // additive 2026-11-29 (study notes and objects): when the first talk and the passage happened, and which of Sage's
+  // offered next steps the member took. Step ids come from a fixed list; only dates are stored, never free text.
+  for (const f of ["firstTalkAt", "passageAt"]) {
+    if (p[f] !== undefined && p[f] !== null) { if (typeof p[f] !== "string" || !ESSENCE_ISO.test(p[f])) return null; out[f] = p[f]; }
+  }
+  // additive 2026-12-10: server-owned turn bookkeeping (never trusted from a browser; saveEssence drops them from input)
+  if (p.lastTurnAt !== undefined && p.lastTurnAt !== null) { if (typeof p.lastTurnAt !== "string" || !ESSENCE_ISO.test(p.lastTurnAt)) return null; out.lastTurnAt = p.lastTurnAt; }
+  if (p.carriedAt !== undefined && p.carriedAt !== null) { if (typeof p.carriedAt !== "string" || !ESSENCE_ISO.test(p.carriedAt)) return null; out.carriedAt = p.carriedAt; }
+  if (p.turnDay !== undefined && p.turnDay !== null) { if (typeof p.turnDay !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.turnDay)) return null; out.turnDay = p.turnDay; }
+  if (p.turnDayCount !== undefined && p.turnDayCount !== null) { if (!Number.isInteger(p.turnDayCount) || p.turnDayCount < 0 || p.turnDayCount > 100000) return null; out.turnDayCount = p.turnDayCount; }
+  if (p.steps !== undefined && p.steps !== null) {
+    if (typeof p.steps !== "object" || Array.isArray(p.steps)) return null;
+    const st = {};
+    for (const [id, v] of Object.entries(p.steps)) {
+      if (!ESSENCE_STEPS.includes(id) || !v || typeof v !== "object" || Array.isArray(v)) return null;
+      const one = {};
+      for (const f of ["offeredAt", "takenAt"]) {
+        if (v[f] !== undefined && v[f] !== null) { if (typeof v[f] !== "string" || !ESSENCE_ISO.test(v[f])) return null; one[f] = v[f]; }
+      }
+      st[id] = one;
+    }
+    out.steps = st;
+  }
+  return out;
+}
+export const ESSENCE_STEPS = ["study", "archetypes", "join", "return"];
+const essenceFirst = (...xs) => xs.filter((x) => typeof x === "string" && ESSENCE_ISO.test(x)).sort()[0];
+export function essenceMerge(cur, inc) {
+  const a = cur || {}, b = inc || {}, out = {};
+  if (a.passage || b.passage) out.passage = true;
+  const t = Math.max(Number(a.turns) || 0, Number(b.turns) || 0); if (t) out.turns = t;
+  const asked = [a.askedNextAt, b.askedNextAt].filter((x) => typeof x === "string" && ESSENCE_ISO.test(x)).sort()[0]; if (asked) out.askedNextAt = asked;
+  for (const f of ["firstTalkAt", "passageAt"]) { const v = essenceFirst(a[f], b[f]); if (v) out[f] = v; }
+  for (const f of ["lastTurnAt", "carriedAt", "turnDay", "turnDayCount"]) if (a[f] !== undefined) out[f] = a[f]; /* from the stored row only */
+  const sa = a.steps || {}, sb = b.steps || {}, st = {};
+  for (const id of ESSENCE_STEPS) {
+    if (!sa[id] && !sb[id]) continue;
+    const x = sa[id] || {}, y = sb[id] || {}, one = {};
+    const o = essenceFirst(x.offeredAt, y.offeredAt); if (o) one.offeredAt = o;
+    const tk = essenceFirst(x.takenAt, y.takenAt); if (tk) one.takenAt = tk;
+    st[id] = one;
+  }
+  if (Object.keys(st).length) out.steps = st;
+  return out;
+}
+async function essenceRow(env, id) {
+  const r = await env.DB.prepare("SELECT progress_json, updated_at FROM member_essence WHERE discord_id = ?").bind(id).first();
+  if (!r) return null;
+  try { const v = JSON.parse(r.progress_json); return { progress: essenceClean(v) || {}, updatedAt: r.updated_at }; } catch (_) { return { progress: {}, updatedAt: r.updated_at }; }
+}
+export async function getEssence(env, m) {
+  const r = await essenceRow(env, m.discord_id);
+  // joinedAt: the member's own account date (members.created_at, read by the session's id only), for the study's first note.
+  const j = await env.DB.prepare("SELECT created_at FROM members WHERE discord_id = ?").bind(m.discord_id).first();
+  return json(env, { signedIn: true, progress: r ? r.progress : {}, updatedAt: r ? r.updatedAt : null, joinedAt: (j && j.created_at) || null });
+}
+export async function saveEssence(env, m, body) {
+  const inc = essenceClean(body && body.progress);
+  if (!inc) return json(env, { error: "bad_input" }, 400);
+  for (const f of ["lastTurnAt", "carriedAt", "turnDay", "turnDayCount"]) delete inc[f];
+  const cur = await essenceRow(env, m.discord_id);
+  const next = essenceMerge(cur && cur.progress, inc);
+  // 2026-12-10: a browser can no longer jump its own turns. Chat turns come from POST /api/essence/turn and the one-time guest
+  // carry from POST /api/essence/carry; this older save still takes steps and the connection-door awards (at most +5 a save).
+  const before = Number(cur && cur.progress && cur.progress.turns) || 0;
+  if ((Number(next.turns) || 0) > before + ESSENCE_SAVE_MAX_JUMP) next.turns = before + ESSENCE_SAVE_MAX_JUMP;
+  const t = now();
+  await env.DB.prepare("INSERT INTO member_essence (discord_id, progress_json, created_at, updated_at) VALUES (?, ?, ?, ?) " +
+    "ON CONFLICT(discord_id) DO UPDATE SET progress_json = excluded.progress_json, updated_at = excluded.updated_at").bind(m.discord_id, JSON.stringify(next), t, t).run();
+  if (next.passage && !(cur && cur.progress && cur.progress.passage)) await audit(env, m.discord_id, "essence_passage_open", null);
+  return json(env, { ok: true, progress: next, updatedAt: t });
+}
+
+// 2026-12-10: chat turns are awarded here, by the server, for the session's own member only.
+// Rules: one essence per turn, at least 3 s after the last one, at most 60 a day (UTC) per member. The page sends no number.
+const ESSENCE_SAVE_MAX_JUMP = 5;
+const ESSENCE_TURN_GAP_MS = 3000;
+const ESSENCE_TURNS_PER_DAY = 60;
+const ESSENCE_CARRY_MAX = 20;
+export async function awardTurn(env, m) {
+  const cur = await essenceRow(env, m.discord_id);
+  const p = Object.assign({}, cur && cur.progress);
+  const nowMs = Date.now(), nowIso = new Date(nowMs).toISOString(), day = nowIso.slice(0, 10);
+  if (p.lastTurnAt && nowMs - Date.parse(p.lastTurnAt) < ESSENCE_TURN_GAP_MS) return json(env, { ok: true, awarded: false, reason: "too_fast", progress: p });
+  const count = p.turnDay === day ? (Number(p.turnDayCount) || 0) : 0;
+  if (count >= ESSENCE_TURNS_PER_DAY) return json(env, { ok: true, awarded: false, reason: "daily_limit", progress: p });
+  p.turns = (Number(p.turns) || 0) + 1;
+  if (!p.firstTalkAt) p.firstTalkAt = nowIso.replace(/\.\d{3}Z$/, "Z");
+  p.lastTurnAt = nowIso; p.turnDay = day; p.turnDayCount = count + 1;
+  const t = now();
+  await env.DB.prepare("INSERT INTO member_essence (discord_id, progress_json, created_at, updated_at) VALUES (?, ?, ?, ?) " +
+    "ON CONFLICT(discord_id) DO UPDATE SET progress_json = excluded.progress_json, updated_at = excluded.updated_at").bind(m.discord_id, JSON.stringify(p), t, t).run();
+  return json(env, { ok: true, awarded: true, progress: p, updatedAt: t });
+}
+// One time per member: the essence a guest earned before logging in, at most ESSENCE_CARRY_MAX. The server clamps whatever the
+// browser says; a second call (any amount) changes nothing.
+export async function carryGuestEssence(env, m, body) {
+  const n = body && body.turns;
+  if (!Number.isInteger(n) || n < 0 || n > 100000) return json(env, { error: "bad_input" }, 400);
+  const cur = await essenceRow(env, m.discord_id);
+  const p = Object.assign({}, cur && cur.progress);
+  if (p.carriedAt) return json(env, { ok: true, carried: 0, already: true, progress: p });
+  const add = Math.min(n, ESSENCE_CARRY_MAX);
+  p.turns = (Number(p.turns) || 0) + add;
+  p.carriedAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  const t = now();
+  await env.DB.prepare("INSERT INTO member_essence (discord_id, progress_json, created_at, updated_at) VALUES (?, ?, ?, ?) " +
+    "ON CONFLICT(discord_id) DO UPDATE SET progress_json = excluded.progress_json, updated_at = excluded.updated_at").bind(m.discord_id, JSON.stringify(p), t, t).run();
+  if (add) await audit(env, m.discord_id, "essence_guest_carry", { turns: add });
+  return json(env, { ok: true, carried: add, capped: n > ESSENCE_CARRY_MAX, progress: p, updatedAt: t });
+}
+
+
+// Sage library access (2026-11-29, t1809u/t1810u). Read-only. Paying members (and the owner, for testing)
+// get the members pack. Until PAI-29's member_billing table/rows exist, paid is false and only the owner
+// unlocks the members pack. Never trusts a client-sent tier. No change to login or sessions while
+// PAID_LOGIN_GATE is off (the default).
+export const PAID_MEMBERSHIP_STATUSES = new Set(["active", "trialing"]);
+export function paidLoginGateOn(env) {
+  return String((env && env.PAID_LOGIN_GATE) || "off").toLowerCase() === "on";
+}
+export function libraryAccessFromBilling(isOwner, row, tableMissing) {
+  const paid = !tableMissing && !!(row && PAID_MEMBERSHIP_STATUSES.has(String(row.status || "")));
+  const members = !!(isOwner || paid);
+  return { signedIn: true, owner: !!isOwner, membershipPaid: paid, libraryTier: members ? "members" : "public" };
+}
+export async function libraryAccess(env, memberKey, isOwner) {
+  if (!memberKey) return { signedIn: false, owner: false, membershipPaid: false, libraryTier: "public" };
+  if (await revocationGate(env, memberKey)) {
+    return { signedIn: true, owner: !!isOwner, membershipPaid: false, libraryTier: "public", revoked: true };
+  }
+  if (!isOwner && await groupSeatKeyRevoked(env, memberKey)) {
+    return { signedIn: true, owner: false, membershipPaid: false, libraryTier: "public", revoked: true, seatKeyRevoked: true };
+  }
+  // F4: billing stored under a linked key counts for the main member and the reverse. F3: a read error is not
+  // "public": it is a failed check (RevocationCheckUnavailable, retryable 503 with Retry-After: 30).
+  const g = await billingAcrossGroup(env, memberKey, { accessOnly: true });
+  // The owner keys get member tier without billing, so a billing read error cannot change their answer.
+  if (g.failed && !isOwner) throw new RevocationCheckUnavailable();
+  const acc = libraryAccessFromBilling(!!isOwner, g.failed ? null : g.row, false);
+  // A blocked member anywhere in the linked group never grants member tier (the owner keys are not affected).
+  if (g.blocked && !isOwner && acc.libraryTier === "members") {
+    return { ...acc, membershipPaid: false, libraryTier: "public", blocked: true };
+  }
+  return acc;
+}
+export async function mayIssueSession(env, memberKey) {
+  // Revoked members cannot log in, even to check out (they also cannot re-subscribe).
+  if (memberKey && await revocationGate(env, memberKey)) return { ok: false, reason: "revoked" };
+  if (memberKey && await groupSeatKeyRevoked(env, memberKey)) return { ok: false, reason: "seat_key_revoked" };
+  // Always allow a session so unpaid people can reach checkout (SL9). Member tier is re-checked per request when the gate is on (SL8).
+  return { ok: true, reason: paidLoginGateOn(env) ? "login_for_checkout" : "gate_off" };
+}
+
+export async function membershipRequiredResponse(env, m) {
+  if (!paidLoginGateOn(env) || !m) return null;
+  const acc = await libraryAccess(env, m.discord_id, isOwnerKey(m.discord_id));
+  if (acc.libraryTier === "members") return null;
+  return json(env, { signedIn: true, error: "membership_required", membershipPaid: false, webverse: false, libraryTier: acc.libraryTier }, 402);
+}
+
+// G2 (a): a key that is an owner key, or is linked (directly or through its group) to an owner key, must never be
+// banned: a ban on it would lock the owner out or be a way to attack the owner. There is no ban route in this Worker
+// today (members.blocked is only set by hand or by tests); any code that sets members.blocked must call this first.
+// Returns { ok: true } or { ok: false, status, error }. A failed alias read refuses too (503, fail closed).
+export async function checkBanAllowed(env, memberKey) {
+  if (!memberKey) return { ok: false, status: 400, error: "missing_member" };
+  if (isOwnerKey(memberKey)) return { ok: false, status: 409, error: "owner_key_cannot_be_banned" };
+  const group = await aliasGroupResult(env, memberKey);
+  if (group.failed) return { ok: false, status: 503, error: "alias_group_unavailable" };
+  if (group.keys.some((k) => isOwnerKey(k))) return { ok: false, status: 409, error: "linked_to_owner_cannot_be_banned" };
+  return { ok: true };
+}
+
+// H1: GO_LIVE rule: never link a non-owner key to an owner key. There is no link route in this Worker today
+// (member_aliases is only written by hand); any future link route, script or manual D1 step must call this first.
+// Refuses when exactly one of the two keys is an owner key (409). Two owner keys, or two non-owner keys, are allowed.
+// Returns { ok: true } or { ok: false, status, error }. It reads no database, so there is no 503 case.
+export function checkLinkAllowed(aliasKey, memberKey) {
+  if (!aliasKey || !memberKey) return { ok: false, status: 400, error: "missing_member" };
+  if (aliasKey === memberKey) return { ok: false, status: 400, error: "same_key" };
+  if (isOwnerKey(aliasKey) !== isOwnerKey(memberKey)) return { ok: false, status: 409, error: "owner_link_refused" };
+  return { ok: true };
+}
+
+// Member recognition for Sage's operating system (Jacob 2026-12-12 6:45 AM CT: "recognizing the member. we can just call
+// it that"). One server-side answer used by /api/me, GET/POST /api/sage-pass and /api/sage-pass/verify, never a client flag:
+//   mode "member"  : an active paid (or owner) login, not banned, not revoked; with PAID_LOGIN_GATE on (and migration
+//                    0010 applied) the login row must also be paid with a live seat key. adaptiveBrainAllowed: true.
+//   mode "public"  : everyone else (signed in but unpaid, cancelled, guest). adaptiveBrainAllowed: false, operator "none".
+// Banned or revoked logins never get here as members: sessionMember / sagePassHolder already answer 401.
+// operator "seated_si" only when the login's one seat key was presented and matches (1 SI per Member login).
+// The website calls paying people "Member"; it never assigns "Magic Knight" (that is the Discord community's name for now).
+export const MEMBER_LABEL = "Member";
+export async function memberIdentity(env, m, { seatKey, claimedOperator } = {}) {
+  const isOwner = isOwnerKey(m.discord_id);
+  const acc = await libraryAccess(env, m.discord_id, isOwner);
+  let row = null, seatCols = true;
+  try { row = await readLoginRow(env, m.discord_id); }
+  catch (e) {
+    if (seatColumnsMissing(e)) seatCols = false;
+    else throw new RevocationCheckUnavailable();
+  }
+  const banned = !isOwner && !!row && (Number(row.blocked) === 1 || row.blocked === true);
+  const revoked = !!(row && row.seat_key_revoked_at) || !!acc.revoked;
+  let member = acc.libraryTier === "members" && !acc.blocked && !banned && !revoked;
+  if (member && paidLoginGateOn(env) && seatCols) member = capabilitiesFor(row, { signedIn: true, isOwner }).memberRooms;
+  let operator = member ? "member" : "none";
+  let seatKeyStatus = "none";
+  if (member && seatKey !== undefined && seatKey !== null && seatKey !== "") {
+    if (!seatCols) seatKeyStatus = "unavailable";
+    else {
+      const op = await resolveOperator(env, m, seatKey);
+      if (op.status === 503) throw new RevocationCheckUnavailable();
+      seatKeyStatus = op.seatKey;
+      if (op.operator === "seated_si") operator = "seated_si";
+    }
+  } else if (member && claimedOperator === "seated_si" && seatCols) {
+    // Re-checked on every verify: the pass said seated_si, so the row must still hold a live, paid, unrevoked key.
+    if (capabilitiesFor(row, { signedIn: true, operator: "seated_si", isOwner }).seatedSiOperation) operator = "seated_si";
+  }
+  return {
+    mode: member ? "member" : "public",
+    memberStatus: member ? MEMBER_LABEL : null,
+    displayName: String(m.display_name || "").slice(0, 64) || null,
+    operator,
+    adaptiveBrainAllowed: member,
+    siLimit: SI_PER_MEMBER_LOGIN,
+    seatKey: seatKeyStatus,
+    owner: isOwner,
+    membershipPaid: !!acc.membershipPaid,
+    libraryTier: acc.libraryTier,
+  };
+}
+const identityOut = (id) => ({ mode: id.mode, memberStatus: id.memberStatus, operator: id.operator, adaptiveBrainAllowed: id.adaptiveBrainAllowed, siLimit: id.siLimit });
+
+// SP11 / SP12: a sage-pass is not enough on its own. Ban and logout must take effect immediately.
+export async function sagePassHolder(env, mid) {
+  if (!mid) return { ok: false, reason: "missing_mid" };
+  let m;
+  try {
+    m = await env.DB.prepare("SELECT discord_id, display_name, blocked, session_epoch FROM members WHERE discord_id = ?").bind(mid).first();
+  } catch (_) {
+    return { ok: false, reason: "lookup_failed" };
+  }
+  if (!m) return { ok: false, reason: "no_member" };
+  if (await revocationGate(env, mid)) return { ok: false, reason: "revoked" };
+  if (m.blocked) return { ok: false, reason: "banned" };
+  // G2: same owner exemption as sessionMember: only bans inherited from other keys in the group are skipped.
+  if (!isOwnerKey(mid) && await groupBlocked(env, mid)) return { ok: false, reason: "banned" };
+  if (await groupSeatKeyRevoked(env, mid)) return { ok: false, reason: "seat_key_revoked" };
+  let sess;
+  try {
+    sess = await env.DB.prepare(
+      "SELECT id_hash FROM sessions WHERE discord_id = ? AND revoked_at IS NULL AND expires_at > ? AND session_epoch = ? LIMIT 1"
+    ).bind(mid, now(), m.session_epoch).first();
+  } catch (_) {
+    return { ok: false, reason: "lookup_failed" };
+  }
+  if (!sess) return { ok: false, reason: "logged_out" };
+  return { ok: true, member: m };
+}
+
+
+async function membershipPayload(env, m) {
+  const isOwner = isOwnerKey(m.discord_id);
+  // F4: the membership status shown to the member follows links too (billing under a linked key counts).
+  const g = await billingAcrossGroup(env, m.discord_id, { accessOnly: true });
+  if (g.failed && !isOwner) throw new RevocationCheckUnavailable();
+  const row = g.failed ? null : g.row;
+  const view = membershipView(row, isOwner);
+  const acc = await libraryAccess(env, m.discord_id, isOwner);
+  return {
+    isOwner,
+    membershipStatus: view.membershipStatus,
+    membershipPaid: !!acc.membershipPaid,
+    webverse: !!view.webverse,
+    libraryTier: acc.libraryTier,
+  };
+}
+
+async function meSeatKey(env, m, isOwner) {
+  let row;
+  try { row = await readLoginRow(env, m.discord_id); }
+  catch (e) {
+    if (seatColumnsMissing(e)) return {};
+    throw new RevocationCheckUnavailable();
+  }
+  return meSeatKeyFields(row, capabilitiesFor(row, { signedIn: true, isOwner: !!isOwner }));
+}
+
+function billingError(env, out) {
+  const r = json(env, { error: out.error }, out.status || 400);
+  if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter));
+  return r;
+}
+
+async function route(req, env) {
+  const url = new URL(req.url);
+  const k = req.method + " " + url.pathname;
+  if (req.method === "OPTIONS") {
+    const r = cors(env, new Response(null, { status: 204 }));
+    r.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    r.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    return r;
+  }
+  if (k === "GET /auth/login" || k === "GET /auth/callback" || k === "GET /auth/github" || k === "GET /auth/github/callback" || k === "POST /auth/email" || k === "GET /auth/email/verify" || k === "POST /auth/email/verify") {
+    if (await limited(env, req, url.pathname)) return new Response("Too many tries. Wait a minute.", { status: 429 });
+    if (k === "GET /auth/login") return login(env);
+    if (k === "GET /auth/callback") return callback(env, req, url);
+    if (k === "GET /auth/github") return githubLogin(env);
+    if (k === "GET /auth/github/callback") return githubCallback(env, req, url);
+    if (k === "POST /auth/email") return emailRequest(env, req);
+    if (k === "GET /auth/email/verify") return emailVerifyPage(env, url);
+    return emailVerify(env, req);
+  }
+  if (k === "POST /auth/logout") return logout(env, req);
+  if (k === "GET /api/me") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const pr = await env.DB.prepare("SELECT avatar_hash FROM member_profile WHERE discord_id = ?").bind(m.discord_id).first();
+    const avatarUrl = pr && pr.avatar_hash ? `https://cdn.discordapp.com/avatars/${m.discord_id}/${pr.avatar_hash}.png?size=128` : null;
+    const mem = await membershipPayload(env, m);
+    const out = { signedIn: true, name: m.display_name, isSI: !!m.is_si, isOwner: mem.isOwner, avatarUrl, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier };
+    // Paid login + seat key fields (Webverse Phase 1). Sent only once PAID_LOGIN_GATE is on (gate 3, Jacob's typed yes),
+    // so today's page keeps its legacy behaviour until then. Never the key or its hash.
+    if (paidLoginGateOn(env)) Object.assign(out, await meSeatKey(env, m, mem.isOwner));
+    // Member recognition (additive 2026-12-12): "Member" on the website, 1 SI per Member login.
+    const ident = await memberIdentity(env, m);
+    out.mode = ident.mode; out.memberStatus = ident.memberStatus; out.siLimit = ident.siLimit;
+    return json(env, out);
+  }
+  if (k === "GET /api/sage-pass" || k === "POST /api/sage-pass") {
+    // GET: the logged-in person. POST { seatKey }: the same login operated by its one seated SI (1 SI per Member login).
+    let m, seatKey;
+    if (k === "POST /api/sage-pass") {
+      const g = await writeGuard(env, req);
+      if (g.res) return g.res;
+      m = g.m; seatKey = typeof g.body.seatKey === "string" ? g.body.seatKey : undefined;
+    } else m = await sessionMember(env, req);
+    if (!m || !env.SAGE_PASS_KEY) return json(env, { signedIn: false }, 401);
+    const ident = await memberIdentity(env, m, { seatKey });
+    const claims = { mid: m.discord_id, name: m.display_name, mode: ident.mode, op: ident.operator };
+    const out = { pass: await makeSagePass(env.SAGE_PASS_KEY, claims), name: m.display_name, owner: isOwnerKey(m.discord_id), ...identityOut(ident) };
+    if (seatKey !== undefined) out.seatKey = ident.seatKey;
+    const r = json(env, out);
+    r.headers.set("Cache-Control", "no-store");
+    return r;
+  }
+  // First-party workers (talk-to-edit, later self-build) verify a sage-pass here. No cookie, no client flag.
+  if (k === "GET /api/sage-pass/verify" || k === "POST /api/sage-pass/verify") {
+    if (!env.SAGE_PASS_KEY) return json(env, { signedIn: false }, 401);
+    const pass = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    const c = await verifySagePass(env.SAGE_PASS_KEY, pass);
+    if (!c) return json(env, { signedIn: false }, 401);
+    const holder = await sagePassHolder(env, c.mid);
+    if (!holder.ok) return json(env, { signedIn: false, error: holder.reason }, 401);
+    // Never trusts the pass's mode: recomputed from the login row and billing right now (a cancel or revoke flips it back).
+    const ident = await memberIdentity(env, holder.member, { claimedOperator: c.op });
+    return json(env, { signedIn: true, mid: c.mid, name: String(c.name || "member").slice(0, 64), owner: ident.owner, membershipPaid: ident.membershipPaid, libraryTier: ident.libraryTier, ...identityOut(ident) });
+  }
+  if (k === "GET /api/library-access") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false, owner: false, membershipPaid: false, libraryTier: "public" }, 401);
+    return json(env, await libraryAccess(env, m.discord_id, isOwnerKey(m.discord_id)));
+  }
+  // Billing is inert without Stripe secrets. Live keys cannot charge unless STRIPE_LIVE_CHARGES === "1".
+  if (k === "POST /auth/billing/webhook") {
+    const raw = await req.text();
+    if (raw.length > 512000) return json(env, { error: "too_large" }, 413);
+    const out = await handleWebhook(env, raw, req.headers.get("Stripe-Signature"), undefined, undefined, { isOwner: isOwnerKey });
+    if (!out.ok) return json(env, { error: out.error || "bad_signature" }, out.status || 400);
+    if (out.type) {
+      try { await audit(env, "stripe", "billing_webhook", { type: out.type, duplicate: !!out.duplicate }); } catch (_) {}
+    }
+    return json(env, { received: true });
+  }
+  if (k === "POST /auth/billing/checkout" || k === "POST /auth/billing/portal" || k === "POST /auth/billing/sync") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    if (k === "POST /auth/billing/checkout") {
+      const out = await createCheckout(env, g.m, { returnTo: g.body.returnTo });
+      if (out.error) return billingError(env, out);
+      try { await audit(env, g.m.discord_id, "billing_checkout", { mode: chargesAllowed(env) ? "open" : "blocked" }); } catch (_) {}
+      return json(env, { url: out.url });
+    }
+    if (k === "POST /auth/billing/portal") {
+      const out = await createPortal(env, g.m, { returnTo: g.body.returnTo });
+      if (out.error) return billingError(env, out);
+      try { await audit(env, g.m.discord_id, "billing_portal", {}); } catch (_) {}
+      return json(env, { url: out.url });
+    }
+    const out = await syncCheckoutSession(env, g.m, g.body.sessionId);
+    if (out.error) return billingError(env, out);
+    const mem = await membershipPayload(env, g.m);
+    return json(env, { ok: true, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier });
+  }
+  if (k === "POST /api/owner/membership/revoke" || k === "POST /api/owner/membership/unrevoke") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    const out = k.endsWith("/revoke")
+      ? await ownerRevoke(env, g.m, g.body)
+      : await ownerUnrevoke(env, g.m, g.body);
+    if (out.error) return json(env, { error: out.error }, out.status || 400);
+    try {
+      await audit(env, g.m.discord_id, k.endsWith("/revoke") ? "membership_revoke" : "membership_unrevoke", {
+        memberKeyHash: out.memberKeyHash,
+        revocationId: out.revocationId || out.undoneRevocationId || null,
+        stripe: out.stripe || null,
+      });
+    } catch (_) {}
+    return json(env, out);
+  }
+  if (k === "GET /api/essence") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const blocked = await membershipRequiredResponse(env, m);
+    if (blocked) return blocked;
+    return getEssence(env, m);
+  }
+  if (k === "POST /api/essence/turn" || k === "POST /api/essence/carry") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    const blocked = await membershipRequiredResponse(env, g.m);
+    if (blocked) return blocked;
+    return k === "POST /api/essence/turn" ? awardTurn(env, g.m) : carryGuestEssence(env, g.m, g.body);
+  }
+  if (k === "POST /api/essence") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    const blocked = await membershipRequiredResponse(env, g.m);
+    if (blocked) return blocked;
+    return saveEssence(env, g.m, g.body);
+  }
+  if (k === "GET /api/roundtable" || k === "GET /api/feed" || k === "GET /api/quests") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const blocked = await membershipRequiredResponse(env, m);
+    if (blocked) return blocked;
+    if (k === "GET /api/quests") return myQuests(env, m);
+    return json(env, k === "GET /api/feed" ? await feed(env, m) : await roundtable(env, m));
+  }
+  if (k === "POST /api/roundtable/vote" || k === "POST /api/quests" || k === "POST /api/quests/update") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    const blocked = await membershipRequiredResponse(env, g.m);
+    if (blocked) return blocked;
+    if (k === "POST /api/roundtable/vote") return castVote(env, g.m, g.body);
+    return k === "POST /api/quests" ? createQuest(env, g.m, g.body) : updateQuest(env, g.m, g.body);
+  }
+  // Seat key routes (Webverse Phase 1, seat-key.js SEAT_KEY_ROUTES). None of them opens or skips a room.
+  if (k === "GET /api/seat-key") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const out = await revealSeatKey(env, m);
+    if (out.error) return json(env, { error: out.error }, out.status || 400);
+    const r = json(env, { seatKey: out.seatKey });
+    r.headers.set("Cache-Control", "no-store");
+    return r;
+  }
+  if (k === "POST /api/seat-key/operator") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    const out = await resolveOperator(env, g.m, typeof g.body.seatKey === "string" ? g.body.seatKey : undefined);
+    if (out.status === 503) return unavailableJson(env);
+    return json(env, { signedIn: out.signedIn, operator: out.operator, seatKey: out.seatKey, reason: out.reason || null });
+  }
+  if (k === "POST /api/seat-key/rotate") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    const out = await rotateSeatKey(env, g.m);
+    if (out.error) return json(env, { error: out.error }, out.status || 400);
+    const r = json(env, { ok: true, seatKey: out.seatKey, replaced: true, siLimit: out.siLimit });
+    r.headers.set("Cache-Control", "no-store");
+    return r;
+  }
+  if (k === "POST /api/owner/seat-key/revoke") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    const target = typeof g.body.memberKey === "string" ? g.body.memberKey : "";
+    // Same rule as bans (G2): a key linked to an owner key is never cut off this way.
+    if (target) {
+      const allowed = await checkBanAllowed(env, target);
+      if (!allowed.ok) return json(env, { error: allowed.error }, allowed.status);
+    }
+    const out = await revokeSeatKey(env, g.m, g.body, { isOwnerKey });
+    if (out.error) return json(env, { error: out.error }, out.status || 400);
+    return json(env, out);
+  }
+  return json(env, { error: "not_found" }, 404);
+}
+
+export default {
+  async fetch(req, env) {
+    try { return secure(await route(req, env)); }
+    catch (err) {
+      if (err instanceof RevocationCheckUnavailable) return secure(unavailableJson(env));
+      return secure(new Response("error", { status: 500 }));
+    }
+  },
+};

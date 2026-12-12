@@ -13,6 +13,7 @@
                                           label = text with a leader to {to:[x,y]} or {toId}; image = same-origin png/jpg/webp only
      parts({title, center, parts:[{label, note}]})   an illustrated parts breakdown: the thing in the middle, numbered callouts to up to 6 parts
      clear(), skip(), state()             wipe, finish the write-on now, { title, lines, mode, total, shown, done, atBoard }
+     set({title, lines}) / reset() / get() / applyAction(board)   the visitor's living session board, kept in localStorage "ckw-session-board-v1"
      say(reply, question)                 the chat hook: a ```board JSON block draws it; else key lines of the answer are written
      show() / back() / toggle()           glide to a reading spot facing the board / back to where you stood (key B toggles)
    Events: window "ckw:board" with detail {title, lines} or {items} or {kind:'parts',...} (or a string reply) writes too.
@@ -20,7 +21,7 @@
    the board, and adds a small note "Sage has written on the board behind you" with a "Turn to the board" / "Turn back" button.
    Specs are validated in sage-board-text.js (types, clamps, same-origin images only); the page never trusts a reply's JSON. */
 import * as THREE from "./vendor/three.module.min.js";
-import { cleanInput, keyLines, cleanSpec, parseBoardBlock } from "./sage-board-text.js?v=2";
+import { cleanInput, keyLines, cleanSpec, parseBoardBlock, cleanBoardAction, loadSessionBoard, saveSessionBoard, clearSessionBoard, boardHookPlan } from "./sage-board-text.js?v=3";
 
 const FONT_URL = "/base/assets/fonts/caveat-600-latin.woff2?v=1";
 const LW = 1024, LH = 576;                 /* logical board size; the canvas is this on desktop and 5/8 of it on phones */
@@ -304,10 +305,22 @@ export function makeBoard(opts = {}) {
   function clear() { S.want = null; S.title = ""; S.lines = []; S.items = []; S.total = 0; S.animating = false; S.mode = "text"; wipe(); S.dirty = true; tex.needsUpdate = true; return state(); }
   function skip() { if (S.want) { S.want.instant = true; } else { S.t = S.total + 1; S.animating = false; } }
   function state() { return { title: S.title, lines: S.lines.slice(), mode: S.mode, total: S.items.length, shown: S.drawn, done: !S.want && !S.animating && S.drawn >= S.items.length, ready: S.fontOK, pending: !!S.want, atBoard: facing() }; }
+  /* The living session chalkboard: the visitor's own board, kept in this browser (localStorage "ckw-session-board-v1") and restored on
+     the next visit. set({title, lines}) writes + saves, reset() clears it and brings the welcome board back, get() says what is up,
+     applyAction(board) takes Sage's reply `board` object ({action:"update",title,lines} or {action:"reset"}). */
+  const store = (() => { try { return window.localStorage; } catch (_) { return null; } })();
+  const WELCOME = { title: DEFAULT.title, lines: DEFAULT.lines.slice() };
+  const hasSession = () => !!loadSessionBoard(store);
+  const announce = () => { try { window.dispatchEvent(new CustomEvent("ckw:board-session", { detail: { custom: hasSession() } })); } catch (_) {} };
+  function get() { const s = loadSessionBoard(store); return s ? { custom: true, title: s.title, lines: s.lines.slice() } : { custom: false, title: WELCOME.title, lines: WELCOME.lines.slice() }; }
+  function set(input, o) { const m = saveSessionBoard(store, input); if (!m) return get(); write(m, o); announce(); return get(); }
+  function reset(o) { clearSessionBoard(store); write(WELCOME, o); announce(); return get(); }
+  function applyAction(b, o) { const a = cleanBoardAction(b); if (!a) return null; if (a.action === "reset") return reset(o); return set({ title: a.title, lines: a.lines }, o); }
   /* Sage's reply: a fenced ```board block draws; anything else falls back to the key-line note. Returns what it wrote, or null. */
-  function say(reply, question) {
+  function say(reply, question, o) {
     const b = parseBoardBlock(reply);
     if (b.had) { const m = cleanSpec(b.spec); if (m) { queue(m); return { kind: m.kind, title: m.title }; } }
+    if (o && o.keyLines === false) return null;      /* the visitor has their own board up: auto key lines never overwrite it */
     const k = keyLines(b.had ? b.text : reply, question); if (k) { write(k); return { kind: "text", title: k.title }; }
     return null;
   }
@@ -344,10 +357,10 @@ export function makeBoard(opts = {}) {
   /* back(): the way back, to exactly where you stood and looked before show() (or the spawn view if you never used it) */
   function back() { const b = S.back || { x: 0.4, z: 4.8, yaw: 0, pitch: -0.25 }; const ok = glide(b); S.back = null; return ok; }
   function toggle() { return facing() ? back() : show(); }
-  const api = { write, draw, parts, clear, skip, state, say, show, back, toggle, keyLines, parseBoardBlock, mesh: slate };
+  const api = { write, draw, parts, clear, skip, state, say, show, back, toggle, keyLines, parseBoardBlock, set, reset, get, applyAction, hasSession, mesh: slate };
 
   /* font, then the welcome */
-  const finish = () => { S.fontOK = true; write(DEFAULT); };
+  const finish = () => { S.fontOK = true; const saved = loadSessionBoard(store); if (saved) write(saved, { instant: true }); else write(DEFAULT); announce(); };
   try {
     if (window.FontFace && document.fonts) {
       const ff = new FontFace("CKChalk", "url(" + FONT_URL + ")", { weight: "600" });
@@ -356,6 +369,14 @@ export function makeBoard(opts = {}) {
   } catch (_) { finish(); }
 
   window.sageBoard = api;
+  window.addEventListener("ckw:board-action", (ev) => { if (ev && ev.detail) applyAction(ev.detail); });
+  const resetBtn = document.getElementById("sage-board-reset");
+  if (resetBtn) {
+    const showBtn = () => { resetBtn.hidden = !hasSession(); };
+    window.addEventListener("ckw:board-session", showBtn);
+    resetBtn.addEventListener("click", () => { reset(); resetBtn.hidden = true; });
+    showBtn();
+  }
   window.addEventListener("ckw:board", (ev) => { if (ev && ev.detail) { const d = ev.detail; if (typeof d === "string") say(d, ""); else write(d); } });
   hookChat(api);
   window.addEventListener("keydown", (e) => {
@@ -372,9 +393,9 @@ export function makeBoard(opts = {}) {
    on the board, otherwise its key lines are written; then a small in-world note offers "Turn to the board" (and back). */
 function hookChat(api) {
   let seenYou = false, lastQ = "";
-  const addNote = (p, log) => {
+  const addNote = (p, log, said) => {
     const wrap = document.createElement("p"); wrap.className = "msg msg-board-note"; wrap.style.paddingLeft = "10px";
-    const note = document.createElement("span"); note.textContent = "Sage has written on the board behind you. "; note.style.fontStyle = "italic";
+    const note = document.createElement("span"); note.textContent = said || "Sage has written on the board behind you. "; note.style.fontStyle = "italic";
     const btn = document.createElement("button"); btn.type = "button"; btn.className = "offer-chip place-chip"; btn.textContent = "Turn to the board";
     const sync = () => { btn.textContent = api.state().atBoard ? "Turn back" : "Turn to the board"; };
     btn.addEventListener("click", () => {
@@ -403,8 +424,9 @@ function hookChat(api) {
             tns.forEach((c) => { c.nodeValue = parseBoardBlock(c.nodeValue).text; });
             if (!p.textContent.trim()) { if (tns[0]) tns[0].nodeValue = "I have drawn it on the board behind you."; }
           }
-          const wrote = api.say(txt, lastQ);
-          if (wrote) addNote(p, log);
+          const plan = boardHookPlan(p.getAttribute("data-board"), had, api.hasSession());
+          if (plan === "note") addNote(p, log, "Sage has put this on your chalkboard behind you. ");
+          else if (plan === "say") { const wrote = api.say(txt, lastQ, { keyLines: !api.hasSession() }); if (wrote) addNote(p, log); }
         } catch (e) { console.warn("board hook", e && e.message); }
       }));
     }).observe(log, { childList: true });

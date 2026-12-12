@@ -20,7 +20,7 @@ test("front door loads walk.js and walk.css, and not the retired local-move.js",
 test("the page keeps Log in, Essence Tracks, Last edited and the clover button", () => {
   assert.match(front, /id="login-btn"/);
   assert.match(front, /id="essence-tracks-btn"/);
-  assert.match(front, /Last edited Dec 5, 2026/);
+  assert.match(front, /Last edited Dec 12, 2026/);
 });
 
 test("sage-3d exposes the walk hook and draws through it once per frame", () => {
@@ -43,5 +43,6 @@ test("walk.js keeps a gentle pace and stays inside the hall", () => {
 
 test("walk.css respects reduced motion and never blocks the page", () => {
   assert.match(css, /prefers-reduced-motion: reduce/);
-  assert.match(css, /\.ckw-walk-hint[^}]*pointer-events: none/);
+  assert.doesNotMatch(css, /ckw-walk-hint/); /* movement hint removed 2026-12-11 */
+  assert.match(css, /\.ckw-walk-ring[^}]*pointer-events: none/);
 });
