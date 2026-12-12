@@ -162,6 +162,18 @@
       "target": "github",
       "title": "UNIVERSE portal, much bigger: 3.60 x 2.52 m chunky…",
       "ts": "2026-12-11T18:30:53-06:00"
+    },
+    {
+      "id": "commit-c1c211ee0504",
+      "target": "github",
+      "title": "AGENTIC CALENDAR: slate-and-brass curved wall display…",
+      "ts": "2026-12-12T07:01:51-06:00"
+    },
+    {
+      "id": "commit-bd8f26f7921f",
+      "target": "github",
+      "title": "AGENTIC CALENDAR polish: empty-state note wraps after…",
+      "ts": "2026-12-12T07:15:19-06:00"
     }
   ]
 }
