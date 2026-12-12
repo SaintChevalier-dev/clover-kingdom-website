@@ -132,6 +132,24 @@
       "target": "github",
       "title": "Sage left wrist: drop the pale shard on the back of…",
       "ts": "2026-12-10T22:10:00-06:00"
+    },
+    {
+      "id": "commit-4a7bce46316b",
+      "target": "github",
+      "title": "Sage armored gloves (Blender): black glove +…",
+      "ts": "2026-12-11T17:48:25-06:00"
+    },
+    {
+      "id": "commit-c63c93c55a5d",
+      "target": "github",
+      "title": "Sage armored gloves v2 (Jacob 6:10 PM: straighten the…",
+      "ts": "2026-12-11T18:19:00-06:00"
+    },
+    {
+      "id": "commit-ab8af66661b5",
+      "target": "github",
+      "title": "Essence Tracks: movement speed slider 1x/2x/3x/4x…",
+      "ts": "2026-12-11T18:38:08-06:00"
     }
   ]
 }
