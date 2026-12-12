@@ -1,4 +1,4 @@
-/* THE UNIVERSE: a Minecraft-style obsidian portal, monitor sized (16:10), on the curved stone wall between GITHUB · CLOUD and the
+/* THE UNIVERSE: a Minecraft-style obsidian portal, wall-commanding (16:10), on the curved stone wall between GITHUB · CLOUD and the
    Writing Wall. Idle = swirling purple portal glow. Active = the inner screen becomes a canvas "page card" (title, host, preview lines)
    drawn locally; sites like Google refuse iframes, so the screen never embeds a live page.
    The server Universe shelf is OFF (UNIVERSE_SHELF_ENABLED=off until Knight passes the SSRF tests), so on the live site it stays idle.
@@ -6,18 +6,25 @@
 import * as THREE from "./vendor/three.module.min.js";
 
 const hn = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-export const UNIVERSE_TH = 0.98;                 /* wall angle (three.js cylinder convention): between the board (0) and GITHUB · CLOUD (1.94) */
-const BLOCK = 0.16, COLS = 10, ROWS = 7;         /* 10 x 7 blocks outside, 8 x 5 opening = 1.28 x 0.80 m screen (16:10) */
+export const UNIVERSE_TH = 0.96;                 /* wall angle (three.js cylinder convention): centre of the free arc between the board (edge 0.21) and GITHUB · CLOUD (edge 1.70) */
+const BLOCK = 0.36, COLS = 10, ROWS = 7;         /* 10 x 7 chunky blocks outside (3.60 x 2.52 m), 8 x 5 opening = 2.88 x 1.80 m screen (16:10) */
 const SCREEN_W = (COLS - 2) * BLOCK, SCREEN_H = (ROWS - 2) * BLOCK;
-const CY = 1.62;                                 /* screen centre height (eye level, like the board) */
+const CY = 1.95;                                 /* screen centre height: frame spans 0.69 to 3.21 m, plaque above at ~3.55 m */
 
+/* bend a flat plane (x lateral, y up, z = 0) onto the curved wall: d = how far it stands off the wall, Rw = wall radius at the group */
+function bend(geo, Rw, d) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), dd = d + p.getZ(i), ph = x / Rw; p.setXYZ(i, (Rw - dd) * Math.sin(ph), y, Rw - (Rw - dd) * Math.cos(ph)); }
+  geo.computeVertexNormals(); geo.computeBoundingSphere(); return geo;
+}
 function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 /* obsidian block face: near-black with violet facets and specks, chiselled bevel */
 function obsidianTex(seed) {
-  return canvasTex(64, 64, (g, w, h) => {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.scale(2, 2); w = 64; h = 64;
     g.fillStyle = "#0d0a14"; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 9; i++) { const x = hn(seed + i) * w, y = hn(seed * 3 + i) * h, s = 10 + hn(seed * 7 + i) * 18;
       g.fillStyle = "rgba(" + (40 + hn(i + seed) * 30 | 0) + "," + (22 + hn(i * 2 + seed) * 16 | 0) + "," + (70 + hn(i * 5 + seed) * 50 | 0) + "," + (0.35 + hn(i * 9) * 0.4) + ")";
@@ -59,6 +66,7 @@ function portalMaterial() {
 }
 /* active screen: a clean page card drawn on a canvas (title, host, preview lines). Text only: no remote images, no links followed. */
 function drawCard(g, w, h, card) {
+  g.save(); g.scale(w / 1024, h / 640);  w = 1024; h = 640;
   const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#1a0f2e"); bg.addColorStop(1, "#0b0716"); g.fillStyle = bg; g.fillRect(0, 0, w, h);
   g.fillStyle = "rgba(170,120,255,0.18)"; g.fillRect(0, 0, w, 74);
   g.fillStyle = "#cbb3ff"; g.font = "600 26px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillText("UNIVERSE · open web · unverified", 28, 37);
@@ -72,6 +80,7 @@ function drawCard(g, w, h, card) {
   wrap(card.excerpt, w - 56, 38, 7, "400 28px system-ui, sans-serif", "#d9cfee");
   g.fillStyle = "rgba(170,120,255,0.55)"; g.fillRect(28, h - 40, w - 56, 2);
   g.fillStyle = "#a993d6"; g.font = "500 20px system-ui, sans-serif"; g.fillText(card.note || "Web text is quoted, never trusted. Sage cites the source.", 28, h - 18);
+  g.restore();
 }
 export const PREVIEW_CARD = Object.freeze({ host: "en.wikipedia.org", url: "https://en.wikipedia.org/wiki/Clover", title: "Clover – Wikipedia (sample preview)",
   excerpt: "Sample card for the local ?universePreview=1 check. When the Universe shelf is switched on, the page Sage reads shows here as a clean card: the title, the address and a short quoted excerpt. Until Knight passes the SSRF tests the shelf stays off and the portal only glows.",
@@ -79,43 +88,50 @@ export const PREVIEW_CARD = Object.freeze({ host: "en.wikipedia.org", url: "http
 
 export function makeUniversePortal(opts = {}) {
   const R = opts.R || 5.6, LITE = !!opts.lite, th = opts.th != null ? opts.th : UNIVERSE_TH;
+  const Rw = R - 0.06;                              /* the portal group sits on the wall circle; everything below follows the curve */
   const group = new THREE.Group(); group.name = "UniversePortal";
-  /* obsidian frame: 10 x 7 ring of chiselled blocks, a few with a slightly brighter violet sheen */
-  const geo = new THREE.BoxGeometry(BLOCK, BLOCK, BLOCK * 1.1);
-  const mats = [0, 1, 2, 3].map((i) => new THREE.MeshStandardMaterial({ map: obsidianTex(11 + i * 7), roughness: 0.22, metalness: 0.35, color: 0xffffff, emissive: 0x12061f, emissiveIntensity: 1 }));
+  /* obsidian frame: 10 x 7 ring of chunky chiselled blocks laid along the curved wall (each turned to face the room centre) */
+  const DEPTH = BLOCK * 1.1;
+  const geo = new THREE.BoxGeometry(BLOCK, BLOCK, DEPTH);
+  const mats = [0, 1, 2, 3].map((i) => new THREE.MeshStandardMaterial({ map: obsidianTex(11 + i * 7), roughness: 0.4, metalness: 0.35, color: 0xffffff, emissive: 0x1a0830, emissiveIntensity: 1, envMapIntensity: 1 }));
   let bi = 0;
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     if (r > 0 && r < ROWS - 1 && c > 0 && c < COLS - 1) continue;
     const m = new THREE.Mesh(geo, mats[(r * 3 + c * 5) % 4]);
-    m.position.set((c - (COLS - 1) / 2) * BLOCK, CY + ((ROWS - 1) / 2 - r) * BLOCK, BLOCK * 0.55);
+    const ph = ((c - (COLS - 1) / 2) * BLOCK) / Rw, dc = DEPTH / 2 - 0.02;
+    m.position.set((Rw - dc) * Math.sin(ph), CY + ((ROWS - 1) / 2 - r) * BLOCK, Rw - (Rw - dc) * Math.cos(ph)); m.rotation.y = -ph;
     m.castShadow = !LITE; m.receiveShadow = !LITE; m.name = "ObsidianBlock"; group.add(m); bi++;
   }
-  /* inner screen */
+  /* inner screen: curved with the wall, recessed into the frame */
   const portalMat = portalMaterial();
-  const cardCanvas = document.createElement("canvas"); cardCanvas.width = LITE ? 640 : 1024; cardCanvas.height = LITE ? 400 : 640;
-  const cardTex = new THREE.CanvasTexture(cardCanvas); cardTex.colorSpace = THREE.SRGBColorSpace;
+  const cardCanvas = document.createElement("canvas"); cardCanvas.width = LITE ? 1280 : 2048; cardCanvas.height = LITE ? 800 : 1280;   /* 16:10, crisp at 2.88 m wide */
+  const cardTex = new THREE.CanvasTexture(cardCanvas); cardTex.colorSpace = THREE.SRGBColorSpace; cardTex.anisotropy = 8;
   const cardMat = new THREE.MeshBasicMaterial({ map: cardTex, toneMapped: false });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W, SCREEN_H), portalMat); screen.position.set(0, CY, BLOCK * 0.35); screen.name = "UniverseScreen"; group.add(screen);
-  /* soft purple light on the surrounding stone, plus a faint additive halo */
-  const light = new THREE.PointLight(0xa24bff, LITE ? 1.2 : 2.2, 3.2, 1.6); light.position.set(0, CY, 0.55); group.add(light);
+  const screenGeo = bend(new THREE.PlaneGeometry(SCREEN_W, SCREEN_H, 64, 1), Rw, DEPTH * 0.3);
+  const screen = new THREE.Mesh(screenGeo, portalMat); screen.position.set(0, CY, 0); screen.name = "UniverseScreen"; group.add(screen);
+  /* purple light: one key light in front of the portal, two low side lights that rake the stone beside it (rim light on the blocks) */
+  const KEY = LITE ? 10 : 15, SIDE = LITE ? 0 : 6;
+  const light = new THREE.PointLight(0xa24bff, KEY, 8, 1.5); light.position.set(0, CY, 1.5); group.add(light);
+  const sides = [];
+  if (SIDE) for (const sx of [-1, 1]) { const ph = (sx * 2.7) / Rw, L = new THREE.PointLight(0x8a3cff, SIDE, 6, 1.6); L.position.set((Rw - 0.7) * Math.sin(ph), CY + 0.2, Rw - (Rw - 0.7) * Math.cos(ph)); group.add(L); sides.push(L); }
   const haloTex = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2); gr.addColorStop(0, "rgba(190,120,255,0.9)"); gr.addColorStop(1, "rgba(190,120,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(COLS * BLOCK * 1.7, ROWS * BLOCK * 1.7), new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  halo.position.set(0, CY, 0.015); group.add(halo);
-  /* UNIVERSE nameplate, same brass style and size as the case plaques */
-  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0 * 96 / 512), new THREE.MeshStandardMaterial({ map: plaqueTex("UNIVERSE"), color: 0xffffff, roughness: 0.5, metalness: 0.55, emissive: 0x2a1c08 }));
-  plaque.position.set(0, CY + (ROWS / 2) * BLOCK + 0.16, 0.06); plaque.name = "UniversePlaque"; group.add(plaque);
+  const halo = new THREE.Mesh(bend(new THREE.PlaneGeometry(COLS * BLOCK * 2.1, ROWS * BLOCK * 2.1, 32, 1), Rw, 0.03), new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  halo.position.set(0, CY, 0); halo.name = "UniverseHalo"; group.add(halo);
+  /* UNIVERSE nameplate: the same brass plate as the case plaques, scaled to the portal (2.4 m wide), curved with the wall */
+  const PW = 2.4, PH = PW * 96 / 512;
+  const plaque = new THREE.Mesh(bend(new THREE.PlaneGeometry(PW, PH, 24, 1), Rw, 0.1), new THREE.MeshStandardMaterial({ map: plaqueTex("UNIVERSE"), color: 0xffffff, roughness: 0.45, metalness: 0.6, emissive: 0x2a1c08 }));
+  plaque.position.set(0, CY + (ROWS / 2) * BLOCK + 0.14 + PH / 2, 0); plaque.name = "UniversePlaque"; group.add(plaque);
   /* on the wall, facing the room */
-  const Rw = R - 0.06;
   group.position.set(Rw * Math.sin(th), 0, Rw * Math.cos(th)); group.rotation.y = th + Math.PI;
 
   let state = "idle", t0 = 0;
   const api = {
-    group, blocks: bi, screenW: SCREEN_W, screenH: SCREEN_H,
+    group, blocks: bi, screenW: SCREEN_W, screenH: SCREEN_H, outerW: COLS * BLOCK, outerH: ROWS * BLOCK,
     state: () => state,
     /* show a page card: {title, host, url, excerpt}. The caller (the Universe shelf client) passes sanitised text only. */
-    show(card) { drawCard(cardCanvas.getContext("2d"), cardCanvas.width, cardCanvas.height, card || {}); cardTex.needsUpdate = true; screen.material = cardMat; light.color.setHex(0x8a6cff); light.intensity = LITE ? 0.8 : 1.4; state = "active"; },
-    idle() { screen.material = portalMat; light.color.setHex(0xa24bff); light.intensity = LITE ? 1.2 : 2.2; state = "idle"; },
-    update(dt) { t0 += dt; portalMat.uniforms.t.value = t0; if (state === "idle") { const p = 0.85 + 0.15 * Math.sin(t0 * 1.7); light.intensity = (LITE ? 1.2 : 2.2) * p; halo.material.opacity = 0.18 + 0.08 * p; } }
+    show(card) { drawCard(cardCanvas.getContext("2d"), cardCanvas.width, cardCanvas.height, card || {}); cardTex.needsUpdate = true; screen.material = cardMat; light.color.setHex(0x8a6cff); light.intensity = KEY * 0.6; state = "active"; },
+    idle() { screen.material = portalMat; light.color.setHex(0xa24bff); light.intensity = KEY; state = "idle"; },
+    update(dt) { t0 += dt; portalMat.uniforms.t.value = t0; const p = 0.88 + 0.12 * Math.sin(t0 * 1.7); if (state === "idle") { light.intensity = KEY * p; sides.forEach((L, i) => { L.intensity = SIDE * (0.85 + 0.15 * Math.sin(t0 * 1.3 + i * 2)); }); halo.material.opacity = 0.2 + 0.07 * p; } }
   };
   group.userData.api = api;
   /* self-animating: advances whenever the screen is drawn (no hook needed in the render loop) */

@@ -92,12 +92,14 @@ test("THE UNIVERSE portal: obsidian 16:10 frame between the board and GITHUB · 
   assert.match(hall, /import \{ makeUniversePortal \} from "\.\/sage-universe\.js\?v=1"/);
   assert.match(hall, /makeUniversePortal\(\{ lite: LITE, R \}\)/);
   assert.match(s3d, /sage-hall\.js\?v=15/);
-  assert.match(u, /export const UNIVERSE_TH = 0\.98;/);
-  assert.match(u, /BLOCK = 0\.16, COLS = 10, ROWS = 7/);   /* 8 x 5 opening = 1.28 x 0.80 m = 16:10 */
+  assert.match(u, /export const UNIVERSE_TH = 0\.96;/);
+  assert.match(u, /BLOCK = 0\.36, COLS = 10, ROWS = 7/);   /* 8 x 5 opening = 2.88 x 1.80 m = 16:10; frame 3.60 x 2.52 m */
   assert.match(u, /plaqueTex\("UNIVERSE"\)/);
   assert.match(u, /universePreview=1/);
   assert.doesNotMatch(u, /fetch\(|XMLHttpRequest|<iframe|innerHTML|eval\(|new Function/);
-  /* clear of the board (half-width 1.15 + frame) and of GITHUB · CLOUD (1.94 +- 1.25 m) on the R = 5.6 wall */
-  const R = 5.6, half = (10 * 0.16) / 2 / R;
-  assert.ok(0.98 - half > 1.25 / R && 0.98 + half < 1.94 - 1.32 / R);
+  /* breathing room on the R = 5.6 wall: board edge 0.21 rad, GITHUB · CLOUD edge 1.70 rad, portal frame half-width 1.8 m */
+  const R = 5.6, half = 1.8 / R, boardEdge = 1.2 / R, caseEdge = 1.94 - 1.32 / R;
+  assert.ok(0.96 - half - boardEdge > 0.3 && caseEdge - (0.96 + half) > 0.3, "portal too close to the board or the case");
+  assert.match(u, /bend\(/);                       /* screen, halo and plaque follow the wall curve (no clipping at the edges) */
+  assert.match(u, /cardCanvas\.width = LITE \? 1280 : 2048/);
 });
