@@ -128,7 +128,7 @@ test("index.html: a quiet Reset board button, fresh date, cache versions moved t
   assert.match(idx, /<button type="button" id="sage-board-reset" hidden[^>]*>Reset board<\/button>/);
   assert.match(idx, /Last edited Dec 12, 2026/);
   assert.doesNotMatch(idx, /Last edited Dec 5, 2026/);
-  assert.match(idx, /base\.js\?v=51/);
+  assert.match(idx, /base\.js\?v=52/);
   assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=3/);
 });
 

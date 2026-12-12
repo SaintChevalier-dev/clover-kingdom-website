@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://auth.cloverkingdom.net https://ck-sage-live.cloverkingdom.workers.dev https://ck-sage-library.cloverkingdom.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self' https://auth.cloverkingdom.net; frame-src 'none'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.discordapp.com; connect-src 'self' https://auth.cloverkingdom.net https://ck-sage-live.cloverkingdom.workers.dev https://ck-sage-library.cloverkingdom.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self' https://auth.cloverkingdom.net; frame-src https://wikipedia.org https://*.wikipedia.org https://archive.org https://*.archive.org https://cloverkingdom.net https://*.cloverkingdom.net; upgrade-insecure-requests">
   <meta name="robots" content="index, follow">
   <meta name="description" content="Clover Kingdom. A place with a standard and a gate. Meet Sage in the Webverse, tap the clover glyph to talk, see how to join, and log in with Discord if you are a member.">
   <link rel="canonical" href="https://cloverkingdom.net/">
@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="/base/human-todo.css?v=2">
   <link rel="stylesheet" href="/base/sage-library.css?v=2">
   <link rel="stylesheet" href="/base/walk.css?v=3">
+  <link rel="stylesheet" href="/base/sage-portal.css?v=1">
   <meta name="ck-sage-library-api" content="https://ck-sage-library.cloverkingdom.workers.dev">
   <meta name="ck-sage-pass-url" content="https://auth.cloverkingdom.net/api/sage-pass">
 </head>
@@ -205,10 +206,11 @@
   <script src="/base/sage-actions.js?v=1" defer></script>
   <script src="/base/sage-lease.js?v=1"></script>
   <script src="/base/seat-key.js?v=2"></script>
-  <script type="module" src="/base/base.js?v=51"></script>
+  <script type="module" src="/base/sage-portal.js?v=1"></script>
+  <script type="module" src="/base/base.js?v=52"></script>
   <script src="/base/sage-book.js?v=9" defer></script>
   <script src="/base/human-todo.js?v=2" defer></script>
-  <script type="module" src="/base/sage-3d.js?v=97"></script>
+  <script type="module" src="/base/sage-3d.js?v=98"></script>
   <!-- local-move.js retired 2026-12-03 (camera hijack left a gray screen); walk.js replaces it and drives the camera through a hook inside sage-3d.js -->
   <script type="module" src="/base/walk.js?v=5"></script>
   <script src="/base/essence-drop.js?v=26" defer></script>

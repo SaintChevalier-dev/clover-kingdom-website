@@ -1114,6 +1114,20 @@ function boardCommand(q) {
   if (m) { const lines = m[1].split(/[;\n|]+/).map((x) => x.trim()).filter(Boolean); if (lines.length) return { kind: "set", lines: lines }; }
   return null;
 }
+/* THE UNIVERSE portal (base/sage-portal.js owns it; window.sagePortal validates every URL). This only hands it Sage's optional
+   reply.portal object ({action:"open",url,title} or {action:"close"}) on a real turn, and the visitor's own typed portal commands. */
+function applyPortalAction(p) {
+  const P = window.sagePortal;
+  if (!p || typeof p !== "object" || !P || typeof P.applyAction !== "function") return null;
+  try { return P.applyAction(p); } catch (_) { return null; }
+}
+function portalCommand(q) {
+  const P = window.sagePortal;
+  if (!P || typeof P.command !== "function") return null;
+  try { return P.command(q); } catch (_) { return null; }
+}
+const PORTAL_LINES = { close: "Done. The Universe portal is closed and back to its idle purple glow.", launcher: "The Universe portal is open. Pick a quick portal, or tell me a site to open.",
+  open: "Opening it in the Universe portal now.", fail: "I couldn't open the portal just now." };
 async function askLive(userText, who, pageEvent) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 15000);
@@ -1354,6 +1368,19 @@ if (form) form.addEventListener("submit", async (e) => {
     busy = false;
     return;
   }
+  /* "close portal" / "open the portal" / "open Wikipedia in the portal" (quick-launch names only) is answered here, on the visitor's own word. */
+  const pc = !CRISIS_RE.test(q) ? portalCommand(q) : null;
+  if (pc) {
+    const P = window.sagePortal; let r = null;
+    try { r = pc.kind === "close" ? P.close() : pc.kind === "launcher" ? P.showLauncher() : P.open({ url: pc.portal.url, title: pc.portal.title }, { source: "command" }); } catch (_) { r = null; }
+    const line = r ? (pc.kind === "open" ? "Opening " + pc.portal.title + " in the Universe portal now." : PORTAL_LINES[pc.kind]) : PORTAL_LINES.fail;
+    const last = say("sage", line);
+    if (last) { last.setAttribute("data-source", "action"); last.setAttribute("data-board", "skip"); last.setAttribute("data-portal", r ? (pc.kind === "close" ? "closed" : "opened") : "skip"); }
+    act("nod");
+    silentWrite(q, line);
+    busy = false;
+    return;
+  }
   const AX = window.CKWSageActions; let cmd = AX && !CRISIS_RE.test(q) ? AX.match(q) : null;
   if (cmd && cmd.kind === "notyet" && NAV_HINT.test(q)) cmd = null; /* "go to the shelf" is a place ask for Sage, not a body move */
   if (cmd && AX.words(q) <= 16) {
@@ -1403,11 +1430,15 @@ if (form) form.addEventListener("submit", async (e) => {
   const realTurn = res.live && !refused;   /* a refusal, error or written fallback is not a real turn */
   let boardDone = null;
   if (realTurn && data_last && data_last.board) boardDone = applyBoardAction(data_last.board);
+  /* Sage's reply.portal opens or closes the Universe portal, but never on a refusal, error or written fallback */
+  let portalDone = null;
+  if (realTurn && data_last && data_last.portal) portalDone = applyPortalAction(data_last.portal);
   let last;
   if (a === JOIN_STEPS) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else if (!res.live && a === NO_ANSWER) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else last = say("sage", a);
   if (last) last.setAttribute("data-source", memberAsk ? "invitation" : res.live ? "live" : "written");
+  if (last) last.setAttribute("data-portal", portalDone ? (portalDone.state === "active" ? "opened" : "closed") : (data_last && data_last.portal ? "skip" : "none"));
   /* the chalkboard hook (sage-board.js) reads this: no board writes or "Turn to the board" note on a refusal, error or fallback */
   if (last) last.setAttribute("data-board", !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");
   if (!CRISIS_RE.test(q) && realTurn) countTurn(q); /* a turn is counted when Sage has really answered it */

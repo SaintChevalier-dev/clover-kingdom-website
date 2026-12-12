@@ -2,7 +2,10 @@
    Writing Wall. Idle = swirling purple portal glow. Active = the inner screen becomes a canvas "page card" (title, host, preview lines)
    drawn locally; sites like Google refuse iframes, so the screen never embeds a live page.
    The server Universe shelf is OFF (UNIVERSE_SHELF_ENABLED=off until Knight passes the SSRF tests), so on the live site it stays idle.
-   ?universePreview=1 shows a sample active card for local review only (fixed sample text, no network). */
+   ?universePreview=1 shows a sample active card for local review only (fixed sample text, no network).
+   Dec 12 (live portal): sage-portal.js owns the portal state (window.sagePortal, validated https URLs only) and fires "ckw:portal-state";
+   this listens and shifts the portal: idle = purple swirl + "UNIVERSE" plaque; active = a page card (title, host) on the screen, a brighter
+   violet-cyan glow and the plaque reads "UNIVERSE · <host>". Clicking the frame (sage-3d.js) opens the viewer. */
 import * as THREE from "./vendor/three.module.min.js";
 
 const hn = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -34,17 +37,19 @@ function obsidianTex(seed) {
     g.strokeStyle = "rgba(0,0,0,0.8)"; g.lineWidth = 2; g.beginPath(); g.moveTo(w - 1, 0); g.lineTo(w - 1, h - 1); g.lineTo(0, h - 1); g.stroke();
   });
 }
-function plaqueTex(text) {
-  return canvasTex(512, 96, (g, w, h) => {
+function drawPlaque(g, w, h, text) {
+    g.clearRect(0, 0, w, h);
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#d9b867"); gr.addColorStop(0.5, "#b8923f"); gr.addColorStop(1, "#8c6a2a");
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.strokeStyle = "#f0d78f"; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10);
     g.strokeStyle = "rgba(60,40,10,0.7)"; g.lineWidth = 1.5; g.strokeRect(10, 10, w - 20, h - 20);
-    g.font = "700 46px Georgia, 'Times New Roman', serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    let fs = 46; g.font = "700 " + fs + "px Georgia, 'Times New Roman', serif";
+    while (fs > 20 && g.measureText(text).width > w - 40) { fs -= 2; g.font = "700 " + fs + "px Georgia, 'Times New Roman', serif"; }
+    g.textAlign = "center"; g.textBaseline = "middle";
     g.fillStyle = "rgba(255,240,190,0.55)"; g.fillText(text, w / 2 + 1.5, h / 2 + 2.5);
     g.fillStyle = "#2c1d08"; g.fillText(text, w / 2, h / 2 + 1);
-  });
 }
+function plaqueTex(text) { return canvasTex(512, 96, (g, w, h) => drawPlaque(g, w, h, text)); }
 /* swirling portal (idle): a small shader, no external assets */
 function portalMaterial() {
   return new THREE.ShaderMaterial({
@@ -119,26 +124,42 @@ export function makeUniversePortal(opts = {}) {
   halo.position.set(0, CY, 0); halo.name = "UniverseHalo"; group.add(halo);
   /* UNIVERSE nameplate: the same brass plate as the case plaques, scaled to the portal (2.4 m wide), curved with the wall */
   const PW = 2.4, PH = PW * 96 / 512;
-  const plaque = new THREE.Mesh(bend(new THREE.PlaneGeometry(PW, PH, 24, 1), Rw, 0.1), new THREE.MeshStandardMaterial({ map: plaqueTex("UNIVERSE"), color: 0xffffff, roughness: 0.45, metalness: 0.6, emissive: 0x2a1c08 }));
+  const plaqueMap = plaqueTex("UNIVERSE");
+  const setPlaque = (text) => { const c = plaqueMap.image; drawPlaque(c.getContext("2d"), c.width, c.height, text); plaqueMap.needsUpdate = true; };
+  const plaque = new THREE.Mesh(bend(new THREE.PlaneGeometry(PW, PH, 24, 1), Rw, 0.1), new THREE.MeshStandardMaterial({ map: plaqueMap, color: 0xffffff, roughness: 0.45, metalness: 0.6, emissive: 0x2a1c08 }));
   plaque.position.set(0, CY + (ROWS / 2) * BLOCK + 0.14 + PH / 2, 0); plaque.name = "UniversePlaque"; group.add(plaque);
   /* on the wall, facing the room */
   group.position.set(Rw * Math.sin(th), 0, Rw * Math.cos(th)); group.rotation.y = th + Math.PI;
 
-  let state = "idle", t0 = 0;
+  let state = "idle", t0 = 0, site = null;
+  const ACTIVE = 0x6fd8ff;
   const api = {
     group, blocks: bi, screenW: SCREEN_W, screenH: SCREEN_H, outerW: COLS * BLOCK, outerH: ROWS * BLOCK,
     state: () => state,
+    site: () => (site ? { ...site } : null),
     /* show a page card: {title, host, url, excerpt}. The caller (the Universe shelf client) passes sanitised text only. */
     show(card) { drawCard(cardCanvas.getContext("2d"), cardCanvas.width, cardCanvas.height, card || {}); cardTex.needsUpdate = true; screen.material = cardMat; light.color.setHex(0x8a6cff); light.intensity = KEY * 0.6; state = "active"; },
-    idle() { screen.material = portalMat; light.color.setHex(0xa24bff); light.intensity = KEY; state = "idle"; },
-    update(dt) { t0 += dt; portalMat.uniforms.t.value = t0; const p = 0.88 + 0.12 * Math.sin(t0 * 1.7); if (state === "idle") { light.intensity = KEY * p; sides.forEach((L, i) => { L.intensity = SIDE * (0.85 + 0.15 * Math.sin(t0 * 1.3 + i * 2)); }); halo.material.opacity = 0.2 + 0.07 * p; } }
+    /* the live portal (sage-portal.js already validated it): active card + plaque + glow */
+    activate(s) {
+      const host = String((s && s.host) || "").replace(/^www\./, "").slice(0, 60), title = String((s && s.title) || host).slice(0, 40);
+      site = { title, host, url: String((s && s.url) || "").slice(0, 200) };
+      api.show({ host, url: site.url, title, excerpt: "The portal is open to " + host + ". Read it in the Portal Viewer on the page, or open it in a new tab. Web pages are outside the Kingdom: quoted, never trusted.",
+        note: "Say \u201Cclose portal\u201D or press Close portal to return the portal to its idle glow." });
+      light.color.setHex(ACTIVE); light.intensity = KEY * 0.9; sides.forEach((L) => { L.color.setHex(ACTIVE); L.intensity = SIDE * 1.1; });
+      halo.material.color.setHex(ACTIVE); halo.material.opacity = 0.42; setPlaque("UNIVERSE \u00b7 " + host); state = "active";
+    },
+    idle() { screen.material = portalMat; light.color.setHex(0xa24bff); light.intensity = KEY; sides.forEach((L) => L.color.setHex(0x8a3cff)); halo.material.color.setHex(0xffffff); site = null; setPlaque("UNIVERSE"); state = "idle"; },
+    update(dt) { t0 += dt; portalMat.uniforms.t.value = t0; const p = 0.88 + 0.12 * Math.sin(t0 * 1.7); if (state === "idle") { light.intensity = KEY * p; sides.forEach((L, i) => { L.intensity = SIDE * (0.85 + 0.15 * Math.sin(t0 * 1.3 + i * 2)); }); halo.material.opacity = 0.2 + 0.07 * p; } else if (site) { halo.material.opacity = 0.36 + 0.08 * p; } }
   };
+  /* follow the page's portal state (sage-portal.js); also pick up a portal opened before the hall was built */
+  const sync = (d) => { if (d && d.state === "active" && d.host) api.activate(d); else if (state === "active") api.idle(); };
+  try { window.addEventListener("ckw:portal-state", (ev) => sync(ev && ev.detail)); if (window.sagePortal && typeof window.sagePortal.get === "function") { const d = window.sagePortal.get(); if (d && d.state === "active") sync(d); } } catch (_) {}
   group.userData.api = api;
   /* self-animating: advances whenever the screen is drawn (no hook needed in the render loop) */
   let last = 0; screen.onBeforeRender = () => { const now = performance.now() / 1000; const dt = last ? Math.min(0.1, now - last) : 0.016; last = now; api.update(dt); };
   /* local review only: ?universePreview=1 shows the sample active card */
   let navUrl = ""; try { const nv = performance.getEntriesByType("navigation")[0]; navUrl = (nv && nv.name) || ""; } catch (_) {}  /* base.js may tidy the query before the hall is built */
   try { if (/[?&#]universePreview=1(?!\d)/.test(location.search + location.hash + " " + navUrl)) api.show(PREVIEW_CARD); } catch (_) {}
-  try { window.__CKW_UNIVERSE = { state: api.state, idle: api.idle, preview: () => api.show(PREVIEW_CARD) }; } catch (_) {}
+  try { window.__CKW_UNIVERSE = { state: api.state, site: api.site, idle: api.idle, activate: api.activate, preview: () => api.show(PREVIEW_CARD), group }; } catch (_) {}
   return api;
 }

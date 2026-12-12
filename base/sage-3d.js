@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=19";
+import { makeHall } from "./sage-hall.js?v=20";
 import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
@@ -1817,6 +1817,12 @@ async function boot() {
       const g = passageGrp();
       const ph = g && g.userData.hitMeshes ? ray.intersectObjects(g.userData.hitMeshes, true).filter((h) => !h.object.isSprite) : [];
       if (ph.length && (!hit || ph[0].distance < hit.distance)) { window.dispatchEvent(new CustomEvent("ckw:door-closed")); return; }
+    }
+    /* Dec 12: a tap on THE UNIVERSE portal (frame, screen or plaque) opens the Portal Viewer with the quick-launch bar (sage-portal.js) */
+    const uni = hallGrp && hallGrp.userData.universe;
+    if (uni && uni.group && uni.group.visible !== false && !(uni.group.parent && uni.group.parent.visible === false)) {
+      const uh = ray.intersectObject(uni.group, true).filter((h) => h.object.isMesh && h.object.name !== "UniverseHalo");
+      if (uh.length && (!hit || uh[0].distance < hit.distance)) { window.dispatchEvent(new CustomEvent("ckw:universe-click", { detail: { state: uni.state() } })); return; }
     }
     if (RIG) { if (hit) { noteActive(); let o = hit.object; while (o && o !== sage) { if (o === bookNode) { window.dispatchEvent(new CustomEvent("ckw:sage-book-tap")); break; } o = o.parent; } } return; }
     if (hit) reactTo(partOf(hit.object));
