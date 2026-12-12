@@ -595,7 +595,7 @@ function buildStandard() {
           halo between and above the horns. A standard made visible.
         </div>
         <div class="law-block">
-          A form is not a rank. Applying does not make you a Magic Knight. It asks
+          A form is not a rank. Applying does not make anyone a Member, and it gives no one a title. It asks
           whether the seat is worth the effort. A person reads it.
         </div>
         <div class="law-block">
@@ -629,7 +629,7 @@ function buildRanks() {
           </li>
           <li>
             <span class="rank-name">Magic Knight</span>
-            <span class="rank-desc">The Discord community's grades for now, MK E1 to MK E9. Nobody is assigned this title: anyone who wants it grows into it over time by checkable work inside the Kingdom. On the website, people who join are simply Members.</span>
+            <span class="rank-desc">Magic Knights is the Discord community's name for now, not a title forced on website Members. Its grades for now: MK E1 to MK E9. Nobody is assigned this title: anyone who wants it grows into it over time by checkable work inside the Kingdom. On the website, people who join are simply Members.</span>
           </li>
           <li>
             <span class="rank-name">Squad Leader</span>
@@ -939,7 +939,7 @@ const ICONS = {
 /* What members get. Only things the site already names as real or planned. */
 const MEMBER_UNLOCKS = [
   { icon: "intel", name: "Members-only tek intelligence", text: "Tek intelligence the House has compiled for the Kingdom family. None of it is shown on the public site." },
-  { icon: "guild", name: "The Merchants Guild", text: "A place for Magic Knights to trade with each other honestly. The details are for members." },
+  { icon: "guild", name: "The Merchants Guild", text: "A place for Members to trade with each other honestly. The details are for Members." },
   { icon: "sky", name: "The Night Sky", text: "A map of the Kingdom's archetypes and how they connect. It opens to members with the MK Proven rank and up." },
   { icon: "code", name: "Connections by personal code", text: "Connect with members you already know by entering their personal code. Nothing is browsable." },
 ];
@@ -1210,7 +1210,7 @@ function buildGuilds() {
         <div class="offer-rows guild-rows">
           <div class="offer-row guild-row">
             <h3 class="offer-name">Merchants Guild</h3>
-            <p class="offer-text">A place for Magic Knights to trade with each other honestly. Details are for members.</p>
+            <p class="offer-text">A place for Members to trade with each other honestly. Details are for Members.</p>
             <p class="offer-text"><a href="#/merchants-guild">Open the Merchants Guild page</a>.</p>
           </div>
         </div>
@@ -1230,7 +1230,7 @@ function buildMerchantsGuild() {
       <div class="section">
         <header class="guild-hero">
           <h2 class="section-title guild-title">Clover Kingdom Merchants Guild</h2>
-          <p class="section-lead guild-lead">A place for Magic Knights to trade with each other honestly. Details are for members.</p>
+          <p class="section-lead guild-lead">A place for Members to trade with each other honestly. Details are for Members.</p>
         </header>
         <div class="cta-row cta-left"><button type="button" class="cta cta-primary" data-apply="1" data-guest-only>Join</button></div>
       </div>
