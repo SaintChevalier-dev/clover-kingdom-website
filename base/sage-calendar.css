@@ -1,0 +1,30 @@
+/* The Kingdom Calendar month view (base/sage-calendar.js). A small parchment-and-oak panel over the hall. Self-hosted, no images, no inline styles. */
+.ckc-panel {
+  position: fixed; z-index: 45; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(400px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box;
+  padding: 12px 14px 14px; border: 2px solid #b8923f; border-radius: 10px;
+  background: linear-gradient(180deg, rgba(36, 27, 16, .97), rgba(20, 15, 9, .97)); color: #f1ead2;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(232, 200, 119, .25);
+  font: 14px/1.45 Georgia, "Times New Roman", serif;
+}
+.ckc-panel[hidden] { display: none; }
+.ckc-panel:focus { outline: none; }
+.ckc-head { display: flex; align-items: center; justify-content: space-between; margin: -2px -4px 8px; padding: 6px 10px; border-radius: 6px; background: linear-gradient(180deg, #27503a, #173325); border-bottom: 2px solid #c9a44c; }
+.ckc-title { margin: 0; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: #f1dd9c; }
+.ckc-x { border: 0; background: transparent; color: #f1dd9c; font-size: 24px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.ckc-nav { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.ckc-month { flex: 1 1 auto; text-align: center; font-size: 18px; font-weight: 700; color: #ffd98a; }
+.ckc-step, .ckc-today { border: 1px solid #c9a94e; border-radius: 6px; background: #2a2412; color: #f3e6b8; cursor: pointer; font: inherit; font-weight: 600; min-height: 34px; }
+.ckc-step { width: 36px; font-size: 20px; line-height: 1; }
+.ckc-today { padding: 0 10px; font-size: 13px; }
+.ckc-step:disabled { opacity: .35; cursor: default; }
+.ckc-x:focus-visible, .ckc-step:focus-visible, .ckc-today:focus-visible { outline: 2px solid #ffd98a; outline-offset: 2px; }
+.ckc-grid { width: 100%; border-collapse: collapse; table-layout: fixed; background: #d3c093; border-radius: 6px; overflow: hidden; color: #33220f; }
+.ckc-grid th { padding: 5px 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #4a3318; border-bottom: 2px solid #a98a43; }
+.ckc-grid th:first-child, .ckc-grid th:last-child, .ckc-grid td.ckc-wknd { color: #7a2a22; }
+.ckc-grid td { height: 38px; text-align: center; font-size: 16px; font-weight: 600; border: 1px solid rgba(90, 65, 30, .2); }
+.ckc-grid td.ckc-out { color: rgba(70, 50, 22, .38); font-weight: 400; }
+.ckc-grid td.ckc-today-cell { background: #2f7a46; color: #fbf3d6; font-weight: 700; box-shadow: inset 0 0 0 3px #e3c27a; }
+.ckc-note { margin: 8px 0 0; font-size: 12.5px; color: #d9d2bf; }
+.ckc-private { padding-top: 8px; border-top: 1px solid rgba(232, 200, 119, .3); color: #e8dcb4; }
+@media (max-width: 480px) { .ckc-grid td { height: 34px; font-size: 15px; } }

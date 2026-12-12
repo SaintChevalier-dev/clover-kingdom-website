@@ -11,8 +11,8 @@ test("the hall mounts the board, and the cache versions moved together", () => {
   const hall = read("base/sage-hall.js"), s3d = read("base/sage-3d.js"), idx = read("index.html");
   assert.match(hall, /import \{ makeBoard \} from "\.\/sage-board\.js\?v=\d+"/);
   assert.match(hall, /makeBoard\(\{ lite: LITE, R \}\)/);
-  assert.match(s3d, /sage-hall\.js\?v=14/);
-  assert.match(idx, /sage-3d\.js\?v=90/);
+  assert.match(s3d, /sage-hall\.js\?v=15/);
+  assert.match(idx, /sage-3d\.js\?v=91/);
 });
 
 test("the board is on the wall behind the spawn camera, self-hosted font, no CSP loosening", () => {

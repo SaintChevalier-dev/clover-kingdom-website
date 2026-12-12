@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=14";
+import { makeHall } from "./sage-hall.js?v=15";
 import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
@@ -1804,6 +1804,9 @@ async function boot() {
     if (SD.want) { dragged = false; return; } /* in the study the room behind is not tappable */
     const hit = ray.intersectObject(sage, true).find((h) => h.object.visible && !(h.object.isSprite) && !(h.object.isPoints));
     if (dragged) { dragged = false; return; } /* a drag turns her; it isn't a tap */
+    /* the Kingdom Calendar on the wall opens its month view (base/sage-calendar.js); Sage in front of it keeps the tap */
+    const cal = hallGrp && hallGrp.userData.calendar;
+    if (cal) { const ch = ray.intersectObjects(cal.hits, false)[0]; if (ch && (!hit || ch.distance < hit.distance)) { cal.open(); return; } }
     /* a tap on the open door (or the study seen through it) walks a member in */
     if (window.CKW_PASSAGE_OPEN && window.CKW_MEMBER) {
       const g = passageGrp(), st = g && g.getObjectByName("Study");
@@ -1864,6 +1867,8 @@ async function boot() {
     ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     if (ray.intersectObject(sage, true).some((h) => h.object.visible && !h.object.isSprite && !h.object.isPoints)) return true;
+    const cal = hallGrp && hallGrp.userData.calendar;
+    if (cal && ray.intersectObjects(cal.hits, false).length) return true;   /* the wall calendar keeps its own tap */
     const g = passageGrp();
     return !!(g && g.userData.hitMeshes && ray.intersectObjects(g.userData.hitMeshes, true).some((h) => !h.object.isSprite));
   };
