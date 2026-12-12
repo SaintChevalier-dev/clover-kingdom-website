@@ -206,7 +206,7 @@ test("owner revocation cuts seated-SI operation, private calendar, adaptive brai
   const op = await S.resolveOperator(env, { discord_id: id }, key);
   assert.equal(op.operator, "member"); assert.equal(op.reason, "revoked");
   const caps = S.capabilitiesFor(row, { signedIn: true, operator: "seated_si" });
-  assert.deepEqual(caps, { publicWall: true, memberRooms: false, privateCalendar: false, adaptiveBrainUpdates: false, seatedSiOperation: false, operator: "member", revoked: true });
+  assert.deepEqual(caps, { publicWall: true, memberRooms: false, privateCalendar: false, adaptiveBrainUpdates: false, seatedSiOperation: false, operator: "member", revoked: true, banned: false });
   assert.equal((await S.revealSeatKey(env, { discord_id: id })).error, "seat_key_revoked");
   assert.deepEqual(S.nextRoomWithSage("hall", caps).held, "membership_required");
   const audit = db.prepare("SELECT action, actor_discord_id FROM audit_log").all();
@@ -240,7 +240,7 @@ test("/api/me fields never carry the seat key or its hash", async () => {
 test("no side door: seat key routes are a contract, none touches rooms, and no room-jump function exists", async () => {
   const S = await mod();
   for (const r of S.SEAT_KEY_ROUTES) {
-    assert.equal(r.mounted, false);
+    assert.equal(r.mounted, true, "mounted in index.js on webverse-p1-ready-on-main-2026-12-12");
     assert.doesNotMatch(r.path, /room|study|passage|door|enter|goto|teleport|jump/i);
   }
   const names = Object.keys(S);

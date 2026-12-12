@@ -22,6 +22,7 @@ export class AuthDB {
     this.failSessionLookup = false; // F3: the sessions join cannot be read
     this.billingReadMode = null; // null | 'error' | 'no_table' (F3: member_billing cannot be read) // makes "FROM members WHERE discord_id" throw (transient D1 error)
     this.ops = []; // ordered log of writes, for "happens before" assertions
+    this.seatColumnsMode = null; // null | 'missing' (migration 0010 not applied) | 'error' (seat key read fails)
   }
   prepare(sql) {
     const self = this;
@@ -30,6 +31,10 @@ export class AuthDB {
       bind(...args) { binds.push(...args); return stmt; },
       async first() {
         if (/FROM stripe_events WHERE event_id/.test(sql)) return self.events.get(binds[0]) || null;
+        if (/FROM members WHERE discord_id/.test(sql) && /seat_key_|paid_at/.test(sql)) {
+          if (self.seatColumnsMode === "missing") throw new Error("D1_ERROR: no such column: seat_key_revoked_at");
+          if (self.seatColumnsMode === "error") throw new Error("D1_ERROR: network connection lost");
+        }
         if (/FROM members WHERE discord_id/.test(sql)) {
           if (self.failMembersLookup) throw new Error("D1_ERROR: network connection lost");
           return self.members.get(binds[0]) || null;
@@ -203,6 +208,31 @@ export class AuthDB {
           const r = self.dupSubs.get(id);
           if (r) { r.stripe_cancel_pending = pending; r.stripe_cancel_error = err; r.canceled_at = canceled_at; }
           return { meta: { changes: r ? 1 : 0 } };
+        }
+        // Webverse Phase 1 seat key writes (migration 0010 columns on the members login row).
+        if (/^UPDATE members SET seat_key_revoked_at = \?/.test(sql)) {
+          const [at, reason, by, , id] = binds;
+          const m = self.members.get(id);
+          if (!m || m.seat_key_revoked_at) return { meta: { changes: 0 } };
+          Object.assign(m, { seat_key_revoked_at: at, seat_key_revoked_reason: reason, seat_key_revoked_by: by });
+          self.ops.push("seat_key_revoke");
+          return { meta: { changes: 1 } };
+        }
+        if (/^UPDATE members SET paid = \?, paid_at = \?, seat_key_hash = \?/.test(sql)) {
+          const [paid, paidAt, hash, source, issuedAt, , id] = binds;
+          const m = self.members.get(id);
+          if (!m || m.seat_key_hash || m.seat_key_revoked_at) return { meta: { changes: 0 } };
+          Object.assign(m, { paid, paid_at: paidAt, seat_key_hash: hash, seat_key_source: source, seat_key_issued_at: issuedAt });
+          return { meta: { changes: 1 } };
+        }
+        if (/^UPDATE members SET paid = \?, (paid_at = \?, )?updated_at = \? WHERE discord_id = \?/.test(sql)) {
+          const withPaidAt = /paid_at = \?/.test(sql);
+          const paid = binds[0], id = binds[withPaidAt ? 3 : 2];
+          const m = self.members.get(id);
+          if (!m) return { meta: { changes: 0 } };
+          if (/seat_key_revoked_at IS NULL/.test(sql) && m.seat_key_revoked_at) return { meta: { changes: 0 } };
+          m.paid = paid; if (withPaidAt) m.paid_at = binds[1];
+          return { meta: { changes: 1 } };
         }
         if (/INSERT INTO audit_log/.test(sql)) {
           self.audit.push({ at: binds[0], actor: binds[1], action: binds[2], detail: binds[3] });

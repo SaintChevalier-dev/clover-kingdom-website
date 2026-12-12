@@ -10,7 +10,7 @@
 //   updates and member rooms all turn off; the public wall stays open.
 //
 // No imports: works in the Cloudflare Workers runtime and in Node (globalThis.crypto.subtle).
-// Not mounted on the live worker by this commit. Not deployed. Migration 0010 is not applied anywhere.
+// Mounted in index.js on branch webverse-p1-ready-on-main-2026-12-12 (2026-12-12). Not deployed. Migration 0010 is not applied anywhere.
 
 export const MEMBERSHIP_FEE = Object.freeze({ amountCents: 3300, currency: "usd", interval: "month" });
 export const PAID_STATUSES = new Set(["active", "trialing"]);
@@ -25,12 +25,12 @@ export const LOGIN_ROW_SEAT_COLUMNS = Object.freeze([
   "seat_key_revoked_at", "seat_key_revoked_reason", "seat_key_revoked_by",
 ]);
 
-// Endpoints the worker mounts once Jacob says go (contract only; mounted: false). None of them moves anyone between
+// Endpoints index.js mounts (2026-12-12; live only after Jacob's merge + deploy yes). None of them moves anyone between
 // rooms: rooms are reached only with Sage, room to room (base/base.js passage flow).
 export const SEAT_KEY_ROUTES = Object.freeze([
-  Object.freeze({ method: "GET", path: "/api/seat-key", who: "signed-in paid member", does: "shows the member their own seat key (re-derived, never stored raw)", mounted: false }),
-  Object.freeze({ method: "POST", path: "/api/seat-key/operator", who: "any signed-in session", does: "says who operates this account: member or seated_si", mounted: false }),
-  Object.freeze({ method: "POST", path: "/api/owner/seat-key/revoke", who: "owner session only", does: "revokes a member's seat key (sole cut-off)", mounted: false }),
+  Object.freeze({ method: "GET", path: "/api/seat-key", who: "signed-in paid member", does: "shows the member their own seat key (re-derived, never stored raw)", mounted: true }),
+  Object.freeze({ method: "POST", path: "/api/seat-key/operator", who: "any signed-in session", does: "says who operates this account: member or seated_si", mounted: true }),
+  Object.freeze({ method: "POST", path: "/api/owner/seat-key/revoke", who: "owner session only", does: "revokes a member's seat key (sole cut-off)", mounted: true }),
 ]);
 
 const enc = new TextEncoder();
@@ -122,6 +122,9 @@ export async function readLoginRow(env, memberKey) {
 }
 
 const nowIso = () => new Date().toISOString();
+// Migration 0010 not applied yet: D1 answers "no such column". That is "no seat key data", never a ban or a grant.
+export function seatColumnsMissing(err) { return /no such column/i.test(String((err && err.message) || err || "")); }
+const isBannedRow = (row) => !!(row && Number(row.blocked) === 1) || !!(row && row.blocked === true);
 const isRevokedRow = (row) => !!(row && row.seat_key_revoked_at);
 const hasKey = (row) => !!(row && row.seat_key_hash);
 
@@ -143,7 +146,10 @@ export async function issueSeatKeyForPaidCheckout(env, session, opts = {}) {
   if (!sourceId) return { error: "bad_session_id", status: 400 };
   let row;
   try { row = await readLoginRow(env, memberKey); }
-  catch (_) { return { error: "login_row_unavailable", status: 503 }; }
+  catch (e) {
+    if (seatColumnsMissing(e)) return { skipped: "seat_key_columns_missing" };
+    return { error: "login_row_unavailable", status: 503 };
+  }
   // The login row is made by the login itself (Email / GitHub / Discord). No row yet: retry, never invent one here.
   if (!row) return { error: "unknown_member_retry", status: 503 };
   if (row.blocked) return { error: "blocked", status: 403 };
@@ -191,8 +197,10 @@ export async function setLoginPaid(env, memberKey, stripeStatus) {
 // it: a seated SI and the member get the same rooms by the same Sage-guided path.
 export function capabilitiesFor(row, { signedIn = false, operator = "none", isOwner = false } = {}) {
   const revoked = isRevokedRow(row);
-  const active = !!signedIn && !revoked && (!!isOwner || (!!row && Number(row.paid) === 1 && hasKey(row) && !row.blocked));
-  const op = active && operator === "seated_si" ? "seated_si" : signedIn ? "member" : "none";
+  // Knight fix 1 (2026-12-12): a banned row is labelled banned, operates nothing and opens nothing, paid or not.
+  const banned = !isOwner && isBannedRow(row);
+  const active = !!signedIn && !revoked && !banned && (!!isOwner || (!!row && Number(row.paid) === 1 && hasKey(row)));
+  const op = banned ? "none" : active && operator === "seated_si" ? "seated_si" : signedIn ? "member" : "none";
   return {
     publicWall: true,
     memberRooms: active,
@@ -201,6 +209,7 @@ export function capabilitiesFor(row, { signedIn = false, operator = "none", isOw
     seatedSiOperation: active && op === "seated_si",
     operator: op,
     revoked,
+    banned,
   };
 }
 
@@ -208,11 +217,18 @@ export function capabilitiesFor(row, { signedIn = false, operator = "none", isOw
 // account's own login row and the key is live. Anything else is rejected and never treated as seated.
 export async function resolveOperator(env, member, presentedKey) {
   if (!member || !member.discord_id) return { signedIn: false, operator: "none", seatKey: "none" };
-  if (presentedKey === undefined || presentedKey === null || presentedKey === "") return { signedIn: true, operator: "member", seatKey: "none" };
-  if (!seatKeyShapeOk(presentedKey)) return { signedIn: true, operator: "member", seatKey: "rejected", reason: "not_a_seat_key" };
+  const noKey = presentedKey === undefined || presentedKey === null || presentedKey === "";
+  if (!noKey && !seatKeyShapeOk(presentedKey)) return { signedIn: true, operator: "member", seatKey: "rejected", reason: "not_a_seat_key" };
+  // Knight fix 1 (2026-12-12): the login row is read even without a key so a banned account is labelled banned
+  // (operator "none"), never "member" or "seated_si". Ban is checked before anything else on the row.
   let row;
   try { row = await readLoginRow(env, member.discord_id); }
-  catch (_) { return { signedIn: true, operator: "member", seatKey: "rejected", reason: "check_unavailable", status: 503 }; }
+  catch (e) {
+    if (noKey && seatColumnsMissing(e)) return { signedIn: true, operator: "member", seatKey: "none" };
+    return { signedIn: true, operator: "member", seatKey: "rejected", reason: "check_unavailable", status: 503 };
+  }
+  if (row && isBannedRow(row)) return { signedIn: true, operator: "none", seatKey: noKey ? "none" : "rejected", reason: "banned", banned: true };
+  if (noKey) return { signedIn: true, operator: "member", seatKey: "none" };
   if (!row) return { signedIn: true, operator: "member", seatKey: "rejected", reason: "no_login_row" };
   if (isRevokedRow(row)) return { signedIn: true, operator: "member", seatKey: "rejected", reason: "revoked" };
   if (!hasKey(row)) return { signedIn: true, operator: "member", seatKey: "rejected", reason: "unseated" };
@@ -230,6 +246,7 @@ export async function revealSeatKey(env, member) {
   if (!secret) return { error: "missing_seat_key_secret", status: 503 };
   const row = await readLoginRow(env, member.discord_id);
   if (!row) return { error: "no_login_row", status: 404 };
+  if (isBannedRow(row)) return { error: "banned", status: 403 };
   if (isRevokedRow(row)) return { error: "seat_key_revoked", status: 403 };
   if (!hasKey(row) || Number(row.paid) !== 1) return { error: "membership_required", status: 402 };
   const key = await deriveSeatKey(secret, member.discord_id, row.seat_key_source);
@@ -261,6 +278,7 @@ export async function revokeSeatKey(env, owner, body, { isOwnerKey } = {}) {
 export function meSeatKeyFields(row, caps) {
   return {
     paid: !!(row && Number(row.paid) === 1),
+    banned: !!caps.banned,
     seatKey: { issued: hasKey(row), revoked: isRevokedRow(row) },
     operator: caps.operator,
     capabilities: {

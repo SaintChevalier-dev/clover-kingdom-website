@@ -11,6 +11,9 @@ import {
 import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
+import {
+  capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, seatColumnsMissing,
+} from "./seat-key.js";
 
 // CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
 // Deploy target: auth.cloverkingdom.net ONLY (workers_dev = false). Never workers.dev.
@@ -113,6 +116,28 @@ export async function groupBlocked(env, memberKey) {
   return false;
 }
 
+// Knight fix 2 (2026-12-12): a revoked seat key beats an active paid subscription. If the member's own login row,
+// or any row in its linked group, has seat_key_revoked_at, the session is not accepted (same reach as E1 bans).
+// Owner keys can never be seat-key revoked and ignore revocations inherited from linked keys (G2 rule).
+// Migration 0010 not applied yet ("no such column") means no seat key data: not revoked. Any other read error is a
+// failed check (retryable 503), never "not revoked".
+export async function groupSeatKeyRevoked(env, memberKey) {
+  if (!memberKey || isOwnerKey(memberKey)) return false;
+  const group = await aliasGroupResult(env, memberKey);
+  if (group.failed) throw new RevocationCheckUnavailable();
+  for (const k of [memberKey, ...group.keys]) {
+    if (isOwnerKey(k)) continue;
+    let r;
+    try { r = await env.DB.prepare("SELECT seat_key_revoked_at FROM members WHERE discord_id = ?").bind(k).first(); }
+    catch (e) {
+      if (seatColumnsMissing(e)) return false;
+      throw new RevocationCheckUnavailable();
+    }
+    if (r && r.seat_key_revoked_at) return true;
+  }
+  return false;
+}
+
 export async function sessionMember(env, req) {
   const tok = parseCookies(req.headers.get("Cookie"))[COOKIE];
   if (!tok) return null;
@@ -133,6 +158,7 @@ export async function sessionMember(env, req) {
   // G2: an owner key is exempt from bans inherited from OTHER keys in its linked group (a blocked alias must not lock
   // the owner out). A ban on the owner key itself still applies: the session query above requires m.blocked = 0.
   if (!isOwnerKey(row.discord_id) && await groupBlocked(env, row.discord_id)) return null;
+  if (await groupSeatKeyRevoked(env, row.discord_id)) return null;
   return row;
 }
 
@@ -758,6 +784,9 @@ export async function libraryAccess(env, memberKey, isOwner) {
   if (await revocationGate(env, memberKey)) {
     return { signedIn: true, owner: !!isOwner, membershipPaid: false, libraryTier: "public", revoked: true };
   }
+  if (!isOwner && await groupSeatKeyRevoked(env, memberKey)) {
+    return { signedIn: true, owner: false, membershipPaid: false, libraryTier: "public", revoked: true, seatKeyRevoked: true };
+  }
   // F4: billing stored under a linked key counts for the main member and the reverse. F3: a read error is not
   // "public": it is a failed check (RevocationCheckUnavailable, retryable 503 with Retry-After: 30).
   const g = await billingAcrossGroup(env, memberKey, { accessOnly: true });
@@ -773,6 +802,7 @@ export async function libraryAccess(env, memberKey, isOwner) {
 export async function mayIssueSession(env, memberKey) {
   // Revoked members cannot log in, even to check out (they also cannot re-subscribe).
   if (memberKey && await revocationGate(env, memberKey)) return { ok: false, reason: "revoked" };
+  if (memberKey && await groupSeatKeyRevoked(env, memberKey)) return { ok: false, reason: "seat_key_revoked" };
   // Always allow a session so unpaid people can reach checkout (SL9). Member tier is re-checked per request when the gate is on (SL8).
   return { ok: true, reason: paidLoginGateOn(env) ? "login_for_checkout" : "gate_off" };
 }
@@ -822,6 +852,7 @@ export async function sagePassHolder(env, mid) {
   if (m.blocked) return { ok: false, reason: "banned" };
   // G2: same owner exemption as sessionMember: only bans inherited from other keys in the group are skipped.
   if (!isOwnerKey(mid) && await groupBlocked(env, mid)) return { ok: false, reason: "banned" };
+  if (await groupSeatKeyRevoked(env, mid)) return { ok: false, reason: "seat_key_revoked" };
   let sess;
   try {
     sess = await env.DB.prepare(
@@ -850,6 +881,16 @@ async function membershipPayload(env, m) {
     webverse: !!view.webverse,
     libraryTier: acc.libraryTier,
   };
+}
+
+async function meSeatKey(env, m, isOwner) {
+  let row;
+  try { row = await readLoginRow(env, m.discord_id); }
+  catch (e) {
+    if (seatColumnsMissing(e)) return {};
+    throw new RevocationCheckUnavailable();
+  }
+  return meSeatKeyFields(row, capabilitiesFor(row, { signedIn: true, isOwner: !!isOwner }));
 }
 
 function billingError(env, out) {
@@ -884,7 +925,11 @@ async function route(req, env) {
     const pr = await env.DB.prepare("SELECT avatar_hash FROM member_profile WHERE discord_id = ?").bind(m.discord_id).first();
     const avatarUrl = pr && pr.avatar_hash ? `https://cdn.discordapp.com/avatars/${m.discord_id}/${pr.avatar_hash}.png?size=128` : null;
     const mem = await membershipPayload(env, m);
-    return json(env, { signedIn: true, name: m.display_name, isSI: !!m.is_si, isOwner: mem.isOwner, avatarUrl, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier });
+    const out = { signedIn: true, name: m.display_name, isSI: !!m.is_si, isOwner: mem.isOwner, avatarUrl, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier };
+    // Paid login + seat key fields (Webverse Phase 1). Sent only once PAID_LOGIN_GATE is on (gate 3, Jacob's typed yes),
+    // so today's page keeps its legacy behaviour until then. Never the key or its hash.
+    if (paidLoginGateOn(env)) Object.assign(out, await meSeatKey(env, m, mem.isOwner));
+    return json(env, out);
   }
   if (k === "GET /api/sage-pass") {
     const m = await sessionMember(env, req);
@@ -984,6 +1029,37 @@ async function route(req, env) {
     if (blocked) return blocked;
     if (k === "POST /api/roundtable/vote") return castVote(env, g.m, g.body);
     return k === "POST /api/quests" ? createQuest(env, g.m, g.body) : updateQuest(env, g.m, g.body);
+  }
+  // Seat key routes (Webverse Phase 1, seat-key.js SEAT_KEY_ROUTES). None of them opens or skips a room.
+  if (k === "GET /api/seat-key") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const out = await revealSeatKey(env, m);
+    if (out.error) return json(env, { error: out.error }, out.status || 400);
+    const r = json(env, { seatKey: out.seatKey });
+    r.headers.set("Cache-Control", "no-store");
+    return r;
+  }
+  if (k === "POST /api/seat-key/operator") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    const out = await resolveOperator(env, g.m, typeof g.body.seatKey === "string" ? g.body.seatKey : undefined);
+    if (out.status === 503) return unavailableJson(env);
+    return json(env, { signedIn: out.signedIn, operator: out.operator, seatKey: out.seatKey, reason: out.reason || null });
+  }
+  if (k === "POST /api/owner/seat-key/revoke") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    const target = typeof g.body.memberKey === "string" ? g.body.memberKey : "";
+    // Same rule as bans (G2): a key linked to an owner key is never cut off this way.
+    if (target) {
+      const allowed = await checkBanAllowed(env, target);
+      if (!allowed.ok) return json(env, { error: allowed.error }, allowed.status);
+    }
+    const out = await revokeSeatKey(env, g.m, g.body, { isOwnerKey });
+    if (out.error) return json(env, { error: out.error }, out.status || 400);
+    return json(env, out);
   }
   return json(env, { error: "not_found" }, 404);
 }

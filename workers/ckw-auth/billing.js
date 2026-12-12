@@ -1,3 +1,4 @@
+import { issueSeatKeyForPaidCheckout, setLoginPaid, seatColumnsMissing } from "./seat-key.js";
 // Clover Kingdom Membership billing helpers for ckw-auth.
 // Checkout, Customer Portal, and Stripe webhooks. No secret values live here.
 // Live charges are refused unless STRIPE_LIVE_CHARGES === "1" and the key is live.
@@ -501,7 +502,41 @@ export async function fulfillCheckoutSession(env, session, request = stripeReque
   if (isPaidStatus(normalizeStatus(sub.status)) && !priceMatchesMembership(env, priceIdOf(sub), livemode)) {
     return { skipped: "wrong_price", price_id: priceIdOf(sub) };
   }
-  return billingFromSubscription(env, sub, memberKey, request, livemode, eventCreated);
+  const res = await billingFromSubscription(env, sub, memberKey, request, livemode, eventCreated);
+  // Webverse Phase 1 (2026-12-12): after the $33 grant lands, issue the seat key on the login row (one key per row,
+  // deterministic per checkout session, so webhook + success-page sync never make two). Billing stays the money truth:
+  // only a transient login-row read failure makes Stripe retry; a missing SEAT_KEY_SECRET or migration 0010 is logged.
+  if (res && !res.error && !res.skipped && !res.reject) {
+    const sk = await seatKeyAfterGrant(env, session, sub);
+    if (sk && sk.retry) return { error: sk.error, status: 503 };
+    return { ...res, seatKey: sk };
+  }
+  return res;
+}
+
+async function seatKeyAfterGrant(env, session, sub) {
+  let sk;
+  try { sk = await issueSeatKeyForPaidCheckout(env, session, { subscription: sub }); }
+  catch (e) {
+    if (seatColumnsMissing(e)) return { skipped: "seat_key_columns_missing" };
+    return { error: "seat_key_issue_failed", retry: true };
+  }
+  if (sk && sk.error === "login_row_unavailable") return { ...sk, retry: true };
+  if (sk && sk.error) console.error("[billing][seat-key] not issued: " + String(sk.error).slice(0, 60));
+  return sk;
+}
+
+// The login row's paid flag follows the member's tracked billing row (BR14: a canceled duplicate subscription never
+// turns paid off while the original stays active). Never fatal for the billing event.
+async function syncLoginPaid(env, memberKey) {
+  try {
+    const row = await membershipRow(env, memberKey);
+    return await setLoginPaid(env, memberKey, row && row.status);
+  } catch (e) {
+    if (seatColumnsMissing(e)) return { skipped: "seat_key_columns_missing" };
+    console.error("[billing][seat-key] paid flag not synced");
+    return { error: "paid_flag_sync_failed" };
+  }
 }
 
 export async function applySubscriptionEvent(env, sub, request = stripeRequest, livemode, eventCreated) {
@@ -517,7 +552,9 @@ export async function applySubscriptionEvent(env, sub, request = stripeRequest, 
     return { skipped: "wrong_price", price_id: priceIdOf(sub) };
   }
   if (!memberKey) return { skipped: "missing_member_key" };
-  return billingFromSubscription(env, { ...sub, status }, memberKey, request, livemode, eventCreated);
+  const res = await billingFromSubscription(env, { ...sub, status }, memberKey, request, livemode, eventCreated);
+  if (res && !res.error && !res.reject) await syncLoginPaid(env, memberKey);
+  return res;
 }
 
 

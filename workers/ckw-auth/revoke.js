@@ -7,6 +7,7 @@
 
 import { billingAcrossGroup, chargesAllowed, membershipRow, stripeMode, stripeRequest, stripeSecret, upsertBilling } from "./billing.js";
 import { isOwnerKey } from "./owner-keys.js";
+import { revokeSeatKey, seatColumnsMissing } from "./seat-key.js";
 import {
   activeRevocations, activeRevocationsForMember, aliasKeys, appendRevocation, cleanReason, emailHashSubject,
   isRevokedForMember, memberKeyHash, resolveMemberByHash,
@@ -226,7 +227,26 @@ export async function ownerRevoke(env, owner, body, request = stripeRequest) {
   // retry or Stripe call. Otherwise the owner could lock out one of their other doors and cancel its billing.
   if (isOwnerKey(memberKey)) return { error: "owner_key_cannot_be_revoked", status: 409 };
   try { await retryPendingCancels(env, request); } catch (_) { /* never blocks a revoke */ }
-  return revokeMember(env, memberKey, { reason, byKey: owner.discord_id, request });
+  const out = await revokeMember(env, memberKey, { reason, byKey: owner.discord_id, request });
+  // body.revokeSeatKey === true: the same owner action also burns the seat key (permanent, see below).
+  if (out && !out.error && body.revokeSeatKey === true) out.seatKey = await revokeSeatKeyWithMembership(env, owner, memberKey, reason);
+  return out;
+}
+
+// Knight fix 2 (2026-12-12): one owner action can cut both. Every membership revoke already rejects the session,
+// sage-pass and every login door (revocationGate), and index.js sessionMember now also rejects a revoked seat key, so
+// either revocation alone ends paid access. With revokeSeatKey: true the conduct revoke also writes the seat key
+// revocation in the same call. Seat-key revocation is permanent on the login row (migration 0010 trigger), so it is
+// opt-in here: a plain conduct revoke stays reversible by ownerUnrevoke (move1 rule), a burned seat key never comes
+// back. Refund/dispute revokes never touch the key.
+async function revokeSeatKeyWithMembership(env, owner, memberKey, reason) {
+  try {
+    return await revokeSeatKey(env, owner, { memberKey, reason }, { isOwnerKey });
+  } catch (e) {
+    if (seatColumnsMissing(e)) return { skipped: "seat_key_columns_missing" };
+    console.error("[revoke][seat-key] seat key revoke failed after membership revoke");
+    return { error: "seat_key_revoke_failed" };
+  }
 }
 
 // Undo ONE revocation: body.revocationId names it; with no id the most recent active one is undone.
