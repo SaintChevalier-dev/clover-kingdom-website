@@ -43,5 +43,6 @@ test("walk.js keeps a gentle pace and stays inside the hall", () => {
 
 test("walk.css respects reduced motion and never blocks the page", () => {
   assert.match(css, /prefers-reduced-motion: reduce/);
-  assert.match(css, /\.ckw-walk-hint[^}]*pointer-events: none/);
+  assert.doesNotMatch(css, /ckw-walk-hint/); /* movement hint removed 2026-12-11 */
+  assert.match(css, /\.ckw-walk-ring[^}]*pointer-events: none/);
 });

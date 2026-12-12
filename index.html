@@ -20,12 +20,12 @@
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
   <link rel="modulepreload" href="/base/vendor/three.module.min.js">
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
-  <link rel="stylesheet" href="/base/base.css?v=34">
+  <link rel="stylesheet" href="/base/base.css?v=35">
   <link rel="stylesheet" href="/base/login-options.css?v=26">
   <link rel="stylesheet" href="/base/sage-book.css?v=18">
   <link rel="stylesheet" href="/base/human-todo.css?v=2">
   <link rel="stylesheet" href="/base/sage-library.css?v=2">
-  <link rel="stylesheet" href="/base/walk.css?v=2">
+  <link rel="stylesheet" href="/base/walk.css?v=3">
   <meta name="ck-sage-library-api" content="https://ck-sage-library.cloverkingdom.workers.dev">
   <meta name="ck-sage-pass-url" content="https://auth.cloverkingdom.net/api/sage-pass">
 </head>
@@ -40,6 +40,36 @@
         <div class="ck-speed-head"><label for="move-speed-range">Movement speed</label><output class="ck-speed-value" id="move-speed-value" for="move-speed-range">1x</output></div>
         <input class="ck-speed-range" id="move-speed-range" type="range" min="1" max="4" step="1" value="1" aria-valuetext="1x">
         <div class="ck-speed-ticks" aria-hidden="true"><span>1x</span><span>2x</span><span>3x</span><span>4x</span></div>
+      </div>
+      <!-- Controls (2026-12-11, Jacob): view-only list of the current control scheme, in place of the removed movement pop-up -->
+      <button class="ck-topbar-drop-item ck-controls-btn" id="controls-btn" type="button" aria-expanded="false" aria-controls="controls-view">Controls</button>
+      <div class="ck-controls" id="controls-view" role="region" aria-label="Controls (view only)" hidden>
+        <p class="ck-controls-title">Current controls <span class="ck-controls-ro">view only</span></p>
+        <p class="ck-controls-group">Desktop</p>
+        <dl class="ck-controls-list">
+          <div><dt>W / Up arrow</dt><dd>Walk forward</dd></div>
+          <div><dt>S / Down arrow</dt><dd>Walk backward</dd></div>
+          <div><dt>A / D</dt><dd>Step left / right</dd></div>
+          <div><dt>Left / Right arrows</dt><dd>Turn left / right</dd></div>
+          <div><dt>Drag on the room</dt><dd>Look around</dd></div>
+          <div><dt>Click the floor</dt><dd>Walk there</dd></div>
+          <div><dt>M</dt><dd>Mouse-look on / off (Esc lets go)</dd></div>
+          <div><dt>R / Home</dt><dd>Back to where you started</dd></div>
+          <div><dt>Esc</dt><dd>Stop walking to a clicked spot</dd></div>
+        </dl>
+        <p class="ck-controls-group">Phone / tablet</p>
+        <dl class="ck-controls-list">
+          <div><dt>Thumb stick (bottom left)</dt><dd>Walk</dd></div>
+          <div><dt>One-finger drag</dt><dd>Look around</dd></div>
+          <div><dt>Tap the floor</dt><dd>Walk there</dd></div>
+        </dl>
+        <p class="ck-controls-group">Sage</p>
+        <dl class="ck-controls-list">
+          <div><dt>Clover glyph button</dt><dd>Open or close the chat with Sage</dd></div>
+          <div><dt>Enter</dt><dd>Send your message (Shift+Enter for a new line)</dd></div>
+          <div><dt>Esc</dt><dd>Close the chat or this menu</dd></div>
+        </dl>
+        <p class="ck-controls-note">Movement speed: the 1x&ndash;4x slider above.</p>
       </div>
       <a class="ck-topbar-drop-item" href="/classic/#/join">How to join</a>
       <a class="ck-topbar-drop-item" href="/classic/#/archetypes">The archetypes</a>
@@ -170,13 +200,14 @@
   <script src="/base/sage-edits.js?v=3"></script>
   <script src="/base/sage-actions.js?v=1" defer></script>
   <script src="/base/sage-lease.js?v=1"></script>
-  <script type="module" src="/base/base.js?v=48"></script>
+  <script src="/base/seat-key.js?v=1"></script>
+  <script type="module" src="/base/base.js?v=49"></script>
   <script src="/base/sage-book.js?v=9" defer></script>
   <script src="/base/human-todo.js?v=2" defer></script>
   <script type="module" src="/base/sage-3d.js?v=92"></script>
   <!-- local-move.js retired 2026-12-03 (camera hijack left a gray screen); walk.js replaces it and drives the camera through a hook inside sage-3d.js -->
-  <script type="module" src="/base/walk.js?v=4"></script>
-  <script src="/base/essence-drop.js?v=25" defer></script>
+  <script type="module" src="/base/walk.js?v=5"></script>
+  <script src="/base/essence-drop.js?v=26" defer></script>
   <script src="/base/sage-library.js?v=4" defer></script>
 </body>
 </html>
