@@ -11,7 +11,7 @@
    ?hall=0 hides the hall; ?props=0 keeps the bare hall (no furniture) for comparison. */
 import * as THREE from "./vendor/three.module.min.js";
 import { makeShelves } from "./sage-shelves.js?v=2";
-import { makeBoard } from "./sage-board.js?v=2";
+import { makeBoard } from "./sage-board.js?v=3";
 import { makeUniversePortal } from "./sage-universe.js?v=1";
 import { makeAgenticCalendar } from "./sage-calendar.js?v=2";
 import { makeClock } from "./sage-clock.js?v=2";

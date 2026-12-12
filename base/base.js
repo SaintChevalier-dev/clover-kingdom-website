@@ -280,7 +280,8 @@ function showSignedOut(msg) {
   setGuestChrome();
   setMembershipChrome(null);
 }
-/* Webverse progress. Guests: this tab's session only, so it resets when they leave; Sage tells them to log in or make an
+/* Webverse progress. Guests: kept in this browser for a short while (this tab's session, plus a 2-hour carry copy), and the
+   first login carries up to 20 of it onto the account once; Sage tells them to log in or make an
    account to keep it. Signed in: kept on their account by the login worker (GET/POST /api/essence, the member's own row
    only, progress only ratchets forward), with this browser as a cache. A guest's steps from this tab carry into the
    account when they log in. The passage beyond the round table opens (sage-hall.js, event "ckw:passage") for a signed-in
@@ -403,9 +404,9 @@ function setPassage(open) {
   window.CKW_PASSAGE_OPEN = !!open;
   try { window.dispatchEvent(new CustomEvent("ckw:passage", { detail: { open: !!open } })); } catch (_) {}
 }
-const NEXT_RE = /\b(what'?s next|what is next|what comes next|what now|what else (?:can|could) (?:i|we) do|what (?:can|could) (?:i|we) do(?: here| in (?:the )?webverse)?|next (?:steps?|things?|room)|where (?:does|do) (?:that|the|this) (?:door|passage|arch|archway) (?:go|lead)|what'?s (?:behind|beyond|through) (?:the|that|this) (?:door|passage|arch|archway)|open (?:the |that )?(?:door|passage))\b/i;
+const NEXT_RE = /\b(what'?s next(?! to\b)|what is next(?! to\b)|what comes next|what now\b(?! is\b)|next (?:steps?|room)|where (?:does|do) (?:that|the|this) (?:door|passage|arch|archway) (?:go|lead)|what'?s (?:behind|beyond|through) (?:the|that|this) (?:door|passage|arch|archway)|open (?:the |that )?(?:door|passage))\b/i;
 const NEXT_MEMBER = "Next in the webverse: the passage behind me leads to the next room, and that's where your own webverse begins. The round table stays where we learn together. From now on your steps are kept on your account, so they don't reset and they're here whenever you log in, on any device. I've opened the way for you: tap the door to step into your study.";
-const NEXT_GUEST = "The next room is through that door behind me, and it opens once you log in. As a guest, what we do here resets when you leave. Log in or make an account to keep your essence and step through. The round table is open to everyone, so we can keep learning right here.";
+const NEXT_GUEST = "The next room is through that door behind me, and it opens once you log in. As a guest, your essence is only kept in this browser for a little while. Log in or make an account to keep it for good (up to 20 from this visit carries over once) and step through. The round table is open to everyone, so we can keep learning right here.";
 /* Sage's next steps, offered one at a time in this order once the passage is open. Each one the member takes adds a real
    object to their study. Only ids and dates are stored on the account (the login worker accepts these ids only). */
 const STEP_IDS = ["study", "archetypes", "join", "return"];
@@ -462,7 +463,7 @@ function takeTurn(p, q) {
   return true;
 }
 /* The visible "+1 essence" line under Sage's answer, and a pulse on the Essence Tracks counter. Guests are told once that it
-   is kept for this visit only; members, that it is kept on their account. */
+   is kept in this browser only for now (up to 20 carries over at login); members, that it is kept on their account. */
 let guestToldEssence = false;
 function essenceToast(p) {
   if (!log) return;
@@ -470,7 +471,7 @@ function essenceToast(p) {
   const el = document.createElement("p");
   el.className = "msg msg-essence"; el.setAttribute("data-essence", String(+p.turns || 0));
   let t = "\u2726 +1 essence (" + (+p.turns || 0) + ")";
-  if (!session && !guestToldEssence) { guestToldEssence = true; t += ": kept for this visit. Log in to keep it."; }
+  if (!session && !guestToldEssence) { guestToldEssence = true; t += ": kept in this browser for now. Log in to keep it (up to 20 carries over once)."; }
   else if (session) t += ": kept on your account";
   el.textContent = t;
   log.appendChild(el);
@@ -1093,6 +1094,26 @@ async function getSagePass() {
   sagePass = null; sagePassFor = ""; return null;
 }
 try { window.CKWGetSagePass = getSagePass; } catch (_) {}
+/* A refusal or a failed/fallback reply is not a real turn: it earns no essence and never writes the chalkboard or offers "Turn to the board". */
+const REFUSAL_RE = /^\s*(?:that'?s not something i (?:share|can share|do)|i can'?t help with that here|i can'?t (?:share|do) that|i won'?t (?:share|do) that|i'?m not able to (?:share|help with) that)/i;
+function isRefusalReply(text, d) {
+  const s = String(text || "");
+  return REFUSAL_RE.test(s) || s === REFUSE || !!(d && (d.refusal === true || d.refused === true));
+}
+/* The living session chalkboard (base/sage-board.js owns the board; this only hands it Sage's optional reply.board object and the
+   visitor's own typed commands). Text only. If the board isn't mounted on this page, nothing is claimed. */
+function applyBoardAction(b) {
+  const B = window.sageBoard;
+  if (!b || typeof b !== "object" || !B || typeof B.applyAction !== "function") return null;
+  try { return B.applyAction(b); } catch (_) { return null; }
+}
+function boardCommand(q) {
+  const s = String(q || "").trim(); if (!s || s.length > 500) return null;
+  if (/^(?:please\s+)?(?:(?:can|could) you\s+)?(?:reset|clear|wipe|erase|restore)\s+(?:(?:the|my)\s+)?(?:chalk\s?board|board)(?:\s+(?:please|now|for me))?[.!]*$/i.test(s)) return { kind: "reset" };
+  const m = /^(?:please\s+)?(?:write|put|set)\s+(?:on\s+)?(?:(?:the|my)\s+)?(?:chalk\s?board|board)\s*(?:to|:|-)\s*([\s\S]+)$/i.exec(s);
+  if (m) { const lines = m[1].split(/[;\n|]+/).map((x) => x.trim()).filter(Boolean); if (lines.length) return { kind: "set", lines: lines }; }
+  return null;
+}
 async function askLive(userText, who, pageEvent) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 15000);
@@ -1321,12 +1342,24 @@ if (form) form.addEventListener("submit", async (e) => {
   const mine = say("you", q);
   /* Allowed actions by talking (sage-actions.js): a short ask for a whitelisted move is answered here and performed, so her words
      and her body agree; longer messages still go to the server and the move is added to her reply. Animation only. */
+  /* "reset chalkboard" / "write on the chalkboard: a; b" is answered here, on the visitor's own word. */
+  const bc = !CRISIS_RE.test(q) ? boardCommand(q) : null;
+  if (bc && window.sageBoard && typeof window.sageBoard.applyAction === "function") {
+    const r = bc.kind === "reset" ? applyBoardAction({ action: "reset" }) : applyBoardAction({ action: "update", title: "My board", lines: bc.lines });
+    const line = r ? (bc.kind === "reset" ? "Done. The chalkboard behind you is back to the welcome board." : "Done. It's written on the chalkboard behind you, and it stays for your next visit. Say \u201Creset chalkboard\u201D whenever you want it cleared.") : "I couldn't write on the chalkboard just now.";
+    const last = say("sage", line);
+    if (last) { last.setAttribute("data-source", "action"); last.setAttribute("data-board", r && bc.kind === "set" ? "applied" : "skip"); }
+    act("nod");
+    silentWrite(q, line);
+    busy = false;
+    return;
+  }
   const AX = window.CKWSageActions; let cmd = AX && !CRISIS_RE.test(q) ? AX.match(q) : null;
   if (cmd && cmd.kind === "notyet" && NAV_HINT.test(q)) cmd = null; /* "go to the shelf" is a place ask for Sage, not a body move */
   if (cmd && AX.words(q) <= 16) {
     const r = AX.perform(cmd, q);
     const last = say("sage", r.line);
-    if (last) last.setAttribute("data-source", "action");
+    if (last) { last.setAttribute("data-source", "action"); last.setAttribute("data-board", "skip"); }
     if (r.did !== "stand" && r.did !== "stretch") act("nod"); /* she answers as she moves; getting up needs no talk pause */
     silentWrite(q, r.line);
     busy = false;
@@ -1340,7 +1373,7 @@ if (form) form.addEventListener("submit", async (e) => {
     if (nextAwarded) { essenceToast(loadProgress()); serverTurn(); }
     showNextSteps(q, line, 0, ["membership", "archetypes"]);
     if (session && window.CKW_PASSAGE_OPEN && window.matchMedia && window.matchMedia("(min-width: 900px)").matches) setTimeout(() => goPlace({ type: "goto", place: "door" }), 350);
-    if (last) last.setAttribute("data-source", "next");
+    if (last) { last.setAttribute("data-source", "next"); last.setAttribute("data-board", "skip"); }
     act("nod");
     silentWrite(q, line);
     busy = false;
@@ -1366,14 +1399,20 @@ if (form) form.addEventListener("submit", async (e) => {
     if (cmd) { const r = AX.perform(cmd, q), f = AX.fromReply(a, r.did); const t = r.did ? r.line + " " + f.text : f.text + " " + r.line; if (t !== a) a = t.trim(); }
     else { const f = AX.fromReply(a, null); if (f.text !== a) a = f.text; }
   }
+  const refused = isRefusalReply(res.reply, data_last) || isRefusalReply(a, null);
+  const realTurn = res.live && !refused;   /* a refusal, error or written fallback is not a real turn */
+  let boardDone = null;
+  if (realTurn && data_last && data_last.board) boardDone = applyBoardAction(data_last.board);
   let last;
   if (a === JOIN_STEPS) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else if (!res.live && a === NO_ANSWER) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else last = say("sage", a);
   if (last) last.setAttribute("data-source", memberAsk ? "invitation" : res.live ? "live" : "written");
-  if (!CRISIS_RE.test(q)) countTurn(q); /* a turn is counted when Sage has answered it */
+  /* the chalkboard hook (sage-board.js) reads this: no board writes or "Turn to the board" note on a refusal, error or fallback */
+  if (last) last.setAttribute("data-board", !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");
+  if (!CRISIS_RE.test(q) && realTurn) countTurn(q); /* a turn is counted when Sage has really answered it */
   if (res.offer) showOfferChip(res.offer);
-  if (!CRISIS_RE.test(q) && !who) showNextSteps(q, a, (res.offer ? 1 : 0) + (res.action ? 1 : 0));
+  if (!CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer ? 1 : 0) + (res.action ? 1 : 0));
   if (res.action) {
     showPlaceChip(res.action);
     /* wide screens see the room beside the chat, so Sage takes them there at once; a phone's chat is a small globe, so the chip does it */

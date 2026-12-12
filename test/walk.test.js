@@ -20,7 +20,7 @@ test("front door loads walk.js and walk.css, and not the retired local-move.js",
 test("the page keeps Log in, Essence Tracks, Last edited and the clover button", () => {
   assert.match(front, /id="login-btn"/);
   assert.match(front, /id="essence-tracks-btn"/);
-  assert.match(front, /Last edited Dec 5, 2026/);
+  assert.match(front, /Last edited Dec 12, 2026/);
 });
 
 test("sage-3d exposes the walk hook and draws through it once per frame", () => {

@@ -104,3 +104,61 @@ export function parseBoardBlock(reply) {
   let spec = null; try { spec = JSON.parse(m[1].trim()); } catch (_) { spec = null; }
   return { spec, text: (s.slice(0, m.index).trimEnd() + "\n" + s.slice(m.index + m[0].length).trimStart()).trim(), had: true };
 }
+
+
+/* ---------- the living session chalkboard (Jacob 2026-12-12) ----------
+   Contract with ck-sage-live: a chat reply may carry an optional  board  object:
+     { action: "update", title: string, lines: string[] }   write this title + up to 6 short lines, and keep it for this visitor
+     { action: "reset" }                                    clear the visitor's board and restore the welcome board
+   The page never trusts it: cleanBoardAction() clamps everything. The saved board lives only in this browser (localStorage
+   "ckw-session-board-v1"), as plain text, and is restored on the next visit. Nothing here is sent anywhere. */
+export const SESSION_KEY = "ckw-session-board-v1";
+export const SESSION_MAX_LINES = 6, SESSION_MAX_LINE = 42, SESSION_TTL_MS = 30 * 24 * 3600e3;
+export function cleanSessionBoard(input) {
+  const m = cleanInput(input);
+  const lines = m.lines.map((l) => clamp(l, SESSION_MAX_LINE)).filter(Boolean).slice(0, SESSION_MAX_LINES);
+  if (!m.title && !lines.length) return null;
+  return { title: m.title, lines };
+}
+export function cleanBoardAction(b) {
+  if (!b || typeof b !== "object" || Array.isArray(b)) return null;
+  const a = String(b.action || "").toLowerCase();
+  if (a === "reset" || a === "clear") return { action: "reset" };
+  if (a === "update" || a === "set" || a === "write") { const m = cleanSessionBoard({ title: b.title, lines: b.lines }); return m ? { action: "update", title: m.title, lines: m.lines } : null; }
+  return null;
+}
+export function loadSessionBoard(store, now) {
+  try {
+    const v = JSON.parse((store && store.getItem(SESSION_KEY)) || "null");
+    if (!v || typeof v !== "object" || v.v !== 1) return null;
+    if ((now == null ? Date.now() : now) - (+v.at || 0) > SESSION_TTL_MS) { try { store.removeItem(SESSION_KEY); } catch (_) {} return null; }
+    return cleanSessionBoard({ title: v.title, lines: v.lines });
+  } catch (_) { return null; }
+}
+export function saveSessionBoard(store, board, now) {
+  const m = cleanSessionBoard(board); if (!m || !store) return null;
+  try { store.setItem(SESSION_KEY, JSON.stringify({ v: 1, title: m.title, lines: m.lines, at: now == null ? Date.now() : now })); } catch (_) { return null; }
+  return m;
+}
+export function clearSessionBoard(store) { try { if (store) store.removeItem(SESSION_KEY); } catch (_) {} }
+/* What the visitor can type to the chalkboard directly (answered on this page, no server needed):
+     "reset chalkboard" / "clear the board"  ->  { kind: "reset" }
+     "write on the chalkboard: buy a lamp; call Sam"  ->  { kind: "set", title: "My board", lines: [...] } */
+export function parseBoardCommand(q) {
+  const s = String(q == null ? "" : q).trim();
+  if (!s || s.length > 500) return null;
+  if (/^(?:please\s+)?(?:(?:can|could) you\s+)?(?:reset|clear|wipe|erase|restore)\s+(?:(?:the|my)\s+)?(?:chalk\s?board|board)(?:\s+(?:please|now|for me))?[.!]*$/i.test(s)) return { kind: "reset" };
+  const m = /^(?:please\s+)?(?:write|put|set)\s+(?:on\s+)?(?:(?:the|my)\s+)?(?:chalk\s?board|board)\s*(?:to|:|-)\s*(.+)$/is.exec(s);
+  if (m) { const lines = m[1].split(/[;\n|]+/).map((x) => x.trim()).filter(Boolean); const b = cleanSessionBoard({ title: "My board", lines }); if (b) return { kind: "set", title: b.title, lines: b.lines }; }
+  return null;
+}
+/* What the chat hook does with a new Sage message. mark is the page's own data-board tag on the message:
+     "skip" (refusal, error, or a local line) -> nothing, no "Turn to the board" note
+     "applied" (a board action was just applied) -> only the note, never rewrite the board
+   otherwise a ```board block always draws; plain key lines are written only when the visitor has no board of their own. */
+export function boardHookPlan(mark, hadBlock, hasSessionBoard) {
+  if (mark === "skip") return "none";
+  if (mark === "applied") return "note";
+  if (hadBlock) return "say";
+  return hasSessionBoard ? "none" : "say";
+}
