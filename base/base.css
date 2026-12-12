@@ -227,6 +227,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   flex-direction: column;
 }
 .ck-topbar-drop[hidden] { display: none; }
+/* 2026-12-11: with the Controls list open the dropdown can be taller than the window; scroll the whole dropdown */
+.ck-topbar-drop { max-height: calc(100vh - 36px); max-height: calc(100dvh - 36px); overflow-y: auto; overscroll-behavior: contain; }
 .ck-topbar-drop-item {
   display: block;
   padding: 6px 12px;
@@ -301,3 +303,26 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 }
 .ck-speed-range:focus-visible { outline: 1px solid #ffd98a; outline-offset: 2px; }
 .ck-speed-ticks { display: flex; justify-content: space-between; padding: 0 6px; font-size: 11px; opacity: .75; }
+
+/* Controls: view-only control scheme inside the Essence Tracks dropdown (2026-12-11) */
+.ck-controls-btn { border-bottom: 1px solid rgba(201,164,76,.3); }
+.ck-controls-btn[aria-expanded="true"] { opacity: 1; background: rgba(201,164,76,.12); }
+.ck-controls {
+  padding: 8px 12px 9px;
+  min-width: 270px;
+  max-width: min(320px, calc(100vw - 24px));
+  flex: 0 0 auto; /* the dropdown is a flex column; without this the list shrinks and spills over the menu links */
+  border-bottom: 1px solid rgba(201,164,76,.3);
+  color: #e8d6a0;
+  font-size: 12px;
+  letter-spacing: .03em;
+}
+.ck-controls[hidden] { display: none; }
+.ck-controls-title { margin: 0 0 4px; color: #ffd98a; font-weight: 600; }
+.ck-controls-ro { font-weight: 400; opacity: .7; font-size: 11px; }
+.ck-controls-group { margin: 6px 0 2px; text-transform: uppercase; font-size: 10px; letter-spacing: .1em; opacity: .75; }
+.ck-controls-list { margin: 0; }
+.ck-controls-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 1px 0; }
+.ck-controls-list dt { flex: 0 0 auto; white-space: nowrap; color: #ffd98a; }
+.ck-controls-list dd { margin: 0; text-align: right; opacity: .9; }
+.ck-controls-note { margin: 6px 0 0; opacity: .7; font-size: 11px; }
