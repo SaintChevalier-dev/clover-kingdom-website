@@ -735,7 +735,10 @@ function greetReturning(server, lastSavedAt) {
 function renderConnections(doors) {
   const box = document.getElementById("ck-connections");
   if (!box) return;
-  const d = doors || {};
+  /* /api/me does not send "doors" yet and the auth Worker has no /auth/link/* routes (they 404). Until it does, keep the
+     panel hidden so a signed-in Member never sees Connect buttons that lead nowhere. */
+  if (!doors || typeof doors !== "object") { box.hidden = true; return; }
+  const d = doors;
   box.hidden = false;
   for (const door of ["email", "github", "discord"]) {
     const row = box.querySelector('[data-door="' + door + '"]');
