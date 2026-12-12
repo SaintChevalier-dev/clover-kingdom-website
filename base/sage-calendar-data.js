@@ -14,7 +14,7 @@ export const LANES = Object.freeze([
   ["Sage", "Teaches"],
   ["Val", "Roadmaps"],
   ["Painter", "Looks and cards"],
-  ["HEALER", "Guard"]
+  ["HEALER", "Coherence"]
 ]);
 
 export const pad2 = (n) => String(n).padStart(2, "0");

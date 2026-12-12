@@ -146,7 +146,7 @@ export function drawCalendar(g, w, h, st) {
   const up = upcoming(st.events, todayKey, 4), rowH = 56; let ry = 316;
   if (!up.length) {
     g.font = "600 21px " + SANS; g.fillStyle = CREAM; g.fillText("No agentic runs scheduled yet.", PX + 22, ry + 22);
-    g.font = "500 18px " + SANS; g.fillStyle = DIM; g.fillText("The Kingdom has published none. Slots open", PX + 22, ry + 48); g.fillText("when a live feed is connected.", PX + 22, ry + 70);
+    g.font = "500 18px " + SANS; g.fillStyle = DIM; g.fillText("The Kingdom has published none.", PX + 22, ry + 48); g.fillText("Slots open when a live feed is connected.", PX + 22, ry + 70);
     ry += 88; g.setLineDash([7, 6]);
     for (let k = 0; k < 2; k++) { g.strokeStyle = "rgba(184,146,63,0.4)"; g.lineWidth = 1.5; rr(g, PX + 22, ry + k * 46, PW - 44, 38, 8); g.stroke(); g.beginPath(); g.arc(PX + 42, ry + k * 46 + 19, 6, 0, 6.2832); g.strokeStyle = "rgba(52,211,160,0.55)"; g.stroke(); g.font = "500 17px " + SANS; g.fillStyle = "rgba(150,170,160,0.6)"; g.fillText("open slot", PX + 60, ry + k * 46 + 25); }
     g.setLineDash([]);
