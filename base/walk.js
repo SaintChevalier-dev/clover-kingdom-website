@@ -126,14 +126,15 @@ function boot() {
       const len = Math.max(1, Math.hypot(fwd, str));
       fwd = Math.max(-1, Math.min(1, fwd)); str = Math.max(-1, Math.min(1, str));
       const f = fwd / len, s = str / len, mag = Math.min(1, Math.hypot(f, s)) || 0;
+      const SP = SPEED * speedMul();
       /* forward is (-sin yaw, -cos yaw); right is (cos yaw, -sin yaw) */
       wx = (-sy * f + cy * s); wz = (-cy * f - sy * s);
-      const n = Math.hypot(wx, wz) || 1; wx = wx / n * mag * SPEED; wz = wz / n * mag * SPEED;
+      const n = Math.hypot(wx, wz) || 1; wx = wx / n * mag * SP; wz = wz / n * mag * SP;
     } else if (S.path.length && !blocked) {
       const g = S.path[0], dx = g.x - S.x, dz = g.z - S.z, d = Math.hypot(dx, dz);
       if (d < 0.1) { S.path.shift(); }
       else {
-        const sp = SPEED * Math.min(1, 0.35 + d * 0.9);     /* ease in the last half metre */
+        const sp = SPEED * speedMul() * Math.min(1, 0.35 + d * 0.9);     /* ease in the last half metre */
         wx = dx / d * sp; wz = dz / d * sp;
       }
     }
@@ -158,9 +159,19 @@ function boot() {
     ui(blocked);
   }
 
+  /* Movement speed (2026-12-11): the Essence Tracks slider sets 1x..4x (window.CKW_MOVE_SPEED, saved as "ckw-move-speed").
+     Scales walking, strafing, click-to-walk and the thumb stick. Turning with Left / Right stays the same. */
+  function speedMul() {
+    let v = Number(window.CKW_MOVE_SPEED);
+    if (!isFinite(v) || v < 1) { try { v = Number(localStorage.getItem("ckw-move-speed")); } catch (e) { v = 1; } }
+    if (!isFinite(v)) return 1;
+    return Math.max(1, Math.min(4, Math.round(v)));
+  }
+
   function typing() {
     const el = document.activeElement;
     if (!el) return false;
+    if (el.id === "move-speed-range") return false;   /* the speed slider never blocks walking keys */
     const tag = el.tagName;
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable === true;
   }
@@ -170,6 +181,8 @@ function boot() {
   window.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing()) return;
     const k = String(e.key || "").toLowerCase();
+    /* arrows on the focused speed slider change the speed; they don't walk or turn */
+    if (document.activeElement && document.activeElement.id === "move-speed-range" && k.indexOf("arrow") === 0) return;
     if (MOVE_KEYS.indexOf(k) >= 0) {
       if (api.walkBlocked()) return;
       S.keys[k] = true; touch(); S.path.length = 0;
@@ -284,6 +297,7 @@ function boot() {
   build();
   api.walkHook(pre);
   window.__CKW_WALK = {
+    speed: () => speedMul(),
     state: () => ({ on: S.on, x: +S.x.toFixed(3), z: +S.z.toFixed(3), yaw: +S.yaw.toFixed(3), pitch: +S.pitch.toFixed(3), path: S.path.length, moved: S.moved, locked: S.locked }),
     teleport: (x, z) => { if (!S.home) adopt(api.camera()); touch(); const p = solid(x, z); S.x = p[0]; S.z = p[1]; },
     look: (yaw, pitch) => { if (!S.home) adopt(api.camera()); touch(); S.yaw = +yaw || 0; S.pitch = +pitch || 0; }, /* review/debug: aim the view */

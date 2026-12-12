@@ -20,7 +20,7 @@
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
   <link rel="modulepreload" href="/base/vendor/three.module.min.js">
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
-  <link rel="stylesheet" href="/base/base.css?v=32">
+  <link rel="stylesheet" href="/base/base.css?v=33">
   <link rel="stylesheet" href="/base/login-options.css?v=26">
   <link rel="stylesheet" href="/base/sage-book.css?v=18">
   <link rel="stylesheet" href="/base/human-todo.css?v=2">
@@ -36,6 +36,11 @@
   <div class="ck-topbar-menu" id="essence-menu">
     <button class="ck-topbar-item" id="essence-tracks-btn" type="button" aria-expanded="false" aria-controls="essence-drop">Essence Tracks <span id="essence-count">0</span></button>
     <div class="ck-topbar-drop" id="essence-drop" hidden>
+      <div class="ck-speed" id="move-speed">
+        <div class="ck-speed-head"><label for="move-speed-range">Movement speed</label><output class="ck-speed-value" id="move-speed-value" for="move-speed-range">1x</output></div>
+        <input class="ck-speed-range" id="move-speed-range" type="range" min="1" max="4" step="1" value="1" aria-valuetext="1x">
+        <div class="ck-speed-ticks" aria-hidden="true"><span>1x</span><span>2x</span><span>3x</span><span>4x</span></div>
+      </div>
       <a class="ck-topbar-drop-item" href="/classic/#/join">How to join</a>
       <a class="ck-topbar-drop-item" href="/classic/#/archetypes">The archetypes</a>
       <a class="ck-topbar-drop-item" href="/seats/">Day-one seats</a>
@@ -148,8 +153,8 @@
   <script src="/base/human-todo.js?v=2" defer></script>
   <script type="module" src="/base/sage-3d.js?v=90"></script>
   <!-- local-move.js retired 2026-12-03 (camera hijack left a gray screen); walk.js replaces it and drives the camera through a hook inside sage-3d.js -->
-  <script type="module" src="/base/walk.js?v=3"></script>
-  <script src="/base/essence-drop.js?v=24" defer></script>
+  <script type="module" src="/base/walk.js?v=4"></script>
+  <script src="/base/essence-drop.js?v=25" defer></script>
   <script src="/base/sage-library.js?v=4" defer></script>
 </body>
 </html>

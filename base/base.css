@@ -45,6 +45,7 @@ html, body { margin: 0; background: #0a0a0b; color: #e8e4d8; font: 16px/1.5 syst
   opacity: .8;
   background: transparent;
   border: 0;
+  cursor: pointer;
 }
 .ck-topbar-item:hover, .ck-topbar-item:focus-visible {
   opacity: 1;
@@ -276,3 +277,27 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   margin-right: auto;
 }
 .ck-topbar-login:hover { background: rgba(201,164,76,.15); }
+
+/* Movement speed slider inside the Essence Tracks dropdown (2026-12-11) */
+.ck-speed {
+  padding: 8px 12px 9px;
+  min-width: 190px;
+  border-bottom: 1px solid rgba(201,164,76,.3);
+  color: #e8d6a0;
+  font-size: 12px;
+  letter-spacing: .04em;
+}
+.ck-speed-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.ck-speed-head label { cursor: pointer; opacity: .9; }
+.ck-speed-value { color: #ffd98a; font-weight: 600; }
+.ck-speed-range {
+  display: block;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  accent-color: #c9a44c;
+  cursor: pointer;
+  background: transparent;
+}
+.ck-speed-range:focus-visible { outline: 1px solid #ffd98a; outline-offset: 2px; }
+.ck-speed-ticks { display: flex; justify-content: space-between; padding: 0 6px; font-size: 11px; opacity: .75; }
