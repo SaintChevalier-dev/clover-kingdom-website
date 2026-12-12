@@ -12,6 +12,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { makeShelves } from "./sage-shelves.js?v=2";
 import { makeBoard } from "./sage-board.js?v=2";
+import { makeCalendar } from "./sage-calendar.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -289,6 +290,7 @@ export function makeHall(opts = {}) {
   if (!LITE && PBR) hall.add(makeMoonBeam(R, reduce));
   if (opts.props === false) furniture.visible = false;
   hall.add(furniture);
+  hall.userData.calendar = furniture.userData.calendar || null;
   hall.userData.library = furniture.userData.library; /* (the old Library-source-shelf API, userData.shelves, was lost with the hall rewrite: its callers now see null instead of throwing) */
   hall.traverse((o) => { if ((o.isMesh || o.isSprite) && o.renderOrder !== 2) o.renderOrder = 1; });
   if (opts.hidden) hall.visible = false;
@@ -427,6 +429,8 @@ function makeFurniture(R, LITE, Mat, glow) {
   g.userData.library = library;
   /* the Writing Wall: Sage's chalkboard on the wall behind the visitor at spawn (see sage-board.js) */
   try { g.add(makeBoard({ lite: LITE, R })); } catch (e) { console.warn("board failed", e && e.message); }
+  /* the Kingdom Calendar: a wall calendar just along the wall from the Writing Wall, on the Paragon-case side (see sage-calendar.js) */
+  try { const cal = makeCalendar({ lite: LITE, R }); g.add(cal); g.userData.calendar = cal.userData.calendar; } catch (e) { console.warn("calendar failed", e && e.message); }
   /* rug under the table */
   /* desktop: the woven crest rug gets a real jacquard weave (CC0 normal + roughness, 6 repeats across it) so light grazes the pile */
   const rugMat = (LITE || PBR_OFF) ? new THREE.MeshLambertMaterial({ map: rugTex(512), side: THREE.DoubleSide })
