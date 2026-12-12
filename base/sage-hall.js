@@ -13,7 +13,8 @@ import * as THREE from "./vendor/three.module.min.js";
 import { makeShelves } from "./sage-shelves.js?v=2";
 import { makeBoard } from "./sage-board.js?v=2";
 import { makeUniversePortal } from "./sage-universe.js?v=1";
-import { makeAgenticCalendar } from "./sage-calendar.js?v=1";
+import { makeAgenticCalendar } from "./sage-calendar.js?v=2";
+import { makeClock } from "./sage-clock.js?v=2";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -429,6 +430,8 @@ function makeFurniture(R, LITE, Mat, glow) {
   g.userData.library = library;
   /* the Writing Wall: Sage's chalkboard on the wall behind the visitor at spawn (see sage-board.js) */
   try { g.add(makeBoard({ lite: LITE, R })); } catch (e) { console.warn("board failed", e && e.message); }
+  /* THE HALL CLOCKS: brass analog wall clock (viewer's left) and digital wall clock (viewer's right), side by side above the chalkboard, live in the visitor's own time zone (see sage-clock.js) */
+  try { const clk = makeClock({ lite: LITE, R }); g.add(clk.group); g.userData.clock = clk; } catch (e) { console.warn("hall clock failed", e && e.message); }
   /* THE UNIVERSE: obsidian portal between the board and GITHUB · CLOUD (see sage-universe.js); idle purple glow while the server shelf is off */
   try { const uni = makeUniversePortal({ lite: LITE, R }); g.add(uni.group); g.userData.universe = uni; } catch (e) { console.warn("universe portal failed", e && e.message); }
   /* THE AGENTIC CALENDAR: slate-and-brass wall display on the other side of the board from THE UNIVERSE portal (see sage-calendar.js); no invented events */

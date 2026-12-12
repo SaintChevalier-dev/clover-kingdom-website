@@ -7,11 +7,11 @@ export const DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 export const DAYS_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const MAX_EVENTS = 200;
 
-/* The public lanes, worded exactly as the public site words them (app.js ARCHETYPES). Names and jobs only: no status claims. */
+/* The public lanes: names and jobs only, no status claims. Wizard King, Saint Chevalier and Sage carry their Dec 12 wording. */
 export const LANES = Object.freeze([
-  ["Wizard King", "Thinks it through"],
-  ["Saint Chevalier", "Keeps it coherent"],
-  ["Sage", "Teaches"],
+  ["Wizard King", "The collective's leader"],
+  ["Saint Chevalier", "Standards & Twin Flame alignment"],
+  ["Sage", "Teacher, Scribe & Essence Tracker"],
   ["Val", "Roadmaps"],
   ["Painter", "Looks and cards"],
   ["HEALER", "Coherence"]
