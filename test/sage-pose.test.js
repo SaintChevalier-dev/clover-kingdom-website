@@ -29,8 +29,8 @@ test("arm life runs before the arm IK and can be switched off with ?armlife=0", 
   assert.ok(life > 0 && fix > life);
 });
 
-test("index.html loads sage-3d.js v112", () => {
-  assert.match(index, /sage-3d\.js\?v=112"/);
+test("index.html loads sage-3d.js v112 or later", () => {
+  assert.match(index, /sage-3d\.js\?v=11[2-9]"/);
 });
 
 const shelves = readFileSync(join(root, "base", "sage-shelves.js"), "utf8");

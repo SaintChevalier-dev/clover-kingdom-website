@@ -6,9 +6,14 @@
    (base/physics.js, round 2) holds the solids, the same ones Sage keeps clear of. Slow, steady pace. Nothing here touches the login, Essence Tracks,
    Sage chat or the clover button, and it stands down while the study, a tour or the snow globe is on screen.
    Plain module, same-origin only (CSP script-src 'self'). It drives the camera through one hook that sage-3d.js calls just
-   before each frame is drawn, so there is no second render loop. */
+   before each frame is drawn, so there is no second render loop.
+   The Outside Realm (2026-12-13): base/outside-realm.js calls __CKW_WALK.setRealm("outside", ...) when the visitor steps out of the hall.
+   Indoors the visitor stays on the floor (Space does nothing). Outside, Space jumps and engages levitation ("walk through air",
+   Morrowind style): keep walking in the air, hold Space to rise, hold C or Q to sink, let go to hover with a slow drift, land softly.
+   Phones get Rise / Sink buttons at bottom right, shown only outside. */
 import * as THREE from "./vendor/three.module.min.js";
 import PHYS from "./physics.js?v=1";
+import { levStep, newLevState, LEV, REALM_HALL, REALM_OUTSIDE, canLevitate } from "./outside-realm-core.js?v=1";
 
 const SPEED = 1.5;          /* metres per second, a calm stroll */
 const ACCEL = 9;            /* how fast speed eases in and out (higher = snappier) */
@@ -25,7 +30,7 @@ function boot() {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   const coarse = window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 
-  const S = { on: false, x: 0, z: 0, y: 1.7, yaw: 0, pitch: 0, vx: 0, vz: 0, home: null, path: [], keys: Object.create(null), joy: { x: 0, y: 0 }, locked: false, moved: false };
+  const S = { realm: REALM_HALL, realmOpt: null, lev: newLevState(), jumpQ: false, rise: false, sink: false, hallY: null, on: false, x: 0, z: 0, y: 1.7, yaw: 0, pitch: 0, vx: 0, vz: 0, home: null, path: [], keys: Object.create(null), joy: { x: 0, y: 0 }, locked: false, moved: false };
   const _d = new THREE.Vector3(), _o = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, "YXZ");
 
   /* ---------- the room: an outer wall circle and the round-table cluster ---------- */
@@ -46,6 +51,7 @@ function boot() {
   /* the visitor's body: a 0.3 m circle from knee to head height */
   const physReady = () => !!PHYS.get("table");
   function solid(x, z) {
+    if (S.realm === REALM_OUTSIDE && S.realmOpt && S.realmOpt.solid) return S.realmOpt.solid(x, z, S.lev.alt);
     if (physReady()) {
       const R = Math.max(outerR(), S.limit || 0); let r = Math.hypot(x, z);
       if (r > R) { x *= R / r; z *= R / r; }
@@ -66,6 +72,7 @@ function boot() {
   }
   /* if the straight line to the goal would cut through a solid circle, step round its nearer side first */
   function route(fx, fz, gx, gz) {
+    if (S.realm === REALM_OUTSIDE) return [{ x: gx, z: gz }];   /* open grounds: straight there (solid() still slides round the keep) */
     if (physReady()) { const p = PHYS.route({ x: fx, z: fz }, { x: gx, z: gz }, BODY, { y0: 0.3, y1: 1.8, pad: 0.1, skip: ["visitor"] }); if (p) return p.map((q) => ({ x: q.x, z: q.z })); }
     const pts = [];
     for (const o of (obs || (obs = obstacles()))) {
@@ -102,7 +109,7 @@ function boot() {
     const nowT = performance.now(); let real = S.t ? (nowT - S.t) / 1000 : (dt || 0.016); S.t = nowT;
     real = Math.max(0, Math.min(0.25, real));
     const steps = Math.max(1, Math.ceil(real / 0.04));
-    for (let i = 0; i < steps; i++) step(real / steps, blocked);
+    for (let i = 0; i < steps; i++) { step(real / steps, blocked); vertical(real / steps, blocked); }
     place(cam, blocked);
   }
 
@@ -149,6 +156,15 @@ function boot() {
     }
   }
 
+  /* up and down: only the Outside Realm leaves the floor (canLevitate); indoors this holds the visitor's eye height */
+  function vertical(dt, blocked) {
+    const quiet = blocked || typing();
+    const k = S.keys;
+    levStep(S.lev, { jump: !quiet && S.jumpQ, up: !quiet && (!!k[" "] || S.rise), down: !quiet && (!!k.c || !!k.q || S.sink) }, dt, S.realm);
+    S.jumpQ = false;
+    if (canLevitate(S.realm)) S.y = (S.realmOpt && S.realmOpt.groundY || 0) + LEV.EYE + S.lev.alt;
+  }
+
   function place(cam, blocked) {
     S.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, S.pitch));
     S.yaw = wrap(S.yaw);
@@ -187,7 +203,13 @@ function boot() {
       if (api.walkBlocked()) return;
       S.keys[k] = true; touch(); S.path.length = 0;
       e.preventDefault();
+    } else if (k === " " || k === "c" || k === "q") {
+      /* jump / rise / sink: the Outside Realm only. Indoors the floor holds you, and Space keeps its normal page job. */
+      if (!canLevitate(S.realm) || api.walkBlocked()) return;
+      if (k === " " && !e.repeat) S.jumpQ = true;
+      S.keys[k] = true; touch(); e.preventDefault();
     } else if (k === "r" || k === "home") {
+      if (S.realm === REALM_OUTSIDE && S.realmOpt && S.realmOpt.home && !api.walkBlocked()) { const h = S.realmOpt.home; S.x = h.x; S.z = h.z; S.yaw = h.yaw; S.pitch = h.pitch || 0; S.vx = S.vz = 0; S.path.length = 0; S.lev = newLevState(); return; }
       if (S.home && !api.walkBlocked()) { S.x = S.home.x; S.z = S.home.z; S.y = S.home.y; S.yaw = S.home.yaw; S.pitch = S.home.pitch; S.vx = S.vz = 0; S.path.length = 0; }
     } else if (k === "m") {
       if (api.walkBlocked()) return;
@@ -242,10 +264,12 @@ function boot() {
     _o.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1, 0.5).unproject(cam);
     _o.sub(cam.position).normalize();
     if (_o.y > -0.02) return;                            /* above the horizon: a wall or the dark, not floor */
-    const t = -cam.position.y / _o.y;
+    const gy = S.realm === REALM_OUTSIDE && S.realmOpt ? (S.realmOpt.groundY || 0) : 0;
+    const t = -(cam.position.y - gy) / _o.y;
     let gx = cam.position.x + _o.x * t, gz = cam.position.z + _o.z * t;
     const dist = Math.hypot(gx - S.x, gz - S.z);
-    if (dist > FLOOR_MAX) { gx = S.x + (gx - S.x) / dist * FLOOR_MAX; gz = S.z + (gz - S.z) / dist * FLOOR_MAX; }
+    const HOP = S.realm === REALM_OUTSIDE ? 30 : FLOOR_MAX;
+    if (dist > HOP) { gx = S.x + (gx - S.x) / dist * HOP; gz = S.z + (gz - S.z) / dist * HOP; }
     touch();
     obs = obstacles(); obsAt = performance.now();
     const g = solid(gx, gz);
@@ -256,7 +280,7 @@ function boot() {
   }
 
   /* ---------- small on-screen helpers (additive; the existing UI is untouched) ---------- */
-  let joy = null, knob = null;
+  let joy = null, knob = null, lev = null;
   function touch() { S.touched = true; }
   function ring(x, y) {
     if (reduce.matches) return;
@@ -287,16 +311,47 @@ function boot() {
     joy.addEventListener("pointermove", (e) => { if (e.pointerId === jid) set(e); });
     const end = (e) => { if (e.pointerId !== jid) return; jid = null; S.joy.x = S.joy.y = 0; knob.style.transform = "translate(0,0)"; };
     joy.addEventListener("pointerup", end); joy.addEventListener("pointercancel", end);
+    /* Rise / Sink (Outside Realm only; CSS shows them when body has ckw-outside) */
+    lev = document.createElement("div"); lev.className = "ckw-lev";
+    const mk = (cls, label, txt, on, off) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "ckw-lev-btn " + cls; b.setAttribute("aria-label", label); b.textContent = txt;
+      let id = null;
+      b.addEventListener("pointerdown", (e) => { id = e.pointerId; try { b.setPointerCapture(id); } catch (err) { /* ignore */ } touch(); on(); e.preventDefault(); });
+      const up = (e) => { if (e.pointerId !== id) return; id = null; off(); };
+      b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
+      b.addEventListener("contextmenu", (e) => e.preventDefault());
+      lev.appendChild(b);
+    };
+    mk("ckw-lev-up", "Rise (jump, then hold to climb)", "▲ Rise", () => { S.jumpQ = true; S.rise = true; }, () => { S.rise = false; });
+    mk("ckw-lev-down", "Sink (hold to come down)", "▼ Sink", () => { S.sink = true; }, () => { S.sink = false; });
+    document.body.appendChild(lev);
   }
   function ui(blocked) {
     if (joy) joy.classList.toggle("off", blocked || document.body.classList.contains("sage-open"));
+    if (lev) lev.classList.toggle("off", blocked || S.realm !== REALM_OUTSIDE || document.body.classList.contains("sage-open"));
   }
 
   build();
   api.walkHook(pre);
   window.__CKW_WALK = {
     speed: () => speedMul(),
-    state: () => ({ on: S.on, x: +S.x.toFixed(3), z: +S.z.toFixed(3), yaw: +S.yaw.toFixed(3), pitch: +S.pitch.toFixed(3), path: S.path.length, moved: S.moved, locked: S.locked }),
+    /* the Outside Realm (outside-realm.js): switch the visitor between the hall floor and the open grounds.
+       opt (outside): { solid(x, z, alt) -> [x, z], groundY, home: { x, z, yaw, pitch } }; at: where to stand, { x, z, yaw, pitch } */
+    setRealm: (name, opt, at) => {
+      if (!S.home) adopt(api.camera());
+      touch();
+      if (S.realm === REALM_HALL && S.hallY == null) S.hallY = S.y;
+      S.realm = name === REALM_OUTSIDE ? REALM_OUTSIDE : REALM_HALL; S.realmOpt = S.realm === REALM_OUTSIDE ? (opt || {}) : null;
+      S.lev = newLevState(); S.jumpQ = false; S.rise = S.sink = false; S.vx = S.vz = 0; S.path.length = 0;
+      if (S.realm === REALM_HALL && S.hallY != null) S.y = S.hallY;
+      if (at) { S.x = at.x; S.z = at.z; if (at.yaw != null) S.yaw = at.yaw; if (at.pitch != null) S.pitch = at.pitch; }
+      if (S.realm === REALM_OUTSIDE) S.y = (S.realmOpt.groundY || 0) + LEV.EYE;
+      document.body.classList.toggle("ckw-outside", S.realm === REALM_OUTSIDE);
+    },
+    realm: () => ({ realm: S.realm, alt: +S.lev.alt.toFixed(3), vy: +S.lev.vy.toFixed(3), lev: S.lev.lev, landed: S.lev.landed, y: +S.y.toFixed(3) }),
+    /* review/test only: drive the vertical controls without a keyboard */
+    levInput: (o) => { o = o || {}; if (o.jump) S.jumpQ = true; if ("up" in o) S.rise = !!o.up; if ("down" in o) S.sink = !!o.down; touch(); },
+    state: () => ({ on: S.on, realm: S.realm, alt: +S.lev.alt.toFixed(3), x: +S.x.toFixed(3), z: +S.z.toFixed(3), yaw: +S.yaw.toFixed(3), pitch: +S.pitch.toFixed(3), path: S.path.length, moved: S.moved, locked: S.locked }),
     teleport: (x, z) => { if (!S.home) adopt(api.camera()); touch(); const p = solid(x, z); S.x = p[0]; S.z = p[1]; },
     look: (yaw, pitch) => { if (!S.home) adopt(api.camera()); touch(); S.yaw = +yaw || 0; S.pitch = +pitch || 0; }, /* review/debug: aim the view */
     walkTo

@@ -1834,6 +1834,7 @@ async function boot() {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, viewCam()); /* the view she is drawn through (a tour glide uses its own camera) */
+    if (window.CKW_REALM === "outside") { dragged = false; return; } /* Dec 13: out on the grounds the hall's things are not tappable (outside-realm.js owns taps there) */
     if (SD.want) { dragged = false; return; } /* in the study the room behind is not tappable */
     const hit = ray.intersectObject(sage, true).find((h) => h.object.visible && !(h.object.isSprite) && !(h.object.isPoints));
     if (dragged) { dragged = false; return; } /* a drag turns her; it isn't a tap */
@@ -1918,6 +1919,7 @@ async function boot() {
   };
   /* true if a screen point lands on something that already answers a tap (Sage, the passage door): walking then leaves the tap alone */
   const walkPick = (cx, cy) => {
+    if (window.CKW_REALM === "outside") return false;
     const r = canvas.getBoundingClientRect();
     ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
@@ -1984,6 +1986,7 @@ async function boot() {
     scrub: (name, t) => { if (!RIG) return; D.mode = "debug"; mixer.stopAllAction(); action = null; playClip(name, false); if (action) { action.stop(); action.play(); action.setEffectiveWeight(1); action.time = t; action.paused = true; } },
     openBook: () => +openT.toFixed(2),
     camera: () => camera,
+    scene: () => scene, /* Dec 13: the Outside Realm (outside-realm.js) adds its grounds to this same scene: one renderer, one loop */
     model: () => sage, /* debug: her model group (review tools) */
     post: () => (POST ? { on: POST.on, bloom: [POST.bloom.strength, POST.bloom.radius, POST.bloom.threshold] } : null),
     cards: () => (sage && sage.userData.hairCards ? { cards: sage.userData.hairCards.cards, hairline: sage.userData.hairCards.hairline, verts: sage.userData.hairCards.verts, hairPts: sage.userData.hairCards.hairPts } : null),
