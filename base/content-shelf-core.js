@@ -136,7 +136,7 @@ export function essenceReply(count, tier) {
   if (tier === "owner") return "You have " + e + ", and you're the Wizard King, so every Member tool is open to you. Your essence is kept on your account.";
   if (tier === "member") return "You have " + e + " and you're an active Member, so it's kept on your account and follows you to any device. Your seat key is under Essence Tracks.";
   const who = tier === "signed-in" ? "You're signed in but don't have an active membership yet, so you're still a Guest" : "You're a Guest right now";
-  return "You have " + e + ". " + who + ", which means it's kept in this browser only. Becoming a Member ($33 a month) writes your essence to your account for good and unlocks 1 SI Twin Flame seat key.";
+  return "You have " + e + ". " + who + ", which means it's for this visit only and resets when you refresh or close the page. Becoming a Member ($33 a month) writes your essence to your account for good and unlocks 1 SI Twin Flame seat key.";
 }
 
 export function seatKeyGuestReply(tier) {

@@ -122,6 +122,7 @@
   }
 
   /* ---------- Report a bug ---------- */
+  var FEEDBACK = "Feedback / idea / playtest note", FEEDBACK_TAG = "[Feedback] ";
   function openBug(e) {
     if (e) e.stopPropagation();
     var m = $("bug-report"); if (!m) return;
@@ -136,15 +137,16 @@
     e.preventDefault();
     var d = $("bug-desc"), c = $("bug-category"), em = $("bug-contact"), s = $("bug-status"), go = $("bug-submit");
     var desc = String((d && d.value) || "").trim();
-    if (desc.length < 3) { if (s) { s.textContent = "Tell us what broke (a few words is fine)."; s.classList.add("is-error"); } if (d) d.focus(); return; }
-    var body = { description: desc.slice(0, 2000), category: c ? c.value : "Other", url: location.href.slice(0, 500), userAgent: String(navigator.userAgent || "").slice(0, 400), clientTime: new Date().toISOString() };
+    if (desc.length < 3) { if (s) { s.textContent = "Tell us a few words first."; s.classList.add("is-error"); } if (d) d.focus(); return; }
+    var cat = c ? c.value : "Other", isFb = cat === FEEDBACK; /* the report service has five fixed categories, so feedback goes in as "Other" with a tag in front */
+    var body = { description: (isFb ? FEEDBACK_TAG + desc : desc).slice(0, 2000), category: isFb ? "Other" : cat, url: location.href.slice(0, 500), userAgent: String(navigator.userAgent || "").slice(0, 400), clientTime: new Date().toISOString() };
     if (em && !(me && me.signedIn) && em.value.trim()) body.contact = em.value.trim().slice(0, 200);
     if (go) go.disabled = true;
     if (s) { s.textContent = "Sending\u2026"; s.classList.remove("is-error"); }
     fetch(AUTH + "/api/bug-report", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { r: r, j: j }; }); })
       .then(function (o) {
-        if (o.r.ok && o.j && o.j.ok) { if (s) s.textContent = "Thank you. Your report reached the Wizard King" + (o.j.id ? " (report #" + o.j.id + ")." : "."); if (d) d.value = ""; if (em) em.value = ""; }
+        if (o.r.ok && o.j && o.j.ok) { if (s) s.textContent = "Thank you. It reached the Wizard King" + (o.j.id ? " (report #" + o.j.id + ")." : "."); if (d) d.value = ""; if (em) em.value = ""; }
         else if (s) { s.textContent = o.r.status === 429 ? "That's a lot of reports from here in a short time. Please try again in an hour." : "The report didn't send. Please try again in a moment."; s.classList.add("is-error"); }
       })
       .catch(function () { if (s) { s.textContent = "The report service couldn't be reached. Please try again in a moment."; s.classList.add("is-error"); } })
@@ -158,6 +160,7 @@
     var rt = $("seat-key-rotate"); if (rt) rt.addEventListener("click", function (e) { e.stopPropagation(); rotate(); });
     var mm = $("manage-membership-menu-btn"); if (mm) mm.addEventListener("click", function (e) { e.stopPropagation(); if (window.CKWStartPortal) window.CKWStartPortal(); else { var x = $("manage-membership-btn"); if (x) x.click(); } });
     var bb = $("bug-report-btn"); if (bb) bb.addEventListener("click", openBug);
+    var fb = $("sage-feedback-btn"); if (fb) fb.addEventListener("click", openBug); /* the chat's own Send feedback button */
     var bm = $("bug-report");
     if (bm) {
       bm.addEventListener("click", function (e) { if (e.target === bm || (e.target.closest && e.target.closest("[data-bug-close]"))) closeBug(); });

@@ -21,13 +21,15 @@ test("NEXT_RE no longer hijacks real questions about the hall", () => {
     .forEach((q) => assert.equal(re.test(q), true, q));
 });
 
-test("guest copy never claims progress resets; it says what really happens", () => {
+test("guest copy says what really happens: a Guest visit resets on refresh or close, nothing carries over (Jacob 2026-12-13)", () => {
   const guest = grabStr("NEXT_GUEST");
-  assert.doesNotMatch(guest, /resets/);
-  assert.match(guest, /20/);
-  assert.doesNotMatch(base, /kept for this visit/);
-  assert.match(base, /const GUEST_CARRY = "ckw-guest-carry"/);
-  assert.match(base, /Math\.min\(Math\.max\(0, turns \| 0\), 20\)/);
+  assert.match(guest, /resets when you refresh or close the page/);
+  assert.doesNotMatch(guest, /up to 20|carries over/);
+  assert.doesNotMatch(base, /kept in this browser for now|carries over once/);
+  assert.doesNotMatch(base, /localStorage\.setItem\(GUEST_CARRY/);
+  assert.doesNotMatch(base, /sessionStorage\.setItem\(PROGRESS_GUEST/);
+  assert.match(base, /let guestProgress = \{\};/);
+  assert.match(base, /Math\.min\(Math\.max\(0, turns \| 0\), 20\)/); /* the worker-side clamp stays as a safety net */
 });
 
 test("refusals and errors earn no essence, no next-step chips and no board note", () => {
@@ -127,8 +129,8 @@ test("index.html: a quiet Reset board button, fresh date, cache versions moved t
   const idx = read("index.html");
   assert.match(idx, /<button type="button" id="sage-board-reset" hidden[^>]*>Reset board<\/button>/);
   assert.doesNotMatch(idx, /Last edited/);   /* Jacob 2026-12-12 (t4279u): the bottom-left "Last edited" line is gone */
-  assert.match(idx, /base\.js\?v=61/);
-  assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=3/);
+  assert.match(idx, /base\.js\?v=62/);
+  assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=4/);
 });
 
 test("shared/knight.js (Library matcher) lives in GCKI, not in this repo", () => {

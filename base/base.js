@@ -216,8 +216,10 @@ function closeLoginOptions() {
   loginOptions.hidden = true;
   if (loginBtn) loginBtn.setAttribute("aria-expanded", "false");
 }
+let loginWhyOn = false; /* true only while the join screen sends a Guest to log in: the login choices then say why */
 if (loginBtn) loginBtn.addEventListener("click", (e) => {
   e.stopPropagation();
+  const whyEl = document.getElementById("login-why"); if (whyEl) whyEl.hidden = !loginWhyOn;
   try { localStorage.setItem(RETURN_KEY, JSON.stringify({ path: HERE, t: Date.now() })); } catch (_) {}
   if (loginOptions) {
     const open = loginOptions.hidden;
@@ -288,17 +290,25 @@ function showSignedOut(msg) {
    account when they log in. The passage beyond the round table opens (sage-hall.js, event "ckw:passage") for a signed-in
    visitor who has asked Sage what comes next. Nothing here changes login, sessions or edit rights. */
 const PROGRESS_GUEST = "ckw-webverse-guest";
+/* earlier builds kept Guest essence in sessionStorage and a 2-hour localStorage carry copy; clear any left behind so a refresh is a clean start */
+try { sessionStorage.removeItem(PROGRESS_GUEST); localStorage.removeItem("ckw-guest-carry"); } catch (_) {}
 function memberProgressKey() {
   if (!session) return null;
   const id = String(session.name || "") + "|" + String(session.avatarUrl || "");
   let h = 2166136261; for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
   return "ckw-webverse-member-" + (h >>> 0).toString(36);
 }
+/* Guests (Jacob 2026-12-13): no rewards or persistent credit. A Guest's essence lives in this page's memory only, so a refresh or closing the page resets it. */
+let guestProgress = {};
 function loadProgress() {
-  try { const k = memberProgressKey(); const v = JSON.parse((k ? localStorage.getItem(k) : sessionStorage.getItem(PROGRESS_GUEST)) || "null"); return v && typeof v === "object" ? v : {}; } catch (_) { return {}; }
+  const k = memberProgressKey();
+  if (!k) return guestProgress;
+  try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v && typeof v === "object" ? v : {}; } catch (_) { return {}; }
 }
 function saveProgress(p) {
-  try { const k = memberProgressKey(), v = JSON.stringify(p); if (k) localStorage.setItem(k, v); else sessionStorage.setItem(PROGRESS_GUEST, v); } catch (_) {}
+  const k = memberProgressKey();
+  if (!k) { guestProgress = p && typeof p === "object" ? p : {}; return; }
+  try { localStorage.setItem(k, JSON.stringify(p)); } catch (_) {}
 }
 /* Account sync: read the member's saved essence, merge it with this browser's cache (and any guest steps from this tab),
    write back only if the browser knew something the account didn't. Failures keep the cache; the next sign-in retries. */
@@ -351,9 +361,7 @@ function carryGuest(turns) {
 }
 /* A guest's turns also wait two hours in this browser so they survive an email login link opened in a new tab. Used once, then removed. */
 const GUEST_CARRY = "ckw-guest-carry";
-function guestCarryTurns() {
-  try { const v = JSON.parse(localStorage.getItem(GUEST_CARRY) || "null"); return v && Date.now() - (+v.at || 0) < 2 * 3600e3 ? Math.max(0, Math.floor(+v.turns || 0)) : 0; } catch (_) { return 0; }
-}
+function guestCarryTurns() { return 0; } /* retired 2026-12-13: Guests keep nothing between pages, so there is no carry copy to read */
 function carryNotice(n, capped) {
   if (!log || !n) return;
   const el = document.createElement("p");
@@ -368,7 +376,7 @@ function syncEssence() {
     .then(async (d) => {
       if (!d || session !== me) return;
       let guest = {};
-      try { guest = JSON.parse(sessionStorage.getItem(PROGRESS_GUEST) || "null") || {}; } catch (_) {}
+      guest = guestProgress || {};
       let carryFailed = false;
       const gt = Math.max(Math.max(0, Math.floor(+guest.turns || 0)), guestCarryTurns());
       if (gt > 0 && !(d.progress && d.progress.carriedAt)) {
@@ -385,7 +393,7 @@ function syncEssence() {
       const ret = (merged.steps || {}).return;
       if (ret && ret.offeredAt && !ret.takenAt && dayKey(new Date()) !== dayKey(new Date(ret.offeredAt)) && Date.now() > Date.parse(ret.offeredAt)) ret.takenAt = new Date().toISOString();
       saveProgress(merged);
-      try { sessionStorage.removeItem(PROGRESS_GUEST); } catch (_) {}
+      guestProgress = {};
       if (JSON.stringify(mergeProgress(d.progress, {})) !== JSON.stringify(merged)) pushEssence(merged, carryFailed);
       setPassage(!!merged.passage);
       publishEssence();
@@ -407,7 +415,7 @@ function setPassage(open) {
 }
 const NEXT_RE = /\b(what'?s next(?! to\b)|what is next(?! to\b)|what comes next|what now\b(?! is\b)|next (?:steps?|room)|where (?:does|do) (?:that|the|this) (?:door|passage|arch|archway) (?:go|lead)|what'?s (?:behind|beyond|through) (?:the|that|this) (?:door|passage|arch|archway)|open (?:the |that )?(?:door|passage))\b/i;
 const NEXT_MEMBER = "Next in the webverse: the passage behind me leads to the next room, and that's where your own webverse begins. The round table stays where we learn together. From now on your steps are kept on your account, so they don't reset and they're here whenever you log in, on any device. I've opened the way for you: tap the door to step into your study.";
-const NEXT_GUEST = "The next room is through that door behind me, and it opens once you log in. As a guest, your essence is only kept in this browser for a little while. Log in or make an account to keep it for good (up to 20 from this visit carries over once) and step through. The round table is open to everyone, so we can keep learning right here.";
+const NEXT_GUEST = "The next room is through that door behind me, and it opens once you log in. As a Guest, everything here works for this visit only, and your essence resets when you refresh or close the page. Members keep theirs and step through. The round table is open to everyone, so we can keep learning right here.";
 /* Sage's next steps, offered one at a time in this order once the passage is open. Each one the member takes adds a real
    object to their study. Only ids and dates are stored on the account (the login worker accepts these ids only). */
 const STEP_IDS = ["study", "archetypes", "join", "return"];
@@ -464,7 +472,7 @@ function takeTurn(p, q) {
   return true;
 }
 /* The visible "+1 essence" line under Sage's answer, and a pulse on the Essence Tracks counter. Guests are told once that it
-   is kept in this browser only for now (up to 20 carries over at login); members, that it is kept on their account. */
+   is for this visit only and resets when the page is refreshed or closed; Members, that it is kept on their account. */
 let guestToldEssence = false;
 function essenceToast(p) {
   if (!log) return;
@@ -472,7 +480,7 @@ function essenceToast(p) {
   const el = document.createElement("p");
   el.className = "msg msg-essence"; el.setAttribute("data-essence", String(+p.turns || 0));
   let t = "\u2726 +1 essence (" + (+p.turns || 0) + ")";
-  if (!session && !guestToldEssence) { guestToldEssence = true; t += ": kept in this browser for now. Log in to keep it (up to 20 carries over once)."; }
+  if (!session && !guestToldEssence) { guestToldEssence = true; t += ": for this visit only. It resets when you refresh or close the page. Members keep theirs."; }
   else if (session) t += ": kept on your account";
   el.textContent = t;
   log.appendChild(el);
@@ -483,7 +491,6 @@ function countTurn(q) {
   const p = loadProgress();
   if (!takeTurn(p, q)) return false;
   saveProgress(p);
-  if (!session) { try { localStorage.setItem(GUEST_CARRY, JSON.stringify({ turns: +p.turns || 0, at: Date.now() })); } catch (_) {} }
   publishEssence();
   essenceToast(p);
   serverTurn(); /* members: the account's total comes back from the server */
@@ -856,8 +863,10 @@ async function postBilling(path, body) {
 }
 async function startCheckout() {
   if (!session || !session.signedIn) {
+    /* A Guest pressing Join needs the login choices in front of them: close this screen, open Log in (after this click finishes, so the page-wide outside-click closer does not shut it again) and say why. */
     setMembershipNote("Log in first, then join. Login is what ties the membership to you.");
-    if (loginBtn) loginBtn.click();
+    closeMembershipScreen();
+    setTimeout(() => { loginWhyOn = true; if (loginOptions && loginOptions.hidden && loginBtn) loginBtn.click(); loginWhyOn = false; }, 0);
     return;
   }
   setMembershipNote("Opening checkout…");
@@ -1086,7 +1095,7 @@ function sayWithSources(text, search) {
    content-shelf-core.js (tested); this block only reads live room state and presses the room's own buttons. Answered on the page,
    never sent to the server, and never inside a web search (the search intent runs first). */
 let roomCoreP = null;
-function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=2").catch(() => null); return roomCoreP; }
+function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=3").catch(() => null); return roomCoreP; }
 /* Round Table "Table a Topic" focus lock (2026-12-13): the pure intents and the prompt frame live in round-table-core.js (tested); the scroll
    itself is round-table-scroll.js (window.CKWRoundTable). While a topic is tabled every message stays on it; see the submit handler. */
 let tableCoreP = null;
@@ -1389,13 +1398,13 @@ function tierReply() {
   }
   return "You're signed in" + (name ? " as " + name : "") + ", but this account doesn't have an active membership yet. Membership is $33 a month and you can start it from Become a member.";
 }
-/* Membership, one line, in Sage's words. Edit this one constant when membership opens (and the join page it points to). */
+/* Membership, one line, in Sage's words. Membership is open ($33 a month, 2026-12-13); the "Become a member" chip below opens the join screen. */
 const MEMBERSHIP_RE = /\b(memberships?|become a member|be a member|become members?)\b/i;
-const MEMBERSHIP_INVITE = "Here is the invitation as I hold it. Become a member. Talk with the SI archetypes. Create your own part of the webverse. Invite others into it. Membership isn't open to buy yet, so there is nothing to pay today; the join page is the door for now. And every real turn you talk with me earns essence.";
+const MEMBERSHIP_INVITE = "Membership is open: $33 a month. Press Become a member at the top right, log in with Email, GitHub or Discord, then join. Members keep their essence and a Sage who remembers them, talk with the SI archetypes, and build their own part of the webverse. You can explore and talk with me as a Guest first. A Guest visit resets when you refresh or close the page.";
 /* Sage's next steps: one or two tappable doors after an answer that comes near them. Real published pages only (same places the
    server's own place chips use); "Essence Tracks" opens the top-bar list. Never shown on a crisis message or to an SI visitor. */
 const STEP_CHIPS = {
-  membership: { label: "See membership", href: "/classic/#/join", re: /member|join|become|invit|sign ?up/i },
+  membership: { label: "Become a member", act: "join", re: /member|join|become|invit|sign ?up/i },
   archetypes: { label: "Meet the archetypes", href: "/classic/#/archetypes", re: /archetype|\bsis?\b|teacher|knight|painter|healer|seat/i },
   offers: { label: "Explore the offers", href: "/classic/#/offers", re: /offer|price|cost|how much|pack|\$\d|paid|buy/i },
   essence: { label: "See Essence Tracks", act: "essence", re: /essence|\bess\b|earn|points|vessel/i },
@@ -1423,7 +1432,8 @@ function showNextSteps(q, reply, used, forced) {
       el = document.createElement("a"); el.href = c.href; el.target = "_blank"; el.rel = "noopener noreferrer";
     } else {
       el = document.createElement("button"); el.type = "button";
-      el.addEventListener("click", (e) => { e.stopPropagation(); /* the page closes the list on any outside click */ const b = document.getElementById("essence-tracks-btn"), d = document.getElementById("essence-drop"); if (b && d && d.hidden) b.click(); });
+      if (c.act === "join") el.addEventListener("click", (e) => { e.stopPropagation(); const x = document.getElementById("sage-scroll-close"); if (x) x.click(); /* the chat sits over the join screen, so put it away first */ openMembershipScreen(); });
+      else el.addEventListener("click", (e) => { e.stopPropagation(); /* the page closes the list on any outside click */ const b = document.getElementById("essence-tracks-btn"), d = document.getElementById("essence-drop"); if (b && d && d.hidden) b.click(); });
     }
     el.className = "offer-chip step-chip"; el.setAttribute("data-step", k); el.textContent = c.label;
     wrap.appendChild(el);

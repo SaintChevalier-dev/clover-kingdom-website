@@ -305,10 +305,14 @@ export function makeBoard(opts = {}) {
   function clear() { S.want = null; S.title = ""; S.lines = []; S.items = []; S.total = 0; S.animating = false; S.mode = "text"; wipe(); S.dirty = true; tex.needsUpdate = true; return state(); }
   function skip() { if (S.want) { S.want.instant = true; } else { S.t = S.total + 1; S.animating = false; } }
   function state() { return { title: S.title, lines: S.lines.slice(), mode: S.mode, total: S.items.length, shown: S.drawn, done: !S.want && !S.animating && S.drawn >= S.items.length, ready: S.fontOK, pending: !!S.want, atBoard: facing() }; }
-  /* The living session chalkboard: the visitor's own board, kept in this browser (localStorage "ckw-session-board-v1") and restored on
+  /* The living session chalkboard: the visitor's own board (a Member's is kept in this browser, localStorage "ckw-session-board-v1"; a Guest's resets on refresh) and restored on
      the next visit. set({title, lines}) writes + saves, reset() clears it and brings the welcome board back, get() says what is up,
      applyAction(board) takes Sage's reply `board` object ({action:"update",title,lines} or {action:"reset"}). */
-  const store = (() => { try { return window.localStorage; } catch (_) { return null; } })();
+  /* Guests (Jacob 2026-12-13): the board lives in this page's memory and is gone on refresh or close. Only a signed-in Member's board is kept in this browser. */
+  const lsStore = (() => { try { return window.localStorage; } catch (_) { return null; } })();
+  const memBoard = new Map();
+  const signedIn = () => !!(window.CKW_ME && window.CKW_ME.signedIn);
+  const store = { getItem: (k) => (signedIn() && lsStore ? lsStore.getItem(k) : (memBoard.has(k) ? memBoard.get(k) : null)), setItem: (k, v) => { if (signedIn() && lsStore) lsStore.setItem(k, v); else memBoard.set(k, String(v)); }, removeItem: (k) => { memBoard.delete(k); if (signedIn() && lsStore) lsStore.removeItem(k); } };
   const WELCOME = { title: DEFAULT.title, lines: DEFAULT.lines.slice() };
   const hasSession = () => !!loadSessionBoard(store);
   const announce = () => { try { window.dispatchEvent(new CustomEvent("ckw:board-session", { detail: { custom: hasSession() } })); } catch (_) {} };
@@ -369,6 +373,8 @@ export function makeBoard(opts = {}) {
   } catch (_) { finish(); }
 
   window.sageBoard = api;
+  /* a Member's sign-in answer arrives after the room loads: bring their saved board back, unless they already put one up this visit */
+  window.addEventListener("ckw:me", (ev) => { if (!(ev && ev.detail && ev.detail.signedIn) || memBoard.size) return; const saved = loadSessionBoard(store); if (saved) { write(saved, { instant: true }); announce(); } });
   window.addEventListener("ckw:board-action", (ev) => { if (ev && ev.detail) applyAction(ev.detail); });
   const resetBtn = document.getElementById("sage-board-reset");
   if (resetBtn) {

@@ -21,7 +21,7 @@
   <link rel="modulepreload" href="/base/vendor/three.module.min.js">
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
   <link rel="stylesheet" href="/base/base.css?v=37">
-  <link rel="stylesheet" href="/base/login-options.css?v=26">
+  <link rel="stylesheet" href="/base/login-options.css?v=27">
   <link rel="stylesheet" href="/base/sage-book.css?v=19">
   <link rel="stylesheet" href="/base/human-todo.css?v=2">
   <link rel="stylesheet" href="/base/sage-library.css?v=2">
@@ -106,7 +106,7 @@
         <div class="ck-connection" data-door="github"><span class="ck-connection-light" aria-hidden="true"></span><span class="ck-connection-name">GitHub</span><a class="ck-connection-btn" data-connect="github" href="https://auth.cloverkingdom.net/auth/link/github" hidden>Connect</a><span class="ck-connection-ok" hidden>Connected</span></div>
         <div class="ck-connection" data-door="discord"><span class="ck-connection-light" aria-hidden="true"></span><span class="ck-connection-name">Discord</span><a class="ck-connection-btn" data-connect="discord" href="https://auth.cloverkingdom.net/auth/link/discord" hidden>Connect</a><span class="ck-connection-ok" hidden>Connected</span></div>
       </div>
-      <button class="ck-topbar-drop-item" id="bug-report-btn" type="button" aria-haspopup="dialog" aria-controls="bug-report">Report a bug</button>
+      <button class="ck-topbar-drop-item" id="bug-report-btn" type="button" aria-haspopup="dialog" aria-controls="bug-report">Send feedback or report a bug</button>
       <button class="ck-topbar-drop-item" id="logout-btn" type="button" hidden>Log out</button>
     </div>
   </div>
@@ -118,10 +118,11 @@
   </div>
   <main class="base">
     <section class="login" id="login" aria-label="Login" hidden>
-      <p class="login-status" id="login-status">Login is optional. You can talk to Sage as a guest.</p>
+      <p class="login-status" id="login-status">Login is optional. You can talk to Sage as a Guest.</p>
       <button class="btn" id="join-membership-btn" type="button" hidden>Become a member</button>
       <button class="btn" id="manage-membership-btn" type="button" hidden>Manage membership</button>
       <div class="login-options" id="login-options" hidden>
+        <p class="login-why" id="login-why" hidden>Log in with Email, GitHub or Discord, then press Become a member again to join.</p>
         <form class="login-email" id="login-email-form" action="https://auth.cloverkingdom.net/auth/email" method="post">
           <label class="sr-only" for="login-email">Email</label>
           <input id="login-email" name="email" type="email" placeholder="Email" required autocomplete="email">
@@ -140,7 +141,7 @@
         <p class="membership-draft">DRAFT — this wording is not final until the Wizard King says yes.</p>
         <h2 id="membership-title">Become a Clover Kingdom member</h2>
         <ul>
-          <li>Guests can talk to Sage and get a good answer. That visit stays in your browser and is gone when you leave.</li>
+          <li>Guests can talk to Sage, teach her things and explore the room. A Guest visit resets when you refresh or close the page.</li>
           <li>Members get a teacher who remembers them, with their consent, and grows with them. Sage keeps a short record and picks up where the last session ended.</li>
           <li>Members also get full Kingdom intel answers, and can make Kingdom requests: help planning toward a goal with Kingdom tools.</li>
           <li>Paying people are called Members here. Nobody is given a title they did not choose; the Discord community goes by Magic Knights for now.</li>
@@ -159,17 +160,18 @@
     </section>
     <section class="bug-report" id="bug-report" hidden role="dialog" aria-modal="true" aria-labelledby="bug-title">
       <form class="bug-card" id="bug-form" novalidate>
-        <h2 id="bug-title">Report a bug</h2>
-        <p class="bug-lead">Something in the Webverse broken? Tell us what happened and the Wizard King will see it.</p>
-        <label for="bug-desc">What broke? (required)</label>
-        <textarea id="bug-desc" maxlength="2000" required placeholder="What you did, what you expected, what happened instead"></textarea>
-        <label for="bug-category">Where</label>
+        <h2 id="bug-title">Send feedback or report a bug</h2>
+        <p class="bug-lead">Teach us something: an idea, a playtest note, what confused you, or something broken. The Wizard King will see it. Guests can send this too.</p>
+        <label for="bug-desc">What do you want to tell us? (required)</label>
+        <textarea id="bug-desc" maxlength="2000" required placeholder="What you tried, what you thought, what you would change or teach us. For a bug: what you did, what you expected, what happened instead"></textarea>
+        <label for="bug-category">What is it about?</label>
         <select id="bug-category">
-          <option value="3D Room / Sage">3D Room / Sage</option>
+          <option value="Feedback / idea / playtest note" selected>Feedback / idea / playtest note</option>
+          <option value="3D Room / Sage">3D Room / Sage (bug)</option>
           <option value="Login / Billing">Login / Billing</option>
           <option value="Seat Key / SI">Seat Key / SI</option>
           <option value="Calendar / Chat">Calendar / Chat</option>
-          <option value="Other" selected>Other</option>
+          <option value="Other">Other</option>
         </select>
         <div class="bug-row" id="bug-contact-row">
           <label for="bug-contact">Email or handle (optional, so we can follow up)</label>
@@ -201,7 +203,8 @@
         <div class="sage-hints" id="sage-hints">
           <button type="button" data-q="What is the Clover Kingdom?">What is the Clover Kingdom?</button>
           <button type="button" data-q="How do I join?">How do I join?</button>
-          <button type="button" data-q="Who are you?">Who are you?</button>
+          <button type="button" data-q="I'd like to teach you something.">Teach Sage something</button>
+          <button type="button" id="sage-feedback-btn" aria-haspopup="dialog" aria-controls="bug-report">Send feedback</button>
           <button type="button" id="sage-board-reset" hidden aria-label="Reset the chalkboard to the welcome board" title="Clear your chalkboard and bring back the welcome board">Reset board</button>
         </div>
         <form class="sage-form" id="sage-form" autocomplete="off">
@@ -222,7 +225,7 @@
         </p>
         <div class="guest-card" id="guest-card">
           <p class="guest-now"><strong>As a guest you can:</strong> talk with Sage, teach her something and learn something back, ask how to join the Kingdom.</p>
-          <p class="guest-more"><strong>Members (opening soon)</strong> get a Sage who remembers them across visits and devices, and later their own archetype. Logging in alone doesn't unlock these. <span class="coming">Membership isn't open to buy yet.</span></p>
+          <p class="guest-more"><strong>Members ($33 a month)</strong> keep their essence, get a Sage who remembers them across visits and devices, and later their own archetype. A Guest visit resets when you refresh or close the page.</p>
         </div>
         <p class="sage-layers">
           <span id="layer-status">Look: default</span>
@@ -255,17 +258,17 @@
   <script src="/base/seat-key.js?v=2"></script>
   <script type="module" src="/base/universe-search.js?v=2"></script>
   <script type="module" src="/base/sage-portal.js?v=4"></script>
-  <script type="module" src="/base/base.js?v=61"></script>
-  <script type="module" src="/base/content-shelf.js?v=1"></script>
+  <script type="module" src="/base/base.js?v=62"></script>
+  <script type="module" src="/base/content-shelf.js?v=2"></script>
   <script type="module" src="/base/round-table-scroll.js?v=3"></script>
   <script type="module" src="/base/sage-calendar-feed.js?v=2"></script>
   <script src="/base/sage-book.js?v=9" defer></script>
   <script src="/base/human-todo.js?v=2" defer></script>
-  <script type="module" src="/base/sage-3d.js?v=111"></script>
+  <script type="module" src="/base/sage-3d.js?v=112"></script>
   <!-- local-move.js retired 2026-12-03 (camera hijack left a gray screen); walk.js replaces it and drives the camera through a hook inside sage-3d.js -->
   <script type="module" src="/base/walk.js?v=6"></script>
   <script src="/base/essence-drop.js?v=26" defer></script>
   <script src="/base/sage-library.js?v=4" defer></script>
-  <script src="/base/member-panel.js?v=1" defer></script>
+  <script src="/base/member-panel.js?v=2" defer></script>
 </body>
 </html>
