@@ -51,3 +51,16 @@ Visitors can walk the Library room. Code: `base/walk.js` (module, same-origin) a
 - Clicking or dragging on Sage or the passage door keeps its old behaviour.
 - Replaces `base/local-move.js` (disabled 2026-12-03 after it left a gray screen; the file is left in place, unused).
 - Check: `node --test test/walk.test.js`, and headless `node .github/scripts/walk-smoke.js http://localhost:8765/`.
+
+## Room 1 (Active Build): Sage Hall & Agentic Calendar (2026-12-12)
+- Active build live on `https://cloverkingdom.net/`: Sage's Hall with the chalkboard, bookshelves, Universe Portal, and the live 3D Agentic Calendar (public vs. member visibility, clickable per-day Activities screen, and activity sign-ups/scheduling).
+
+## Room 2: Valhalla Room (Member-Only — Ordered, Not Yet Built) (2026-12-13)
+- **Status:** Ordered, not yet built. Room 1 (Sage Hall with the Agentic Calendar) remains the active build.
+- **Access:** Member-only room for logged-in members who have access to the Valhalla archetype.
+- **Aesthetic & Environment:** Halo-like theme inspired by the Halo game universe and era (big scale, sci-fi/forerunner monumentality—not a halo light). Uses the already-generated Valhalla stock image as its visual anchor, featuring a big window and a big star map on the wall.
+- **Core Station — Roadmap Generator:** Displays parties, resources, and tools, generated live by talking to Valhalla and/or Saint Chevalier inside the room.
+- **Three Co-Present Archetypes (Distinct Roles):**
+  - **Sage:** Always teaches.
+  - **Valhalla:** Generates and updates the roadmap (parties, resources, and tools).
+  - **Saint Chevalier:** Sets standards—highest intelligence, building in truth, and simple-truth one-liners as SI building principles—so the member always has a presence who is neither constantly teaching nor messing with the roadmap.
