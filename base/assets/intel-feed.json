@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-95735906a614",
-      "target": "github",
-      "title": "Membership: 33 checkout, Terms, and Knight paid-gate…",
-      "ts": "2026-11-29T23:14:09-06:00"
-    },
-    {
       "id": "commit-ea32984a10fb",
       "target": "github",
       "title": "Fix Stripe 2026 invoice subscription id on the…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Round Table: Member Scrolls saved to D1 (migration…",
       "ts": "2026-12-13T09:00:20-06:00"
+    },
+    {
+      "id": "commit-4fa1833e6479",
+      "target": "github",
+      "title": "UNIVERSE private instance: fresh load/refresh always…",
+      "ts": "2026-12-13T09:26:01-06:00"
     }
   ]
 }
