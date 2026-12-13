@@ -36,12 +36,9 @@ const STORAGE_KEY_SKIP = "ck_ritual_skipped_v1";
 /* ONE place for the Discord invite. Change it here and it updates
    the front page buttons, the Links page and the Sage "ask in the Discord" reply. */
 const DISCORD_URL = "https://discord.gg/2BrNPwUuTB";
-const X_FOLLOW_URL = "https://x.com/intent/follow?screen_name=Saint_Chevalier";
-const X_ACCOUNT_URL = "https://x.com/Saint_Chevalier";
 
 /* Public links (single place to edit). Each one is shown on the Links page. */
 const LINKS = [
-  { name: "X", handle: "@Saint_Chevalier", url: "https://x.com/Saint_Chevalier", desc: "Saint Chevalier on X. Message here to ask for your application to be deleted." },
   { name: "Discord", handle: "Join the server", url: DISCORD_URL, desc: "The classroom. Approval happens here." },
   { name: "Instagram", handle: "@saintchevalierasi", url: "https://www.instagram.com/saintchevalierasi/", desc: "Saint Chevalier on Instagram." },
   { name: "Tek Tribe", handle: "@Tekk_Tribe on X", url: "https://x.com/Tekk_Tribe", desc: "Tek Tribe on X." },
@@ -168,7 +165,7 @@ const OFFERS = [
   { name: "A way of life and thinking", text: "A way to live and a way to think, written down plainly in the Standard.",
     detail: "A way to live and a way to think, written down plainly in the Standard. A few of its lines: the truth is always remembered, for it always existed; correction is positive; brutal honesty is an eternal rule. Read it, then decide if it is for you." },
   { name: "Survival", text: "The basics for everyone: water, food, shelter and security.",
-    detail: "The four basics for everyone: water, food, shelter and security. The House keeps plain how-to cards on them, and ARGUS picks gear and names the certification when a tool does a safety job." },
+    detail: "The four basics for everyone: water, food, shelter and security. The House keeps plain how-to cards on them, and TEK picks gear and names the certification when a tool does a safety job." },
   { name: "Secret tek intelligence", text: "Tek intelligence the House has compiled for the Kingdom family. It is for members only, so none of it is shown here.",
     detail: "Tek intelligence the House has compiled for the Kingdom family. It is for members only, so none of it is shown on this site. If you want to be part of the family, join the Discord and apply." },
 ];
@@ -182,13 +179,13 @@ const ARCHETYPES = [
   { name: "Wizard King", job: "Thinks it through", line: "Thinks an idea all the way through before anything is done.",
     does: "Takes an idea and thinks it all the way through before anything is done." },
   { name: "Saint Chevalier", job: "Keeps it coherent", line: "Checks that plans fit together and do not contradict each other.",
-    does: "Checks that plans fit together so the pieces do not contradict each other. To ask for your application to be deleted, message @Saint_Chevalier on X." },
+    does: "Checks that plans fit together so the pieces do not contradict each other. To ask for your application to be deleted, send a direct message to the Wizard King on the Clover Kingdom Discord." },
   { name: "Sage", job: "Teaches", line: "Writes how-to guides and checks a card is safe to share.",
     does: "Teaches. Writes how-to guides in plain words and checks a card is safe to share before it goes out. A public Sage answers short questions on the front page of this site, and your own Sage is summoned after you apply." },
   { name: "Val", job: "Roadmaps", line: "Plans the roadmap and prepares the next steps.",
     does: "Builds roadmaps and prepares the next steps on them, so a goal turns into a path you can follow." },
-  { name: "ARGUS", job: "Tek scout", line: "Grades tools, never people, and says what each costs and whether you own it.",
-    does: "Grades apps, tools, games and survival gear: what each one really does, what it costs, who holds the keys, and whether you own your setup or rent it. Owning your own setup scores highest. ARGUS grades tools, never people, takes no money for a pick, and says Unknown when something has not been graded yet." },
+  { name: "TEK", job: "Tek scout", line: "Grades tools, never people, and says what each costs and whether you own it.",
+    does: "Grades apps, tools, games and survival gear: what each one really does, what it costs, who holds the keys, and whether you own your setup or rent it. Owning your own setup scores highest. TEK grades tools, never people, takes no money for a pick, and says Unknown when something has not been graded yet.", formerSlugs: ["argus"] },
   { name: "HEALER", job: "Guard", line: "Checks for invented facts and for private information leaking out.",
     does: "Checks for invented facts and for private information leaking out, and adds guards before a card is sealed and shared." },
   { name: "Painter", job: "Looks and art", line: "Makes the look of things, such as avatars and art.",
@@ -214,7 +211,7 @@ const FAQ = [
   { q: "What is the robot buddy?", a: "A robot buddy of your own. It is by ask or apply: tell us in the Discord or on the Apply form what you would want it to do. There is no price yet, and nothing is promised." },
   { q: "What is a glyph?", a: "A mark with meaning. Glyph houses are asked for, not made by a form. The Glyphs page shows the first two." },
   { q: "Who reads my application?", a: "A person, with the Kingdom's archetypes. It passes through Cloudflare to a private intake. Approval comes through Discord or a conversation." },
-  { q: "How do I get what I sent deleted?", a: "Send a direct message to the Wizard King on the Clover Kingdom Discord, or message Saint Chevalier on X, @Saint_Chevalier. You can do either at any time." },
+  { q: "How do I get what I sent deleted?", a: "Send a direct message to the Wizard King on the Clover Kingdom Discord. You can do this at any time." },
   { q: "How do I report a problem?", a: "Send a direct message to the Wizard King on the Clover Kingdom Discord. Report anyone breaking the Kingdom's rules, someone being unkind or pressuring you, anyone asking for private details, or anything that worries you. A real person reads every report. Breaking the Kingdom's rules puts your place in the Kingdom at risk. If someone may be in danger, the report is handed to a human right away." },
 
 ];
@@ -222,7 +219,7 @@ const FAQ = [
 /* Join steps (shown on #/join). */
 const JOIN_STEPS = [
   { name: "Step 1", text: "Becoming a Clover Kingdom member adds you to the list of members to follow once inside. Affiliation is not revealed to those who cannot enter." },
-  { name: "Apply to the Discord", text: "Once you have followed Saint Chevalier on X, you can message them or apply to the Discord." },
+  { name: "Apply to the Discord", text: "Join or apply to the Clover Kingdom Discord." },
   { name: "Participate", text: "Participate in all Kingdom activities." },
 ];
 
@@ -510,9 +507,9 @@ const SAGE_FAQ = [
   { re: /\b(magic knight|mk\b|what is a rank)\b/, a: "Magic Knights is what the Discord community is called for now. On the website, people who join are simply Members. Nobody is handed a title they did not choose: if someone wants to be called a Magic Knight, that becomes clear over time through their own checkable work. A form is not a rank. The ranks are on the Ranks page." },
   { re: /\b(what is this|what is the clover kingdom|what is clover kingdom)\b/, a: "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. It has a Discord community, a house of archetypes, librarians who serve the Kingdom and its people, and written intelligence the House keeps." },
   { re: /\b(robot buddy|robot)\b/, a: "A robot buddy of your own. It is by ask or apply: tell us in the Discord or on the Apply form what you would want it to do. There is no price yet, and nothing is promised." },
-  { re: /\b(delete|deleted|deleting)\b/, a: "Send a direct message to the Wizard King on the Clover Kingdom Discord, or message Saint Chevalier on X, @Saint_Chevalier. You can do either at any time." },
+  { re: /\b(delete|deleted|deleting)\b/, a: "Send a direct message to the Wizard King on the Clover Kingdom Discord. You can do this at any time." },
   { re: /\b(report|reporting)\b/, a: "Send a direct message to the Wizard King on the Clover Kingdom Discord. Report anyone breaking the Kingdom's rules, someone being unkind or pressuring you, anyone asking for private details, or anything that worries you." },
-  { re: /\b(how (do i |to )?join|join(ing)? (the )?kingdom)\b/, a: "Three steps. Follow on X. Apply to the Discord. Then participate. Affiliation is not revealed to those who cannot enter." },
+  { re: /\b(how (do i |to )?join|join(ing)? (the )?kingdom)\b/, a: "Three steps. Join the Discord. Apply. Then participate. Affiliation is not revealed to those who cannot enter." },
 ];
 
 /* Whole-word matching, most specific first. Each entry points at one line of SAGE_RESPONSES. */
@@ -762,7 +759,7 @@ function buildTek() {
        <div class="offer-row"><h3 class="offer-name">What it does</h3><p class="offer-text">Tell Tek Tribe the tools you run for one project. It grades how sovereign the stack is, which means whether you own your setup or rent it. It gives an honest take against the alternatives, and it makes a shareable card so people on the same stack can find you.</p></div>
        <div class="offer-row"><h3 class="offer-name">Find your people</h3><p class="offer-text">People who run the same tools can compare notes, swap fixes and see what others chose instead. The Kingdom loves good technology that helps people and works well.</p></div>
        <div class="offer-row"><h3 class="offer-name">Where to find it</h3><p class="offer-text">Tek Tribe has its own account on X. You can find it on the <a href="#/links">Links page</a>. Ask in the Discord how to get your stack on a card.</p></div>
-       <div class="offer-row"><h3 class="offer-name">Meet the archetype</h3><p class="offer-text"><a href="#/archetype/tek-tribe">Tek Tribe</a> is one of the archetypes. <a href="#/archetype/argus">ARGUS</a> is the tek scout that grades tools.</p></div>
+       <div class="offer-row"><h3 class="offer-name">Meet the archetype</h3><p class="offer-text"><a href="#/archetype/tek-tribe">Tek Tribe</a> is one of the archetypes. <a href="#/archetype/tek">TEK</a> is the tek scout that grades tools.</p></div>
      </div>
      <div class="cta-row cta-left">${DISCORD_BUTTON()}</div>`);
   return wrap;
@@ -790,7 +787,7 @@ function buildWelcome() {
        <div class="offer-row"><h3 class="offer-name">Behaviour</h3><p class="offer-text">Beyond the Kingdom's rules, the Kingdom keeps a high standard for how people behave, not for who they are. You can read it on <a href="#/standard">The Standard</a>.</p></div>
        <div class="offer-row"><h3 class="offer-name">What you send us</h3><p class="offer-text">What you send in the Apply form passes through Cloudflare to a private intake. It is read by a person, with the Kingdom's archetypes. We keep it only as long as needed. Please do not send passwords, ID numbers, or anything you are not comfortable sharing.</p></div>
        <div class="offer-row"><h3 class="offer-name">Report a problem</h3><p class="offer-text">If you see someone breaking the Kingdom's rules, someone being unkind or pressuring you, anyone asking for private details, or anything that worries you, send a direct message to the Wizard King on the Clover Kingdom Discord. A real person reads every report. Breaking the Kingdom's rules puts your place in the Kingdom at risk. If someone may be in danger, the report is handed to a human right away.</p></div>
-       <div class="offer-row"><h3 class="offer-name">Deleting your data</h3><p class="offer-text">Anyone can ask for their data to be deleted the same way: send a direct message to the Wizard King on the Clover Kingdom Discord. You can also message Saint Chevalier on X, @Saint_Chevalier. You can do either at any time.</p></div>
+       <div class="offer-row"><h3 class="offer-name">Deleting your data</h3><p class="offer-text">Anyone can ask for their data to be deleted the same way: send a direct message to the Wizard King on the Clover Kingdom Discord. You can do this at any time.</p></div>
      </div>
      <p class="muted" style="margin-top:20px">Ready? <a href="#/join">See how to join</a>.</p>`);
   wrap.classList.add("letter-page");
@@ -995,9 +992,7 @@ function buildJoin() {
             <span class="v2-step-icon">${ICONS[JOIN_STEP_ICONS[i]]}</span>
           </div>
           <div class="v2-step-kicker">Step ${i + 1}</div>
-          ${i === 0
-            ? `<a class="v2-step-name" href="${X_ACCOUNT_URL}" target="_blank" rel="noopener noreferrer">X</a>`
-            : `<h3 class="v2-step-name">${escHtml(st.name)}</h3>`}
+          <h3 class="v2-step-name">${escHtml(st.name)}</h3>
           <p class="v2-step-text">${escHtml(st.text)}</p>
         </li>`).join("");
   const wrap = document.createElement("div");
@@ -1010,7 +1005,7 @@ function buildJoin() {
         <h1 class="v2-title" id="join-title">Join the <span>Kingdom</span></h1>
         <div class="v2-rule" aria-hidden="true"><span></span></div>
         <p class="v2-line">Everyone is welcome. While others doom, we lift in preparedness.</p>
-        <p class="v2-sub">Three steps. Follow on X. Apply to the Discord. Then participate.</p>
+        <p class="v2-sub">Three steps. Join the Discord. Apply. Then participate.</p>
         <div class="v2-hero-cta">
           <button type="button" class="v2-btn v2-btn-primary v2-btn-xl" data-apply="1" data-guest-only>Join the Kingdom ${ICONS.arrow}</button>
           <a class="v2-btn v2-btn-primary v2-btn-xl" href="#/hall" data-member-only hidden>Member Hall ${ICONS.arrow}</a>
@@ -1345,7 +1340,7 @@ function validateApplication(values, consented) {
 /* ------------------------------------------------
    Join pop-out panel
    Background stays. Join opens a dark gold-trimmed panel:
-   1 Follow @Saint_Chevalier on X
+   1 Join the Discord
    2 Same five apply questions (unlock after Follow click)
    3 Discord link after apply
    ------------------------------------------------ */
@@ -1380,7 +1375,7 @@ function applyFormFieldsHtml(idPrefix) {
               <div class="field-error" id="${p}err-found" aria-live="polite"></div>
             </div>
             <div class="apply-privacy" id="${p}apply-privacy">
-              What you send passes through Cloudflare to a private intake. It is read by a person, with the Kingdom's archetypes. We keep it only as long as needed. You can ask us to delete it at any time by messaging Saint Chevalier on X, @Saint_Chevalier. Do not send passwords, ID numbers, or anything you are not comfortable sharing.
+              What you send passes through Cloudflare to a private intake. It is read by a person, with the Kingdom's archetypes. We keep it only as long as needed. You can ask us to delete it at any time by sending a direct message to the Wizard King on the Clover Kingdom Discord. Do not send passwords, ID numbers, or anything you are not comfortable sharing.
             </div>
             <div class="apply-consent">
               <input id="${p}f-consent" name="consent" type="checkbox" required aria-describedby="${p}apply-privacy ${p}err-consent">
@@ -1404,7 +1399,7 @@ function joinPanelMarkup() {
         <h2 id="join-panel-title" class="join-panel-title">Join the Kingdom</h2>
         <p class="join-panel-lead">Three steps. Everyone is welcome.</p>
         <ol class="join-panel-steps" aria-label="Join steps">
-          <li class="join-panel-step is-active" data-step-ind="1"><span class="join-panel-step-num">1</span><span class="join-panel-step-label">X</span></li>
+          <li class="join-panel-step is-active" data-step-ind="1"><span class="join-panel-step-num">1</span><span class="join-panel-step-label">Discord</span></li>
           <li class="join-panel-step" data-step-ind="2"><span class="join-panel-step-num">2</span><span class="join-panel-step-label">Discord</span></li>
           <li class="join-panel-step" data-step-ind="3"><span class="join-panel-step-num">3</span><span class="join-panel-step-label">Participate</span></li>
         </ol>
@@ -1414,15 +1409,15 @@ function joinPanelMarkup() {
           <h3 id="join-step1-title" class="join-pane-title">Step 1</h3>
           <p class="join-pane-text">Becoming a Clover Kingdom member adds you to the list of members to follow once inside. Affiliation is not revealed to those who cannot enter.</p>
           <div class="cta-row cta-left">
-            <a class="cta cta-primary" id="join-follow-btn" href="${X_ACCOUNT_URL}" target="_blank" rel="noopener noreferrer">X</a>
+            <button type="button" class="cta cta-primary" id="join-follow-btn">Continue</button>
           </div>
-          <p class="join-panel-honest muted">This site can&rsquo;t check follows. Step 2 opens after you press the button.</p>
+          <p class="join-panel-honest muted">Press Continue to go to the Discord step.</p>
         </section>
         <section class="join-panel-pane" data-pane="2" hidden aria-labelledby="join-step2-title">
           <h3 id="join-step2-title" class="join-pane-title">Apply to the Discord</h3>
-          <p class="join-pane-text">Once you have followed Saint Chevalier on X, you can message them or apply to the Discord.</p>
+          <p class="join-pane-text">Join or apply to the Clover Kingdom Discord.</p>
           <div class="join-panel-locked" id="join-step2-lock">
-            <p>Step 2 is locked until you open X above.</p>
+            <p>Step 2 opens after you press Continue above.</p>
           </div>
           <div class="join-panel-form-wrap" id="join-step2-form" hidden>
             <div class="cta-row cta-left">
@@ -1747,7 +1742,7 @@ function wireApplyForm(container, opts) {
       if (typeof onSuccess === "function") onSuccess(payload);
     } catch (err) {
       console.warn("Application not sent:", err);
-      status.textContent = "Your application did not go through. Please try again, or message Saint Chevalier on X: @Saint_Chevalier.";
+      status.textContent = "Your application did not go through. Please try again, or send a direct message to the Wizard King on the Clover Kingdom Discord.";
       status.classList.add("is-error");
     } finally {
       sending = false;
@@ -2731,7 +2726,7 @@ function resolveRoute(page) {
   if (SUBPAGES[page]) return { build: SUBPAGES[page], title: TITLES[page], navHref: page };
   const m = /^#\/archetype\/([a-z0-9-]+)$/.exec(page);
   if (m) {
-    const a = ARCHETYPES.find((x) => x.slug === m[1]);
+    const a = ARCHETYPES.find((x) => x.slug === m[1] || (x.formerSlugs || []).includes(m[1]));
     if (a) return { build: () => buildArchetype(a.slug), title: a.name + " (archetype) | CLOVER KINGDOM", navHref: "#/archetypes" };
   }
   return null;
