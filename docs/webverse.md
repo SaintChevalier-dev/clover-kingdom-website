@@ -75,3 +75,8 @@ Visitors can walk the Library room. Code: `base/walk.js` (module, same-origin) a
 - **Logged-In Bookshelf Write-Permission Model:**
   - **Wizard King (Owner account):** Sage can write to anything across all shelves (`Paragon D:`, `Paragon E:`, `GitHub / Cloud`, Calendar).
   - **Logged-in Regular Member:** Zero writes to `Paragon D:` (canon stays protected); writes go to `Paragon E:` (building their own Clover Kingdom experience); and members can submit recommendations to `GitHub Org / Cloud` (assets, licensed work, quests, and code).
+
+### Universe Portal Live Website Display Behavior (2026-12-13)
+- **Idle State:** The Universe portal screen starts with its glowing purple placeholder when idle.
+- **Active Open-Internet Search:** Whenever a prompt requires Sage to enter the Universe target and search the open internet (visiting any external website Sage's archetype needs to consult), the purple placeholder clears and the **last real website Sage visited** is displayed live on the Universe screen.
+- **Live Visibility:** The actual website pulls up on the Universe screen so the viewer can watch Sage working inside whichever site it had to visit—applying to every open-internet search Sage performs through the Universe target.
