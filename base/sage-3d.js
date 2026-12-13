@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=24";
+import { makeHall } from "./sage-hall.js?v=25";
 import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
@@ -980,6 +980,13 @@ async function boot() {
       const eye = p.clone().addScaledVector(toC, window.innerHeight > window.innerWidth ? 4.8 : 4.2); eye.y = 1.75;
       return { eye, look: new THREE.Vector3(p.x, 1.95, p.z) };
     }
+    if (place === "content") {   /* Dec 13: glide the view to the CLOVER KINGDOM CONTENT bookshelf (review captures; the plaque and the shelf) */
+      const cs = hallGrp && hallGrp.userData.library && hallGrp.userData.library.cases && hallGrp.userData.library.cases.github; if (!cs || !cs.root) return null;
+      const p = new THREE.Vector3(); cs.root.getWorldPosition(p); p.y = 0;
+      const toC = new THREE.Vector3(-p.x, 0, 2.2 - p.z).normalize();
+      const eye = p.clone().addScaledVector(toC, window.innerHeight > window.innerWidth ? 6.2 : 5.0); eye.y = 1.9;
+      return { eye, look: new THREE.Vector3(p.x, 2.2, p.z) };
+    }
     const m = /^(research|web|intel)$/.exec(place || ""); if (!m) return null;
     const sh = hallGrp && hallGrp.userData.shelves; if (!sh) return null;
     const a = sh.anchors().find((x) => x.key === m[1]); if (!a || a.ghost) return null;
@@ -1825,7 +1832,7 @@ async function boot() {
   canvas.addEventListener("click", (e) => {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, camera);
+    ray.setFromCamera(ndc, viewCam()); /* the view she is drawn through (a tour glide uses its own camera) */
     if (SD.want) { dragged = false; return; } /* in the study the room behind is not tappable */
     const hit = ray.intersectObject(sage, true).find((h) => h.object.visible && !(h.object.isSprite) && !(h.object.isPoints));
     if (dragged) { dragged = false; return; } /* a drag turns her; it isn't a tap */
@@ -1851,6 +1858,12 @@ async function boot() {
     if (calW && calW.group && calW.group.visible !== false && !(calW.group.parent && calW.group.parent.visible === false)) {
       const ch = ray.intersectObject(calW.group, true).filter((h) => h.object.isMesh && h.object.name !== "CalendarHalo");
       if (ch.length && (!hit || ch[0].distance < hit.distance)) { window.dispatchEvent(new CustomEvent("ckw:calendar-click", { detail: { state: calW.state() } })); return; }
+    }
+    /* Dec 13: a tap on the CLOVER KINGDOM CONTENT bookshelf (carcass, books, plaque) opens its shelf (content-shelf.js) from anywhere in the room: no walking up */
+    const csRoot = hallGrp && hallGrp.userData.library && hallGrp.userData.library.cases && hallGrp.userData.library.cases.github && hallGrp.userData.library.cases.github.root;
+    if (csRoot && csRoot.userData.contentShelf && csRoot.visible !== false && !(csRoot.parent && csRoot.parent.visible === false)) {
+      const sh2 = ray.intersectObject(csRoot, true).filter((h) => h.object.isMesh && h.object.visible);
+      if (sh2.length && (!hit || sh2[0].distance < hit.distance)) { window.dispatchEvent(new CustomEvent("ckw:content-click", { detail: { shelf: "content" } })); return; }
     }
     if (RIG) { if (hit) { noteActive(); let o = hit.object; while (o && o !== sage) { if (o === bookNode) { window.dispatchEvent(new CustomEvent("ckw:sage-book-tap")); break; } o = o.parent; } } return; }
     if (hit) reactTo(partOf(hit.object));

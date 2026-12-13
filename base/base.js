@@ -1082,6 +1082,61 @@ function sayWithSources(text, search) {
   p.appendChild(box);
   return p;
 }
+/* Sage's room items (2026-12-13): talking to Sage reads and operates the room. The pure intents and reply builders live in
+   content-shelf-core.js (tested); this block only reads live room state and presses the room's own buttons. Answered on the page,
+   never sent to the server, and never inside a web search (the search intent runs first). */
+let roomCoreP = null;
+function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=1").catch(() => null); return roomCoreP; }
+function sayWithLinks(text, links) {
+  const p = say("sage", text);
+  if (!p || !links || !links.length) return p;
+  const box = document.createElement("span"); box.className = "msg-sources"; box.setAttribute("data-sources", String(Math.min(links.length, 6)));
+  links.slice(0, 6).forEach((l) => { const a = document.createElement("a"); a.href = l.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.className = "msg-source"; a.textContent = l.label; box.appendChild(a); });
+  p.appendChild(box);
+  return p;
+}
+function tierKey() { const me = session; if (!me || !me.signedIn) return "guest"; if (me.isOwner) return "owner"; return isPaidMember() ? "member" : "signed-in"; }
+function essenceMenuOpen() { const d = document.getElementById("essence-drop"); return !!(d && !d.hidden); }
+function openEssenceMenu() { const b = document.getElementById("essence-tracks-btn"); if (b && !essenceMenuOpen()) b.click(); return essenceMenuOpen(); }
+async function roomItemReply(RC, tab, ri) {
+  if (tab) {
+    const CS = window.CKWContentShelf; let data = null; try { data = CS && CS.load ? await CS.load() : null; } catch (_) {}
+    const r = RC.shelfReply(data, tab);
+    if (data && typeof window.openContentShelf === "function") { try { window.openContentShelf(tab); } catch (_) {} }
+    return { text: r.text, links: r.links, kind: "shelf", tab: data ? tab : "" };
+  }
+  const k = ri.kind;
+  if (k === "clock") {
+    const C = window.sageClock; let parts = null, d = null;
+    try { const st = C && C.state ? C.state() : null; parts = st && st.digitalParts ? st.digitalParts : null; d = C && C.getTime ? C.getTime() : null; } catch (_) {}
+    if (!d) d = new Date();
+    let ds = ""; try { ds = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); } catch (_) {}
+    return { text: RC.clockReply(parts, ds), kind: "clock" };
+  }
+  if (k === "calendar") {
+    const r = applyCalendarAction({ action: "open" });
+    return { text: r ? "Done. The Agentic Calendar is open. It only shows what's really been posted to it; nothing is invented." : "I couldn't open the calendar just now. You can click it on the wall.", kind: "calendar", ok: !!r };
+  }
+  if (k === "bug") {
+    const b = document.getElementById("bug-report-btn"); if (b) b.click();
+    return { text: b ? "Opening the Report a bug form. Tell us what broke and the Wizard King will see it." : "I couldn't open the bug form just now.", kind: "bug", ok: !!b };
+  }
+  if (k === "inventory") {
+    const have = []; const ok = (id, v) => { if (v) have.push(id); };
+    ok("universe", window.sagePortal); ok("shelf", window.CKWContentShelf); ok("clock", window.sageClock); ok("calendar", window.sageCalendarFeed);
+    ok("board", window.sageBoard || window.CKWSageLibrary); ok("essence", document.getElementById("essence-tracks-btn")); ok("bug", document.getElementById("bug-report-btn"));
+    return { text: RC.inventoryReply(have), kind: "inventory" };
+  }
+  const t = tierKey(), c = document.getElementById("essence-count"), count = c ? c.textContent : "0";
+  if (k === "essence") { const opened = ri.open ? openEssenceMenu() : false; return { text: RC.essenceReply(count, t) + (opened ? " I've opened Essence Tracks for you." : ""), kind: "essence", opened }; }
+  if (k === "member-menu") { const opened = openEssenceMenu(); return { text: (opened ? "Opened the Member menu (Essence Tracks). " : "") + (t === "member" || t === "owner" ? "Your seat key, membership and bug report are in there." : "You're a Guest right now, so it shows your essence and the controls. Becoming a Member ($33 a month) adds your account, your seat key and persistent essence."), kind: "member-menu", opened }; }
+  if (k === "seatkey") {
+    if (t !== "member" && t !== "owner") return { text: RC.seatKeyGuestReply(t), kind: "seatkey", opened: false };
+    openEssenceMenu(); const sk = document.getElementById("seat-key-btn"); if (sk && sk.getAttribute("aria-expanded") !== "true") sk.click();
+    return { text: "Opened your seat key panel under Essence Tracks. I never read the key out loud: use Reveal there, and Rotate if you ever need to cut an SI off.", kind: "seatkey", opened: true };
+  }
+  return null;
+}
 function universeSearchTool() { const U = window.ckwUniverseSearch; return U && typeof U.run === "function" && typeof U.intent === "function" ? U : null; }
 
 /* SI visitors (other AI archetypes / agents) identify themselves with the toggle. */
@@ -1492,6 +1547,20 @@ if (form) form.addEventListener("submit", async (e) => {
     silentWrite(q, line);
     busy = false;
     return;
+  }
+  /* Room items (2026-12-13): "show me your GitHub repos" / "what time is it?" / "open the calendar" / "how much essence do I have?" / "report a bug" /
+     "what's in this room?" are answered on the page from the live room, and the matching station opens. */
+  if (!CRISIS_RE.test(q)) {
+    let rr = null;
+    try { const RC = await roomCore(); if (RC) { const tab = RC.shelfIntent(q), ri = tab ? null : RC.roomIntent(q); if (tab || ri) rr = await roomItemReply(RC, tab, ri); } } catch (_) { rr = null; }
+    if (rr) {
+      const last = rr.links && rr.links.length ? sayWithLinks(rr.text, rr.links) : say("sage", rr.text);
+      if (last) { last.setAttribute("data-source", "room-item"); last.setAttribute("data-room-item", rr.kind); last.setAttribute("data-board", "skip"); if (rr.tab) last.setAttribute("data-shelf-tab", rr.tab); }
+      act(rr.kind === "shelf" || rr.kind === "inventory" ? "teach" : "nod");
+      silentWrite(q, rr.text);
+      busy = false;
+      return;
+    }
   }
   /* "What's next?": Sage answers about the next webverse step; a signed-in visitor's passage opens (local tracking only). */
   if (!who && !CRISIS_RE.test(q) && NEXT_RE.test(q) && q.split(/\s+/).length <= 20) {

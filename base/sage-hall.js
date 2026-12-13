@@ -10,7 +10,7 @@
      for a signed-in visitor who has asked Sage what comes next; everyone else sees the same closed door.
    ?hall=0 hides the hall; ?props=0 keeps the bare hall (no furniture) for comparison. */
 import * as THREE from "./vendor/three.module.min.js";
-import { makeShelves } from "./sage-shelves.js?v=2";
+import { makeShelves } from "./sage-shelves.js?v=3";
 import { makeBoard } from "./sage-board.js?v=3";
 import { makeUniversePortal } from "./sage-universe.js?v=3";
 import { makeAgenticCalendar } from "./sage-calendar.js?v=4";
@@ -426,7 +426,7 @@ function makePassage(R, LITE, Mat, glow, sTex, PASS_A, PASS_W, PASS_H, reduce) {
 
 function makeFurniture(R, LITE, Mat, glow) {
   const g = new THREE.Group();
-  /* The Library: Paragon's D: and E: cases on the left wall, the GitHub cloud case on the right (see sage-shelves.js) */
+  /* The Library: Paragon's D: and E: cases on the left wall, the CLOVER KINGDOM CONTENT case (was GITHUB · CLOUD) on the right (see sage-shelves.js) */
   const library = makeShelves({ R, lite: LITE });
   g.add(library.group);
   g.userData.library = library;
@@ -434,7 +434,7 @@ function makeFurniture(R, LITE, Mat, glow) {
   try { g.add(makeBoard({ lite: LITE, R })); } catch (e) { console.warn("board failed", e && e.message); }
   /* THE HALL CLOCKS: brass analog wall clock (viewer's left) and digital wall clock (viewer's right), side by side above the chalkboard, live in the visitor's own time zone (see sage-clock.js) */
   try { const clk = makeClock({ lite: LITE, R }); g.add(clk.group); g.userData.clock = clk; } catch (e) { console.warn("hall clock failed", e && e.message); }
-  /* THE UNIVERSE: obsidian portal between the board and GITHUB · CLOUD (see sage-universe.js); idle purple glow while the server shelf is off */
+  /* THE UNIVERSE: obsidian portal between the board and CLOVER KINGDOM CONTENT (see sage-universe.js); idle purple glow while the server shelf is off */
   try { const uni = makeUniversePortal({ lite: LITE, R }); g.add(uni.group); g.userData.universe = uni; } catch (e) { console.warn("universe portal failed", e && e.message); }
   /* THE AGENTIC CALENDAR: slate-and-brass wall display on the other side of the board from THE UNIVERSE portal (see sage-calendar.js); no invented events */
   try { const cal = makeAgenticCalendar({ lite: LITE, R }); g.add(cal.group); g.userData.calendar = cal; } catch (e) { console.warn("agentic calendar failed", e && e.message); }

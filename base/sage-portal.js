@@ -8,7 +8,7 @@
    framed, in a sandboxed iframe; every other site gets a clean Portal Jump card with "Launch in new tab". "Open in new tab" is always shown.
    Dec 13 (Sage Web Search): the top of the viewer shows the LAST WEB SEARCH (query, summary, clickable result cards) and a "Search the Universe" box.
    The box calls window.ckwUniverseSearch.run() (universe-search.js owns the network); the viewer re-renders on window "ckw:universe-search". */
-import { cleanPortalAction, portalCommand, QUICK_PORTALS, displayHost } from "./sage-portal-core.js?v=1";
+import { cleanPortalAction, portalCommand, QUICK_PORTALS, displayHost } from "./sage-portal-core.js?v=2";
 import { cleanSearch, formatLocalTime, MAX_SHOWN } from "./universe-search-core.js?v=1";
 
 const EMPTY = Object.freeze({ state: "idle", url: "", host: "", title: "", mode: "", viewer: false });

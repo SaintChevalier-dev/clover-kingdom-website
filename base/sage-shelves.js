@@ -50,14 +50,16 @@ function glowTex() {
 }
 
 /* Brass plaque: an engraved line of capitals on a worn brass plate. `text` is fixed by the code (never user text). */
-function plaqueTex(text) {
-  return canvasTex(512, 96, (g, w, h) => {
+function plaqueTex(text, cw) {
+  return canvasTex(cw || 512, 96, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
     gr.addColorStop(0, "#d9b867"); gr.addColorStop(0.5, "#b8923f"); gr.addColorStop(1, "#8c6a2a");
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.strokeStyle = "#f0d78f"; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10);
     g.strokeStyle = "rgba(60,40,10,0.7)"; g.lineWidth = 1.5; g.strokeRect(10, 10, w - 20, h - 20);
-    g.font = "700 46px Georgia, 'Times New Roman', serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    let fs = 46; g.font = "700 " + fs + "px Georgia, 'Times New Roman', serif";
+    while (fs > 20 && g.measureText(text).width > w - 40) { fs -= 2; g.font = "700 " + fs + "px Georgia, 'Times New Roman', serif"; } /* long names (CLOVER KINGDOM CONTENT) shrink to fit the plate */
+    g.textAlign = "center"; g.textBaseline = "middle";
     g.fillStyle = "rgba(255,240,190,0.55)"; g.fillText(text, w / 2 + 1.5, h / 2 + 2.5);
     g.fillStyle = "#2c1d08"; g.fillText(text, w / 2, h / 2 + 1);
     const img = g.getImageData(0, 0, w, h), d = img.data;
@@ -96,7 +98,8 @@ function mergeBoxes(list) {
 const DEFS = [
   { id: "d",      side: "left",  a: 1.36,  W: 1.42, label: "PARAGON · D:",      fam: { h: [0.0, 0.045],  s: [0.5, 0.75],  l: [0.2, 0.36] } },
   { id: "e",      side: "left",  a: 1.04,  W: 1.42, label: "PARAGON · E:",      fam: { h: [0.47, 0.54],  s: [0.45, 0.65], l: [0.18, 0.32] } },
-  { id: "github", side: "right", a: -1.2,  W: 2.5,  label: "GITHUB · CLOUD",    fam: { h: [0.56, 0.64],  s: [0.12, 0.35], l: [0.48, 0.74] } }
+  /* Dec 13: the old GITHUB · CLOUD case is now CLOVER KINGDOM CONTENT, the Kingdom's own clickable shelf (content-shelf.js). The id stays "github" so the Library's source-shelf code keeps working. */
+  { id: "github", side: "right", a: -1.2,  W: 2.5,  label: "CLOVER KINGDOM CONTENT", plaqueW: 2.0, content: true, fam: { h: [0.56, 0.64],  s: [0.12, 0.35], l: [0.48, 0.74] } }
 ];
 
 const ROWS = 5, ROW_PITCH = 0.56, ROW0 = 0.22, CASE_H = 3.12, CASE_D = 0.34, SLOT = 0.115;
@@ -143,8 +146,11 @@ export function makeShelves(opts = {}) {
     root.add(carcass);
 
     /* plaque on the crown */
-    const pm = new THREE.MeshStandardMaterial({ map: plaqueTex(def.label), emissiveMap: null, color: 0xffffff, roughness: 0.5, metalness: 0.55, emissive: 0x2a1c08 });
-    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.25, W * 0.8), Math.min(1.25, W * 0.8) * 96 / 512), pm);
+    const plW = def.plaqueW ? Math.min(def.plaqueW, W * 0.9) : Math.min(1.25, W * 0.8);
+    const plPx = plW > 1.25 ? Math.round(plW * 410) : 512; /* canvas width keeps the plate's aspect (96 px tall) */
+    const pm = new THREE.MeshStandardMaterial({ map: plaqueTex(def.label, plPx), emissiveMap: null, color: 0xffffff, roughness: 0.5, metalness: 0.55, emissive: 0x2a1c08 });
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(plW, plW * 96 / plPx), pm);
+    plaque.name = "Plaque_" + def.id;
     plaque.position.set(0, CASE_H + 0.06, CASE_D + 0.083); root.add(plaque);
 
     /* books: one slot per SLOT of width, every row; a few left empty so books can be moved */
@@ -193,6 +199,7 @@ export function makeShelves(opts = {}) {
     group.add(root);
     root.updateMatrixWorld(true);
 
+    root.userData.contentShelf = !!def.content;
     const c = { def, id: def.id, root, W, M, slots, inst, pool, poolMat, glowT: 0, th, label: def.label };
     /* world helpers (the hall sits at the origin, so local-to-world is just the case matrix) */
     c.local = (x, y, z, out) => out.set(x, y, z).applyMatrix4(root.matrixWorld);

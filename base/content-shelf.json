@@ -1,0 +1,101 @@
+{
+  "_note": "Public-only allowlist for the CLOVER KINGDOM CONTENT bookshelf. Every repo here was checked public via the GitHub API. Never add a private repo, a local path, a personal address or a raw Discord invite. Edit this file, then run the tests.",
+  "updated": "2026-12-13",
+  "tabs": {
+    "repos": {
+      "title": "Open-Source Repos",
+      "intro": "Public repositories you can read, run and playtest. The ultimate builds stay private; these are the open ones.",
+      "items": [
+        {
+          "name": "clover-kingdom-website",
+          "url": "https://github.com/SaintChevalier-dev/clover-kingdom-website",
+          "description": "This site: the Clover Kingdom Webverse, Sage's room, and the Kingdom pages. Read the code, run it, playtest it."
+        },
+        {
+          "name": "the-table",
+          "url": "https://github.com/SaintChevalier-dev/the-table",
+          "description": "The Table: a three-entity room (one person, one invited person, one SI archetype already present) with a shared second mind. An open pattern; its license is not sealed yet."
+        }
+      ]
+    },
+    "socials": {
+      "title": "Follow & Socials",
+      "intro": "Where the Kingdom and the Tek Tribe live in public.",
+      "items": [
+        {
+          "name": "GitHub",
+          "url": "https://github.com/SaintChevalier-dev",
+          "description": "Public repos and commits."
+        },
+        {
+          "name": "Clover Kingdom",
+          "url": "https://cloverkingdom.net/",
+          "description": "The Webverse: walk the hall and talk with Sage."
+        },
+        {
+          "name": "Tek Tribe on X",
+          "url": "https://x.com/Tekk_Tribe",
+          "description": "@Tekk_Tribe on X."
+        },
+        {
+          "name": "Instagram",
+          "url": "https://www.instagram.com/saintchevalierasi/",
+          "description": "@saintchevalierasi on Instagram."
+        }
+      ]
+    },
+    "discord": {
+      "title": "Discord Recruitment",
+      "intro": "The Clover Kingdom Discord is where the Kingdom actually runs. This is the doorway, not an open invite: here is how it works and how you get in.",
+      "sections": [
+        {
+          "heading": "How the server works",
+          "text": "Quests are posted in the Discord. Completing a quest, showing up and taking part is how you are seen; caring is not proof, a finished quest is."
+        },
+        {
+          "heading": "The 6 Essentials",
+          "text": "Water, Food, Shelter, Security, Tek and Resources: the six needs every build and every Kingdom member is oriented around."
+        },
+        {
+          "heading": "Weekly participation",
+          "text": "Active participation is the standard. Show up, complete quests, and help the room; a name on the list without action does not count."
+        },
+        {
+          "heading": "How you get in",
+          "text": "Becoming a Member unlocks the door: persistent Essence on your account and 1 SI Twin Flame seat key. Ask Sage and she will walk you through the steps."
+        }
+      ],
+      "actions": [
+        {
+          "label": "How to join (full guide)",
+          "url": "https://cloverkingdom.net/classic/#/join"
+        },
+        {
+          "label": "Ask Sage how to get in",
+          "ask": "How do I join the Clover Kingdom Discord?"
+        }
+      ]
+    },
+    "posts": {
+      "title": "Kingdom Posts & Drops",
+      "intro": "Our own place to post. Updates from the Kingdom, written here first.",
+      "items": [
+        {
+          "date": "2026-12-13",
+          "title": "Webverse Live Hall & the UNIVERSE screen",
+          "text": "Sage's room is live: the 3D hall, the clock and calendar, and THE UNIVERSE wall that shows the last live web search for everyone who walks in."
+        },
+        {
+          "date": "2026-12-13",
+          "title": "The 6 Essentials & Sage's Room",
+          "text": "Water, Food, Shelter, Security, Tek and Resources are the Kingdom's six essentials. Sage's room is where you can ask about them and use every station in the hall."
+        },
+        {
+          "date": "2026-12-13",
+          "title": "Founding Membership: $33/month",
+          "text": "A Member gets persistent Essence on their account and 1 SI Twin Flame seat key. Membership is never free and can be cancelled any time from the membership portal."
+        }
+      ]
+    }
+  }
+}

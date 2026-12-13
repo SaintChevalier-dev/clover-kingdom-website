@@ -83,7 +83,7 @@ test("typed portal commands: close / open / quick names only, never the door or 
   ["open the portal", "open portal", "open the universe portal", "show the portal"].forEach((q) => assert.deepEqual(portalCommand(q), { kind: "launcher" }, q));
   assert.equal(portalCommand("open google in the portal").portal.id, "google");
   assert.equal(portalCommand("Show Wikipedia on the universe portal").portal.id, "wikipedia");
-  assert.equal(portalCommand("open the clover kingdom in the portal").portal.id, "clover");
+  assert.equal(portalCommand("open the clover kingdom in the portal"), null, "Clover Kingdom is inside the Kingdom: not a portal quick-launch (2026-12-13)");
   ["open the door", "close the door", "what is the universe portal for?", "open https://evil.example in the portal", "open javascript:alert(1) in the portal",
     "tell me about portals", "", "close portal and then also explain everything about " + "x".repeat(200)].forEach((q) => assert.equal(portalCommand(q), null, q));
 });
@@ -160,7 +160,7 @@ test("the 3D portal follows the page state and a click on it opens the viewer", 
   assert.match(hall, /hall\.userData\.universe = furniture\.userData\.universe/);
   assert.match(s3d, /new CustomEvent\("ckw:universe-click"/);
   assert.ok(s3d.indexOf('"ckw:universe-click"') < s3d.indexOf("if (RIG) { if (hit) { noteActive();"), "the portal is checked before the Sage tap");
-  assert.match(idx, /<script type="module" src="\/base\/sage-portal\.js\?v=2"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=57"><\/script>/);
+  assert.match(idx, /<script type="module" src="\/base\/sage-portal\.js\?v=3"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=58"><\/script>/);
   assert.match(idx, /sage-portal\.css\?v=2/);
   const p = read("base/sage-portal.js");
   assert.doesNotMatch(p, /innerHTML|eval\(|new Function|fetch\(/);

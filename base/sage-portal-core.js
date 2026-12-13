@@ -17,11 +17,10 @@ export const QUICK_PORTALS = Object.freeze([
   Object.freeze({ id: "google", title: "Google", url: "https://www.google.com/" }),
   Object.freeze({ id: "wikipedia", title: "Wikipedia", url: "https://en.wikipedia.org/wiki/Main_Page" }),
   Object.freeze({ id: "github", title: "GitHub", url: "https://github.com/" }),
-  Object.freeze({ id: "clover", title: "Clover Kingdom", url: "https://cloverkingdom.net/classic/" }),
   Object.freeze({ id: "archive", title: "Internet Archive", url: "https://archive.org/" })
 ]);
-const QUICK_ALIASES = { google: "google", wikipedia: "wikipedia", wiki: "wikipedia", github: "github", "git hub": "github", "clover kingdom": "clover",
-  "the clover kingdom": "clover", "clover kingdom site": "clover", "internet archive": "archive", "the internet archive": "archive", archive: "archive", "archive.org": "archive" };
+const QUICK_ALIASES = { google: "google", wikipedia: "wikipedia", wiki: "wikipedia", github: "github", "git hub": "github",
+  "internet archive": "archive", "the internet archive": "archive", archive: "archive", "archive.org": "archive" };
 
 const hostIs = (host, base) => host === base || host.endsWith("." + base);
 
