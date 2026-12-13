@@ -204,7 +204,7 @@ function boot() {
   });
 
   /* ---------- pointer: drag to look, tap the floor to walk ---------- */
-  let down = null, suppressClick = false;
+  let down = null, suppressClick = 0;
   window.addEventListener("pointerdown", (e) => {
     if (e.target !== canvas || (e.button !== undefined && e.button > 0) || S.locked || api.walkBlocked()) return;
     if (api.walkPick(e.clientX, e.clientY)) return;     /* Sage and the door keep their own taps and drags */
@@ -224,14 +224,17 @@ function boot() {
   function endPointer(e, cancelled) {
     if (!down || e.pointerId !== down.id) return;
     const d = down; down = null; window.CKW_WALK_LOOK = false;
-    if (d.looking) { suppressClick = true; return; }
+    if (d.looking) { suppressClick = performance.now(); return; }
     if (cancelled || performance.now() - d.t > 700 || api.walkBlocked()) return;
     walkTo(e.clientX, e.clientY);
   }
   window.addEventListener("pointerup", (e) => endPointer(e, false), true);
   window.addEventListener("pointercancel", (e) => endPointer(e, true), true);
   /* a drag that ends over Sage must not count as a tap on her */
-  window.addEventListener("click", (e) => { if (suppressClick) { suppressClick = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  /* Send-button fix (2026-12-13): this used to swallow the NEXT click anywhere on the page after any look-drag (the flag stayed set when the
+     drag's own click never fired), which is why clicking Sage's Send did nothing while Enter worked. Now only the click that ends the drag,
+     on the room canvas itself and within 400 ms, is swallowed; the flag always clears. */
+  window.addEventListener("click", (e) => { const t = suppressClick; suppressClick = 0; if (t && e.target === canvas && performance.now() - t < 400) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 
   function walkTo(cx, cy) {
     const cam = api.camera();

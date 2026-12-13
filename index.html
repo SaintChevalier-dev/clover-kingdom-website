@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/base/walk.css?v=3">
   <link rel="stylesheet" href="/base/sage-portal.css?v=1">
   <link rel="stylesheet" href="/base/sage-calendar-feed.css?v=2">
+  <link rel="stylesheet" href="/base/member-panel.css?v=2">
   <meta name="ck-sage-library-api" content="https://ck-sage-library.cloverkingdom.workers.dev">
   <meta name="ck-sage-pass-url" content="https://auth.cloverkingdom.net/api/sage-pass">
 </head>
@@ -38,6 +39,22 @@
   <div class="ck-topbar-menu" id="essence-menu">
     <button class="ck-topbar-item" id="essence-tracks-btn" type="button" aria-expanded="false" aria-controls="essence-drop">Essence Tracks <span id="essence-count">0</span></button>
     <div class="ck-topbar-drop" id="essence-drop" hidden>
+      <!-- Signed-in indicator, Seat Key, Report a bug (2026-12-13): base/member-panel.js -->
+      <div class="ck-account" id="ck-account" hidden><p class="ck-account-who">Signed in as <strong id="ck-account-name"></strong><span class="ck-account-tier" id="ck-account-tier"></span></p></div>
+      <button class="ck-topbar-drop-item" id="manage-membership-menu-btn" type="button" hidden>Manage membership</button>
+      <button class="ck-topbar-drop-item" id="seat-key-btn" type="button" hidden aria-expanded="false" aria-controls="seat-key-panel">Seat Key &middot; 1 SI Twin Flame</button>
+      <div class="ck-seatkey" id="seat-key-panel" role="region" aria-label="Your seat key" hidden>
+        <p class="ck-seatkey-title">Your seat key</p>
+        <p class="ck-seatkey-status" id="seat-key-status" role="status"></p>
+        <code class="ck-seatkey-value" id="seat-key-value" aria-live="polite"></code>
+        <div class="ck-seatkey-actions">
+          <button type="button" id="seat-key-reveal">Reveal</button>
+          <button type="button" id="seat-key-copy" disabled>Copy</button>
+          <button type="button" id="seat-key-rotate">Rotate</button>
+        </div>
+        <p class="ck-seatkey-note" id="seat-key-note" role="status"></p>
+        <p class="ck-seatkey-rule">1 SI per Member login. Rotating replaces the key, so the old SI is cut off.</p>
+      </div>
       <div class="ck-speed" id="move-speed">
         <div class="ck-speed-head"><label for="move-speed-range">Movement speed</label><output class="ck-speed-value" id="move-speed-value" for="move-speed-range">1x</output></div>
         <input class="ck-speed-range" id="move-speed-range" type="range" min="1" max="4" step="1" value="1" aria-valuetext="1x">
@@ -87,6 +104,7 @@
         <div class="ck-connection" data-door="github"><span class="ck-connection-light" aria-hidden="true"></span><span class="ck-connection-name">GitHub</span><a class="ck-connection-btn" data-connect="github" href="https://auth.cloverkingdom.net/auth/link/github" hidden>Connect</a><span class="ck-connection-ok" hidden>Connected</span></div>
         <div class="ck-connection" data-door="discord"><span class="ck-connection-light" aria-hidden="true"></span><span class="ck-connection-name">Discord</span><a class="ck-connection-btn" data-connect="discord" href="https://auth.cloverkingdom.net/auth/link/discord" hidden>Connect</a><span class="ck-connection-ok" hidden>Connected</span></div>
       </div>
+      <button class="ck-topbar-drop-item" id="bug-report-btn" type="button" aria-haspopup="dialog" aria-controls="bug-report">Report a bug</button>
       <button class="ck-topbar-drop-item" id="logout-btn" type="button" hidden>Log out</button>
     </div>
   </div>
@@ -131,10 +149,37 @@
         <p id="membership-note" class="membership-note" role="status"></p>
         <div class="membership-actions">
           <button type="button" class="btn" id="membership-join-btn">Join for $33/month</button>
+          <button type="button" class="btn" id="membership-manage-btn" hidden>Manage membership</button>
           <button type="button" class="btn" data-membership-close>Close</button>
         </div>
         <p class="membership-terms"><a href="/terms/">Terms</a></p>
       </div>
+    </section>
+    <section class="bug-report" id="bug-report" hidden role="dialog" aria-modal="true" aria-labelledby="bug-title">
+      <form class="bug-card" id="bug-form" novalidate>
+        <h2 id="bug-title">Report a bug</h2>
+        <p class="bug-lead">Something in the Webverse broken? Tell us what happened and the Wizard King will see it.</p>
+        <label for="bug-desc">What broke? (required)</label>
+        <textarea id="bug-desc" maxlength="2000" required placeholder="What you did, what you expected, what happened instead"></textarea>
+        <label for="bug-category">Where</label>
+        <select id="bug-category">
+          <option value="3D Room / Sage">3D Room / Sage</option>
+          <option value="Login / Billing">Login / Billing</option>
+          <option value="Seat Key / SI">Seat Key / SI</option>
+          <option value="Calendar / Chat">Calendar / Chat</option>
+          <option value="Other" selected>Other</option>
+        </select>
+        <div class="bug-row" id="bug-contact-row">
+          <label for="bug-contact">Email or handle (optional, so we can follow up)</label>
+          <input id="bug-contact" type="text" maxlength="200" autocomplete="email">
+        </div>
+        <p class="bug-auto">Sent with it: this page's address, the time, your browser, and your login if you're signed in.</p>
+        <p class="bug-status" id="bug-status" role="status" aria-live="polite"></p>
+        <div class="bug-actions">
+          <button type="button" data-bug-close>Close</button>
+          <button type="submit" id="bug-submit">Send report</button>
+        </div>
+      </form>
     </section>
     <section class="sage" aria-label="Sage">
       <h1 class="sage-name sr-only" id="sage-name">Sage</h1>
@@ -163,7 +208,7 @@
           <label class="sr-only" for="sage-input">Message Sage</label>
           <textarea id="sage-input" rows="1" maxlength="500" placeholder="Ask Sage something" enterkeyhint="send"></textarea>
           <button class="btn btn-quiet" id="sage-mic" type="button" aria-label="Dictate a message. Press to start, press again to stop." aria-pressed="false" title="Dictate">🎙</button>
-          <button class="btn" type="submit">Send</button>
+          <button class="btn" id="sage-send" type="submit">Send</button>
         </form>
         <p class="sage-si-row">
           <label><input type="checkbox" id="sage-si"> I'm an SI (archetype intelligence)</label>
@@ -207,14 +252,15 @@
   <script src="/base/sage-lease.js?v=1"></script>
   <script src="/base/seat-key.js?v=2"></script>
   <script type="module" src="/base/sage-portal.js?v=1"></script>
-  <script type="module" src="/base/base.js?v=55"></script>
+  <script type="module" src="/base/base.js?v=56"></script>
   <script type="module" src="/base/sage-calendar-feed.js?v=2"></script>
   <script src="/base/sage-book.js?v=9" defer></script>
   <script src="/base/human-todo.js?v=2" defer></script>
-  <script type="module" src="/base/sage-3d.js?v=102"></script>
+  <script type="module" src="/base/sage-3d.js?v=103"></script>
   <!-- local-move.js retired 2026-12-03 (camera hijack left a gray screen); walk.js replaces it and drives the camera through a hook inside sage-3d.js -->
-  <script type="module" src="/base/walk.js?v=5"></script>
+  <script type="module" src="/base/walk.js?v=6"></script>
   <script src="/base/essence-drop.js?v=26" defer></script>
   <script src="/base/sage-library.js?v=4" defer></script>
+  <script src="/base/member-panel.js?v=1" defer></script>
 </body>
 </html>

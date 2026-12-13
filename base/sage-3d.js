@@ -45,6 +45,14 @@ const flags = {};
 let DT_MAX = 0.05; /* ?dtmax= (review captures on slow software GL only) */
 try { new URLSearchParams(location.search).forEach((v, k) => { flags[k] = v; }); } catch (e) {}
 if (+flags.dtmax > 0) DT_MAX = Math.min(0.25, +flags.dtmax);
+/* Floating pose (Jacob 2026-12-13: "no more walking. an actual floating pose when wishing to move"). Whenever Sage travels across the room she
+   lifts off the floor into a calm Holy Knight levitation (no stride, no knee pumping): body up 0.35-0.55, a slow hover bob, a small lean along
+   her travel, legs relaxed and angled slightly back with the toes pointed, arms poised with a gentle sway, wings swept back. FLOAT.w eases
+   0..1 in and out (smoothstep) so she never pops between standing / seated and gliding. ?walk=1 restores the old procedural walk for comparison;
+   ?float=hold freezes her mid-glide in place for review captures. */
+const FLOAT_ON = flags.walk !== "1";
+const FLOAT = { w: 0, p: 0, want: 0, speed: 0, lift: 0, lastX: 0, lastZ: 0, init: false, hold: flags.float === "hold" };
+const FLOAT_LIFT = 0.45, FLOAT_BOB = 0.05;
 const LITE = window.innerWidth <= 900 || (navigator.hardwareConcurrency || 8) <= 4;
 /* Realism pass (Dec 9): Sage and the room share one light. ?real=0 brings back the old flat look for comparison. */
 const REAL = flags.real !== "0";
@@ -1890,6 +1898,7 @@ async function boot() {
     return !!(g && g.userData.hitMeshes && ray.intersectObjects(g.userData.hitMeshes, true).some((h) => !h.object.isSprite));
   };
   window.__CKW_SAGE3D = {
+    float: () => ({ on: FLOAT_ON, w: +FLOAT.w.toFixed(3), lift: +FLOAT.lift.toFixed(3), speed: +FLOAT.speed.toFixed(2), want: FLOAT.want, y: +sage.position.y.toFixed(3) }),
     gait: (log) => { const G = ALIVE && ALIVE.GT; if (!G) return null; if (log === "start") G.log = []; const out = { w: +G.w.toFixed(2), m: +G.m.toFixed(2), ph: +G.ph.toFixed(3), speed: +G.speed.toFixed(2), S: +G.S.toFixed(2), steps: G.steps, settle: G.settle, hipDrop: +G.hipDrop.toFixed(3), ankH: +G.ankH.toFixed(3), feet: { L: G.feet.L.p.toArray().map((v) => +v.toFixed(3)), R: G.feet.R.p.toArray().map((v) => +v.toFixed(3)) } }; if (log === "take") { out.log = G.log; G.log = null; } return out; },
     quality: () => ({ lite: LITE, pbr: !PBR_OFF, governor: { on: GOV.on, done: GOV.done, avgMs: GOV.avg, steppedDown: GOV.stepped } }),
     walkHook: (fn) => { WALK_PRE = typeof fn === "function" ? fn : null; },
@@ -3022,7 +3031,7 @@ async function boot() {
     const GT = { w: 0, init: false, ph: 0.95, last: new THREE.Vector3(), vel: new THREE.Vector3(), yawPrev: 0, yawRate: 0, m: 0, hipDrop: 0,
       ankH: 0.188, feet: { L: { p: new THREE.Vector3(), from: new THREE.Vector3(), yaw: 0, fromYaw: 0, sw: false, s: 0 }, R: { p: new THREE.Vector3(), from: new THREE.Vector3(), yaw: 0, fromYaw: 0, sw: false, s: 0 } },
       S: 0.3, speed: 0, settle: false, steps: 0, slide: 0, sink: 0, log: null };
-    const GAIT_OFF = flags.walk === "0";
+    const GAIT_OFF = flags.walk === "0" || FLOAT_ON; /* floating replaces the walk cycle (?walk=1 brings it back) */
     const SWING = 0.42, LIFT = 0.07, HALF_W = 0.105, FOOT_V = [0.10, -0.12]; /* ankle-to-toe (forward, down), measured from the clip */
     const _gv = Array.from({ length: 10 }, () => new THREE.Vector3()), _gq = [new THREE.Quaternion(), new THREE.Quaternion()];
     const UPV = new THREE.Vector3(0, 1, 0);
@@ -3178,12 +3187,44 @@ async function boot() {
       /* QA: planted-foot slide and sink (world, per frame) */
       if (GT.log) GT.log.push([+GT.ph.toFixed(3), +speed.toFixed(2), +GT.feet.L.p.x.toFixed(3), +GT.feet.L.p.z.toFixed(3), +GT.feet.R.p.x.toFixed(3), +GT.feet.R.p.z.toFixed(3), +(ST.err.L || 0).toFixed(3), +(ST.err.R || 0).toFixed(3), +GT.hipDrop.toFixed(3)]);
     }
+    /* Floating pose (2026-12-13). Layered on top of the idle clip with world-axis rotations, weighted by FLOAT.w (eased), so it blends
+       in and out with no pop. Signs: about her left axis, + tips a bone's tip forward for an upward bone (spine) and backward for a downward
+       bone (thigh / shin), and points the toes down for the foot. Nothing here touches the gloves, cuffs or armour meshes: they ride their bones. */
+    function floatPose(dt, mode, t) {
+      const kw = FLOAT.w; if (kw < 0.003 || !by.Hips) return;
+      const k = kw * kw * (3 - 2 * kw);
+      sage.updateMatrixWorld(true);
+      const Q = sage.getWorldQuaternion(_iq[0]).clone();
+      const left = _gv[2].set(1, 0, 0).applyQuaternion(Q); left.y = 0; left.normalize();
+      const fwd = _gv[1].set(0, 0, 1).applyQuaternion(Q); fwd.y = 0; fwd.normalize();
+      const glide = THREE.MathUtils.clamp(FLOAT.speed / 0.8, 0, 1);
+      const sway = Math.sin(t * 1.3), sway2 = Math.sin(t * 0.9 + 1.1);
+      /* a small glide lean along her travel (more when she moves faster), the chest stays open */
+      if (by.Spine) rotWorld(by.Spine, left, (0.05 + 0.07 * glide) * k);
+      if (by.Spine2) rotWorld(by.Spine2, left, -0.03 * k);
+      /* legs: relaxed, angled slightly back from the hip, soft knees, toes pointed; the two legs drift a little out of step so they never look pinned */
+      for (const side of ["L", "R"]) {
+        const P_ = side === "L" ? "Left" : "Right", sg = side === "L" ? 1 : -1, ph = side === "L" ? 0 : 1.7;
+        const drift = 0.035 * Math.sin(t * 1.1 + ph);
+        if (by[P_ + "UpLeg"]) { rotWorld(by[P_ + "UpLeg"], left, (0.16 + 0.06 * glide + drift) * k); rotWorld(by[P_ + "UpLeg"], fwd, sg * -0.035 * k); }
+        if (by[P_ + "Leg"]) rotWorld(by[P_ + "Leg"], left, (side === "L" ? 0.30 : 0.42) * k + drift * 0.6 * k);
+        if (by[P_ + "Foot"]) rotWorld(by[P_ + "Foot"], left, (0.55 + 0.05 * Math.sin(t * 1.4 + ph)) * k);
+      }
+      /* arms poised a little out from the body, forearms softly bent, a slow floating sway (never swinging like a walk) */
+      for (const side of ["L", "R"]) {
+        const P_ = side === "L" ? "Left" : "Right", sg = side === "L" ? 1 : -1;
+        if (by[P_ + "Arm"]) { rotWorld(by[P_ + "Arm"], fwd, sg * (0.12 + 0.02 * sway) * k); rotWorld(by[P_ + "Arm"], left, (-0.06 - 0.03 * sway2) * k); }
+        if (by[P_ + "ForeArm"]) rotWorld(by[P_ + "ForeArm"], left, (-0.10 - 0.02 * sway) * k);
+      }
+      sage.updateMatrixWorld(true);
+    }
     function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
     function applyStance(dt, standing, moving, w, br) {
       if (STANCE_OLD || T.off) return 0;
       const on = standing && !moving ? 1 : 0;
       /* ease in only once she is actually standing, never during sit/stand clips */
-      const kStance = on * w * T.stand;
+      const kStance = on * w * T.stand * (1 - FLOAT.w); /* floating: the feet leave the floor, so no floor plants */
+      if (FLOAT.w > 0.02) ST.ready = false; /* re-plant where she lands */
       if (kStance < 0.02) { ST.ready = false; return 0; }
       if (!ST.ready || !ST.plant.L) capturePlants();
       ST.next -= dt;
@@ -3297,7 +3338,7 @@ async function boot() {
            rotation (x, y, z) is (x, -y, -z) on the right). A resting hand's natural cascade: the knuckles bend a little, the middle
            joints more, the pinky curls most, the thumb lies alongside the index. Small slow per-finger drift so they never freeze.
            Seated, the hands rest on the thighs a bit more open. ?relax=0 compares (fingers straight at the bind pose). */
-        gait(dt, mode); /* round 3: the walk (legs, hips, arm swing); before the hands and the body guard so they see it */
+        if (FLOAT_ON) floatPose(dt, mode, t); else gait(dt, mode); /* floating replaces round 3: the walk (legs, hips, arm swing); before the hands and the body guard so they see it */
         if (flags.relax !== "0") relaxHands(seated ? 0.8 : 1, t);
         for (const k in T.tweak) { const v = T.tweak[k]; rot(by[k], v[0] || 0, v[1] || 0, v[2] || 0); }
         seatedRest(dt);
@@ -3575,7 +3616,7 @@ async function boot() {
      queued (3 at most) and only start when she is not answering the visitor. Reduced motion: no movement, the case just glows. */
   const SH = { q: [], job: null, lastEnd: -99, done: 0, log: [] };
   /* round 3: she walks (procedural walk cycle in ALIVE.gait). A natural, unhurried indoor pace; no hover unless ?walk=0. */
-  const HOVER = flags.walk === "0" ? 1 : 0, WALK_V = flags.walk === "0" ? 1.2 : 1.0;
+  const HOVER = flags.walk === "0" ? 1 : 0, WALK_V = FLOAT_ON ? 1.05 : flags.walk === "0" ? 1.2 : 1.0; /* FLOAT_ON: the lift comes from floatLift(), HOVER stays 0 */
   const _ha = new THREE.Vector3(), _hb = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hq2 = new THREE.Quaternion(), _he = new THREE.Euler(), _hv = new THREE.Vector3(), _hc = new THREE.Color();
   const shelfLib = () => (hallGrp && hallGrp.userData.library) || null;
   const E3 = (t) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -3746,7 +3787,27 @@ async function boot() {
 
   const clipDur = (n) => (clips[n] ? clips[n].duration / ((n === "Sit_Down" || n === "Stand_Up") ? TRANS_SPEED : 1) : 1.5);
   const playT = (n) => { playClip(n, false); if (action && currentClip === n) action.timeScale = TRANS_SPEED; };
+  /* Floating lift: travelling (her own glide, the seat approach, a shelving trip) lifts her; arriving lets her settle. Applied after the
+     director moved her this frame. Speed comes from her real XZ travel. ?float=hold keeps her lifted in place (review captures). */
+  function floatLift(dt) {
+    if (!FLOAT_ON) return;
+    const x = sage.position.x, z = sage.position.z;
+    if (!FLOAT.init) { FLOAT.lastX = x; FLOAT.lastZ = z; FLOAT.init = true; }
+    const v = dt > 0 ? Math.hypot(x - FLOAT.lastX, z - FLOAT.lastZ) / dt : 0; FLOAT.lastX = x; FLOAT.lastZ = z;
+    FLOAT.speed += (Math.min(v, 3) - FLOAT.speed) * Math.min(1, dt * 6);
+    const m = D.mode, J = SH.job;
+    const travelling = !!D.mv || (m === "shelve" && J && (J.ph === "go" || J.ph === "back" || J.ph === "return")) || FLOAT.speed > 0.12;
+    const want = reduce.matches ? 0 : (FLOAT.hold || travelling) && (m === "standing" || m === "shelve" || m === "sit_turn" || m === "writing") ? 1 : 0;
+    FLOAT.want = want;
+    FLOAT.p += Math.max(-dt * 1.4, Math.min(dt * 1.6, want - FLOAT.p)); /* ~0.6-0.7 s ease in and out */
+    FLOAT.w = FLOAT.p * FLOAT.p * (3 - 2 * FLOAT.p);
+    FLOAT.lift = FLOAT.w * (FLOAT_LIFT + FLOAT_BOB * Math.sin(tAll * 1.9));
+    if (FLOAT.w > 0.001) sage.position.y = Math.max(sage.position.y, FLOAT.lift);
+  }
   function director(dt) {
+    directorBody(dt); floatLift(dt);
+  }
+  function directorBody(dt) {
     D.clock += dt; D.t += dt;
     if (D.mode === "debug") { updateBook(dt); return; }
     if (D.mode === "boot") {
@@ -3761,6 +3822,7 @@ async function boot() {
     const m = D.mode;
     D.tuckT = (m === "standing") ? 0.5 : 1;
     if (ALIVE && ALIVE.GT && ALIVE.GT.m > 0.05) D.tuckT = Math.max(D.tuckT, 0.5 + 0.4 * ALIVE.GT.m); /* round 3: the wings settle in while she walks */
+    if (FLOAT.w > 0.05) D.tuckT = Math.max(D.tuckT, 0.5 + 0.35 * FLOAT.w); /* floating: wings swept back a little */
     const seatWriting = m === "seated" && (busy || D.clock < D.noteUntil) && !(D.talk && D.clock < D.talkUntil);
     D.bookMode = seatWriting ? "seatwrite" : (m === "seated" || m === "sitting" || m === "sit_turn") ? "read" : (m === "writing") ? "write" : (m === "standing" && D.standRead) ? "standread" : "float";
     if (D.talk && (m === "sitting" || m === "rising" || m === "sit_turn" || m === "w_turn" || m === "writing")) D.talkUntil += dt; /* a reply never runs out while she is still getting up or down */

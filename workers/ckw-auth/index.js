@@ -12,6 +12,7 @@ import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
+import { submitBugReport, listBugReports } from "./bug-reports.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
   SI_PER_MEMBER_LOGIN,
@@ -1221,6 +1222,35 @@ async function route(req, env) {
     const out = await revokeSeatKey(env, g.m, g.body, { isOwnerKey });
     if (out.error) return json(env, { error: out.error }, out.status || 400);
     return json(env, out);
+  }
+  // Webverse bug reports (bug-reports.js, migration 0014). Guests and members can file; only the owner reads.
+  if (k === "POST /api/bug-report") {
+    if (await limited(env, req, "/api/bug-report")) return json(env, { ok: false, error: "rate_limited" }, 429);
+    if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
+    const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    if (ct !== "application/json") return json(env, { ok: false, error: "bad_content_type" }, 415);
+    const raw = await req.text();
+    if (raw.length > 8192) return json(env, { ok: false, error: "too_large" }, 413);
+    let body;
+    try { body = JSON.parse(raw); } catch (_) { return json(env, { ok: false, error: "bad_json" }, 400); }
+    let m = null;
+    try { m = await sessionMember(env, req); } catch (_) { m = null; } /* a report never needs a login */
+    let out;
+    try { out = await submitBugReport(env, { member: m, ip: req.headers.get("CF-Connecting-IP") || "unknown", body }); }
+    catch (_) { return json(env, { ok: false, error: "bug_reports_unavailable" }, 503); }
+    if (out.error) { const r = json(env, { ok: false, error: out.error }, out.status || 400); if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter)); return r; }
+    return json(env, { ok: true, id: out.id }, 201);
+  }
+  if (k === "GET /api/bug-reports") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    if (!isOwnerKey(m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    let reports;
+    try { reports = await listBugReports(env, { limit: url.searchParams.get("limit") }); }
+    catch (_) { return json(env, { ok: false, error: "bug_reports_unavailable" }, 503); }
+    const r = json(env, { ok: true, reports, total: reports.length });
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
   }
   // Agentic Calendar (calendar.js, migrations 0011 + 0012). Guests read public posts; paid Members and the owner read public + member posts,
   // sign up / leave, and schedule (Members: member-only activities, 5 a day, their own to edit or archive; owner: everything). Owner and

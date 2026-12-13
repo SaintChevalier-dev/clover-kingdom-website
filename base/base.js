@@ -829,6 +829,13 @@ function setMembershipChrome(me) {
   const paid = hasWebverse(me);
   if (joinBtn) joinBtn.hidden = paid;
   if (manageBtn) manageBtn.hidden = !(signed && paid);
+  /* an active Member never sees "Join for $33/month" again (2026-12-13): the modal shows Close (and Manage membership) only */
+  if (membershipJoinBtn) membershipJoinBtn.hidden = signed && paid;
+  const mm = document.getElementById("membership-manage-btn");
+  if (mm) mm.hidden = !(signed && paid);
+  if (membershipPanel) membershipPanel.classList.toggle("is-active-member", signed && paid);
+  const title = document.getElementById("membership-title");
+  if (title) title.textContent = signed && paid ? "You're a Clover Kingdom Member" : "Become a Clover Kingdom member";
 }
 function stripeHostOk(url, kind) {
   try {
@@ -884,13 +891,31 @@ async function syncBillingReturn() {
   const { data } = await postBilling("/auth/billing/sync", { sessionId, returnTo: "/" });
   if (data && (data.membershipPaid || data.webverse)) {
     if (session) { session.membershipPaid = true; session.webverse = true; }
-    setMembershipChrome(session);
+    setMembershipChrome(session || { signedIn: true, membershipPaid: true, webverse: true });
     setMembershipNote("Your membership is active. Welcome in.");
+    /* Post-checkout refresh (2026-12-13): re-read /api/me right away so the top bar flips to the Member view (Manage membership shown,
+       Log in / Become a member hidden) without a manual reload, then drop ?billing=success&session_id from the address bar. */
+    await rehydrateMe();
+    try { history.replaceState(null, "", location.pathname + location.hash); } catch (_) {}
   } else setMembershipNote("We're still confirming your membership. Refresh in a moment, or write to the Wizard King if it stays stuck.");
 }
+async function rehydrateMe() {
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(CKW_AUTH + "/api/me", { credentials: "include", cache: "no-store" });
+      const me = await r.json().catch(() => null);
+      if (me && me.signedIn) { showSignedIn(me); return me; }
+    } catch (_) {}
+    await new Promise((res) => setTimeout(res, 800 * (i + 1)));
+  }
+  return null;
+}
+try { window.CKWRehydrateMe = rehydrateMe; } catch (_) {}
 if (joinBtn) joinBtn.addEventListener("click", () => { setMembershipNote(""); openMembershipScreen(); });
 if (membershipJoinBtn) membershipJoinBtn.addEventListener("click", startCheckout);
 if (manageBtn) manageBtn.addEventListener("click", startPortal);
+{ const mm = document.getElementById("membership-manage-btn"); if (mm) mm.addEventListener("click", startPortal); }
+try { window.CKWStartPortal = startPortal; } catch (_) {}
 if (membershipPanel) {
   membershipPanel.addEventListener("click", (e) => {
     if (e.target === membershipPanel || (e.target.closest && e.target.closest("[data-membership-close]"))) closeMembershipScreen();
@@ -1274,6 +1299,22 @@ function showPlaceChip(a) {
   if (near) log.scrollTop = log.scrollHeight;
   return wrap;
 }
+/* Member tier awareness (2026-12-13). The answer comes from the signed-in account the auth worker described in /api/me (isOwner,
+   membershipPaid / webverse, mode "member"), never from anything the visitor typed. */
+const TIER_RE = /\b(what(?:'?s| is)? my (?:tier|status|membership|level|rank)|what tier|which (?:tier|plan|level)|what (?:tier|plan|level) am i|am i (?:a |an )?(?:paid |active )?(?:member|subscriber|wizard king|owner)|my (?:membership|tier|plan|member status)|(?:tier|plan) am i (?:on|in)|do i have (?:a |an )?(?:membership|paid))/i;
+function isPaidMember() { const me = session; return !!(me && me.signedIn && (me.isOwner || me.membershipPaid || me.webverse || me.mode === "member")); }
+function tierReply() {
+  const me = session;
+  if (!me || !me.signedIn) return "You're visiting as a guest right now. Guests can talk with me and walk the hall. Log in from the top bar if you already have an account; membership is $33 a month when you're ready.";
+  const name = me.name ? String(me.name).slice(0, 40) : "";
+  if (me.isOwner) return "You're the Wizard King" + (name ? " (" + name + ")" : "") + ", the owner of the Clover Kingdom. Every room and every Member tool is open to you.";
+  if (me.membershipPaid || me.webverse || me.mode === "member") {
+    const v = window.CKW_SEAT_KEY ? window.CKW_SEAT_KEY.view(me) : null;
+    const seat = v && v.revoked ? " Your seat key was revoked, so no SI can operate with your login." : v && v.issued ? " Your seat key is issued: 1 SI can operate with your login (open Essence Tracks, then Seat Key, to reveal or rotate it)." : "";
+    return "You're an active Clover Kingdom Member" + (name ? ", " + name : "") + ". Your membership is live: I remember you with your consent, your essence stays on your account, and the member rooms are open to you." + seat;
+  }
+  return "You're signed in" + (name ? " as " + name : "") + ", but this account doesn't have an active membership yet. Membership is $33 a month and you can start it from Become a member.";
+}
 /* Membership, one line, in Sage's words. Edit this one constant when membership opens (and the join page it points to). */
 const MEMBERSHIP_RE = /\b(memberships?|become a member|be a member|become members?)\b/i;
 const MEMBERSHIP_INVITE = "Here is the invitation as I hold it. Become a member. Talk with the SI archetypes. Create your own part of the webverse. Invite others into it. Membership isn't open to buy yet, so there is nothing to pay today; the join page is the door for now. And every real turn you talk with me earns essence.";
@@ -1288,9 +1329,10 @@ const STEP_CHIPS = {
 };
 const STEP_ORDER = ["membership", "archetypes", "offers", "essence", "kingdom"];
 function pickSteps(q, reply, forced, room) {
-  if (forced) return forced.slice(0, room);
+  const paid = isPaidMember(); /* a Member is never shown "See membership" again */
+  if (forced) return forced.filter((k) => !(paid && k === "membership")).slice(0, room);
   const hay = String(q || "") + " " + String(reply || "");
-  const hits = STEP_ORDER.filter((k) => STEP_CHIPS[k].re.test(hay));
+  const hits = STEP_ORDER.filter((k) => STEP_CHIPS[k].re.test(hay) && !(paid && k === "membership"));
   /* "kingdom" matches almost any answer; it only fills in when nothing more specific matched */
   const specific = hits.filter((k) => k !== "kingdom");
   return (specific.length ? specific : hits).slice(0, room);
@@ -1405,6 +1447,17 @@ if (form) form.addEventListener("submit", async (e) => {
     busy = false;
     return;
   }
+  /* "What tier am I on?" / "am I a member?" (2026-12-13): answered here from the signed-in account (/api/me, decided by the auth worker),
+     so a paid Member is told plainly they are an active Member and is never pitched membership again. */
+  if (!CRISIS_RE.test(q) && TIER_RE.test(q) && q.split(/\s+/).length <= 24) {
+    const line = tierReply();
+    const last = say("sage", line);
+    if (last) { last.setAttribute("data-source", "tier"); last.setAttribute("data-board", "skip"); }
+    act("nod");
+    silentWrite(q, line);
+    busy = false;
+    return;
+  }
   /* "What's next?": Sage answers about the next webverse step; a signed-in visitor's passage opens (local tracking only). */
   if (!who && !CRISIS_RE.test(q) && NEXT_RE.test(q) && q.split(/\s+/).length <= 20) {
     const line = nextReply(q);
@@ -1433,7 +1486,7 @@ if (form) form.addEventListener("submit", async (e) => {
   form.removeAttribute("aria-busy");
   p.remove();
   let a = res.reply;
-  const memberAsk = !cmd && !CRISIS_RE.test(q) && !who && MEMBERSHIP_RE.test(q) && q.split(/\s+/).length <= 20;
+  const memberAsk = !cmd && !CRISIS_RE.test(q) && !who && !isPaidMember() && MEMBERSHIP_RE.test(q) && q.split(/\s+/).length <= 20;
   if (memberAsk) a = MEMBERSHIP_INVITE; /* the live reply guesses at prices; the invitation is the one line Jacob wrote */
   if (AX && !CRISIS_RE.test(q)) {
     if (cmd) { const r = AX.perform(cmd, q), f = AX.fromReply(a, r.did); const t = r.did ? r.line + " " + f.text : f.text + " " + r.line; if (t !== a) a = t.trim(); }
@@ -1460,7 +1513,7 @@ if (form) form.addEventListener("submit", async (e) => {
   if (last) last.setAttribute("data-board", !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");
   if (!CRISIS_RE.test(q) && realTurn) countTurn(q); /* a turn is counted when Sage has really answered it */
   if (res.offer) showOfferChip(res.offer);
-  if (!CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer ? 1 : 0) + (res.action ? 1 : 0));
+  if (!CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer && !(isPaidMember() && /member/i.test(res.offer.title)) ? 1 : 0) + (res.action ? 1 : 0));
   if (res.action) {
     showPlaceChip(res.action);
     /* wide screens see the room beside the chat, so Sage takes them there at once; a phone's chat is a small globe, so the chip does it */
