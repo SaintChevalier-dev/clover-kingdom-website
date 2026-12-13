@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-4f228b94b179",
-      "target": "github",
-      "title": "Sage realism pass 3: procedural hair cards,…",
-      "ts": "2026-12-10T09:12:16-06:00"
-    },
-    {
       "id": "commit-5fef9742313c",
       "target": "github",
       "title": "Sage realism pass 4: relaxed arms in toward body, soft…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Agentic Calendar: expose the wall on the hall…",
       "ts": "2026-12-12T19:17:44-06:00"
+    },
+    {
+      "id": "commit-c47a4a1dccb1",
+      "target": "github",
+      "title": "Classic coherence: ARGUS shown as TEK (old…",
+      "ts": "2026-12-12T23:55:29-06:00"
     }
   ]
 }
