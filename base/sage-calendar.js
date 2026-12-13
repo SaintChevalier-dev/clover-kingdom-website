@@ -184,7 +184,7 @@ export function drawCalendar(g, w, h, st) {
   });
   /* footer */
   g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(0, LH - 40, LW, 40); g.fillStyle = "rgba(184,146,63,0.5)"; g.fillRect(0, LH - 40, LW, 1.5);
-  g.font = "500 18px " + SANS; g.fillStyle = DIM; g.fillText("Times in your own time zone · public view", 28, LH - 14);
+  g.font = "500 18px " + SANS; g.fillStyle = DIM; g.fillText("Times in your own time zone · Guest view", 28, LH - 14);
   g.textAlign = "right"; const live = st.feed || st.preview;
   g.fillStyle = st.preview ? "#e8a24a" : live ? EMER : DIM; g.font = "700 17px " + SANS;
   const lab = st.preview ? "LOCAL PREVIEW · SAMPLE ROWS" : live ? "FEED · LIVE · " + st.events.length + (st.events.length === 1 ? " POST" : " POSTS") + " · TAP TO OPEN" : "FEED · NOT CONNECTED · LIVE-READY";

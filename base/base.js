@@ -20,9 +20,9 @@ const SAGE_RESPONSES = [
   "A sovereign archetype is one you own, that outlives you, that operates on your terms. Not a chatbot you lease.",
   "The stack starts with one folder. One archetype. One doctrine file. Then it compounds. Ten subscriptions never built the base.",
   "Readability is the whole game. If it is locked in neural weights, it cannot be examined, improved, or taught. Written folders are readable.",
-  "The gate is not a funnel. It is a standard. A form is not a rank. Applying asks whether the seat is worth the effort.",
+  "The gate is not a funnel. It is a standard. Guests explore, paying makes a Member, and Family is earned through logged reciprocity.",
   "The five-leaf black clover is forged by violation, not birth. Black is absorption and protection, not display.",
-  "Correction is positive. Brutal honesty is an eternal rule. If you lie in the Apply box, you have already answered the question.",
+  "Correction is positive. Brutal honesty is an eternal rule. Honest answers are how trust gets built here.",
   "Graduation is earned through work inside the Kingdom, not bought on a public page. You understand why you need it when you have done the work.",
   "The kingdom is a school. The Discord is the classroom. The archetypes are the teachers. The students become the teachers.",
   "Disk first, site second. The website is a filtered mirror. The disk is the brain. Never the other way around.",
@@ -31,14 +31,14 @@ const SAGE_RESPONSES = [
 ];
 
 const SAGE_FAQ = [
-  { re: /\b(free|cost|price|priced|pay|payment|subscription)\b/, a: "The Discord and the community are free today. Paid offers are on the Offers page: SME Pack 1 and the book at $33 each, Spark at $27, Guided at $97, Done-for-you at $297, and Roster at $897." },
+  { re: /\b(free|cost|price|priced|pay|payment|subscription)\b/, a: "Exploring as a Guest and talking with Sage cost nothing. Membership is $33 a month. Paid offers are on the Offers page: SME Pack 1 and the book at $33 each, Spark at $27, Guided at $97, Done-for-you at $297, and Roster at $897." },
   { re: /\b(welcome|who can join|anyone)\b/, a: "Yes. Everyone is welcome. Join our internet kingdom, and we help you build up your own kingdom in real life. The full rules live in #rules on the Clover Kingdom Discord. Breaking them puts your place in the Kingdom at risk." },
   { re: /\b(magic knight|mk\b|what is a rank)\b/, a: "Magic Knights is what the Discord community is called for now. On the website, people who join are simply Members. Nobody is handed a title they did not choose: if someone wants to be called a Magic Knight, that becomes clear over time through their own checkable work. A form is not a rank. The ranks are on the Ranks page." },
   { re: /\b(what is this|what is the clover kingdom|what is clover kingdom)\b/, a: "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. It has a Discord community, a house of archetypes, librarians who serve the Kingdom and its people, and written intelligence the House keeps." },
-  { re: /\b(robot buddy|robot)\b/, a: "A robot buddy of your own. It is by ask or apply: tell us in the Discord or on the Apply form what you would want it to do. There is no price yet, and nothing is promised." },
+  { re: /\b(robot buddy|robot)\b/, a: "A robot buddy of your own. It is by ask: tell Sage, or the Wizard King, what you would want it to do. There is no price yet, and nothing is promised." },
   { re: /\b(delete|deleted|deleting)\b/, a: "Send a direct message to the Wizard King on the Clover Kingdom Discord. You can do this at any time." },
-  { re: /\b(report|reporting)\b/, a: "Send a direct message to the Wizard King on the Clover Kingdom Discord. Report anyone breaking the Kingdom's rules, someone being unkind or pressuring you, anyone asking for private details, or anything that worries you." },
-  { re: /\b(how (do i |to |can i )?join|join(ing)? (the )?kingdom)\b/, a: "Two steps. 1. Join or apply to the Clover Kingdom Discord. 2. Take part in Kingdom activities. Read #rules when you get in." },
+  { re: /\b(report|reporting|bugs?)\b/, a: "Press Report an issue (the chip under the chat, or Essence Tracks, then Report an issue or bug). It goes straight to the Wizard King, and Guests can send one too. If someone is being unkind, pressuring you or asking for private details, you can also message the Wizard King directly on the Clover Kingdom Discord." },
+  { re: /\b(how (do i |to |can i )?join|join(ing)? (the )?kingdom)\b/, a: "Guests can join as Members: $33 a month. Press Become a member at the top right, log in with Email, GitHub or Discord, then join. You can explore and talk with me as a Guest first." },
 ];
 
 const SAGE_RULES = [
@@ -65,7 +65,7 @@ const GREETING = OPENERS[0];
 const ABOUT =
   "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. Everyone is welcome. Build your own archetype. Level up your life. Find your people.";
 const JOIN_STEPS =
-  "Joining takes two steps. 1. Join or apply to the Clover Kingdom Discord. 2. Take part in Kingdom activities, and read #rules when you get in. The Discord is free. If you are already a member, use Log in above.";
+  "Guests can join as Members: $33 a month. Press Become a member at the top right, log in with Email, GitHub or Discord, then join. You can explore and talk with me as a Guest first. If you are already a Member, use Log in above.";
 const MEMBER_LOGIN =
   "If you already have an account, or you want to sign in, use Log in above. I can't promise anything further from here.";
 const UNKNOWN = "I don't know who you are. I treat every visitor here as a guest.";
@@ -792,7 +792,7 @@ function showSignedIn(me) {
   setMembershipChrome(me);
 }
 function checkLogin() {
-  fetch(CKW_AUTH + "/api/me", { credentials: "include" })
+  fetch(CKW_AUTH + "/api/me?quiet=1", { credentials: "include" })
     .then((r) => r.json().catch(() => null))
     .then((me) => (me && me.signedIn ? showSignedIn(me) : showSignedOut(LOGIN_WHY[why])))
     .catch(() => showSignedOut("Login service could not be reached. You can still talk to Sage as a guest."));
@@ -911,7 +911,7 @@ async function syncBillingReturn() {
 async function rehydrateMe() {
   for (let i = 0; i < 3; i++) {
     try {
-      const r = await fetch(CKW_AUTH + "/api/me", { credentials: "include", cache: "no-store" });
+      const r = await fetch(CKW_AUTH + "/api/me?quiet=1", { credentials: "include", cache: "no-store" });
       const me = await r.json().catch(() => null);
       if (me && me.signedIn) { showSignedIn(me); return me; }
     } catch (_) {}
@@ -944,7 +944,7 @@ let emailWatchUntil = 0;
 function emailWatchTick() {
   if (Date.now() > emailWatchUntil) { stopEmailWatch(); return; }
   if (document.hidden) return;
-  fetch(CKW_AUTH + "/api/me", { credentials: "include" })
+  fetch(CKW_AUTH + "/api/me?quiet=1", { credentials: "include" })
     .then((r) => r.json().catch(() => null))
     .then((me) => { if (me && me.signedIn) { stopEmailWatch(); emailNote(""); closeLoginOptions(); showSignedIn(me); } })
     .catch(() => {});
@@ -1095,7 +1095,7 @@ function sayWithSources(text, search) {
    content-shelf-core.js (tested); this block only reads live room state and presses the room's own buttons. Answered on the page,
    never sent to the server, and never inside a web search (the search intent runs first). */
 let roomCoreP = null;
-function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=3").catch(() => null); return roomCoreP; }
+function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=4").catch(() => null); return roomCoreP; }
 /* Round Table "Table a Topic" focus lock (2026-12-13): the pure intents and the prompt frame live in round-table-core.js (tested); the scroll
    itself is round-table-scroll.js (window.CKWRoundTable). While a topic is tabled every message stays on it; see the submit handler. */
 let tableCoreP = null;
@@ -1132,7 +1132,7 @@ async function roomItemReply(RC, tab, ri) {
   }
   if (k === "bug") {
     const b = document.getElementById("bug-report-btn"); if (b) b.click();
-    return { text: b ? "Opening the Report a bug form. Tell us what broke and the Wizard King will see it." : "I couldn't open the bug form just now.", kind: "bug", ok: !!b };
+    return { text: b ? "Opening Report an issue. Tell us what broke and the Wizard King will see it." : "I couldn't open Report an issue just now. It is also under Essence Tracks.", kind: "bug", ok: !!b };
   }
   if (k === "inventory") {
     const have = []; const ok = (id, v) => { if (v) have.push(id); };
@@ -1408,9 +1408,10 @@ const STEP_CHIPS = {
   archetypes: { label: "Meet the archetypes", href: "/classic/#/archetypes", re: /archetype|\bsis?\b|teacher|knight|painter|healer|seat/i },
   offers: { label: "Explore the offers", href: "/classic/#/offers", re: /offer|price|cost|how much|pack|\$\d|paid|buy/i },
   essence: { label: "See Essence Tracks", act: "essence", re: /essence|\bess\b|earn|points|vessel/i },
+  report: { label: "Report an issue", act: "report", re: /report an issue|\bbugs?\b|broken|not working/i },
   kingdom: { label: "Explore the Kingdom", href: "/classic/", re: /webverse|own (?:part|room|study|space)|create|build|explore|kingdom|library|school/i }
 };
-const STEP_ORDER = ["membership", "archetypes", "offers", "essence", "kingdom"];
+const STEP_ORDER = ["report", "membership", "archetypes", "offers", "essence", "kingdom"];
 function pickSteps(q, reply, forced, room) {
   const paid = isPaidMember(); /* a Member is never shown "See membership" again */
   if (forced) return forced.filter((k) => !(paid && k === "membership")).slice(0, room);
@@ -1432,10 +1433,11 @@ function showNextSteps(q, reply, used, forced) {
       el = document.createElement("a"); el.href = c.href; el.target = "_blank"; el.rel = "noopener noreferrer";
     } else {
       el = document.createElement("button"); el.type = "button";
-      if (c.act === "join") el.addEventListener("click", (e) => { e.stopPropagation(); const x = document.getElementById("sage-scroll-close"); if (x) x.click(); /* the chat sits over the join screen, so put it away first */ openMembershipScreen(); });
+      if (c.act === "report") { el.className = "sage-report-btn"; el.addEventListener("click", (e) => { e.stopPropagation(); const rb = document.getElementById("sage-report-btn") || document.getElementById("bug-report-btn"); if (rb) rb.click(); }); }
+      else if (c.act === "join") el.addEventListener("click", (e) => { e.stopPropagation(); const x = document.getElementById("sage-scroll-close"); if (x) x.click(); /* the chat sits over the join screen, so put it away first */ openMembershipScreen(); });
       else el.addEventListener("click", (e) => { e.stopPropagation(); /* the page closes the list on any outside click */ const b = document.getElementById("essence-tracks-btn"), d = document.getElementById("essence-drop"); if (b && d && d.hidden) b.click(); });
     }
-    el.className = "offer-chip step-chip"; el.setAttribute("data-step", k); el.textContent = c.label;
+    el.className = "offer-chip step-chip" + (c.act === "report" ? " sage-report-btn" : ""); el.setAttribute("data-step", k); el.textContent = c.label;
     wrap.appendChild(el);
   });
   const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
@@ -1643,7 +1645,7 @@ if (form) form.addEventListener("submit", async (e) => {
   let calendarDone = null;
   if (realTurn && data_last && data_last.calendar) calendarDone = applyCalendarAction(data_last.calendar);
   let last;
-  if (a === JOIN_STEPS) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
+  if (a === JOIN_STEPS) last = say("sage", a);
   else if (!res.live && a === NO_ANSWER) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else last = say("sage", a);
   if (last) last.setAttribute("data-source", memberAsk ? "invitation" : res.live ? "live" : "written");
@@ -1828,3 +1830,27 @@ document.addEventListener("click", (e) => {
     .then((d) => { if (d && d.ok) alert("Link sent. Check that inbox (and Junk) and open the link in this browser."); else alert("Could not send the link. Try again."); })
     .catch(() => alert("Could not send the link. Try again."));
 });
+
+
+/* First-view room hint (2026-12-13, Guest audit B5): three chips with Painter's plaques so a first-time visitor finds the stations.
+   Shown once per visit (sessionStorage only; Guests keep nothing). Closes on any chip, the x, or Escape. */
+(function firstViewHint() {
+  const box = document.getElementById("ckw-first-hint"); if (!box) return;
+  const KEY = "ckw-hint-seen";
+  let seen = false; try { seen = sessionStorage.getItem(KEY) === "1"; } catch (_) {}
+  if (seen && !/[?&]hint=1\b/.test(location.search)) return;
+  const close = () => { box.hidden = true; try { sessionStorage.setItem(KEY, "1"); } catch (_) {} };
+  box.addEventListener("click", (e) => {
+    if (e.target.closest("#ckw-hint-close")) { close(); return; }
+    const b = e.target.closest("[data-hint]"); if (!b) return;
+    const k = b.getAttribute("data-hint"); close();
+    try {
+      if (k === "calendar") applyCalendarAction({ action: "open" });
+      else if (k === "shelf" && typeof window.openContentShelf === "function") window.openContentShelf("");
+      else if (k === "outside" && window.__CKW_OUTSIDE) window.__CKW_OUTSIDE.goOutside();
+    } catch (_) {}
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !box.hidden) close(); });
+  const book = document.getElementById("sage-book"); if (book) book.addEventListener("click", close); /* talking to Sage puts the hint away */
+  setTimeout(() => { box.hidden = false; }, 1200);
+})();

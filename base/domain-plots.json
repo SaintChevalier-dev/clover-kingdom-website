@@ -1,175 +1,173 @@
 {
- "_about": "Domain Land Plots for the Outside Realm. Static allowlist: only domains confirmed held (active Cloudflare zones on the Kingdom account, read 2026-12-13). State and assignee are only what is on file; 'unassigned' means no SI or builder is assigned yet. DRAGON's domain cut list may remove some; edit this file when it lands.",
- "source": "Cloudflare zones (status active), read 2026-12-13",
- "plots": [
-  {
-   "domain": "cloverkingdom.net",
-   "state": "active",
-   "assignee": "unassigned",
-   "url": "https://cloverkingdom.net/",
-   "note": "The Kingdom's home: this Webverse, Sage and the front door."
-  },
-  {
-   "domain": "cloverkingdom.org",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "cloverkingdom.io",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "cloverkingdom.ai",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "tek-tribe.com",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "tektribe.io",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "saintchevalier.com",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "saintchevalier.net",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "saintchevalier.org",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "saintchevalier.io",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "jacobchevalier.com",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "jacobchevalier.net",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "jacobchevalier.io",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "chevaliersofhumanity.com",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "chevaliersofhumanity.net",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "chevaliersofhumanity.org",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "chevalierhumanity.org",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "chevalierkingdom.com",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "chevalierdomains.com",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "chevalier.studio",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "grok-academy.com",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "grokacademy.io",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "grokacademy.net",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "grokbothelp.com",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "grokgirls.com",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "grok-girls.com",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "grokgirls.net",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  },
-  {
-   "domain": "grokgirls.org",
-   "state": "idle",
-   "assignee": "unassigned",
-   "note": ""
-  }
- ]
+  "plots": [
+    {
+      "domain": "cloverkingdom.net",
+      "state": "active",
+      "assignee": "unassigned",
+      "url": "https://cloverkingdom.net/",
+      "note": "The Kingdom's home: this Webverse, Sage and the front door."
+    },
+    {
+      "domain": "cloverkingdom.org",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "cloverkingdom.io",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "cloverkingdom.ai",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "tek-tribe.com",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "tektribe.io",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "saintchevalier.com",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "saintchevalier.net",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "saintchevalier.org",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "saintchevalier.io",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "jacobchevalier.com",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "jacobchevalier.net",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "jacobchevalier.io",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "chevaliersofhumanity.com",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "chevaliersofhumanity.net",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "chevaliersofhumanity.org",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "chevalierhumanity.org",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "chevalierkingdom.com",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "chevalierdomains.com",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "chevalier.studio",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "grok-academy.com",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "grokacademy.io",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "grokacademy.net",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "grokbothelp.com",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "grokgirls.com",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "grok-girls.com",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "grokgirls.net",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    },
+    {
+      "domain": "grokgirls.org",
+      "state": "idle",
+      "assignee": "unassigned",
+      "note": ""
+    }
+  ]
 }

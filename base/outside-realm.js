@@ -11,7 +11,7 @@
    Same renderer, same scene, same render loop as the hall (sage-3d.js): the grounds sit 3 km away, past the hall camera's far plane,
    and the hall sits past the grounds' far plane. Plain module, same-origin only (CSP script-src 'self'). */
 import * as THREE from "./vendor/three.module.min.js";
-import { OUTSIDE_ORIGIN as O, REALM_OUTSIDE, REALM_HALL, validatePlots, plotLayout, plotPanelModel, PLOT_SIZE, nearDoor } from "./outside-realm-core.js?v=1";
+import { OUTSIDE_ORIGIN as O, REALM_OUTSIDE, REALM_HALL, validatePlots, plotLayout, plotPanelModel, PLOT_SIZE, nearDoor } from "./outside-realm-core.js?v=2";
 
 export const HALL_DOOR_TH = -1.41;      /* hall wall angle (three.js cylinder convention), between the Agentic Calendar (-0.96) and PARAGON · D: (-1.78) */
 const HALL_R = 5.6, WALK_R = 5.0;      /* the hall wall, and how far out a visitor can walk (walk.js) */
@@ -209,7 +209,7 @@ function boot() {
       plotHit.push(slab, stone, plaque);
     });
   }
-  fetch("/base/domain-plots.json?v=2", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => buildPlots(validatePlots(j))).catch(() => buildPlots([]));
+  fetch("/base/domain-plots.json?v=3", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => buildPlots(validatePlots(j))).catch(() => buildPlots([]));
 
   /* ================= walking outside: the edge of the grounds and the keep are solid (below roof height) ================= */
   function solidOut(x, z, alt) {

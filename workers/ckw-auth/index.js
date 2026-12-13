@@ -10,7 +10,7 @@ import {
 } from "./billing.js";
 import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
-import { listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
+import { safeName, listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import { submitBugReport, listBugReports } from "./bug-reports.js";
 import { submitUniverseSearch } from "./universe-search.js";
@@ -439,7 +439,8 @@ async function emailVerify(env, req) {
   if (!row) { await audit(env, null, "email_verify_bad", null); return back("failed"); }
   const email = String(row.email);
   const id = "em:" + (await sha256(email));
-  const name = email.split("@")[0] || "member";
+  /* never show any part of the email publicly (Knight 2026-12-13): an email-door member is "Member" plus 4 random letters until they pick a name */
+  const name = "Member " + id.slice(3, 7).toUpperCase(); /* steady across logins, derived from the one-way hash, never the address */
   const tokenHash = await sha256(token);
   // C1: atomic claim BEFORE the session is issued. Of two concurrent posts of the same link, only the one
   // whose UPDATE changes a row goes on; the other is refused.
@@ -1054,7 +1055,9 @@ async function route(req, env) {
   if (k === "POST /auth/logout") return logout(env, req);
   if (k === "GET /api/me") {
     const m = await sessionMember(env, req);
-    if (!m) return json(env, { signedIn: false }, 401);
+    /* ?quiet=1 (the Webverse page, 2026-12-13): a Guest is a normal answer, not an error, so the browser console stays clean.
+       Without it the old 401 stays for every other caller. Either way no member data is sent. */
+    if (!m) { const r = json(env, { signedIn: false, guest: true }, url.searchParams.get("quiet") === "1" ? 200 : 401); r.headers.set("Cache-Control", "private, no-store"); return r; }
     const pr = await env.DB.prepare("SELECT avatar_hash FROM member_profile WHERE discord_id = ?").bind(m.discord_id).first();
     const avatarUrl = pr && pr.avatar_hash ? `https://cdn.discordapp.com/avatars/${m.discord_id}/${pr.avatar_hash}.png?size=128` : null;
     const mem = await membershipPayload(env, m);
@@ -1294,6 +1297,8 @@ async function route(req, env) {
     if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
     const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
     if (ct !== "application/json") return json(env, { ok: false, error: "bad_content_type" }, 415);
+    const declared = Number(req.headers.get("Content-Length") || "0");
+    if (declared > 8192) return json(env, { ok: false, error: "too_large" }, 413); /* refuse before reading the body (Knight 2026-12-13) */
     const raw = await req.text();
     if (raw.length > 8192) return json(env, { ok: false, error: "too_large" }, 413);
     let body;
@@ -1377,7 +1382,7 @@ async function route(req, env) {
       const acc = await libraryAccess(env, g.m.discord_id, false);
       if (acc.libraryTier !== "members") return json(env, { ok: false, signedIn: true, error: "membership_required", membershipPaid: false }, 402);
     }
-    const who = { memberKey: g.m.discord_id, name: owner ? "Wizard King" : String(g.m.display_name || "Member"), role: owner ? "owner" : "member" };
+    const who = { memberKey: g.m.discord_id, name: owner ? "Wizard King" : safeName(String(g.m.display_name || "Member")), role: owner ? "owner" : "member" };
     const out = await createReply(env, calReply[1], who, g.body, now());
     if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
     return json(env, { ok: true, reply: out.reply }, 201);

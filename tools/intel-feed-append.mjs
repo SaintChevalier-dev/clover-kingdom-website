@@ -7,6 +7,8 @@ import fs from "node:fs";
 const FEED = "base/assets/intel-feed.json";
 const CAP = 50;
 const BOT = /github-actions\[bot\]|\[bot\]$/i;
+/* security-fix titles stay out of the public feed (Knight review 2026-12-13) */
+export const SECURITY_TITLE = /\[security\]|\bKnight (?:amber|ambers|attack|[A-Z]\d|:)|\bKnight's\b|revocation|revoke|attack|ban follows|\bexploit|\bvuln/i;
 const FEED_MARK = /\[intel-feed\]|\[skip ci\]|\[ci skip\]|\[skip actions\]|\[actions skip\]/i;
 
 /* same rules as base/sage-intel.js sanitize() (the browser cleans again anyway) */
@@ -43,7 +45,8 @@ function main() {
   let added = 0;
   for (const c of commitsInRange(before, after)) {
     if (FEED_MARK.test(c.subject || "")) continue;      /* its own feed commits and [skip ci] */
-    if (BOT.test(c.author || "")) continue;              /* bots, including github-actions[bot] */
+    if (BOT.test(c.author || "")) continue;
+    if (SECURITY_TITLE.test(c.subject || "")) continue; /* never publish security-fix titles */              /* bots, including github-actions[bot] */
     const title = sanitize(c.subject);
     if (!title) continue;
     const id = "commit-" + c.sha.slice(0, 12);

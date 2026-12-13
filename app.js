@@ -39,7 +39,7 @@ const DISCORD_URL = "https://discord.gg/2BrNPwUuTB";
 
 /* Public links (single place to edit). Each one is shown on the Links page. */
 const LINKS = [
-  { name: "Discord", handle: "Join the server", url: DISCORD_URL, desc: "The classroom. Approval happens here." },
+  { name: "Discord", handle: "Join the server", url: DISCORD_URL, desc: "The classroom. Members and Guests meet the Kingdom here." },
   { name: "Instagram", handle: "@saintchevalierasi", url: "https://www.instagram.com/saintchevalierasi/", desc: "Saint Chevalier on Instagram." },
   { name: "Tek Tribe", handle: "@Tekk_Tribe on X", url: "https://x.com/Tekk_Tribe", desc: "Tek Tribe on X." },
 ];
@@ -166,8 +166,8 @@ const OFFERS = [
     detail: "A way to live and a way to think, written down plainly in the Standard. A few of its lines: the truth is always remembered, for it always existed; correction is positive; brutal honesty is an eternal rule. Read it, then decide if it is for you." },
   { name: "Survival", text: "The basics for everyone: water, food, shelter and security.",
     detail: "The four basics for everyone: water, food, shelter and security. The House keeps plain how-to cards on them, and TEK picks gear and names the certification when a tool does a safety job." },
-  { name: "Secret tek intelligence", text: "Tek intelligence the House has compiled for the Kingdom family. It is for members only, so none of it is shown here.",
-    detail: "Tek intelligence the House has compiled for the Kingdom family. It is for members only, so none of it is shown on this site. If you want to be part of the family, join the Discord and apply." },
+  { name: "Secret tek intelligence", text: "Tek intelligence the House has compiled for the Kingdom family. It is for Members, so none of it is shown here.",
+    detail: "Tek intelligence the House has compiled for the Kingdom family. It is for members only, so none of it is shown on this site. Family is earned through logged reciprocity, not by joining or paying." },
 ];
 
 /* The House: the archetype lineup. One object per card AND per page (#/archetype/<slug>).
@@ -622,7 +622,7 @@ function buildRanks() {
         <ul class="rank-list">
           <li>
             <span class="rank-name">Wizard</span>
-            <span class="rank-desc">Every accepted member. You get a permanent Wizard number in the order you were accepted. It never changes and is never reused.</span>
+            <span class="rank-desc">Every Member. You get a permanent Wizard number in the order you joined. It never changes and is never reused.</span>
           </li>
           <li>
             <span class="rank-name">Magic Knight</span>
@@ -667,8 +667,8 @@ function buildGlyphs() {
           <div class="glyph-house-mark">⌘</div>
           <div class="glyph-house-name">Glyph Gate</div>
           <div class="glyph-house-desc">
-            The apply-and-approve path between the website and Discord. Not an open
-            invite. A gate with a standard.
+            The path from Guest to Member: Guests can join as Members ($33 a month).
+            Family is earned through logged reciprocity. A gate with a standard.
           </div>
         </div>
         <div class="faint" style="margin-top:24px">
@@ -935,7 +935,7 @@ const ICONS = {
 
 /* What members get. Only things the site already names as real or planned. */
 const MEMBER_UNLOCKS = [
-  { icon: "intel", name: "Members-only tek intelligence", text: "Tek intelligence the House has compiled for the Kingdom family. None of it is shown on the public site." },
+  { icon: "intel", name: "Members-only tek intelligence", text: "Tek intelligence the House has compiled for Members. None of it is shown to Guests." },
   { icon: "guild", name: "The Merchants Guild", text: "A place for Members to trade with each other honestly. The details are for Members." },
   { icon: "sky", name: "The Night Sky", text: "A map of the Kingdom's archetypes and how they connect. It opens to members with the MK Proven rank and up." },
   { icon: "code", name: "Connections by personal code", text: "Connect with members you already know by entering their personal code. Nothing is browsable." },
@@ -944,7 +944,7 @@ const MEMBER_UNLOCKS = [
 const MEMBER_PLANNED = [
   { name: "Archetype alignment", text: "Choose which archetypes you align with and want to help make." },
   { name: "Tek stacks", text: "Say which sovereign tek stacks you run and help with." },
-  { name: "Ideas and feedback", text: "Send project ideas and feedback. Feedback from a signed-in member is trusted because you are known." },
+  { name: "Ideas and Report an issue", text: "Send project ideas, or press Report an issue. A report from a signed-in Member is easier to follow up because you are known." },
 ];
 
 const JOIN_STEP_ICONS = ["follow", "scroll", "hall"];

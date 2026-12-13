@@ -71,16 +71,11 @@ The front door (https://cloverkingdom.net/) is a small page: optional Discord lo
 - https://cloverkingdom.net/classic/#/glyphs - Glyphs
 - https://cloverkingdom.net/classic/#/links - Links
 
-## Apply form fields
-When JavaScript is on, the Apply form on the Gate uses these named fields (all required except as noted):
-- handle: Discord handle or how to reach you
-- building: What are you building or working on right now?
-- ai: What is your relationship with AI and archetypes? How do you use them?
-- intel: What does intelligence mean to you?
-- found: How did you find the Clover Kingdom?
-- consent: checkbox agreeing the application is read by a person, with the Kingdom's archetypes
-
-Do not send passwords, ID numbers, or anything you are not comfortable sharing.
+## Joining
+Guests can explore the Webverse and talk with Sage; a Guest visit resets when the page is refreshed or closed.
+Guests can join as Members ($33 a month): press Become a member, log in with Email, GitHub or Discord, then join.
+Ranks are flat for everyone: Guest, Member, Family. Paying makes a Member; Family is earned through logged reciprocity.
+To report a problem with the site, press Report an issue.
 
 ## Public links
 - Discord: https://discord.gg/2BrNPwUuTB

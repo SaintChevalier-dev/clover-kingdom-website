@@ -53,6 +53,12 @@ export const PLOT_STATES = Object.freeze({
   rented: { label: "Rented build-rights", note: "Someone holds the right to build on this domain." },
   idle: { label: "Idle", note: "No build on it yet. Every domain needs a build, use or flip plan and an intelligence assigned." }
 });
+/* who may be named as a plot's keeper: SI seat names only, so a member's name can never be published here (Knight 2026-12-13) */
+export const PLOT_ASSIGNEES = Object.freeze(["Saint Chevalier", "Sage", "Wizard King", "Painter", "HEALER", "Knight", "TEK", "DRAGON", "Val", "CK Calendar", "Tek Tribe", "Roster", "Personal Trainer"]);
+export function plotAssignee(v) {
+  const t = typeof v === "string" ? v.trim().toLowerCase() : "";
+  return PLOT_ASSIGNEES.find((n) => n.toLowerCase() === t) || "unassigned";
+}
 const DOMAIN_RE = /^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 
 /* the allowlist is static JSON; anything malformed is dropped, never guessed at */
@@ -65,7 +71,7 @@ export function validatePlots(data) {
     if (!DOMAIN_RE.test(domain) || seen.has(domain)) continue;
     seen.add(domain);
     const state = PLOT_STATES[p.state] ? p.state : "idle";
-    const assignee = typeof p.assignee === "string" && p.assignee.trim() ? p.assignee.trim().slice(0, 60) : "unassigned";
+    const assignee = plotAssignee(p.assignee);
     const url = state === "active" && typeof p.url === "string" && /^https:\/\/[a-z0-9.-]+(\/[^\s"<>]*)?$/i.test(p.url) ? p.url : null;
     const note = typeof p.note === "string" ? p.note.slice(0, 240) : "";
     out.push({ domain, state, assignee, url, note });

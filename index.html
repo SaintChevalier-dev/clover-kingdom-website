@@ -20,7 +20,7 @@
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
   <link rel="modulepreload" href="/base/vendor/three.module.min.js">
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
-  <link rel="stylesheet" href="/base/base.css?v=37">
+  <link rel="stylesheet" href="/base/base.css?v=38">
   <link rel="stylesheet" href="/base/login-options.css?v=27">
   <link rel="stylesheet" href="/base/sage-book.css?v=19">
   <link rel="stylesheet" href="/base/human-todo.css?v=2">
@@ -239,6 +239,13 @@
       </div>
     </section>
 
+    <aside class="ckw-first-hint" id="ckw-first-hint" hidden aria-label="What is in this room">
+      <p class="ckw-hint-line">Welcome, Guest. Sage's hall has more than her table: try one.</p>
+      <button type="button" class="ckw-hint-chip" data-hint="calendar"><img src="/base/assets/hint/hint-calendar-128.png" srcset="/base/assets/hint/hint-calendar-128.png 1x, /base/assets/hint/hint-calendar-256.png 2x" width="56" height="56" alt=""><span>The Agentic Calendar</span></button>
+      <button type="button" class="ckw-hint-chip" data-hint="shelf"><img src="/base/assets/hint/hint-bookshelf-128.png" srcset="/base/assets/hint/hint-bookshelf-128.png 1x, /base/assets/hint/hint-bookshelf-256.png 2x" width="56" height="56" alt=""><span>The Content shelf</span></button>
+      <button type="button" class="ckw-hint-chip" data-hint="outside"><img src="/base/assets/hint/hint-outside-128.png" srcset="/base/assets/hint/hint-outside-128.png 1x, /base/assets/hint/hint-outside-256.png 2x" width="56" height="56" alt=""><span>Step outside</span></button>
+      <button type="button" class="ckw-hint-close" id="ckw-hint-close" aria-label="Close the room hints">&times;</button>
+    </aside>
     <section class="doors" aria-label="Offers">
       <h2>Doors</h2>
       <p>Live links only. Prices shown where supplied.</p>
@@ -248,7 +255,6 @@
         <li><a href="https://buy.stripe.com/14A14n0r835S3p86Rgbsc07">Spark — $27</a></li>
         <li><a href="https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08">Guided — $97</a></li>
       </ul>
-      <p>Fulfillment for Spark and Guided remains the 24-hour email. Auto-delivery not wired this pass.</p>
     </section>
 
     <footer class="base-foot">
@@ -262,16 +268,16 @@
   <script src="/base/seat-key.js?v=2"></script>
   <script type="module" src="/base/universe-search.js?v=2"></script>
   <script type="module" src="/base/sage-portal.js?v=4"></script>
-  <script type="module" src="/base/base.js?v=63"></script>
-  <script type="module" src="/base/content-shelf.js?v=2"></script>
+  <script type="module" src="/base/base.js?v=64"></script>
+  <script type="module" src="/base/content-shelf.js?v=3"></script>
   <script type="module" src="/base/round-table-scroll.js?v=3"></script>
-  <script type="module" src="/base/sage-calendar-feed.js?v=2"></script>
+  <script type="module" src="/base/sage-calendar-feed.js?v=3"></script>
   <script src="/base/sage-book.js?v=9" defer></script>
   <script src="/base/human-todo.js?v=2" defer></script>
-  <script type="module" src="/base/sage-3d.js?v=115"></script>
+  <script type="module" src="/base/sage-3d.js?v=116"></script>
   <!-- local-move.js retired 2026-12-03 (camera hijack left a gray screen); walk.js replaces it and drives the camera through a hook inside sage-3d.js -->
-  <script type="module" src="/base/walk.js?v=7"></script>
-  <script type="module" src="/base/outside-realm.js?v=2"></script>
+  <script type="module" src="/base/walk.js?v=8"></script>
+  <script type="module" src="/base/outside-realm.js?v=3"></script>
   <script src="/base/essence-drop.js?v=26" defer></script>
   <script src="/base/sage-library.js?v=4" defer></script>
   <script src="/base/member-panel.js?v=3" defer></script>

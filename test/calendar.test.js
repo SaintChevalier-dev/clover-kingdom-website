@@ -9,9 +9,9 @@ const read = (p) => readFileSync(join(root, p), "utf8");
 
 test("AGENTIC CALENDAR: mounted in the hall, mirror of UNIVERSE_TH on the free arc beside the board, no network, no invented events", () => {
   const c = read("base/sage-calendar.js"), hall = read("base/sage-hall.js"), s3d = read("base/sage-3d.js"), idx = read("index.html");
-  assert.match(hall, /import \{ makeAgenticCalendar \} from "\.\/sage-calendar\.js\?v=4"/);
+  assert.match(hall, /import \{ makeAgenticCalendar \} from "\.\/sage-calendar\.js\?v=5"/);
   assert.match(hall, /makeAgenticCalendar\(\{ lite: LITE, R \}\)/);
-  assert.match(s3d, /sage-hall\.js\?v=28/);
+  assert.match(s3d, /sage-hall\.js\?v=29/);
   assert.match(idx, /sage-3d\.js\?v=11[2-9]/);
   assert.match(c, /export const CALENDAR_TH = -0\.96;/);
   assert.match(c, /OW = 3\.6, OH = 2\.52, B = 0\.36/);              /* 3.60 x 2.52 m frame, 2.88 x 1.80 m (16:10) screen */

@@ -248,7 +248,7 @@ export async function createReply(env, postId, who, input, nowIso) {
     const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM calendar_replies WHERE member_key = ? AND created_at >= ?").bind(who.memberKey, since).first();
     if (c && Number(c.n) >= REPLIES_PER_HOUR) return { status: 429, error: "reply_rate_limited" };
   }
-  const reply = { id: "rep_" + rand(10), post_id: postId, member_key: who.memberKey, author_name: cleanText(who.name, 64) || (who.role === "owner" ? "Wizard King" : "Member"), author_role: who.role === "owner" ? "owner" : "member", body, created_at: nowIso };
+  const reply = { id: "rep_" + rand(10), post_id: postId, member_key: who.memberKey, author_name: who.role === "owner" ? (cleanText(who.name, 64) || "Wizard King") : safeName(who.name), author_role: who.role === "owner" ? "owner" : "member", body, created_at: nowIso };
   await env.DB.prepare("INSERT INTO calendar_replies (id, post_id, member_key, author_name, author_role, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(reply.id, reply.post_id, reply.member_key, reply.author_name, reply.author_role, reply.body, reply.created_at).run();
   return { status: 201, reply: publicReply(reply) };

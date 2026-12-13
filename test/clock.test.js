@@ -82,7 +82,7 @@ test("clock wiring: mounted by the hall, versions bumped, local only, Roman nume
   const hall = read("base/sage-hall.js"), s3d = read("base/sage-3d.js"), idx = read("index.html"), c = read("base/sage-clock.js");
   assert.match(hall, /import \{ makeClock \} from "\.\/sage-clock\.js\?v=2"/);
   assert.match(hall, /makeClock\(\{ lite: LITE, R \}\)/);
-  assert.match(s3d, /sage-hall\.js\?v=28/); assert.match(idx, /sage-3d\.js\?v=11[2-9]/);
+  assert.match(s3d, /sage-hall\.js\?v=29/); assert.match(idx, /sage-3d\.js\?v=11[2-9]/);
   assert.match(c, /from "\.\/sage-clock-math\.js\?v=2"/);
   assert.match(c, /const ROMAN = \["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"\]/);
   assert.match(c, /i < 60/);                                                      /* 60-tick minute track */

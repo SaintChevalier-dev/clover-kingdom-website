@@ -95,7 +95,7 @@ async function send(method, path, body) {
 }
 const REPLY_ERR = { 401: "Your login has ended. Log in again to reply.", 402: "Members ($33/mo) can reply to calendar posts.", 429: "You've replied a lot this hour. Try again a little later.", 400: "Write something (up to 1000 characters) first.", 404: "That post is no longer on the calendar." };
 const SIGN_ERR = { 401: "Your login has ended. Log in again to sign up.", 402: "Members ($33/mo) can sign up for activities.", 409: "Sign-ups are closed for this one.", 429: "Lots of sign-ups this hour. Try again a little later.", 404: "That activity is no longer on the calendar.", 400: "Keep the note to 160 characters." };
-const SAVE_ERR = { bad_post_date: "Pick a real date.", bad_event_date: "Pick a real date.", bad_title: "Give it a title.", bad_body: "Write the details.", body_too_long: "The details are over 8000 characters.", bad_link_url: "Links must start with https://", bad_kind: "Pick a kind.", bad_visibility: "Pick Public or Members.", post_exists: "A post with that id already exists.", forbidden: "Only the person who scheduled it (or the Wizard King) can change it.", nothing_to_change: "Nothing changed.", members_post_member_only: "Member-scheduled activities are for Members only.", members_post_activities_only: "Members schedule Activities.", schedule_rate_limited: "You've scheduled 5 activities today. Try again tomorrow.", membership_required: "Members ($33/mo) can schedule activities." };
+const SAVE_ERR = { bad_post_date: "Pick a real date.", bad_event_date: "Pick a real date.", bad_title: "Give it a title.", bad_body: "Write the details.", body_too_long: "The details are over 8000 characters.", bad_link_url: "Links must start with https://", bad_kind: "Pick a kind.", bad_visibility: "Pick Guests or Members.", post_exists: "A post with that id already exists.", forbidden: "Only the person who scheduled it (or the Wizard King) can change it.", nothing_to_change: "Nothing changed.", members_post_member_only: "Member-scheduled activities are for Members only.", members_post_activities_only: "Members schedule Activities.", schedule_rate_limited: "You've scheduled 5 activities today. Try again tomorrow.", membership_required: "Members ($33/mo) can schedule activities." };
 
 function build() {
   if (ui) return ui;
@@ -144,7 +144,7 @@ const timeRank = (p) => { const t = String(p.event_time || p.post_time || ""); c
 const postsOn = (key) => S.posts.filter((p) => dayOf(p) === key).sort((a, b) => timeRank(a) - timeRank(b));
 export function openDay(key) { if (!DATE_RE.test(String(key || ""))) return; S.day = key; S.view = "day"; S.editing = null; S.ym = [+key.slice(0, 4), +key.slice(5, 7) - 1]; render(); }
 
-function visBadge(post) { const m = post.visibility === "member"; return el("span", "cf-badge " + (m ? "cf-vis-member" : "cf-vis-public"), m ? "Members" : "Public"); }
+function visBadge(post) { const m = post.visibility === "member"; return el("span", "cf-badge " + (m ? "cf-vis-member" : "cf-vis-public"), m ? "Members" : "Guests"); }
 
 function renderMonth(host) {
   const [y, m] = curYM(), today = keyOf(new Date());
@@ -167,7 +167,7 @@ function renderMonth(host) {
   });
   host.appendChild(grid);
   const legend = el("p", "cf-legend");
-  legend.appendChild(el("span", "cf-dot cf-dot-pub", "")); legend.appendChild(el("span", "", "Public"));
+  legend.appendChild(el("span", "cf-dot cf-dot-pub", "")); legend.appendChild(el("span", "", "Guests"));
   legend.appendChild(el("span", "cf-dot cf-dot-mem", "")); legend.appendChild(el("span", "", "Members"));
   legend.appendChild(el("span", "cf-legend-tip", "Tap any day to open it."));
   host.appendChild(legend);
@@ -211,7 +211,7 @@ function renderDay(host) {
   host.appendChild(top);
   if (S.editing === "new" && who.member) host.appendChild(editor(null, key));
   const on = postsOn(key);
-  if (!on.length) host.appendChild(el("p", "cf-empty", who.member ? "Nothing posted on this day yet. Schedule the first activity." : "Nothing public posted on this day."));
+  if (!on.length) host.appendChild(el("p", "cf-empty", who.member ? "Nothing posted on this day yet. Schedule the first activity." : "Nothing posted for Guests on this day."));
   on.forEach((p) => host.appendChild(card(p, who)));
   if (!who.member) host.appendChild(accessNote());
 }
@@ -243,7 +243,7 @@ function editor(post, dayKey) {
     const kinds = SCHEDULE_KINDS.includes(p.kind) ? SCHEDULE_KINDS : SCHEDULE_KINDS.concat([p.kind]);
     kinds.forEach((k) => { const o = el("option", "", KIND_LABEL[k] || k); o.value = k; if (k === p.kind) o.selected = true; kind.appendChild(o); });
     vis = field("Who sees it", el("select", "cf-in"));
-    [["public", "Public (everyone)"], ["member", "Members only"]].forEach(([v, l]) => { const o = el("option", "", l); o.value = v; if (v === (p.visibility || "public")) o.selected = true; vis.appendChild(o); });
+    [["public", "Guests (everyone)"], ["member", "Members only"]].forEach(([v, l]) => { const o = el("option", "", l); o.value = v; if (v === (p.visibility || "public")) o.selected = true; vis.appendChild(o); });
   } else {
     f.appendChild(el("p", "cf-fixed", "Activity \u00b7 Members only"));
   }

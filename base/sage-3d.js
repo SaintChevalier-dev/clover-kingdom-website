@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=28";
+import { makeHall } from "./sage-hall.js?v=29";
 import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
@@ -1047,7 +1047,44 @@ async function boot() {
     tourCam.updateProjectionMatrix(); tourCam.updateMatrixWorld();
     return true;
   }
-  const viewCam = () => (TOUR.t > 0.001 ? tourCam : camera);
+  /* Universe gesture framing (2026-12-13, desktop / wide): while Sage sends the essence ribbon, the view eases back and turns so both she
+     and THE UNIVERSE screen are in frame, then eases home. Uses the tour camera; the room camera never moves. Never during a tour,
+     the study, the snow globe or outside. Phones keep the room view (the screen is in frame there already). */
+  const GF = { w: 0, eye: new THREE.Vector3(), look: new THREE.Vector3(), on: false };
+  const _gf = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  function gestureFrameStep(dt) {
+    let want = 0;
+    if (GESTURE_ON && UNI.t >= 0 && UNI.t < UNI_T.end - 0.4 && !TOUR.want && TOUR.t < 0.001 && !SD.want && globeBlend < 0.02 && window.CKW_REALM !== "outside" && window.innerWidth > 900 && window.innerWidth >= window.innerHeight && sage) {
+      const u = typeof uniTarget === "function" ? uniTarget(_gf[0]) : null;
+      if (u) {
+        const sp = _gf[1].set(sage.position.x, 1.2, sage.position.z);
+        const mid = _gf[2].copy(sp).lerp(u, 0.5); mid.y = 1.45;
+        const span = Math.hypot(u.x - sp.x, u.z - sp.z);
+        const dx = camera.position.x - mid.x, dz = camera.position.z - mid.z, d0 = Math.hypot(dx, dz) || 1;
+        const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect);
+        const dist = Math.max(d0, (span / 2 + 1.1) / Math.tan(hfov / 2));
+        GF.eye.set(mid.x + dx / d0 * dist, 1.85, mid.z + dz / d0 * dist); GF.look.copy(mid);
+        want = 1;
+      }
+    }
+    if (reduce.matches) GF.w = want; else GF.w += (want - GF.w) * Math.min(1, (dt || 0) * 2.2);
+    if (GF.w < 0.002 && !want) GF.w = 0;
+    GF.on = want === 1;
+    return GF.w;
+  }
+  function poseGestureCam() {
+    const e = GF.w * GF.w * (3 - 2 * GF.w);
+    const l0 = camera.getWorldDirection(_sv[0]).multiplyScalar(4).add(camera.position);
+    tourCam.position.lerpVectors(camera.position, GF.eye, e);
+    _sv[1].lerpVectors(l0, GF.look, e);
+    tourCam.up.set(0, 1, 0); tourCam.lookAt(_sv[1]);
+    tourCam.fov = camera.fov; tourCam.aspect = camera.aspect;
+    if (camera.view && camera.view.enabled) { const v = camera.view; tourCam.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, 0, v.width, v.height); }
+    else if (tourCam.view) tourCam.clearViewOffset();
+    tourCam.updateProjectionMatrix(); tourCam.updateMatrixWorld();
+    return true;
+  }
+  const viewCam = () => (TOUR.t > 0.001 || GF.w > 0.001 ? tourCam : camera);
   function screenOf(v, cam) {
     const r = renderer.domElement.getBoundingClientRect(); const p = _sv[2].copy(v).project(cam);
     return { x: Math.round(r.left + (p.x + 1) / 2 * r.width), y: Math.round(r.top + (1 - p.y) / 2 * r.height), vis: p.z < 1 && p.z > -1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05, front: p.z < 1 && p.z > -1 };
@@ -1056,6 +1093,7 @@ async function boot() {
   let chatViewT = 0; /* 0 = room centred, 1 = centred in the left half (wide chat) */
   const CHAT_VIEW_S = 0.4;
   const CHAT_WIDE = window.matchMedia ? window.matchMedia("(min-width: 900px)") : { matches: true };
+  const GLOBE_FOV = 32; /* Dec 13: 28 -> 32 so her whole upper body and her station fit the ring */
   const _gLook = new THREE.Vector3(), _gDir = new THREE.Vector3(), _gBook = new THREE.Vector3();
   let narrow = layoutYard(yard, camera, renderer);
 
@@ -1943,7 +1981,7 @@ async function boot() {
   };
   window.__CKW_SAGE3D = {
     floatPose: FLOAT_POSE,
-    gesture: () => ({ on: GESTURE_ON, uni: { t: +UNI.t.toFixed(2), w: +UNI.w.toFixed(3), count: UNI.count, why: UNI.why, trail: !!(ESS.line && ESS.line.visible) }, reach: +REACH.w.toFixed(3), ph: SH && SH.job ? SH.job.ph : null, clock: +D.clock.toFixed(1), talk: !!(D.talk && D.clock < D.talkUntil), busy: !!busy, noteUntil: +(D.noteUntil||0).toFixed(1), teach: { active: D.clock < TEACH.until, count: TEACH.count }, quill: quill ? +quill.alpha.toFixed(2) : null, book: D.bookMode, mode: D.mode }),
+    gesture: () => ({ frame: +GF.w.toFixed(3), on: GESTURE_ON, uni: { t: +UNI.t.toFixed(2), w: +UNI.w.toFixed(3), count: UNI.count, why: UNI.why, trail: !!(ESS.line && ESS.line.visible) }, reach: +REACH.w.toFixed(3), ph: SH && SH.job ? SH.job.ph : null, clock: +D.clock.toFixed(1), talk: !!(D.talk && D.clock < D.talkUntil), busy: !!busy, noteUntil: +(D.noteUntil||0).toFixed(1), teach: { active: D.clock < TEACH.until, count: TEACH.count }, quill: quill ? +quill.alpha.toFixed(2) : null, book: D.bookMode, mode: D.mode }),
     arms: () => ({ on: ARMS_DOWN_ON, w: +ARMS.w.toFixed(3), want: ARMS.want, speak: +ARMS.speak.toFixed(3), item: ARMS.item, busy, talk: D.talk, mode: D.mode }),
     float: () => ({ on: FLOAT_ON, w: +FLOAT.w.toFixed(3), lift: +FLOAT.lift.toFixed(3), speed: +FLOAT.speed.toFixed(2), want: FLOAT.want, y: +sage.position.y.toFixed(3) }),
     gait: (log) => { const G = ALIVE && ALIVE.GT; if (!G) return null; if (log === "start") G.log = []; const out = { w: +G.w.toFixed(2), m: +G.m.toFixed(2), ph: +G.ph.toFixed(3), speed: +G.speed.toFixed(2), S: +G.S.toFixed(2), steps: G.steps, settle: G.settle, hipDrop: +G.hipDrop.toFixed(3), ankH: +G.ankH.toFixed(3), feet: { L: G.feet.L.p.toArray().map((v) => +v.toFixed(3)), R: G.feet.R.p.toArray().map((v) => +v.toFixed(3)) } }; if (log === "take") { out.log = G.log; G.log = null; } return out; },
@@ -3045,6 +3083,29 @@ async function boot() {
         rot(by[P + "HandThumb3"], 0, 0, RELAX.thumb3 * m * k);
       }
     }
+    /* Universe gesture (Dec 13, Jacob: the raised hand read relaxed): the right hand opens, palm toward THE UNIVERSE screen. The fingers
+       un-curl from the resting cascade and fan a little, the thumb comes out, and the hand rolls so the true palm normal (PALM.R) faces
+       the screen. Weighted by the gesture (eases in and out with it); nothing else in the pose changes. */
+    const OPEN_FAN = { Index: 0.12, Middle: 0.04, Ring: -0.05, Pinky: -0.13 };
+    function openPalm(w, t) {
+      const H = by.RightHand; if (!H || !by.RightHandIndex1) return;
+      for (const f of ["Index", "Middle", "Ring", "Pinky"]) {
+        const a = Math.max(0, RELAX.curl[f]) ;
+        /* undo the resting curl (right side: relaxHands rotated +a about z) and open slightly past straight, then fan */
+        rot(by["RightHand" + f + "1"], 0, -OPEN_FAN[f] * w, (-a - 0.06) * w);
+        rot(by["RightHand" + f + "2"], 0, 0, (-a * RELAX.k2 - 0.03) * w);
+        rot(by["RightHand" + f + "3"], 0, 0, (-a * RELAX.k3) * w);
+      }
+      rot(by.RightHandThumb1, 0.1 * w, 0, -0.35 * w);
+      if (by.RightHandThumb2) rot(by.RightHandThumb2, 0, 0, 0.12 * w);
+      const u = typeof uniTarget === "function" ? uniTarget(new THREE.Vector3()) : null; if (!u) return;
+      H.updateWorldMatrix(true, false);
+      const hq = H.getWorldQuaternion(new THREE.Quaternion()), hp = H.getWorldPosition(new THREE.Vector3());
+      const fdir = new THREE.Vector3(0, 1, 0).applyQuaternion(hq);
+      const want = u.clone().sub(hp); want.addScaledVector(fdir, -want.dot(fdir));
+      const cur = PALM.R.clone().applyQuaternion(hq); cur.addScaledVector(fdir, -cur.dot(fdir));
+      if (want.lengthSq() > 1e-8 && cur.lengthSq() > 1e-8) turnBoneWorld(H, cur.normalize(), want.normalize(), w);
+    }
     function plantWorld(side, out) {
       const p = ST.plant[side]; if (!p) return null;
       const Q = sage.getWorldQuaternion(_iq[0]);
@@ -3305,7 +3366,7 @@ async function boot() {
         aimBone(by.RightArm, by.RightForeArm, upper, uw);
         const fore = dir(0, -0.30, 0.16, 0.94);
         aimBone(by.RightForeArm, by.RightHand, fore, uw);
-        aimBone(by.RightHand, by.RightHandMiddle1, dir(0, 0.10, 0.35, 0.93), uw * 0.9);
+        aimBone(by.RightHand, by.RightHandMiddle1, dir(0, 0.06, 0.62, 0.78), uw * 0.9); /* Dec 13: fingers up-forward so the open palm faces the screen */
       }
       sage.updateMatrixWorld(true);
     }
@@ -3431,9 +3492,11 @@ async function boot() {
            Seated, the hands rest on the thighs a bit more open. ?relax=0 compares (fingers straight at the bind pose). */
         if (FLOAT_ON) floatPose(dt, mode, t); else gait(dt, mode); /* floating replaces round 3: the walk (legs, hips, arm swing); before the hands and the body guard so they see it */
         if (flags.relax !== "0") relaxHands(seated ? 0.8 : 1, t);
+        const openW = (GESTURE_ON && UNI.w > 0.01) ? UNI.w * FLOAT.w * FLOAT.w * (3 - 2 * FLOAT.w) * (1 - REACH.w) : 0;
         for (const k in T.tweak) { const v = T.tweak[k]; rot(by[k], v[0] || 0, v[1] || 0, v[2] || 0); }
         seatedRest(dt);
         wristNatural(false);
+        if (openW > 0.01) openPalm(openW, t);
         if (GUARD && flags.guard !== "0") { GUARD.apply(dt); wristNatural(true); }
       },
       post() {
@@ -4196,16 +4259,21 @@ async function boot() {
       _gLook.lerp(_gBook, 0.12);
       _gLook.y = seated ? 1.02 : 1.2;
     }
+    /* Dec 13 (Guest audit B5): on a phone the globe keeps Sage AND her current station framed together: the Universe screen while she
+       gestures at it, the place a tour went to, else her table and book. It pulls back as far as the pair needs. */
+    let span = 0;
+    const st = (GESTURE_ON && UNI.t >= 0 && typeof uniTarget === "function") ? uniTarget(_gBook) : (TOUR.want && TOUR.place ? _gBook.copy(TOUR.look) : null);
+    if (st) { span = Math.hypot(st.x - _gLook.x, st.z - _gLook.z); _gLook.lerp(st, 0.5); _gLook.y = Math.min(1.6, Math.max(_gLook.y, (st.y + _gLook.y) / 2)); }
     _gDir.set(camera.position.x - _gLook.x, 0, camera.position.z - _gLook.z);
     if (_gDir.lengthSq() < 1e-4) _gDir.set(0, 0, 1);
     _gDir.normalize();
-    const dist = seated ? 1.85 : 2.05;
+    const dist = (seated ? 2.3 : 2.5) + span * 1.4;
     globeCam.position.set(_gLook.x + _gDir.x * dist, _gLook.y + (seated ? 0.28 : 0.38), _gLook.z + _gDir.z * dist);
     globeCam.up.set(0, 1, 0);
     globeCam.lookAt(_gLook);
     const r = el.getBoundingClientRect();
     globeCam.aspect = Math.max(0.5, r.width) / Math.max(0.5, r.height);
-    globeCam.fov = 28;
+    globeCam.fov = GLOBE_FOV;
     globeCam.near = 0.1;
     globeCam.far = 40;
     globeCam.updateProjectionMatrix();
@@ -4257,7 +4325,7 @@ async function boot() {
       lookFrom.multiplyScalar(3).add(camera.position);
       globeCam.up.copy(camera.up);
       globeCam.lookAt(lookFrom.lerp(_gLook, t));
-      globeCam.fov = camera.fov + (28 - camera.fov) * t;
+      globeCam.fov = camera.fov + (GLOBE_FOV - camera.fov) * t;
       globeCam.aspect = camera.aspect + ((r.width / Math.max(0.5, r.height)) - camera.aspect) * t;
       globeCam.updateProjectionMatrix();
       renderer.render(scene, globeCam);
@@ -4265,6 +4333,7 @@ async function boot() {
     }
     if (studyStep() > 0.001 && poseStudyCam()) { renderer.render(scene, studyCam); return; }
     if (tourStep() > 0.001 && poseTourCam()) { renderer.render(scene, tourCam); return; }
+    if (gestureFrameStep(dt) > 0.001 && poseGestureCam()) { renderer.render(scene, tourCam); return; }
     if (POST && POST.on) { try { POST.render(camera); return; } catch (e) { POST.on = false; console.warn("ckw: post", e); } }
     renderer.render(scene, camera);
   }

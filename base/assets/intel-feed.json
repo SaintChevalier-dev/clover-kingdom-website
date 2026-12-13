@@ -2,177 +2,123 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-026657a931eb",
-      "target": "github",
-      "title": "Knight amber C1-C4: atomic email-link claim before…",
-      "ts": "2026-12-08T07:34:50-06:00"
-    },
-    {
-      "id": "commit-250eafa73d8a",
-      "target": "github",
-      "title": "Knight attack-list fixes: SL6 ban follows linked…",
-      "ts": "2026-12-08T07:54:24-06:00"
-    },
-    {
-      "id": "commit-ec1dc4e76751",
-      "target": "github",
-      "title": "Knight E1-E3, WH8 b/c: ban follows links on every…",
-      "ts": "2026-12-08T08:04:12-06:00"
-    },
-    {
-      "id": "commit-f269c99a7384",
-      "target": "github",
-      "title": "Knight F1-F4: pending revoked-member cancel skipped…",
-      "ts": "2026-12-08T08:16:27-06:00"
-    },
-    {
-      "id": "commit-b8515f275026",
-      "target": "github",
-      "title": "Knight G1-G2: checkout and BR14 duplicate check read…",
-      "ts": "2026-12-08T08:31:31-06:00"
-    },
-    {
-      "id": "commit-c7918dbfca29",
-      "target": "github",
-      "title": "Knight H1: never move a non-owner door key onto an…",
-      "ts": "2026-12-08T08:39:23-06:00"
-    },
-    {
       "id": "commit-8d6131445116",
       "target": "github",
       "title": "GO_LIVE: H1 note on sessions issued before the fix",
       "ts": "2026-12-08T08:39:56-06:00"
     },
     {
-      "id": "commit-bb30437d741c",
-      "target": "github",
-      "title": "Knight ambers after H1: owner door never moved onto…",
-      "ts": "2026-12-08T08:46:04-06:00"
-    },
-    {
-      "id": "commit-c5aaed8e11b1",
-      "target": "github",
-      "title": "Knight: owner revoke refuses all three owner keys (409…",
-      "ts": "2026-12-08T08:55:03-06:00"
-    },
-    {
       "id": "commit-56de1adda1da",
       "target": "github",
-      "title": "Knight: refund/dispute resolves the member from the…",
+      "title": "Knight: refund/dispute resolves the member from the\u2026",
       "ts": "2026-12-08T09:01:25-06:00"
     },
     {
       "id": "commit-e5b9fa3370e1",
       "target": "github",
-      "title": "Knight: checkout reuses only the payer's own Stripe…",
+      "title": "Knight: checkout reuses only the payer's own Stripe\u2026",
       "ts": "2026-12-08T09:06:27-06:00"
     },
     {
       "id": "commit-fc62b08fc2cc",
       "target": "github",
-      "title": "Docs: seat key after membership Webverse build order…",
+      "title": "Docs: seat key after membership Webverse build order\u2026",
       "ts": "2026-12-11T19:22:40-06:00"
     },
     {
       "id": "commit-142d0b5e41f2",
       "target": "github",
-      "title": "Docs: add SAGE ADAPTIVE BRAIN rule to the seat key…",
+      "title": "Docs: add SAGE ADAPTIVE BRAIN rule to the seat key\u2026",
       "ts": "2026-12-11T19:25:25-06:00"
     },
     {
       "id": "commit-794fb61ded11",
       "target": "github",
-      "title": "Docs: add MEMBERSHIP FEE AND ENFORCEMENT to the seat…",
+      "title": "Docs: add MEMBERSHIP FEE AND ENFORCEMENT to the seat\u2026",
       "ts": "2026-12-11T19:27:18-06:00"
     },
     {
       "id": "commit-db201592b75d",
       "target": "github",
-      "title": "Webverse Phase 1: paid 33 login issues the seat key on…",
+      "title": "Webverse Phase 1: paid 33 login issues the seat key on\u2026",
       "ts": "2026-12-11T19:35:18-06:00"
     },
     {
       "id": "commit-e0955db9f248",
       "target": "github",
-      "title": "Webverse: remove the WASD movement pop-up; add a…",
+      "title": "Webverse: remove the WASD movement pop-up; add a\u2026",
       "ts": "2026-12-11T20:26:37-06:00"
-    },
-    {
-      "id": "commit-ab78f3865bd6",
-      "target": "github",
-      "title": "Webverse P1 ready on main: Knight's three fixes on the…",
-      "ts": "2026-12-12T06:04:13-06:00"
     },
     {
       "id": "commit-394cd1a1b27e",
       "target": "github",
-      "title": "Webverse: Jacob's 6:45 AM CT locks (2026-12-12) -…",
+      "title": "Webverse: Jacob's 6:45 AM CT locks (2026-12-12) -\u2026",
       "ts": "2026-12-12T06:51:32-06:00"
     },
     {
       "id": "commit-5dc069bd7362",
       "target": "github",
-      "title": "Website copy: sweep remaining Magic Knight assumptions…",
+      "title": "Website copy: sweep remaining Magic Knight assumptions\u2026",
       "ts": "2026-12-12T07:01:19-06:00"
     },
     {
       "id": "commit-b5a116d6190a",
       "target": "github",
-      "title": "Webverse: unify P1 with origin/main (UNIVERSE portal +…",
+      "title": "Webverse: unify P1 with origin/main (UNIVERSE portal +\u2026",
       "ts": "2026-12-12T08:36:35-06:00"
     },
     {
       "id": "commit-076102e7d2d9",
       "target": "github",
-      "title": "Webverse: live UNIVERSE Portal (Jacob 2026-12-12).…",
+      "title": "Webverse: live UNIVERSE Portal (Jacob 2026-12-12).\u2026",
       "ts": "2026-12-12T09:00:25-06:00"
     },
     {
       "id": "commit-3d975b29b5bd",
       "target": "github",
-      "title": "ckw-auth: success-page billing sync passes the Stripe…",
+      "title": "ckw-auth: success-page billing sync passes the Stripe\u2026",
       "ts": "2026-12-12T10:45:20-06:00"
     },
     {
       "id": "commit-74639c5b6dac",
       "target": "github",
-      "title": "base.js: hide the Connections panel until sends doors…",
+      "title": "base.js: hide the Connections panel until sends doors\u2026",
       "ts": "2026-12-12T10:46:47-06:00"
     },
     {
       "id": "commit-c5311dd8e0e1",
       "target": "github",
-      "title": "ckw-auth: Agentic Calendar Feed (migration 0011…",
+      "title": "ckw-auth: Agentic Calendar Feed (migration 0011\u2026",
       "ts": "2026-12-12T19:00:22-06:00"
     },
     {
       "id": "commit-3b0cf1c9de2c",
       "target": "github",
-      "title": "Agentic Calendar Feed live in the hall: wall calendar…",
+      "title": "Agentic Calendar Feed live in the hall: wall calendar\u2026",
       "ts": "2026-12-12T19:10:16-06:00"
     },
     {
       "id": "commit-65f50e8ace0b",
       "target": "github",
-      "title": "Agentic Calendar: expose the wall on the hall…",
+      "title": "Agentic Calendar: expose the wall on the hall\u2026",
       "ts": "2026-12-12T19:17:44-06:00"
     },
     {
       "id": "commit-c47a4a1dccb1",
       "target": "github",
-      "title": "Classic coherence: ARGUS shown as TEK (old…",
+      "title": "Classic coherence: ARGUS shown as TEK (old\u2026",
       "ts": "2026-12-12T23:55:29-06:00"
     },
     {
       "id": "commit-d598d7be3957",
       "target": "github",
-      "title": "Site coherence sweep: remaining ARGUS - TEK (llms.txt,…",
+      "title": "Site coherence sweep: remaining ARGUS - TEK (llms.txt,\u2026",
       "ts": "2026-12-13T00:06:25-06:00"
     },
     {
       "id": "commit-49e791f400d9",
       "target": "github",
-      "title": "Agentic Calendar activities (t4290u): Month view +…",
+      "title": "Agentic Calendar activities (t4290u): Month view +\u2026",
       "ts": "2026-12-13T00:28:27-06:00"
     },
     {
@@ -190,37 +136,37 @@
     {
       "id": "commit-eef186aa5442",
       "target": "github",
-      "title": "docs: add Universe Portal live website display…",
+      "title": "docs: add Universe Portal live website display\u2026",
       "ts": "2026-12-13T01:07:10-06:00"
     },
     {
       "id": "commit-1763959d91d7",
       "target": "github",
-      "title": "Sage: restore both wrists. The glove/hand surface…",
+      "title": "Sage: restore both wrists. The glove/hand surface\u2026",
       "ts": "2026-12-13T01:13:47-06:00"
     },
     {
       "id": "commit-e571424431ab",
       "target": "github",
-      "title": "Webverse 2026-12-13: Sage floats (no more walking),…",
+      "title": "Webverse 2026-12-13: Sage floats (no more walking),\u2026",
       "ts": "2026-12-13T06:38:58-06:00"
     },
     {
       "id": "commit-9c603df0b221",
       "target": "github",
-      "title": "Sage 3D: float continuously out of chair (no standing…",
+      "title": "Sage 3D: float continuously out of chair (no standing\u2026",
       "ts": "2026-12-13T07:43:03-06:00"
     },
     {
       "id": "commit-7a9b014b8638",
       "target": "github",
-      "title": "Webverse 2026-12-13: Sage Web Search - 3D UNIVERSE…",
+      "title": "Webverse 2026-12-13: Sage Web Search - 3D UNIVERSE\u2026",
       "ts": "2026-12-13T07:46:55-06:00"
     },
     {
       "id": "commit-dc565b7020cf",
       "target": "github",
-      "title": "Webverse: camera tour place 'universe' (glide to the…",
+      "title": "Webverse: camera tour place 'universe' (glide to the\u2026",
       "ts": "2026-12-13T07:59:39-06:00"
     },
     {
@@ -232,73 +178,73 @@
     {
       "id": "commit-8afe297442c3",
       "target": "github",
-      "title": "Webverse: CLOVER KINGDOM CONTENT bookshelf (was GITHUB…",
+      "title": "Webverse: CLOVER KINGDOM CONTENT bookshelf (was GITHUB\u2026",
       "ts": "2026-12-13T08:27:06-06:00"
     },
     {
       "id": "commit-8317f728c0d8",
       "target": "github",
-      "title": "Webverse: Round Table \"Table a Topic\" focus lock.…",
+      "title": "Webverse: Round Table \"Table a Topic\" focus lock.\u2026",
       "ts": "2026-12-13T08:42:36-06:00"
     },
     {
       "id": "commit-62a3492e069c",
       "target": "github",
-      "title": "Round Table: 'let us table X' phrase; core v2, scroll…",
+      "title": "Round Table: 'let us table X' phrase; core v2, scroll\u2026",
       "ts": "2026-12-13T08:45:43-06:00"
     },
     {
       "id": "commit-8998dc3e6bbf",
       "target": "github",
-      "title": "Round Table: no chalkboard auto-write while a topic is…",
+      "title": "Round Table: no chalkboard auto-write while a topic is\u2026",
       "ts": "2026-12-13T08:48:50-06:00"
     },
     {
       "id": "commit-82ab8febc384",
       "target": "github",
-      "title": "Round Table: Member Scrolls saved to D1 (migration…",
+      "title": "Round Table: Member Scrolls saved to D1 (migration\u2026",
       "ts": "2026-12-13T09:00:20-06:00"
     },
     {
       "id": "commit-4fa1833e6479",
       "target": "github",
-      "title": "UNIVERSE private instance: fresh load/refresh always…",
+      "title": "UNIVERSE private instance: fresh load/refresh always\u2026",
       "ts": "2026-12-13T09:26:01-06:00"
     },
     {
       "id": "commit-a85dfb554698",
       "target": "github",
-      "title": "Sage float polish: arms crossed over the waist, legs…",
+      "title": "Sage float polish: arms crossed over the waist, legs\u2026",
       "ts": "2026-12-13T10:37:34-06:00"
     },
     {
       "id": "commit-9ff0f4a31ce8",
       "target": "github",
-      "title": "Guest front door: Guests keep nothing (essence + board…",
+      "title": "Guest front door: Guests keep nothing (essence + board\u2026",
       "ts": "2026-12-13T13:05:46-06:00"
     },
     {
       "id": "commit-ab4768ced6b7",
       "target": "github",
-      "title": "Guest front door: straight to the core, report an…",
+      "title": "Guest front door: straight to the core, report an\u2026",
       "ts": "2026-12-13T13:30:28-06:00"
     },
     {
       "id": "commit-be397ccea275",
       "target": "github",
-      "title": "The Outside Realm: a door on the hall's left wall…",
+      "title": "The Outside Realm: a door on the hall's left wall\u2026",
       "ts": "2026-12-13T13:42:09-06:00"
     },
     {
       "id": "commit-84fc18aa7a76",
       "target": "github",
-      "title": "Sage arms down while speaking or using an item (Jacob…",
+      "title": "Sage arms down while speaking or using an item (Jacob\u2026",
       "ts": "2026-12-13T14:14:07-06:00"
     },
     {
       "id": "commit-86cb109d5053",
       "target": "github",
-      "title": "Sage gestures (Jacob next steps 1-4): Universe…",
+      "title": "Sage gestures (Jacob next steps 1-4): Universe\u2026",
       "ts": "2026-12-13T15:27:48-06:00"
     }
   ]

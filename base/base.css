@@ -405,3 +405,14 @@ html, body { overscroll-behavior-y: none; }
 .msg-sources { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .msg-source { display: block; padding: 4px 8px; border: 1px solid #5a4a22; border-radius: 6px; background: #17140c; font-size: 0.92em; line-height: 1.35; overflow-wrap: anywhere; text-decoration: none; }
 .msg-source:hover, .msg-source:focus-visible { border-color: #c9a44c; outline: none; text-decoration: underline; }
+
+/* First-view room hint (2026-12-13): Painter's plaques as three chips; once per visit (sessionStorage; Guests keep nothing) */
+.ckw-first-hint { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; max-width: min(640px, calc(100vw - 24px)); padding: 10px 34px 10px 12px; background: rgba(14, 10, 6, 0.86); border: 1px solid rgba(214, 178, 106, 0.55); border-radius: 14px; color: #f1e3c4; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.45); }
+.ckw-first-hint[hidden] { display: none; }
+.ckw-hint-line { flex: 1 0 100%; margin: 0 0 2px; text-align: center; }
+.ckw-hint-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; background: rgba(40, 28, 14, 0.9); color: #f1e3c4; border: 1px solid rgba(214, 178, 106, 0.6); border-radius: 999px; font: inherit; cursor: pointer; }
+.ckw-hint-chip img { width: 40px; height: 40px; border-radius: 8px; }
+.ckw-hint-chip:hover, .ckw-hint-chip:focus-visible { border-color: #e9c77a; background: rgba(70, 48, 20, 0.95); }
+.ckw-hint-close { position: absolute; top: 4px; right: 6px; background: none; border: 0; color: #f1e3c4; font-size: 20px; cursor: pointer; }
+body.sage-globe .ckw-first-hint, body.ckw-chat-open .ckw-first-hint { display: none; }
+@media (max-width: 600px) { .ckw-first-hint { bottom: 96px; font-size: 13px; } .ckw-hint-chip img { width: 32px; height: 32px; } }

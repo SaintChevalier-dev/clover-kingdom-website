@@ -77,7 +77,7 @@ export function shelfIntent(q) {
 export function roomIntent(q) {
   const raw = String(q || ""); if (!raw || raw.length > 160 || words(raw) > 14) return null;
   const s = strip(norm(raw));
-  if (/\b(report (?:a |an |the )?(?:bug|issue)|bug report|file (?:a )?bug|found (?:a )?bug|submit (?:a )?bug)\b/.test(s)) return { kind: "bug" };
+  if (/\b(report (?:a |an |the )?(?:bug|issue|problem)|bug report|file (?:a )?bug|found (?:a )?bug|submit (?:a )?bug|where (?:do|can|should) i report|how (?:do|can) i report)\b/.test(s)) return { kind: "bug" };
   if (/\b(seat key|seatkey)\b/.test(s) && /\b(show|open|see|reveal|where|view|get|check|my)\b/.test(s)) return { kind: "seatkey" };
   if (/\b(member (?:menu|panel|session)|essence (?:menu|panel|tracks))\b/.test(s) && /\b(open|show|pull up|bring up|view|see|check)\b/.test(s)) return { kind: "member-menu" };
   if (/\bessence\b/.test(s) && /\b(how much|how many|my essence|show|check|see|view|count|total|do i have|have i)\b/.test(s)) return { kind: "essence", open: /\b(show|open|view|see|check|pull up)\b/.test(s) && !/\bhow (?:much|many)\b/.test(s) };
@@ -100,7 +100,7 @@ export function shelfReply(data, tab) {
   }
   if (tab === "discord") {
     const first = t.sections[0], last = t.sections[t.sections.length - 1];
-    return { text: "The Clover Kingdom Discord isn't an open invite; it's a doorway. " + first.text + " " + last.text + " I've opened the Discord Recruitment tab for the full overview.", links: (t.actions || []).filter((a) => a.url).map((a) => ({ label: a.label, url: a.url })) };
+    return { text: "Guests can join as Members ($33 a month) from Become a member; the Discord is where the Kingdom runs day to day. " + first.text + " " + last.text + " I've opened the Discord Recruitment tab for the full overview.", links: (t.actions || []).filter((a) => a.url).map((a) => ({ label: a.label, url: a.url })) };
   }
   const items = t.items.slice(0, 3);
   return { text: "Latest from the Kingdom's own shelf: " + items.map((i) => i.title).join("; ") + ". I've opened the Kingdom Posts & Drops tab.", links: items.filter((i) => i.url).map((i) => ({ label: i.title, url: i.url })) };

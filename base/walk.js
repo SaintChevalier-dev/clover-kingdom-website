@@ -13,7 +13,7 @@
    Phones get Rise / Sink buttons at bottom right, shown only outside. */
 import * as THREE from "./vendor/three.module.min.js";
 import PHYS from "./physics.js?v=1";
-import { levStep, newLevState, LEV, REALM_HALL, REALM_OUTSIDE, canLevitate } from "./outside-realm-core.js?v=1";
+import { levStep, newLevState, LEV, REALM_HALL, REALM_OUTSIDE, canLevitate } from "./outside-realm-core.js?v=2";
 
 const SPEED = 1.5;          /* metres per second, a calm stroll */
 const ACCEL = 9;            /* how fast speed eases in and out (higher = snappier) */

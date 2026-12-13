@@ -6,8 +6,9 @@ export const BUG_DESC_MAX = 2000;
 export const BUG_PER_HOUR = 5;
 const clean = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").trim().slice(0, max);
 
-async function ipHash(ip) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ckw-bug-report/v1\n" + String(ip || "unknown")));
+/* salt: the BUG_IP_SALT secret (Knight 2026-12-13) so a stored hash cannot be matched to an IP by guessing; the old fixed prefix is the fallback */
+async function ipHash(ip, salt) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode((salt ? "ckw-bug-report/v2\n" + salt + "\n" : "ckw-bug-report/v1\n") + String(ip || "unknown")));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -20,7 +21,7 @@ export function validateBugReport(body) {
   let contact = clean(b.contact, 200) || null;
   if (contact && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) && !/^[A-Za-z0-9_.#@ -]{2,64}$/.test(contact)) contact = null;
   let pageUrl = clean(b.url, 500) || null;
-  if (pageUrl) { try { const u = new URL(pageUrl); if (!/^https?:$/.test(u.protocol)) pageUrl = null; } catch (_) { pageUrl = null; } }
+  if (pageUrl) { try { const u = new URL(pageUrl); if (u.protocol !== "https:" || (u.hostname !== "cloverkingdom.net" && u.hostname !== "www.cloverkingdom.net")) pageUrl = null; } catch (_) { pageUrl = null; } } /* only our own pages (Knight 2026-12-13): no outside links in the owner view */
   const userAgent = clean(b.userAgent, 400) || null;
   const clientTime = clean(b.clientTime, 40) || null;
   return { ok: true, description, category, contact, pageUrl, userAgent, clientTime };
@@ -31,7 +32,7 @@ export async function submitBugReport(env, { member, ip, body, now }) {
   const v = validateBugReport(body);
   if (v.error) return { error: v.error, status: 400 };
   const at = now || new Date().toISOString();
-  const h = await ipHash(ip);
+  const h = await ipHash(ip, env && env.BUG_IP_SALT);
   const since = new Date(Date.parse(at) - 3600e3).toISOString();
   let n = 0;
   try {

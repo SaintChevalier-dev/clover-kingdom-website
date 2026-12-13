@@ -79,9 +79,9 @@ test("base.js publishes who is here and applies Sage's reply.calendar only on a 
 
 test("index.html loads the feed panel; HUD pinned, no Last edited line, no stray page scroll", () => {
   const idx = read("index.html"), css = read("base/base.css");
-  assert.match(idx, /<script type="module" src="\/base\/sage-calendar-feed\.js\?v=2"><\/script>/);
+  assert.match(idx, /<script type="module" src="\/base\/sage-calendar-feed\.js\?v=3"><\/script>/);
   assert.match(idx, /<link rel="stylesheet" href="\/base\/sage-calendar-feed\.css\?v=2">/);
-  assert.match(idx, /base\.css\?v=37/);
+  assert.match(idx, /base\.css\?v=38/);
   assert.doesNotMatch(idx, /Last edited|class="edited"/);
   assert.match(css, /\.library-ui \{ position: fixed; inset: 0; pointer-events: none; z-index: 5; \}/);
   assert.match(css, /\.base > \.login \{ position: fixed; top: 28px;/);
@@ -105,7 +105,7 @@ test("Dec 13 activities: event_date wins, Members rows go emerald, Month view + 
   assert.match(f, /"\/api\/calendar\/posts\/" \+ encodeURIComponent\(post\.id\) \+ "\/signup"/);
   assert.match(f, /mine \? "DELETE" : "POST"/);
   assert.match(f, /"Sign Up"/); assert.match(f, /"Leave"/); assert.match(f, /"Signed up \(" \+ n \+ "\): "/);
-  assert.match(f, /\["public", "Public \(everyone\)"\], \["member", "Members only"\]/);
+  assert.match(f, /\["public", "Guests \(everyone\)"\], \["member", "Members only"\]/);
   assert.doesNotMatch(f, /innerHTML|insertAdjacentHTML|like_count|view_count/);
   const m = await import(join(root, "base/sage-calendar-feed.js"));
   assert.match(m.longDate("2026-12-12"), /^Saturday, Dec 12, 2026$/);
