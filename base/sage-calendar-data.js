@@ -66,3 +66,22 @@ export function previewEvents(now) {
     { date: k(5), title: "Sample milestone C", lane: "Sample lane" }
   ];
 }
+
+/* LIVE FEED (Dec 12): posts from auth.cloverkingdom.net /api/calendar/posts -> wall rows. "10:17 AM CT" / "14:30" -> "10:17" / "14:30";
+   the kind becomes the lane label. Still goes through cleanEvents (plain text, clamps, real dates). */
+export const KIND_LABEL = Object.freeze({ announcement: "Announcement", event: "Event", drop: "Drop", update: "Update" });
+export function to24h(s) {
+  const t = String(s == null ? "" : s).trim();
+  let m = /^([01]?\d|2[0-3]):([0-5]\d)(?!\s*[ap]\.?m)/i.exec(t);
+  if (m) return pad2(+m[1]) + ":" + m[2];
+  m = /^(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([ap])\.?m\.?/i.exec(t);
+  if (!m) return "";
+  let h = +m[1] % 12; if (/p/i.test(m[3])) h += 12;
+  return pad2(h) + ":" + (m[2] || "00");
+}
+export function postsToEvents(posts) {
+  if (!Array.isArray(posts)) return [];
+  return cleanEvents(posts.filter((p) => p && typeof p === "object" && !p.archived).map((p) => ({ date: p.post_date, time: to24h(p.post_time), title: p.title, lane: KIND_LABEL[p.kind] || "Post" })));
+}
+/* the n most recent events before todayKey, newest first (the wall shows these when nothing is upcoming) */
+export const recent = (events, todayKey, n) => events.filter((e) => e.date < todayKey).slice(-n).reverse();

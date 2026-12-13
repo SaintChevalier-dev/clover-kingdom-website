@@ -5,9 +5,11 @@
    a live clock, and an "Agentic Schedule" side panel. It invents nothing: until a feed is connected the panel says "none scheduled yet" and shows open slots.
    Feed hook (no network inside this file): window.sageCalendar.setEvents([{date:"YYYY-MM-DD", time:"HH:MM"?, title, lane?}]) or a window "ckw:calendar"
    event with detail {events:[...]} (or the array). Everything is cleaned in sage-calendar-data.js first (plain text, clamped, real dates only).
-   ?calendarPreview=1 shows three clearly labelled SAMPLE rows for local review only. */
+   ?calendarPreview=1 shows three clearly labelled SAMPLE rows for local review only.
+   Dec 12 live feed: base/sage-calendar-feed.js fetches the public posts and calls setEvents(postsToEvents(posts)); days with posts glow emerald;
+   the side panel lists upcoming posts (or the latest ones when nothing is ahead). A tap on the wall opens the Calendar Feed panel (sage-3d.js). */
 import * as THREE from "./vendor/three.module.min.js";
-import { MONTHS, DAYS, DAYS_LONG, LANES, monthGrid, keyOf, cleanEvents, upcoming, eventDays, previewEvents, pad2 } from "./sage-calendar-data.js?v=2";
+import { MONTHS, DAYS, DAYS_LONG, LANES, monthGrid, keyOf, cleanEvents, upcoming, recent, eventDays, previewEvents, pad2 } from "./sage-calendar-data.js?v=3";
 
 export const CALENDAR_TH = -0.96;                 /* wall angle (three.js cylinder convention): mirror of UNIVERSE_TH, centre of the free arc between the board (edge -0.21) and PARAGON · D: (edge -1.65) */
 const OW = 3.6, OH = 2.52, B = 0.36;              /* outer frame 3.60 x 2.52 m, 0.36 m border (same footprint as the UNIVERSE portal) */
@@ -124,6 +126,7 @@ export function drawCalendar(g, w, h, st) {
     g.font = (isToday ? "800 38px " : "600 32px ") + SANS; g.fillStyle = isToday ? "#1c1304" : c.inMonth ? CREAM : "rgba(150,170,160,0.38)";
     g.fillText(String(c.d), x + 13, yy + 42);
     if (isToday) { g.font = "800 15px " + SANS; g.fillStyle = "#3a2a08"; spaced(g, "TODAY", x + 13, yy + h2 - 12, 2.5, "left"); }
+    if (evDays.has(c.key) && !isToday) { g.save(); g.shadowColor = "rgba(52,211,160,0.75)"; g.shadowBlur = 14; g.strokeStyle = "rgba(52,211,160,0.85)"; g.lineWidth = 2.5; rr(g, x, yy, w2, h2, 10); g.stroke(); g.restore(); }
     if (evDays.has(c.key)) { const n = Math.min(3, st.events.filter((e) => e.date === c.key).length); for (let k = 0; k < n; k++) { g.beginPath(); g.arc(x + w2 - 18 - k * 16, yy + h2 - 18, 5.5, 0, 6.2832); g.fillStyle = isToday ? "#0d5a42" : EMER; g.fill(); } }
   });
   /* right panel */
@@ -142,10 +145,11 @@ export function drawCalendar(g, w, h, st) {
   g.font = "600 20px " + SANS; g.fillStyle = todays.length ? EMER : "#a9b8af";
   g.fillText(todays.length ? todays.length + " scheduled today" : "Nothing scheduled today", PX + 34 + dnW + 18, tY + 104);
   /* upcoming runs */
-  g.font = "700 20px " + SANS; g.fillStyle = GOLD_D; spaced(g, "UPCOMING RUNS", PX + 22, 302, 3.5, "left");
-  const up = upcoming(st.events, todayKey, 4), rowH = 56; let ry = 316;
+  const ahead = upcoming(st.events, todayKey, 4), past = st.feed && !ahead.length ? recent(st.events, todayKey, 4) : [];
+  const up = ahead.length ? ahead : past, rowH = 56; let ry = 316;
+  g.font = "700 20px " + SANS; g.fillStyle = GOLD_D; spaced(g, st.feed ? (ahead.length ? "UPCOMING POSTS" : "LATEST POSTS") : "UPCOMING RUNS", PX + 22, 302, 3.5, "left");
   if (!up.length) {
-    g.font = "600 21px " + SANS; g.fillStyle = CREAM; g.fillText("No agentic runs scheduled yet.", PX + 22, ry + 22);
+    g.font = "600 21px " + SANS; g.fillStyle = CREAM; g.fillText(st.feed ? "No posts on the calendar yet." : "No agentic runs scheduled yet.", PX + 22, ry + 22);
     g.font = "500 18px " + SANS; g.fillStyle = DIM; g.fillText("The Kingdom has published none.", PX + 22, ry + 48); g.fillText("Slots open when a live feed is connected.", PX + 22, ry + 70);
     ry += 88; g.setLineDash([7, 6]);
     for (let k = 0; k < 2; k++) { g.strokeStyle = "rgba(184,146,63,0.4)"; g.lineWidth = 1.5; rr(g, PX + 22, ry + k * 46, PW - 44, 38, 8); g.stroke(); g.beginPath(); g.arc(PX + 42, ry + k * 46 + 19, 6, 0, 6.2832); g.strokeStyle = "rgba(52,211,160,0.55)"; g.stroke(); g.font = "500 17px " + SANS; g.fillStyle = "rgba(150,170,160,0.6)"; g.fillText("open slot", PX + 60, ry + k * 46 + 25); }
@@ -156,6 +160,7 @@ export function drawCalendar(g, w, h, st) {
       g.fillStyle = "rgba(0,0,0,0.3)"; rr(g, PX + 22, yy, PW - 44, rowH - 8, 8); g.fill(); g.strokeStyle = "rgba(52,211,160,0.4)"; g.lineWidth = 1.5; rr(g, PX + 22, yy, PW - 44, rowH - 8, 8); g.stroke();
       g.font = "700 18px " + SANS; g.fillStyle = GOLD; g.fillText(MONTHS[d.getMonth()].slice(0, 3) + " " + d.getDate() + (e.time ? "  " + e.time : ""), PX + 34, yy + 21);
       g.font = "600 19px " + SANS; g.fillStyle = CREAM; g.fillText(e.title, PX + 34, yy + 42);
+      if (e.lane) { g.textAlign = "right"; g.font = "700 14px " + SANS; g.fillStyle = EMER; g.fillText(e.lane.toUpperCase(), PX + PW - 34, yy + 21); g.textAlign = "left"; }
     });
     ry += up.length * rowH;
   }
@@ -178,7 +183,7 @@ export function drawCalendar(g, w, h, st) {
   g.font = "500 18px " + SANS; g.fillStyle = DIM; g.fillText("Times in your own time zone · public view", 28, LH - 14);
   g.textAlign = "right"; const live = st.feed || st.preview;
   g.fillStyle = st.preview ? "#e8a24a" : live ? EMER : DIM; g.font = "700 17px " + SANS;
-  const lab = st.preview ? "LOCAL PREVIEW · SAMPLE ROWS" : live ? "FEED · LIVE · " + st.events.length + " EVENTS" : "FEED · NOT CONNECTED · LIVE-READY";
+  const lab = st.preview ? "LOCAL PREVIEW · SAMPLE ROWS" : live ? "FEED · LIVE · " + st.events.length + (st.events.length === 1 ? " POST" : " POSTS") + " · TAP TO OPEN" : "FEED · NOT CONNECTED · LIVE-READY";
   g.fillText(lab, LW - 54, LH - 14); g.beginPath(); g.arc(LW - 36, LH - 20, 6, 0, 6.2832); if (live) g.fill(); else { g.strokeStyle = DIM; g.lineWidth = 2; g.stroke(); }
   g.textAlign = "left"; g.restore();
 }

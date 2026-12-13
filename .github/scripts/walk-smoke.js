@@ -71,7 +71,7 @@ const st = (p) => p.evaluate(() => { const c = window.__CKW_SAGE3D.camera(); con
   await p.evaluate(() => document.getElementById('tst').remove());
   // 10 UI present
   const ui = await p.evaluate(() => ({ login: !!document.getElementById('login-btn'), ess: !!document.getElementById('essence-tracks-btn'), edited: document.querySelector('.edited') && document.querySelector('.edited').textContent, clover: !!document.querySelector('#sage-book, .sage-crest, [id*=clover]') }));
-  ok('Log in, Essence Tracks, Last edited still present', ui.login && ui.ess && /Dec 5, 2026/.test(ui.edited), JSON.stringify(ui));
+  ok('Log in and Essence Tracks present, no Last edited line', ui.login && ui.ess && !ui.edited, JSON.stringify(ui));
   ok('no page errors', errs.length === 0, errs.join(' | '));
   await b.close();
 

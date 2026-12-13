@@ -268,6 +268,7 @@ function setMemberLinks(on) {
 }
 function showSignedOut(msg) {
   session = null;
+  publishMe({ signedIn: false });
   window.CKW_MEMBER = false;
   setPassage(false);
   publishEssence();
@@ -761,8 +762,12 @@ function awardConnectionEssence(doors) {
   }
   if (added) { p.turns = (+p.turns || 0) + added; saveProgress(p); pushEssence(p, true); publishEssence(); }
 }
+function publishMe(me) {   /* Dec 12: the Calendar Feed panel (sage-calendar-feed.js) reads who is here: owner, paid Member or guest */
+  try { window.CKW_ME = me; window.dispatchEvent(new CustomEvent("ckw:me", { detail: me })); } catch (_) {}
+}
 function showSignedIn(me) {
   session = me;
+  publishMe(me);
   window.CKW_MEMBER = roomsOpen();
   window.CKW_OPERATOR = window.CKW_SEAT_KEY ? window.CKW_SEAT_KEY.view(me).operator : "member";
   setPassage(!!loadProgress().passage);
@@ -1124,6 +1129,11 @@ function applyPortalAction(p) {
   if (!p || typeof p !== "object" || !P || typeof P.applyAction !== "function") return null;
   try { return P.applyAction(p); } catch (_) { return null; }
 }
+function applyCalendarAction(c) {
+  const F = window.sageCalendarFeed;
+  if (!c || typeof c !== "object" || !F || typeof F.applyAction !== "function") return null;
+  try { return F.applyAction(c); } catch (_) { return null; }
+}
 function portalCommand(q) {
   const P = window.sagePortal;
   if (!P || typeof P.command !== "function") return null;
@@ -1436,11 +1446,15 @@ if (form) form.addEventListener("submit", async (e) => {
   /* Sage's reply.portal opens or closes the Universe portal, but never on a refusal, error or written fallback */
   let portalDone = null;
   if (realTurn && data_last && data_last.portal) portalDone = applyPortalAction(data_last.portal);
+  /* Sage's reply.calendar ({action:"open", date?}) glides to THE AGENTIC CALENDAR and opens the Calendar Feed panel (sage-calendar-feed.js) */
+  let calendarDone = null;
+  if (realTurn && data_last && data_last.calendar) calendarDone = applyCalendarAction(data_last.calendar);
   let last;
   if (a === JOIN_STEPS) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else if (!res.live && a === NO_ANSWER) last = say("sage", a, { href: DISCORD_URL, label: "Open the Discord" });
   else last = say("sage", a);
   if (last) last.setAttribute("data-source", memberAsk ? "invitation" : res.live ? "live" : "written");
+  if (last) last.setAttribute("data-calendar", calendarDone ? "opened" : (data_last && data_last.calendar ? "skip" : "none"));
   if (last) last.setAttribute("data-portal", portalDone ? (portalDone.state === "active" ? "opened" : "closed") : (data_last && data_last.portal ? "skip" : "none"));
   /* the chalkboard hook (sage-board.js) reads this: no board writes or "Turn to the board" note on a refusal, error or fallback */
   if (last) last.setAttribute("data-board", !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");

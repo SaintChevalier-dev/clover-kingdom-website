@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=20";
+import { makeHall } from "./sage-hall.js?v=21";
 import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
@@ -958,6 +958,13 @@ async function boot() {
       const eye = new THREE.Vector3().lerpVectors(P, camera.position, 0.55); eye.y = 1.55;
       return { eye, look: d.clone().setY(1.3) };
     }
+    if (place === "calendar") {   /* Dec 12: Sage's calendar directive glides the view to THE AGENTIC CALENDAR */
+      const cw = hallGrp && hallGrp.userData.calendar; if (!cw || !cw.group) return null;
+      const p = new THREE.Vector3(); cw.group.getWorldPosition(p); p.y = 0;
+      const toC = new THREE.Vector3(-p.x, 0, 2.2 - p.z).normalize();
+      const eye = p.clone().addScaledVector(toC, window.innerHeight > window.innerWidth ? 4.6 : 3.6); eye.y = 1.75;
+      return { eye, look: new THREE.Vector3(p.x, 1.95, p.z) };
+    }
     const m = /^(research|web|intel)$/.exec(place || ""); if (!m) return null;
     const sh = hallGrp && hallGrp.userData.shelves; if (!sh) return null;
     const a = sh.anchors().find((x) => x.key === m[1]); if (!a || a.ghost) return null;
@@ -1824,6 +1831,12 @@ async function boot() {
       const uh = ray.intersectObject(uni.group, true).filter((h) => h.object.isMesh && h.object.name !== "UniverseHalo");
       if (uh.length && (!hit || uh[0].distance < hit.distance)) { window.dispatchEvent(new CustomEvent("ckw:universe-click", { detail: { state: uni.state() } })); return; }
     }
+    /* Dec 12: a tap on THE AGENTIC CALENDAR (frame, screen or plaque) opens the Calendar Feed panel (sage-calendar-feed.js) */
+    const calW = hallGrp && hallGrp.userData.calendar;
+    if (calW && calW.group && calW.group.visible !== false && !(calW.group.parent && calW.group.parent.visible === false)) {
+      const ch = ray.intersectObject(calW.group, true).filter((h) => h.object.isMesh && h.object.name !== "CalendarHalo");
+      if (ch.length && (!hit || ch[0].distance < hit.distance)) { window.dispatchEvent(new CustomEvent("ckw:calendar-click", { detail: { state: calW.state() } })); return; }
+    }
     if (RIG) { if (hit) { noteActive(); let o = hit.object; while (o && o !== sage) { if (o === bookNode) { window.dispatchEvent(new CustomEvent("ckw:sage-book-tap")); break; } o = o.parent; } } return; }
     if (hit) reactTo(partOf(hit.object));
   });
@@ -1862,7 +1875,7 @@ async function boot() {
   if (window.__sageSprite && typeof window.__sageSprite.stop === "function") window.__sageSprite.stop();
   /* Walking (base/walk.js): a visitor can walk the room. walk.js sets WALK_PRE; it runs once per frame just before the room is drawn. */
   let WALK_PRE = null;
-  const walkBlocked = () => !!(SD.want || TOUR.want || globeBlend > 0.02 || document.body.classList.contains("sage-globe"));
+  const walkBlocked = () => !!(SD.want || TOUR.want || globeBlend > 0.02 || document.body.classList.contains("sage-globe") || document.body.classList.contains("ckw-calfeed-open"));
   const walkInfo = () => {
     const box = (o) => { if (!o) return null; const b = new THREE.Box3().setFromObject(o); return b.isEmpty() ? null : { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, h: b.max.y }; };
     return { table: box(propObj.table), chair: box(propObj.chair), hallR: 5.6 };

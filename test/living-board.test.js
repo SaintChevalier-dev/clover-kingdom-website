@@ -126,9 +126,8 @@ test("base.js hands reply.board to the board only for a real turn, and says noth
 test("index.html: a quiet Reset board button, fresh date, cache versions moved together", () => {
   const idx = read("index.html");
   assert.match(idx, /<button type="button" id="sage-board-reset" hidden[^>]*>Reset board<\/button>/);
-  assert.match(idx, /Last edited Dec 12, 2026/);
-  assert.doesNotMatch(idx, /Last edited Dec 5, 2026/);
-  assert.match(idx, /base\.js\?v=52/);
+  assert.doesNotMatch(idx, /Last edited/);   /* Jacob 2026-12-12 (t4279u): the bottom-left "Last edited" line is gone */
+  assert.match(idx, /base\.js\?v=53/);
   assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=3/);
 });
 
