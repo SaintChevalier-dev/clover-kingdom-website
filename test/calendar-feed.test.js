@@ -51,6 +51,7 @@ test("feed panel module: public fetch, safe DOM only, owner tools, Member replie
   assert.match(read("base/sage-3d.js"), /document\.body\.classList\.contains\("ckw-calfeed-open"\)/);
   assert.match(read("base/sage-3d.js"), /new CustomEvent\("ckw:calendar-click"/);
   assert.match(read("base/sage-3d.js"), /if \(place === "calendar"\)/);
+  assert.match(read("base/sage-hall.js"), /hall\.userData\.calendar = furniture\.userData\.calendar \|\| null;/);
 });
 
 test("feed panel module: viewer roles, link safety, date display", async () => {

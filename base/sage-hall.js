@@ -292,6 +292,7 @@ export function makeHall(opts = {}) {
   if (!LITE && PBR) hall.add(makeMoonBeam(R, reduce));
   if (opts.props === false) furniture.visible = false;
   hall.add(furniture);
+  hall.userData.calendar = furniture.userData.calendar || null; /* THE AGENTIC CALENDAR API (sage-calendar.js): sage-3d.js raycasts it for tap-to-open and tours to it */
   hall.userData.universe = furniture.userData.universe || null; /* THE UNIVERSE portal API (sage-universe.js): sage-3d.js raycasts it for click-to-open */
   hall.userData.library = furniture.userData.library; /* (the old Library-source-shelf API, userData.shelves, was lost with the hall rewrite: its callers now see null instead of throwing) */
   hall.traverse((o) => { if ((o.isMesh || o.isSprite) && o.renderOrder !== 2) o.renderOrder = 1; });
