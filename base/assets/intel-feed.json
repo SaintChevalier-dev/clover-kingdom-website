@@ -252,6 +252,12 @@
       "target": "github",
       "title": "Guest-side cleanup pass (SC, 2026-12-13): Report an…",
       "ts": "2026-12-13T15:43:06-06:00"
+    },
+    {
+      "id": "commit-8c44635ac9e6",
+      "target": "github",
+      "title": "Sage chat: offers from ck-sage-live render as 'Get it:…",
+      "ts": "2026-12-13T15:46:07-06:00"
     }
   ]
 }
