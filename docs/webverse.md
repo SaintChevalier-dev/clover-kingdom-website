@@ -64,3 +64,14 @@ Visitors can walk the Library room. Code: `base/walk.js` (module, same-origin) a
   - **Sage:** Always teaches.
   - **Valhalla:** Generates and updates the roadmap (parties, resources, and tools).
   - **Saint Chevalier:** Sets standards—highest intelligence, building in truth, and simple-truth one-liners as SI building principles—so the member always has a presence who is neither constantly teaching nor messing with the roadmap.
+
+## Sage Operating System: Target Routing, Write Permissions & Answer Translation (2026-12-13)
+- **Four Access Targets:** When a prompt requires Sage to look up or interact with outside/stored intelligence, Sage's OS must explicitly detect **which target** to enter, **why** it is entering that target, and **how** it brings the answer back:
+  1. **GitHub (Org / Cloud):** Assets, licensed work, quests, and code repositories.
+  2. **The Universe (Open Internet Portal):** Live open-web search and public knowledge beyond the Kingdom's walls.
+  3. **Paragon D: Disk:** Internal Clover Kingdom canon, doctrine, roadmaps, and master intelligence.
+  4. **Paragon E: Disk:** Member-scoped memory, personal notes, and individual Clover Kingdom experience records.
+- **Public-vs-Internal Answer Translation Principle:** The retrieved search result dictates Sage's answer, grounded in internal Clover Kingdom knowledge as the knowledge base for what is specific to the Kingdom. However, for a **public visitor**, Sage does **not** dump the raw Clover Kingdom-internal answer—instead, Sage uses that internal knowledge base to craft and deliver the answer that is **best and most specific for the person asking**.
+- **Logged-In Bookshelf Write-Permission Model:**
+  - **Wizard King (Owner account):** Sage can write to anything across all shelves (`Paragon D:`, `Paragon E:`, `GitHub / Cloud`, Calendar).
+  - **Logged-in Regular Member:** Zero writes to `Paragon D:` (canon stays protected); writes go to `Paragon E:` (building their own Clover Kingdom experience); and members can submit recommendations to `GitHub Org / Cloud` (assets, licensed work, quests, and code).
