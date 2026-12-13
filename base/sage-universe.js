@@ -9,7 +9,7 @@
    Dec 13 (Sage Web Search): universe-search.js fires "ckw:universe-search" { search, pulse }; the screen then shows the LAST WEB SEARCH (query, top results,
    time) as a dark-cosmic + gold card and pulses once when a new search lands. The purple swirl is the idle state only while no search is stored. */
 import * as THREE from "./vendor/three.module.min.js";
-import { drawSearchCard, cleanSearch } from "./universe-search-core.js?v=1";
+import { drawSearchCard, cleanSearch } from "./universe-search-core.js?v=2";
 
 const hn = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 export const UNIVERSE_TH = 0.96;                 /* wall angle (three.js cylinder convention): centre of the free arc between the board (edge 0.21) and GITHUB · CLOUD (edge 1.70) */

@@ -30,5 +30,5 @@ test("arm life runs before the arm IK and can be switched off with ?armlife=0", 
 });
 
 test("index.html loads sage-3d.js v106", () => {
-  assert.match(index, /sage-3d\.js\?v=109"/);
+  assert.match(index, /sage-3d\.js\?v=110"/);
 });

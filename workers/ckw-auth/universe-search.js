@@ -1,4 +1,4 @@
-// Sage Web Search -> 3D UNIVERSE screen (2026-12-13). POST /api/universe/search (guests and members), GET /api/universe/last-search (public).
+// Sage Web Search -> 3D UNIVERSE screen (2026-12-13). POST /api/universe/search (guests and members). PRIVATE INSTANCE (Dec 13): searches are not stored globally.
 // Tables: migrations/0015_universe_last_search.sql. No imports: Workers runtime and Node (globalThis.crypto.subtle, globalThis.fetch).
 // Provider chain (no secret required): [Brave Search API only if env.BRAVE_SEARCH_API_KEY is set] -> DuckDuckGo HTML (safe search on) ->
 // Wikipedia search with intro extracts -> DuckDuckGo Instant Answer. The first provider that returns real results wins.
@@ -187,11 +187,7 @@ export async function submitUniverseSearch(env, { tier, memberKey, ip, body, now
   catch (e) { return { error: "search_unavailable", status: 502, detail: e && e.tried }; }
   const summary = summarize(found.results);
   const search = { query: v.query, summary, results: found.results, searched_at: at, actor_tier: isGuest ? "guest" : tier, source: found.provider };
-  try {
-    await env.DB.prepare(
-      "INSERT INTO universe_last_search (id, query, summary, results_json, searched_at, actor_tier, source) VALUES (1, ?, ?, ?, ?, ?, ?) " +
-      "ON CONFLICT(id) DO UPDATE SET query = excluded.query, summary = excluded.summary, results_json = excluded.results_json, searched_at = excluded.searched_at, actor_tier = excluded.actor_tier, source = excluded.source"
-    ).bind(search.query, search.summary, JSON.stringify(search.results), search.searched_at, search.actor_tier, search.source).run();
-  } catch (_) { return { error: "universe_unavailable", status: 503 }; }
+  // PRIVATE INSTANCE (Dec 13): a visitor's search is returned only to that visitor's request and is never written to the shared
+  // universe_last_search row, so no visitor's query can reach another visitor.
   return { ok: true, search };
 }

@@ -1,11 +1,12 @@
-/* Sage Web Search -> THE UNIVERSE screen (2026-12-13, Jacob: "the last internet web search is always showing on the universe screen").
-   Owns the page's copy of the last search, talks to the auth Worker, and tells everything else:
-     GET  https://auth.cloverkingdom.net/api/universe/last-search   on page load (public: every visitor sees the last search on the wall)
+/* Sage Web Search -> THE UNIVERSE screen (2026-12-13). PRIVATE INSTANCE (Jacob, Dec 13 9:22 AM CT): every load/refresh starts as the
+   clean purple portal with nothing searched; the screen only changes when THIS visitor talks to Sage (or uses the portal search box)
+   in this browser tab. Nothing is loaded from a shared global search on page load.
+   Owns the page's copy of this visitor's last search, talks to the auth Worker, and tells everything else:
      POST https://auth.cloverkingdom.net/api/universe/search        { query, source } when Sage (or the portal's search box) runs one
    Hooks:  window.updateUniverseScreen(search, { pulse })  -> validates, stores, and fires window "ckw:universe-search" { search, pulse }
            window.ckwUniverseSearch = { get(), run(query, source), update(search, opts), load() }
    Listeners: sage-universe.js (the 3D wall + glow pulse), sage-portal.js (the portal modal), base.js (Sage's chat answer). */
-import { cleanSearch, SEARCH_ERRORS, searchIntent, sageSearchLine } from "./universe-search-core.js?v=1";
+import { cleanSearch, SEARCH_ERRORS, searchIntent, sageSearchLine } from "./universe-search-core.js?v=2";
 
 const AUTH = "https://auth.cloverkingdom.net";
 let last = null;
@@ -39,21 +40,14 @@ export async function run(query, source) {
   finally { if (t) clearTimeout(t); }
 }
 
-/* the wall on page load: whatever search is stored, without a pulse */
-export async function load() {
-  try {
-    const r = await fetch(AUTH + "/api/universe/last-search", { credentials: "include", cache: "no-store" });
-    if (!r.ok) return null;
-    const j = await r.json();
-    return j && j.ok && j.search ? update(j.search, { pulse: false }) : null;
-  } catch (_) { return null; }
-}
+/* PRIVATE INSTANCE: never hydrate a stored/global search. Kept as a no-op hook so older callers stay safe; always resolves null. */
+export async function load() { return null; }
 
 const api = { get, run, update, load, intent: searchIntent, line: sageSearchLine, errors: SEARCH_ERRORS };
 try {
   window.ckwUniverseSearch = api;
   window.updateUniverseScreen = (s, o) => update(s, o);
   window.dispatchEvent(new CustomEvent("ckw:universe-search-ready"));
-  load();
+  /* no load() on page start: the UNIVERSE portal always opens as the clean purple portal */
 } catch (_) {}
 export default api;

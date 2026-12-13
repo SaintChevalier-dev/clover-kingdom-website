@@ -82,7 +82,7 @@ test("validateQuery: trimmed 2..200, control chars and html stripped, explicit /
   assert.equal(U.validateQuery({ query: "ok query", source: "<x>" }).source, "sage");
 });
 
-test("POST /api/universe/search: guest search returns real parsed results, is stored (id = 1 upsert) and GET returns it; no raw IP, no member key", async () => {
+test("POST /api/universe/search: guest search returns real parsed results, private to that request (never stored globally); no raw IP, no member key", async () => {
   const { env, db } = mkEnv(); const log = [];
   await withFetch(mockFetch([["html.duckduckgo.com", () => ok(DDG_HTML)]], log), async () => {
     const r = await post(env, { query: "Black Clover five leaf grimoire" });
@@ -95,18 +95,17 @@ test("POST /api/universe/search: guest search returns real parsed results, is st
     assert.match(j.search.summary, /grimoire is a magical book/);
     assert.ok(log[0].includes("kp=1"), "safe search on");
     assert.equal(r.headers.get("Access-Control-Allow-Origin"), "https://cloverkingdom.net");
-    const g = await (await getLast(env)).json();
-    assert.equal(g.ok, true); assert.deepEqual(g.search, j.search);
     await post(env, { query: "second search" });
-    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM universe_last_search").get().n, 1, "one row, upserted");
-    assert.equal((await (await getLast(env)).json()).search.query, "second search");
+    // PRIVATE INSTANCE (Dec 13): nothing is written to the shared row and GET last-search is always null
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM universe_last_search").get().n, 0, "visitor searches are never stored globally");
+    assert.deepEqual(await (await getLast(env)).json(), { ok: true, search: null });
     const dump = JSON.stringify(db.prepare("SELECT * FROM universe_last_search").all()) + JSON.stringify(db.prepare("SELECT * FROM universe_search_rate").all());
     assert.doesNotMatch(dump, /203\.0\.113\.9/);
     assert.match(db.prepare("SELECT bucket FROM universe_search_rate").get().bucket, /^[0-9a-f]{64}$/);
   });
 });
 
-test("GET /api/universe/last-search: null before any search, and when the table is missing (migration not applied)", async () => {
+test("GET /api/universe/last-search: always null (private instance), even after searches and when the table is missing", async () => {
   const { env } = mkEnv();
   assert.deepEqual(await (await getLast(env)).json(), { ok: true, search: null });
   const bare = { ...env, DB: d1(new DatabaseSync(":memory:")) };
@@ -124,12 +123,11 @@ test("provider chain: DuckDuckGo bot challenge -> Wikipedia; Wikipedia empty -> 
     const j = await (await post(env, { query: "clover plant" })).json();
     assert.equal(j.search.source, "duckduckgo-instant");
   });
-  const before = db.prepare("SELECT query FROM universe_last_search").get().query;
   await withFetch(mockFetch([["html.duckduckgo.com", () => bad(500)], ["en.wikipedia.org", () => { throw new Error("boom"); }], ["api.duckduckgo.com", () => ok({})]]), async () => {
     const r = await post(env, { query: "nothing here" });
     assert.equal(r.status, 502); assert.equal((await r.json()).error, "search_unavailable");
   });
-  assert.equal(db.prepare("SELECT query FROM universe_last_search").get().query, before, "a failed search never overwrites the wall");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM universe_last_search").get().n, 0, "nothing is stored globally");
 });
 
 test("an optional BRAVE_SEARCH_API_KEY secret is used first only when it exists", async () => {

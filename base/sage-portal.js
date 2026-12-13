@@ -9,7 +9,7 @@
    Dec 13 (Sage Web Search): the top of the viewer shows the LAST WEB SEARCH (query, summary, clickable result cards) and a "Search the Universe" box.
    The box calls window.ckwUniverseSearch.run() (universe-search.js owns the network); the viewer re-renders on window "ckw:universe-search". */
 import { cleanPortalAction, portalCommand, QUICK_PORTALS, displayHost } from "./sage-portal-core.js?v=2";
-import { cleanSearch, formatLocalTime, MAX_SHOWN } from "./universe-search-core.js?v=1";
+import { cleanSearch, formatLocalTime, MAX_SHOWN } from "./universe-search-core.js?v=2";
 
 const EMPTY = Object.freeze({ state: "idle", url: "", host: "", title: "", mode: "", viewer: false });
 let cur = { ...EMPTY };

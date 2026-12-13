@@ -13,7 +13,7 @@ import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import { submitBugReport, listBugReports } from "./bug-reports.js";
-import { submitUniverseSearch, getLastSearch } from "./universe-search.js";
+import { submitUniverseSearch } from "./universe-search.js";
 import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } from "./round-table-scrolls.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
@@ -1228,9 +1228,9 @@ async function route(req, env) {
   }
   // Sage Web Search -> 3D UNIVERSE screen (universe-search.js, migration 0015). The wall shows the last search anyone ran: public read,
   // guests and members can search (12 an hour per guest, 60 per member), nothing personal is stored.
+  // PRIVATE INSTANCE (Dec 13): always null, even for older cached pages that still ask on load, so the portal opens clean purple.
   if (k === "GET /api/universe/last-search") {
-    const search = await getLastSearch(env);
-    return json(env, { ok: true, search });
+    return json(env, { ok: true, search: null });
   }
   if (k === "POST /api/universe/search") {
     if (await limited(env, req, "/api/universe/search")) return json(env, { ok: false, error: "rate_limited" }, 429);

@@ -110,33 +110,36 @@ export function drawSearchCard(g, w, h, search, opts) {
   const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#150b2b"); bg.addColorStop(0.55, "#0c0718"); bg.addColorStop(1, "#05030c"); g.fillStyle = bg; g.fillRect(0, 0, w, h);
   /* a few fixed stars (deterministic, no random) */
   for (let i = 0; i < 46; i++) { const sx = (Math.sin(i * 12.9898) * 43758.5453) % 1, sy = (Math.sin(i * 78.233) * 12345.6789) % 1; g.fillStyle = "rgba(235,215,160," + (0.12 + ((i * 37) % 10) / 40) + ")"; g.fillRect(Math.abs(sx) * w, Math.abs(sy) * h, i % 5 === 0 ? 2 : 1.2, i % 5 === 0 ? 2 : 1.2); }
+  /* safe-area margins (Dec 13): the obsidian bezel overlaps the recessed screen's edges, especially on the right when seen at an angle,
+     so all text sits ~8% in from each side (84 px on the 1024-wide logical canvas) and nothing is clipped under the frame. */
+  const ML = 84, MR = w - 84;
   g.textBaseline = "middle"; g.textAlign = "left";
   g.fillStyle = "rgba(232,197,106,0.14)"; g.fillRect(0, 0, w, 66);
   g.fillStyle = "#e8c56a"; g.fillRect(0, 66, w, 2);
-  g.fillStyle = "#e8c56a"; g.font = "700 25px Georgia, serif"; g.fillText("UNIVERSE \u00b7 LIVE WEB SEARCH", 28, 34);
-  if (!c) { g.fillStyle = "#cbb3ff"; g.font = "600 30px Georgia, serif"; g.fillText("Ask Sage to search the web.", 28, 120); g.restore(); return false; }
+  g.fillStyle = "#e8c56a"; g.font = "700 25px Georgia, serif"; g.fillText("UNIVERSE \u00b7 LIVE WEB SEARCH", ML, 34);
+  if (!c) { g.fillStyle = "#cbb3ff"; g.font = "600 30px Georgia, serif"; g.fillText("Ask Sage to search the web.", ML, 120); g.restore(); return false; }
   g.textAlign = "right"; g.fillStyle = "#b7a06a"; g.font = "500 18px ui-monospace, monospace";
-  g.fillText(c.source ? "via " + c.source : "", w - 28, 34); g.textAlign = "left";
+  g.fillText(c.source ? "via " + c.source : "", MR, 34); g.textAlign = "left";
   /* the query */
   g.font = "700 38px Georgia, serif"; g.fillStyle = "#fff6dc";
-  const ql = wrapLines(g, "\u201c" + c.query + "\u201d", w - 56, 2); let y = 108;
-  for (const l of ql) { g.fillText(l, 28, y); y += 44; }
+  const ql = wrapLines(g, "\u201c" + c.query + "\u201d", MR - ML, 2); let y = 108;
+  for (const l of ql) { g.fillText(l, ML, y); y += 44; }
   y = Math.max(y + 2, 150);
-  g.fillStyle = "rgba(232,197,106,0.35)"; g.fillRect(28, y - 12, w - 56, 1.5);
+  g.fillStyle = "rgba(232,197,106,0.35)"; g.fillRect(ML, y - 12, MR - ML, 1.5);
   /* results */
   const rows = c.results.slice(0, MAX_SHOWN), rowH = (548 - y) / Math.max(rows.length, 1) > 98 ? 98 : (548 - y) / Math.max(rows.length, 1);
   rows.forEach((r, i) => {
     const ry = y + 4 + i * rowH;
     g.font = "600 17px ui-monospace, monospace"; const dom = fit(g, r.domain, 250), dw = g.measureText(dom).width + 20;
-    g.fillStyle = "rgba(232,197,106,0.16)"; g.fillRect(28, ry + 6, dw, 26); g.strokeStyle = "#e8c56a"; g.lineWidth = 1.2; g.strokeRect(28.5, ry + 6.5, dw, 26);
-    g.fillStyle = "#f2dc9c"; g.fillText(dom, 38, ry + 20);
-    g.font = "700 25px Georgia, serif"; g.fillStyle = "#f3ecff"; g.fillText(fit(g, r.title, w - 56 - dw - 18), 28 + dw + 14, ry + 20);
-    g.font = "400 20px system-ui, sans-serif"; g.fillStyle = "#c9bde6"; g.fillText(fit(g, r.snippet, w - 70), 40, ry + 52);
+    g.fillStyle = "rgba(232,197,106,0.16)"; g.fillRect(ML, ry + 6, dw, 26); g.strokeStyle = "#e8c56a"; g.lineWidth = 1.2; g.strokeRect(ML + 0.5, ry + 6.5, dw, 26);
+    g.fillStyle = "#f2dc9c"; g.fillText(dom, ML + 10, ry + 20);
+    g.font = "700 25px Georgia, serif"; g.fillStyle = "#f3ecff"; g.fillText(fit(g, r.title, MR - ML - dw - 18), ML + dw + 14, ry + 20);
+    g.font = "400 20px system-ui, sans-serif"; g.fillStyle = "#c9bde6"; g.fillText(fit(g, r.snippet, MR - ML - 14), ML + 12, ry + 52);
   });
   /* footer */
-  g.fillStyle = "rgba(232,197,106,0.5)"; g.fillRect(28, h - 52, w - 56, 1.5);
+  g.fillStyle = "rgba(232,197,106,0.5)"; g.fillRect(ML, h - 52, MR - ML, 1.5);
   g.fillStyle = "#b7a06a"; g.font = "500 19px system-ui, sans-serif"; g.textAlign = "left";
-  g.fillText(c.searched_at ? formatLocalTime(c.searched_at, o.locale, o.timeZone) : "", 28, h - 26);
-  g.textAlign = "right"; g.fillStyle = "#e8c56a"; g.fillText("Click portal to open links", w - 28, h - 26); g.textAlign = "left";
+  g.fillText(c.searched_at ? formatLocalTime(c.searched_at, o.locale, o.timeZone) : "", ML, h - 26);
+  g.textAlign = "right"; g.fillStyle = "#e8c56a"; g.fillText("Click portal to open links", MR, h - 26); g.textAlign = "left";
   g.restore(); return true;
 }

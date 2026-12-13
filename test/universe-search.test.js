@@ -75,7 +75,7 @@ function installWindow(fetchImpl) {
   global.fetch = fetchImpl;
   return { events };
 }
-test("universe-search.js: window.updateUniverseScreen validates + stores + fires ckw:universe-search; run() posts and updates; errors map; load() is silent", async () => {
+test("PRIVATE INSTANCE: a fresh load never fetches or hydrates /api/universe/last-search (clean purple portal); talking to Sage updates only this page; load() stays a no-op", async () => {
   const calls = [];
   const env = installWindow(async (url, init) => {
     calls.push({ url: String(url), init });
@@ -86,23 +86,47 @@ test("universe-search.js: window.updateUniverseScreen validates + stores + fires
     if (body.query === "boom") throw new Error("offline");
     return { ok: true, status: 200, json: async () => ({ ok: true, search: { ...SEARCH, query: body.query } }) };
   });
-  const U = await import(join(root, "base/universe-search.js"));
-  await new Promise((r) => setTimeout(r, 20)); /* the page-load GET */
-  assert.equal(calls[0].url, "https://auth.cloverkingdom.net/api/universe/last-search"); assert.equal(calls[0].init.credentials, "include");
-  assert.equal(window.ckwUniverseSearch.get().query, "Black Clover five leaf grimoire");
-  const ev0 = env.events.filter((e) => e.type === "ckw:universe-search"); assert.equal(ev0.length, 1); assert.equal(ev0[0].detail.pulse, false, "page load: no pulse");
+  const U = await import(join(root, "base/universe-search.js") + "?private=1");
+  await new Promise((r) => setTimeout(r, 20)); /* give any page-load fetch time to happen: none should */
+  assert.equal(calls.length, 0, "fresh load: no network call at all");
+  assert.ok(!calls.some((c) => c.url.includes("/api/universe/last-search")), "fresh load does not hydrate the global last search");
+  assert.equal(window.ckwUniverseSearch.get(), null, "fresh load: nothing searched, the portal starts clean purple");
+  assert.equal(window.__CKW_LAST_SEARCH, undefined);
+  assert.equal(env.events.filter((e) => e.type === "ckw:universe-search").length, 0);
+  assert.equal(await U.load(), null, "load() is a no-op"); assert.equal(await window.ckwUniverseSearch.load(), null);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(calls.length, 0); assert.equal(window.ckwUniverseSearch.get(), null);
   assert.equal(typeof window.updateUniverseScreen, "function");
   assert.equal(window.updateUniverseScreen({ query: "x", results: [{ url: "javascript:1", title: "t" }] }), null, "invalid -> nothing changes");
-  assert.equal(window.ckwUniverseSearch.get().query, "Black Clover five leaf grimoire");
+  assert.equal(window.ckwUniverseSearch.get(), null);
   const shown = window.updateUniverseScreen({ ...SEARCH, query: "hook search" }); assert.equal(shown.query, "hook search");
   const evs = env.events.filter((e) => e.type === "ckw:universe-search"); assert.equal(evs[evs.length - 1].detail.pulse, true); assert.equal(evs[evs.length - 1].detail.search.query, "hook search");
   const r = await U.run("five leaf clover", "sage"); assert.equal(r.ok, true); assert.equal(r.search.query, "five leaf clover");
   const post = calls[calls.length - 1]; assert.equal(post.url, "https://auth.cloverkingdom.net/api/universe/search"); assert.equal(post.init.method, "POST"); assert.equal(JSON.parse(post.init.body).source, "sage");
-  assert.equal(window.__CKW_LAST_SEARCH.query, "five leaf clover");
+  assert.equal(window.__CKW_LAST_SEARCH.query, "five leaf clover", "talking to Sage updates the portal in this private instance");
   assert.deepEqual(await U.run("limited", "portal"), { ok: false, error: "rate_limited", status: 429 });
   assert.equal((await U.run("nsfw")).error, "query_not_allowed"); assert.equal((await U.run("boom")).error, "network"); assert.equal((await U.run("a")).error, "query_required");
   assert.equal(window.ckwUniverseSearch.get().query, "five leaf clover", "a failed search never changes the wall");
   assert.equal(window.ckwUniverseSearch.intent("look up owls"), "owls");
+  assert.ok(!calls.some((c) => c.url.includes("last-search")), "never reads the shared last search");
+  /* reload = a fresh module instance with fresh page state: back to nothing searched */
+  installWindow(async (url) => { calls.push({ url: String(url) }); return { ok: true, status: 200, json: async () => ({ ok: true, search: SEARCH }) }; });
+  const before = calls.length;
+  const U2 = await import(join(root, "base/universe-search.js") + "?reload=1");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(calls.length, before, "reload: no fetch"); assert.equal(U2.get(), null, "reload resets to the clean purple portal");
+});
+
+test("drawSearchCard safe area: every drawn text and box sits inside ~8% side margins (84 px on 1024) so the obsidian bezel never clips it", async () => {
+  const { drawSearchCard } = await core();
+  const drawn = []; const grad = { addColorStop() {} }; let align = "left";
+  const target = { font: "", measureText: (s) => ({ width: String(s).length * 9 }), createLinearGradient: () => grad, createRadialGradient: () => grad,
+    fillText: (t, x) => { const w = String(t).length * 9; const x0 = align === "right" ? x - w : align === "center" ? x - w / 2 : x; drawn.push({ t: String(t), x0, x1: x0 + w }); },
+    fillRect: (x, y, w) => { if (w < 1024 && w > 3) drawn.push({ t: "rect", x0: x, x1: x + w }); }, strokeRect: (x, y, w) => drawn.push({ t: "stroke", x0: x, x1: x + w }) };
+  const g = new Proxy(target, { get: (t, k) => (k === "textAlign" ? align : k in t ? t[k] : () => {}), set: (t, k, v) => { if (k === "textAlign") align = v; else t[k] = v; return true; } });
+  drawSearchCard(g, 1024, 640, SEARCH, { locale: "en-US", timeZone: "America/Chicago" });
+  assert.ok(drawn.some((d) => d.t === "via wikipedia")); assert.ok(drawn.some((d) => d.t === "Click portal to open links"));
+  for (const d of drawn) { assert.ok(d.x0 >= 84 - 0.01, d.t + " left edge " + d.x0); assert.ok(d.x1 <= 1024 - 84 + 0.01, d.t + " right edge " + d.x1); }
 });
 
 /* ---- the 3D UNIVERSE wall (sage-universe.js) on a stand-in DOM ---- */
@@ -186,12 +210,12 @@ test("wiring: Sage's chat runs searches through window.ckwUniverseSearch, links 
   assert.match(b, /const sq = UT \? UT\.intent\(q\) : null;/); assert.match(b, /UT\.run\(sq, "sage"\)/); assert.match(b, /data-universe/);
   assert.ok(b.indexOf("const sq = UT") > b.indexOf("TIER_RE.test(q)") && b.indexOf("const sq = UT") < b.indexOf("const res = await answer(q)"), "after the local tier answer, before the live Sage call");
   const searchBlock = b.slice(b.indexOf("const sq = UT"), b.indexOf("const res = await answer(q)")); assert.doesNotMatch(searchBlock, /innerHTML/);
-  assert.match(us, /window\.updateUniverseScreen = /); assert.match(us, /\/api\/universe\/last-search/); assert.match(us, /\/api\/universe\/search/);
+  assert.match(us, /window\.updateUniverseScreen = /); assert.doesNotMatch(us, /\/api\/universe\/last-search/, "private instance: no global last-search fetch"); assert.match(us, /\/api\/universe\/search/);
   assert.match(uni, /addEventListener\("ckw:universe-search"/); assert.match(uni, /showSearch\(s, opts\)/); assert.match(uni, /setPlaque\("UNIVERSE"\)/);
   assert.doesNotMatch(p, /innerHTML|eval\(|new Function|fetch\(/);
-  assert.match(idx, /<script type="module" src="\/base\/universe-search\.js\?v=1"><\/script>\s*<script type="module" src="\/base\/sage-portal\.js\?v=3"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=61"><\/script>/);
-  assert.match(idx, /sage-3d\.js\?v=109/); assert.match(idx, /base\.css\?v=37/); assert.match(idx, /sage-portal\.css\?v=2/);
-  assert.match(read("base/sage-hall.js"), /sage-universe\.js\?v=3/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=25/);
+  assert.match(idx, /<script type="module" src="\/base\/universe-search\.js\?v=2"><\/script>\s*<script type="module" src="\/base\/sage-portal\.js\?v=4"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=61"><\/script>/);
+  assert.match(idx, /sage-3d\.js\?v=110/); assert.match(idx, /base\.css\?v=37/); assert.match(idx, /sage-portal\.css\?v=2/);
+  assert.match(read("base/sage-hall.js"), /sage-universe\.js\?v=4/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=26/);
   assert.match(idx, /connect-src 'self' https:\/\/auth\.cloverkingdom\.net/);
   assert.match(read("base/base.css"), /\.msg-source\b/); assert.match(read("base/sage-portal.css"), /\.sp-last\b/);
 });
