@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-fa22714ec8e2",
-      "target": "github",
-      "title": "Feed: hide quest cards of members with an active…",
-      "ts": "2026-12-08T07:16:37-06:00"
-    },
-    {
       "id": "commit-fe92fe4c508d",
       "target": "github",
       "title": "Knight amber: 0008-before-deploy note, fail-closed…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Guest front door: straight to the core, report an…",
       "ts": "2026-12-13T13:30:28-06:00"
+    },
+    {
+      "id": "commit-be397ccea275",
+      "target": "github",
+      "title": "The Outside Realm: a door on the hall's left wall…",
+      "ts": "2026-12-13T13:42:09-06:00"
     }
   ]
 }
