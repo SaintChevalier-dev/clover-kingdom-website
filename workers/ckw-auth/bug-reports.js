@@ -7,7 +7,7 @@ export const BUG_PER_HOUR = 5;
 const clean = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").trim().slice(0, max);
 
 /* salt: the BUG_IP_SALT secret (Knight 2026-12-13) so a stored hash cannot be matched to an IP by guessing; the old fixed prefix is the fallback */
-async function ipHash(ip, salt) {
+export async function ipHash(ip, salt) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode((salt ? "ckw-bug-report/v2\n" + salt + "\n" : "ckw-bug-report/v1\n") + String(ip || "unknown")));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

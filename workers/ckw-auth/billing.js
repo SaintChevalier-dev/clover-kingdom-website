@@ -6,6 +6,7 @@ import { issueSeatKeyForPaidCheckout, setLoginPaid, seatColumnsMissing } from ".
 
 import { aliasGroupResult, memberKeyHash, revocationStatus } from "./revoke-state.js";
 import { isOwnerKey } from "./owner-keys.js";
+import { guestLockStatus } from "./penalties.js";
 import { cancelDuplicateSubscription, retryPendingCancels, revokeMember } from "./revoke.js";
 
 export const PAID_STATUSES = new Set(["active", "trialing"]);
@@ -802,6 +803,10 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
   const rev = await revocationStatus(env, memberKey);
   if (rev.failed) return { error: "revocation_check_unavailable", status: 503, retryAfter: 30 };
   if (rev.revoked) return { error: "revoked", status: 403 };
+  // Level 1 / Level 2 penalty (penalties.js): a Guest-locked person cannot open Membership checkout. Owner keys are exempt.
+  const gl = await guestLockStatus(env, memberKey);
+  if (gl.failed) return { error: "revocation_check_unavailable", status: 503, retryAfter: 30 };
+  if (gl.locked) return { error: "guest_locked", status: 403 };
   // G1: "already active" follows member links too: a paid subscription under a linked key (main member or alias)
   // blocks a new checkout. If the linked group cannot be read, fail closed with a retryable 503 (Retry-After: 30).
   const grp = await billingAcrossGroup(env, memberKey);

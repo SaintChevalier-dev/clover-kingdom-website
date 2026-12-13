@@ -12,6 +12,7 @@
 // No imports: works in the Cloudflare Workers runtime and in Node (globalThis.crypto.subtle).
 // Mounted in index.js on branch webverse-p1-ready-on-main-2026-12-12 (2026-12-12). Not deployed. Migration 0010 is not applied anywhere.
 
+import { guestLockStatus } from "./penalties.js";
 export const MEMBERSHIP_FEE = Object.freeze({ amountCents: 3300, currency: "usd", interval: "month" });
 export const PAID_STATUSES = new Set(["active", "trialing"]);
 export const SEAT_KEY_PREFIX = "cks1_";
@@ -201,11 +202,11 @@ export async function setLoginPaid(env, memberKey, stripeStatus) {
 
 // What the account can do. Member rooms depend on the account (paid, key issued, not revoked), NEVER on who operates
 // it: a seated SI and the member get the same rooms by the same Sage-guided path.
-export function capabilitiesFor(row, { signedIn = false, operator = "none", isOwner = false } = {}) {
+export function capabilitiesFor(row, { signedIn = false, operator = "none", isOwner = false, guestLocked = false } = {}) {
   const revoked = isRevokedRow(row);
   // Knight fix 1 (2026-12-12): a banned row is labelled banned, operates nothing and opens nothing, paid or not.
   const banned = !isOwner && isBannedRow(row);
-  const active = !!signedIn && !revoked && !banned && (!!isOwner || (!!row && Number(row.paid) === 1 && hasKey(row)));
+  const active = !!signedIn && !revoked && !banned && !(guestLocked && !isOwner) && (!!isOwner || (!!row && Number(row.paid) === 1 && hasKey(row)));
   const op = banned ? "none" : active && operator === "seated_si" ? "seated_si" : signedIn ? "member" : "none";
   return {
     publicWall: true,
@@ -234,6 +235,10 @@ export async function resolveOperator(env, member, presentedKey) {
     return { signedIn: true, operator: "member", seatKey: "rejected", reason: "check_unavailable", status: 503 };
   }
   if (row && isBannedRow(row)) return { signedIn: true, operator: "none", seatKey: noKey ? "none" : "rejected", reason: "banned", banned: true };
+  // Level 1 penalty (Guest lock): a seat is never operated from a Guest-locked account.
+  const gl = await guestLockStatus(env, member.discord_id);
+  if (gl.failed) return { signedIn: true, operator: "member", seatKey: "rejected", reason: "check_unavailable", status: 503 };
+  if (gl.locked) return { signedIn: true, operator: "none", seatKey: noKey ? "none" : "rejected", reason: "guest_locked" };
   if (noKey) return { signedIn: true, operator: "member", seatKey: "none" };
   if (!row) return { signedIn: true, operator: "member", seatKey: "rejected", reason: "no_login_row" };
   if (isRevokedRow(row)) return { signedIn: true, operator: "member", seatKey: "rejected", reason: "revoked" };
@@ -254,6 +259,7 @@ export async function revealSeatKey(env, member) {
   if (!row) return { error: "no_login_row", status: 404 };
   if (isBannedRow(row)) return { error: "banned", status: 403 };
   if (isRevokedRow(row)) return { error: "seat_key_revoked", status: 403 };
+  { const gl = await guestLockStatus(env, member.discord_id); if (gl.failed) return { error: "check_unavailable", status: 503 }; if (gl.locked) return { error: "guest_locked", status: 403 }; }
   if (!hasKey(row) || Number(row.paid) !== 1) return { error: "membership_required", status: 402 };
   const key = await deriveSeatKey(secret, member.discord_id, row.seat_key_source);
   if (!timingSafeEqualHex(await hashSeatKey(key), row.seat_key_hash)) return { error: "seat_key_mismatch", status: 500 };
@@ -274,6 +280,7 @@ export async function rotateSeatKey(env, member) {
   if (!row) return { error: "no_login_row", status: 404 };
   if (isBannedRow(row)) return { error: "banned", status: 403 };
   if (isRevokedRow(row)) return { error: "seat_key_revoked", status: 403 };
+  { const gl = await guestLockStatus(env, member.discord_id); if (gl.failed) return { error: "check_unavailable", status: 503 }; if (gl.locked) return { error: "guest_locked", status: 403 }; }
   if (!hasKey(row) || Number(row.paid) !== 1) return { error: "membership_required", status: 402 };
   const r = new Uint8Array(18); crypto.getRandomValues(r);
   const sourceId = "rot_" + b64url(r);

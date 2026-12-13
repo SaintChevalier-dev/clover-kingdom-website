@@ -13,6 +13,7 @@ import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { safeName, listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import { submitBugReport, listBugReports } from "./bug-reports.js";
+import { applyPenalty, liftPenalty, listPenalties, searchMembers, guestLockStatus, recordIpSeen, ipIsBlocked, BLOCK_MESSAGE } from "./penalties.js";
 import { submitUniverseSearch } from "./universe-search.js";
 import { universeFind, submitCatalog, ownCatalog, noteCatalog, catalogQueue, reviewCatalog, CATALOG_VERSION } from "./catalog.js";
 import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } from "./round-table-scrolls.js";
@@ -256,6 +257,7 @@ async function callback(env, req, url) {
     const tok = rand(32);
     const exp = new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString();
     await env.DB.prepare("INSERT INTO sessions (id_hash, discord_id, session_epoch, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(tok), sessionId, m.session_epoch, t, exp).run();
+    await recordIpSeen(env, sessionId, req.headers.get("CF-Connecting-IP") || "");
     await audit(env, user.id, "login", null);
     return redirect(env.SITE_ORIGIN + "/base/?login=ok", [clear, setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
   } catch (err) {
@@ -328,6 +330,7 @@ async function issueSession(env, req, id, name) {
   const tok = rand(32);
   const exp = new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString();
   await env.DB.prepare("INSERT INTO sessions (id_hash, discord_id, session_epoch, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(tok), sessionId, m.session_epoch, t, exp).run();
+  await recordIpSeen(env, sessionId, req.headers.get("CF-Connecting-IP") || "");
   return tok;
 }
 
@@ -848,6 +851,12 @@ export async function libraryAccess(env, memberKey, isOwner) {
   if (!isOwner && await groupSeatKeyRevoked(env, memberKey)) {
     return { signedIn: true, owner: false, membershipPaid: false, libraryTier: "public", revoked: true, seatKeyRevoked: true };
   }
+  // Level 1 penalty ("Guest lock", penalties.js): the person stays a Guest. Never member tier, paid or not. Owner keys are exempt.
+  if (!isOwner) {
+    const gl = await guestLockStatus(env, memberKey);
+    if (gl.failed) throw new RevocationCheckUnavailable();
+    if (gl.locked) return { signedIn: true, owner: false, membershipPaid: false, libraryTier: "public", guestLocked: true };
+  }
   // F4: billing stored under a linked key counts for the main member and the reverse. F3: a read error is not
   // "public": it is a failed check (RevocationCheckUnavailable, retryable 503 with Retry-After: 30).
   const g = await billingAcrossGroup(env, memberKey, { accessOnly: true });
@@ -984,14 +993,16 @@ async function membershipPayload(env, m) {
   const g = await billingAcrossGroup(env, m.discord_id, { accessOnly: true });
   if (g.failed && !isOwner) throw new RevocationCheckUnavailable();
   const row = g.failed ? null : g.row;
-  const view = membershipView(row, isOwner);
   const acc = await libraryAccess(env, m.discord_id, isOwner);
+  // Level 1 penalty: a Guest-locked account shows as a Guest (no Membership, no Webverse rooms), whatever billing says.
+  const view = acc.guestLocked ? membershipView(null, false) : membershipView(row, isOwner);
   return {
     isOwner,
     membershipStatus: view.membershipStatus,
     membershipPaid: !!acc.membershipPaid,
     webverse: !!view.webverse,
     libraryTier: acc.libraryTier,
+    guestLocked: !!acc.guestLocked,
   };
 }
 
@@ -1002,7 +1013,9 @@ async function meSeatKey(env, m, isOwner) {
     if (seatColumnsMissing(e)) return {};
     throw new RevocationCheckUnavailable();
   }
-  return meSeatKeyFields(row, capabilitiesFor(row, { signedIn: true, isOwner: !!isOwner }));
+  const gl = isOwner ? { locked: false, failed: false } : await guestLockStatus(env, m.discord_id);
+  if (gl.failed) throw new RevocationCheckUnavailable();
+  return meSeatKeyFields(row, capabilitiesFor(row, { signedIn: true, isOwner: !!isOwner, guestLocked: !!gl.locked }));
 }
 
 function billingError(env, out) {
@@ -1063,6 +1076,7 @@ async function route(req, env) {
     const avatarUrl = pr && pr.avatar_hash ? `https://cdn.discordapp.com/avatars/${m.discord_id}/${pr.avatar_hash}.png?size=128` : null;
     const mem = await membershipPayload(env, m);
     const out = { signedIn: true, name: m.display_name, isSI: !!m.is_si, isOwner: mem.isOwner, avatarUrl, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier };
+    if (mem.guestLocked) out.guestLocked = true; /* Level 1 penalty: still a Guest, Membership is not available */
     // Paid login + seat key fields (Webverse Phase 1). Sent only once PAID_LOGIN_GATE is on (gate 3, Jacob's typed yes),
     // so today's page keeps its legacy behaviour until then. Never the key or its hash.
     if (paidLoginGateOn(env)) Object.assign(out, await meSeatKey(env, m, mem.isOwner));
@@ -1360,6 +1374,29 @@ async function route(req, env) {
     if (out.error) { const r = json(env, { ok: false, error: out.error }, out.status || 400); if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter)); return r; }
     return json(env, { ok: true, id: out.id }, 201);
   }
+  // Kingdom penalty ladder (penalties.js, migration 0018). Owner session only; every penalty can be lifted.
+  if (k === "GET /api/owner/penalties" || k === "GET /api/owner/members") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    if (!isOwnerKey(m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    try {
+      const body = k === "GET /api/owner/penalties"
+        ? { ok: true, penalties: await listPenalties(env, { limit: url.searchParams.get("limit") }) }
+        : { ok: true, members: await searchMembers(env, url.searchParams.get("q") || "") };
+      const r = json(env, body); r.headers.set("Cache-Control", "private, no-store"); return r;
+    } catch (_) { return json(env, { ok: false, error: "penalties_unavailable" }, 503); }
+  }
+  if (k === "POST /api/owner/penalties/apply" || k === "POST /api/owner/penalties/lift") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    const deps = { checkBanAllowed, callerIp: req.headers.get("CF-Connecting-IP") || "" };
+    const out = k.endsWith("/apply") ? await applyPenalty(env, g.m, g.body, deps) : await liftPenalty(env, g.m, g.body, deps);
+    if (out.error) return json(env, { ok: false, error: out.error, id: out.id || undefined }, out.status || 400);
+    try { await audit(env, g.m.discord_id, k.endsWith("/apply") ? "penalty_apply" : "penalty_lift", out.audit || null); } catch (_) {}
+    const { audit: _a, ...pub } = out;
+    return json(env, pub);
+  }
   if (k === "GET /api/bug-reports") {
     const m = await sessionMember(env, req);
     if (!m) return json(env, { signedIn: false }, 401);
@@ -1439,9 +1476,28 @@ async function route(req, env) {
   return json(env, { error: "not_found" }, 404);
 }
 
+// Level 2 penalty, network side: a refused network gets no answer from any route (403, calm text). GET /api/gate lets the site
+// show the "You can't enter the Clover Kingdom" page; it answers { blocked } to everyone and reads no cookie. The Stripe webhook is never gated.
+async function networkGate(req, env) {
+  const url = new URL(req.url);
+  const isGate = req.method === "GET" && url.pathname === "/api/gate";
+  if (!isGate && (req.method === "OPTIONS" || url.pathname === "/auth/billing/webhook")) return null;
+  const blocked = await ipIsBlocked(env, req.headers.get("CF-Connecting-IP") || "");
+  if (isGate) { const r = json(env, { blocked }); r.headers.set("Cache-Control", "no-store"); return r; }
+  if (!blocked) return null;
+  if ((req.headers.get("Accept") || "").includes("text/html")) {
+    return new Response("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Clover Kingdom</title><body style='font-family:Georgia,serif;background:#14101f;color:#e8e2f4;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center'><main><h1 style='font-weight:normal'>" + BLOCK_MESSAGE + "</h1><p>This door is closed for you right now.</p></main>", { status: 403, headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
+  }
+  return json(env, { ok: false, error: "kingdom_blocked", message: BLOCK_MESSAGE }, 403);
+}
+
 export default {
   async fetch(req, env) {
-    try { return secure(await route(req, env)); }
+    try {
+      const gate = await networkGate(req, env);
+      if (gate) return secure(gate);
+      return secure(await route(req, env));
+    }
     catch (err) {
       if (err instanceof RevocationCheckUnavailable) return secure(unavailableJson(env));
       return secure(new Response("error", { status: 500 }));
