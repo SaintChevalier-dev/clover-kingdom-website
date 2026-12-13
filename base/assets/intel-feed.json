@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-e5970a3eb569",
-      "target": "github",
-      "title": "Sage hands: drop leftover paddle shards at the wrists…",
-      "ts": "2026-12-10T21:23:27-06:00"
-    },
-    {
       "id": "commit-321e34a9d887",
       "target": "github",
       "title": "Sage hands: drop small skin-coloured slivers at the…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "docs: add Valhalla Room spec to Webverse design doc",
       "ts": "2026-12-13T00:57:11-06:00"
+    },
+    {
+      "id": "commit-b91d2d04c15f",
+      "target": "github",
+      "title": "docs: add Sage OS routing and answer-translation spec",
+      "ts": "2026-12-13T01:04:45-06:00"
     }
   ]
 }
