@@ -14,6 +14,7 @@ import { safeName, listPosts, createPost, patchPost, createReply, signUp, leave,
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import { submitBugReport, listBugReports } from "./bug-reports.js";
 import { submitUniverseSearch } from "./universe-search.js";
+import { universeFind, submitCatalog, ownCatalog, noteCatalog, catalogQueue, reviewCatalog, CATALOG_VERSION } from "./catalog.js";
 import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } from "./round-table-scrolls.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
@@ -1255,6 +1256,54 @@ async function route(req, env) {
     const out = await submitUniverseSearch(env, { tier, memberKey, ip: req.headers.get("CF-Connecting-IP") || "unknown", body });
     if (out.error) { const r = json(env, { ok: false, error: out.error }, out.status || 400); if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter)); return r; }
     return json(env, { ok: true, search: out.search });
+  }
+  // Kingdom community catalogue + universe item finder (catalog.js, migration 0017, 2026-12-13). Guests and Members alike; a find or a
+  // submission never needs a login. Submissions and XP notes wait for owner review; only the owner reads the queue and approves.
+  if (k === "POST /api/universe/find" || k === "POST /api/catalog/submit" || k === "POST /api/catalog/own" || k === "POST /api/catalog/note" || k === "POST /api/catalog/review") {
+    if (await limited(env, req, url.pathname)) return json(env, { ok: false, error: "rate_limited" }, 429);
+    if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
+    const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    if (ct !== "application/json") return json(env, { ok: false, error: "bad_content_type" }, 415);
+    if (Number(req.headers.get("Content-Length") || "0") > 4096) return json(env, { ok: false, error: "too_large" }, 413);
+    const raw = await req.text();
+    if (raw.length > 4096) return json(env, { ok: false, error: "too_large" }, 413);
+    let body;
+    try { body = JSON.parse(raw); } catch (_) { return json(env, { ok: false, error: "bad_json" }, 400); }
+    let tier = "guest", memberKey = null, owner = false;
+    try {
+      const m = await sessionMember(env, req);
+      if (m) {
+        if (isOwnerKey(m.discord_id)) { tier = "wizard_king"; memberKey = m.discord_id; owner = true; }
+        else { const acc = await libraryAccess(env, m.discord_id, false); if (acc.libraryTier === "members") { tier = "member"; memberKey = m.discord_id; } }
+      }
+    } catch (_) { tier = "guest"; memberKey = null; owner = false; }
+    const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+    let out;
+    try {
+      if (k === "POST /api/universe/find") out = await universeFind(env, { tier, memberKey, ip, body });
+      else if (k === "POST /api/catalog/submit") out = await submitCatalog(env, { tier, memberKey, ip, body });
+      else if (k === "POST /api/catalog/own") out = await ownCatalog(env, { memberKey, ip, body });
+      else if (k === "POST /api/catalog/note") out = await noteCatalog(env, { tier, memberKey, ip, body });
+      else {
+        if (!owner) return json(env, { error: "forbidden" }, 403);
+        out = await reviewCatalog(env, { reviewer: "owner", body });
+      }
+    } catch (_) { return json(env, { ok: false, error: "catalog_unavailable" }, 503); }
+    if (out.error) { const r = json(env, { ok: false, error: out.error }, out.status || 400); if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter)); return r; }
+    const r = json(env, { ...out, ok: true }, k === "POST /api/catalog/submit" && !out.already ? 201 : 200);
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
+  }
+  if (k === "GET /api/catalog/queue") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    if (!isOwnerKey(m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    let q;
+    try { q = await catalogQueue(env, { status: url.searchParams.get("status") }); }
+    catch (_) { return json(env, { ok: false, error: "catalog_unavailable" }, 503); }
+    const r = json(env, { ok: true, version: CATALOG_VERSION, ...q });
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
   }
   // Round Table Scrolls (round-table-scrolls.js, migration 0016). Paid Members (and the owner) only: guests 401, unpaid logins 402.
   // member_id is always the session's login row; its own rate-limit bucket so saving a scroll never eats the essence/quest write budget.
