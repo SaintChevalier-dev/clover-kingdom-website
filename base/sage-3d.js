@@ -54,6 +54,12 @@ const FLOAT_ON = flags.walk !== "1";
 const FLOAT = { w: 0, p: 0, want: 0, speed: 0, lift: 0, lastX: 0, lastZ: 0, init: false, hold: flags.float === "hold" };
 const FLOAT_POSE = { thighIn: 0.16, thighBack: 0.06, shinIn: 0.10, shinBackL: 0.30, shinBackR: 0.42, upperOut: 0.0, upperFwd: 0.42, foreAcross: 1.0, foreUp: -0.14, foreFwd: 0.12 };
 const FLOAT_LIFT = 0.20, FLOAT_BOB = 0.025; /* 2026-12-13: a low, regal glide: 0.175-0.225 m off the stone (was 0.45 +/- 0.05) */
+/* Arms lowered (Jacob 2026-12-13 1:49 PM): idle floating keeps her ARMS CROSSED exactly as before. While she answers a prompt or speaks in chat,
+   and while she moves to or uses an item in the room (a shelf visit), she lets her arms down, relaxed at her sides, with a natural ease, and folds
+   them again when she is done. ?arms=crossed keeps the old always-crossed arms for comparison. */
+const ARMS_DOWN_ON = flags.arms !== "crossed";
+const ARMS = { p: 0, w: 0, want: 0, speak: 0, item: 0 };
+const ARMS_DOWN = { upperOut: 0.13, upperFwd: 0.05, foreOut: 0.05, foreFwd: 0.24 }; /* 2026-12-13: a low, regal glide: 0.175-0.225 m off the stone (was 0.45 +/- 0.05) */
 const LITE = window.innerWidth <= 900 || (navigator.hardwareConcurrency || 8) <= 4;
 /* Realism pass (Dec 9): Sage and the room share one light. ?real=0 brings back the old flat look for comparison. */
 const REAL = flags.real !== "0";
@@ -1775,7 +1781,7 @@ async function boot() {
   function backToIdle() { busy = false; if (ix) { ix.talk = false; return; } /* mid-interaction: a late chat timer must not drop her out of it */ setState(reduce.matches ? "pause" : "idle_pages"); nextAt = 3; }
   window.addEventListener("ckw:sage-act", (e) => {
     const name = e && e.detail && e.detail.name;
-    if (RIG) { if (!reduce.matches || name === "pulse") directorAct(name); return; }
+    if (RIG) { if (!reduce.matches || name === "pulse") directorAct(name, e); return; }
     if (reduce.matches) return; /* reduced motion: no moves and no halo flash */
     if (name === "pulse") { haloPulse = 1; return; }
     if (name === "listen") { if (busy) return; moveFor("listen", 2.6, () => { if (!busy) backToIdle(); }); }
@@ -1929,6 +1935,7 @@ async function boot() {
   };
   window.__CKW_SAGE3D = {
     floatPose: FLOAT_POSE,
+    arms: () => ({ on: ARMS_DOWN_ON, w: +ARMS.w.toFixed(3), want: ARMS.want, speak: +ARMS.speak.toFixed(3), item: ARMS.item, busy, talk: D.talk, mode: D.mode }),
     float: () => ({ on: FLOAT_ON, w: +FLOAT.w.toFixed(3), lift: +FLOAT.lift.toFixed(3), speed: +FLOAT.speed.toFixed(2), want: FLOAT.want, y: +sage.position.y.toFixed(3) }),
     gait: (log) => { const G = ALIVE && ALIVE.GT; if (!G) return null; if (log === "start") G.log = []; const out = { w: +G.w.toFixed(2), m: +G.m.toFixed(2), ph: +G.ph.toFixed(3), speed: +G.speed.toFixed(2), S: +G.S.toFixed(2), steps: G.steps, settle: G.settle, hipDrop: +G.hipDrop.toFixed(3), ankH: +G.ankH.toFixed(3), feet: { L: G.feet.L.p.toArray().map((v) => +v.toFixed(3)), R: G.feet.R.p.toArray().map((v) => +v.toFixed(3)) } }; if (log === "take") { out.log = G.log; G.log = null; } return out; },
     quality: () => ({ lite: LITE, pbr: !PBR_OFF, governor: { on: GOV.on, done: GOV.done, avgMs: GOV.avg, steppedDown: GOV.stepped } }),
@@ -3259,11 +3266,18 @@ async function boot() {
         const toe = dir(0, -sg * FLOAT_POSE.shinIn * 0.5, -1, -(side === "L" ? FLOAT_POSE.shinBackL : FLOAT_POSE.shinBackR) * 0.35);
         aimBone(by[P_ + "Foot"], by[P_ + "ToeBase"] || by[P_ + "Toe_End"], toe, k);
       }
+      /* arms: crossed over the waist at rest; lowered, relaxed at her sides, while she speaks or uses an item (ARMS.w eases 0..1) */
+      const aw = ARMS_DOWN_ON ? ARMS.w : 0, sp = aw > 0.01 ? ARMS.speak : 0;
+      const mix = (a, b) => a + (b - a) * aw;
       for (const side of ["L", "R"]) { /* arms folded: upper arms hang a touch forward, forearms cross the waist (right one in front) */
         const P_ = side === "L" ? "Left" : "Right", sg = side === "L" ? 1 : -1, front = side === "R" ? 1 : 0;
-        const upper = dir(0, sg * FLOAT_POSE.upperOut, -1, FLOAT_POSE.upperFwd + 0.12 * front + 0.02 * sway);
+        /* speaking emotes (priority 1): small, unhurried hand gestures, the right hand a little more, like a calm holy knight explaining */
+        const g1 = sp * (0.07 * Math.sin(t * 1.7 + (side === "R" ? 0.9 : 2.6)) + 0.03 * Math.sin(t * 3.1 + (side === "R" ? 2.0 : 0.4)));
+        const g2 = sp * 0.05 * Math.sin(t * 2.2 + (side === "R" ? 1.4 : 3.3)) * (side === "R" ? 1 : 0.6);
+        const gOut = sp * 0.025 * Math.sin(t * 1.3 + (side === "R" ? 0.3 : 2.2));
+        const upper = dir(0, sg * mix(FLOAT_POSE.upperOut, ARMS_DOWN.upperOut + gOut), -1, mix(FLOAT_POSE.upperFwd + 0.12 * front + 0.02 * sway, ARMS_DOWN.upperFwd + g1 * 0.6));
         aimBone(by[P_ + "Arm"], by[P_ + "ForeArm"], upper, k);
-        const fore = dir(0, -sg * FLOAT_POSE.foreAcross, FLOAT_POSE.foreUp + 0.03 * sway2, FLOAT_POSE.foreFwd + 0.30 * front);
+        const fore = dir(0, sg * mix(-sg * sg * FLOAT_POSE.foreAcross, ARMS_DOWN.foreOut + g2), mix(FLOAT_POSE.foreUp + 0.03 * sway2, -1), mix(FLOAT_POSE.foreFwd + 0.30 * front, ARMS_DOWN.foreFwd + g1));
         aimBone(by[P_ + "ForeArm"], by[P_ + "Hand"], fore, k);
       }
       sage.updateMatrixWorld(true);
@@ -3402,6 +3416,11 @@ async function boot() {
         const f = FACE ? FACE.cur : null;
         const ax = f ? (-0.07 * f.think + 0.05 * f.attentive) : 0, az = f ? (0.07 * f.think + 0.035 * f.smile) : 0;
         rot(gazeBones.h, ax * T.w, 0, (tiltV + az) * T.w);
+        /* speaking emotes (Jacob 2026-12-13 1:53 PM): while she answers, slow, small nods and head tilts, never mechanical */
+        if (FLOAT_ON && ARMS_DOWN_ON && ARMS.speak > 0.01 && !reduce.matches) {
+          const e = ARMS.speak * T.w, tt = tAll;
+          rot(gazeBones.h, e * (0.035 * Math.sin(tt * 2.3) + 0.015 * Math.sin(tt * 4.1 + 0.7)), e * 0.03 * Math.sin(tt * 0.9), e * 0.045 * Math.sin(tt * 0.75 + 1.3));
+        }
       }, /* after the gaze has saved its pose, so the tilt never accumulates */
       limit() { solveArms(); if (T.nolimit) return; for (const [k, s1, t1] of LIM) if (by[k]) clampBone(by[k], s1, t1); }
     };
@@ -3865,8 +3884,21 @@ async function boot() {
     FLOAT.lift = FLOAT.w * (FLOAT_LIFT + FLOAT_BOB * Math.sin(tAll * 1.9));
     if (FLOAT.w > 0.001) sage.position.y = FLOAT.lift;
   }
+  /* Arms lowered while she answers or speaks (busy: the reply is on its way; D.talk: she is giving it) or uses an item (a shelf visit),
+     eased ~0.8 s each way so the arms never pop. Idle stays arms crossed. */
+  function armsDownStep(dt) {
+    if (!FLOAT_ON || !RIG) return;
+    const speaking = !!(busy || (D.talk && D.clock < D.talkUntil));
+    const item = D.mode === "shelve";
+    const want = ARMS_DOWN_ON && !reduce.matches && (speaking || item) ? 1 : 0;
+    ARMS.want = want;
+    ARMS.p += Math.max(-dt * 1.25, Math.min(dt * 1.4, want - ARMS.p));
+    ARMS.w = ARMS.p * ARMS.p * (3 - 2 * ARMS.p);
+    ARMS.speak += ((speaking ? 1 : 0) - ARMS.speak) * Math.min(1, dt * 2.5);
+    ARMS.item = item ? 1 : 0;
+  }
   function director(dt) {
-    directorBody(dt); floatLift(dt);
+    directorBody(dt); floatLift(dt); armsDownStep(dt);
   }
   function directorBody(dt) {
     D.clock += dt; D.t += dt;
@@ -3980,8 +4012,10 @@ async function boot() {
   }
   window.CKWSageBody = { actions: () => BODY_ACTIONS.slice(), ready: () => !!RIG && D.mode !== "boot" && D.mode !== "fallback", do: bodyDo, mode: () => D.mode };
 
-  function directorAct(name) {
+  function directorAct(name, e0) {
     if (name === "pulse") { haloPulse = 1; return; }
+    /* debug/review only (?debug=1): drive a whitelisted body action such as "stand" */
+    if (name === "body" && flags.debug === "1") { const id = e0 && e0.detail && e0.detail.id; if (id) bodyDo(id); return; }
     if (name === "listen") { noteActive(); G.lastType = D.clock; if (D.mode === "seated" && !busy && D.clock >= (D.cmdSitUntil || 0)) D.wantStand = true; return; }
     /* a reply is in flight: she writes straight away (seated: the book comes down to the table in front of her; standing: she turns to the table) */
     if (name === "think") { busy = true; D.busyClock = D.clock; D.lastActive = D.clock; D.wantStand = false; if (D.mode === "standing") D.forceWrite = true; return; }

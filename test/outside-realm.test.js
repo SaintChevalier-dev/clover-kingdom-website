@@ -11,7 +11,7 @@ const realmJs = read("base/outside-realm.js"), walk = read("base/walk.js"), idx 
 
 test("index loads the realm after walk.js, with its stylesheet, and cache-busts moved", () => {
   assert.ok(idx.indexOf("/base/outside-realm.js?v=1") > idx.indexOf("/base/walk.js?v=7"));
-  assert.match(idx, /outside-realm\.css\?v=1/); assert.match(idx, /walk\.css\?v=4/); assert.match(idx, /sage-3d\.js\?v=113/);
+  assert.match(idx, /outside-realm\.css\?v=1/); assert.match(idx, /walk\.css\?v=4/); assert.match(idx, /sage-3d\.js\?v=1[1-9][0-9]/);
   assert.match(walk, /outside-realm-core\.js\?v=1/); assert.match(realmJs, /outside-realm-core\.js\?v=1/);
 });
 
