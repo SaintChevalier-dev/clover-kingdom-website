@@ -9,6 +9,7 @@ import * as P from "../penalties.js";
 import * as S from "../seat-key.js";
 import { createCheckout } from "../billing.js";
 import { OWNER_DISCORD_ID, OWNER_EMAIL_ID } from "../owner-keys.js";
+import * as E from "../edge-list.js";
 
 const mig = (f) => readFileSync(new URL("../migrations/" + f, import.meta.url), "utf8");
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -283,4 +284,75 @@ test("the network gate fails OPEN (the Kingdom stays up) when the list cannot be
 test("wording: Guests and Members, never 'Public'; the block text is the calm one", () => {
   assert.equal(P.BLOCK_MESSAGE, "You can't enter the Clover Kingdom.");
   assert.doesNotMatch(readFileSync(new URL("../penalties.js", import.meta.url), "utf8").replace(/libraryTier|"public"|mode|Public Sage/g, ""), /\bpublic\b/i);
+});
+
+/* ---- Cloudflare edge list (WAF rule backed by an IP List) and the ck-sage-live gate ---- */
+function fakeCloudflare() {
+  const items = []; const calls = []; let nextId = 1; let failNext = false;
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = new URL(url); const m = opts.method || "GET"; calls.push(m + " " + u.pathname + u.search);
+    assert.equal(u.hostname, "api.cloudflare.com"); assert.equal(opts.headers.Authorization, "Bearer tok-not-real");
+    if (failNext) { failNext = false; return new Response(JSON.stringify({ success: false }), { status: 500 }); }
+    const ok = (result, extra = {}) => new Response(JSON.stringify({ success: true, result, ...extra }), { status: 200 });
+    if (m === "POST") { for (const it of JSON.parse(opts.body)) items.push({ id: "it" + nextId++, ...it }); return ok({ operation_id: "op" }); }
+    if (m === "GET") return ok(items.map((i) => ({ ...i })), { result_info: { cursors: {} } });
+    if (m === "DELETE") { const ids = JSON.parse(opts.body).items.map((i) => i.id); for (const id of ids) { const k = items.findIndex((i) => i.id === id); if (k >= 0) items.splice(k, 1); } return ok({ operation_id: "op2" }); }
+    throw new Error("unexpected " + m);
+  };
+  return { items, calls, failNext: () => { failNext = true; }, restore: () => { globalThis.fetch = real; } };
+}
+const edgeCfg = { CF_API_TOKEN: "tok-not-real", CF_ACCOUNT_ID: "acc", CF_BLOCK_LIST_ID: "lst" };
+
+test("edge list: a typed address goes into the Cloudflare IP List at block time (v4 as is, v6 as its /64) and a Lift removes exactly that penalty's entries; D1 never holds the raw address", async () => {
+  const cf = fakeCloudflare();
+  try {
+    const { db, env } = makeEnv(); Object.assign(env, edgeCfg); const o = await ownerTok(db);
+    const a = await (await apply(env, o, { level: 2, ip: TEST_IP, reason: "Test entry (fake address)" })).json();
+    const b = await (await apply(env, o, { level: 2, ip: "2001:DB8:1:2::1", reason: "Test entry (fake address)" })).json();
+    assert.equal(a.edge, "added"); assert.equal(b.edge, "added");
+    assert.deepEqual(cf.items.map((i) => [i.ip, i.comment]), [[TEST_IP, "ckw-penalty-" + a.id], ["2001:db8:1:2::/64", "ckw-penalty-" + b.id]]);
+    assert.doesNotMatch(JSON.stringify(db.prepare("SELECT * FROM kingdom_penalties").all()), /203\.0\.113\.77|2001:db8/i);
+    const l = await (await lift(env, o, { id: a.id })).json();
+    assert.equal(l.edge, "removed"); assert.deepEqual(cf.items.map((i) => i.ip), ["2001:db8:1:2::/64"], "only this penalty's entry was removed");
+    await lift(env, o, { id: b.id }); assert.equal(cf.items.length, 0);
+    // Level 1, account-only Level 2: nothing is sent to Cloudflare
+    cf.calls.length = 0; addMember(db, "gh:90");
+    const c = await (await apply(env, o, { level: 2, memberKey: "gh:90", reason: "Account only", blockIp: false })).json();
+    assert.equal(c.edge, "none"); assert.equal(cf.calls.length, 0);
+    // the panel reports whether the edge is connected
+    const lst = await (await call(env, "GET", "/api/owner/penalties", { tok: o })).json(); assert.deepEqual(lst.edge, { connected: true });
+  } finally { cf.restore(); }
+});
+
+test("edge list: not connected = honest 'not_connected' (Worker-side block still applies); a Cloudflare failure never fails the penalty and a failed removal is reported", async () => {
+  const { db, env } = makeEnv(); const o = await ownerTok(db);
+  const a = await (await apply(env, o, { level: 2, ip: TEST_IP, reason: "Test entry (fake address)" })).json();
+  assert.equal(a.edge, "not_connected"); assert.equal(await P.ipIsBlocked(env, TEST_IP), true);
+  assert.deepEqual((await (await call(env, "GET", "/api/owner/penalties", { tok: o })).json()).edge, { connected: false });
+  await lift(env, o, { id: a.id });
+  const cf = fakeCloudflare();
+  try {
+    Object.assign(env, edgeCfg);
+    cf.failNext();
+    const f = await apply(env, o, { level: 2, ip: "203.0.113.5", reason: "Test entry (fake address)" });
+    assert.equal(f.status, 200); const fj = await f.json(); assert.equal(fj.edge, "failed"); assert.equal(await P.ipIsBlocked(env, "203.0.113.5"), true);
+    cf.failNext();
+    const l = await (await lift(env, o, { id: fj.id })).json();
+    assert.equal(l.ok, true); assert.equal(l.edge, "failed"); assert.equal(await P.ipIsBlocked(env, "203.0.113.5"), false);
+  } finally { cf.restore(); }
+});
+
+test("POST /internal/ip-gate (ck-sage-live asks): shared key required, answers only yes/no, honours Lift at once, never gates itself", async () => {
+  const { db, env } = makeEnv(); env.GATE_SHARED_KEY = "k".repeat(40); const o = await ownerTok(db);
+  const ask = (ip, key = env.GATE_SHARED_KEY) => worker.fetch(new Request(AUTH + "/internal/ip-gate", { method: "POST", headers: { "X-Gate-Key": key, "Content-Type": "application/json" }, body: JSON.stringify({ ip }) }), env);
+  assert.deepEqual(await (await ask(TEST_IP)).json(), { blocked: false });
+  const a = await (await apply(env, o, { level: 2, ip: TEST_IP, reason: "Test entry (fake address)" })).json();
+  assert.deepEqual(await (await ask(TEST_IP)).json(), { blocked: true });
+  assert.deepEqual(await (await ask("203.0.113.78")).json(), { blocked: false });
+  assert.equal((await ask(TEST_IP, "wrong".padEnd(40, "x"))).status, 403); assert.equal((await ask(TEST_IP, "")).status, 403);
+  const noKey = { ...env, GATE_SHARED_KEY: undefined };
+  assert.equal((await worker.fetch(new Request(AUTH + "/internal/ip-gate", { method: "POST", headers: { "X-Gate-Key": "x", "Content-Type": "application/json" }, body: "{}" }), noKey)).status, 403);
+  await lift(env, o, { id: a.id });
+  assert.deepEqual(await (await ask(TEST_IP)).json(), { blocked: false });
 });

@@ -13,7 +13,7 @@ import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { safeName, listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import { submitBugReport, listBugReports } from "./bug-reports.js";
-import { applyPenalty, liftPenalty, listPenalties, searchMembers, guestLockStatus, recordIpSeen, ipIsBlocked, BLOCK_MESSAGE } from "./penalties.js";
+import { applyPenalty, liftPenalty, listPenalties, searchMembers, guestLockStatus, recordIpSeen, ipIsBlocked, edgeInfo, BLOCK_MESSAGE } from "./penalties.js";
 import { submitUniverseSearch } from "./universe-search.js";
 import { universeFind, submitCatalog, ownCatalog, noteCatalog, catalogQueue, reviewCatalog, CATALOG_VERSION } from "./catalog.js";
 import { buyStatus, startAssist, finishAssist } from "./buy.js";
@@ -1388,7 +1388,7 @@ async function route(req, env) {
     if (!isOwnerKey(m.discord_id)) return json(env, { error: "forbidden" }, 403);
     try {
       const body = k === "GET /api/owner/penalties"
-        ? { ok: true, penalties: await listPenalties(env, { limit: url.searchParams.get("limit") }) }
+        ? { ok: true, penalties: await listPenalties(env, { limit: url.searchParams.get("limit") }), edge: edgeInfo(env) }
         : { ok: true, members: await searchMembers(env, url.searchParams.get("q") || "") };
       const r = json(env, body); r.headers.set("Cache-Control", "private, no-store"); return r;
     } catch (_) { return json(env, { ok: false, error: "penalties_unavailable" }, 503); }
@@ -1485,9 +1485,17 @@ async function route(req, env) {
 
 // Level 2 penalty, network side: a refused network gets no answer from any route (403, calm text). GET /api/gate lets the site
 // show the "You can't enter the Clover Kingdom" page; it answers { blocked } to everyone and reads no cookie. The Stripe webhook is never gated.
+function timingSafeEqual(a, b) { let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 async function networkGate(req, env) {
   const url = new URL(req.url);
   const isGate = req.method === "GET" && url.pathname === "/api/gate";
+  // ck-sage-live asks here whether an address is closed (so Sage's chat refuses a closed network too). Shared key, never a cookie; answers a yes/no only.
+  if (req.method === "POST" && url.pathname === "/internal/ip-gate") {
+    const key = req.headers.get("X-Gate-Key") || "";
+    if (!env.GATE_SHARED_KEY || !key || key.length !== env.GATE_SHARED_KEY.length || !timingSafeEqual(key, env.GATE_SHARED_KEY)) return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { "Content-Type": "application/json" } });
+    let ip = ""; try { ip = String((await req.json()).ip || "").slice(0, 64); } catch (_) {}
+    return new Response(JSON.stringify({ blocked: ip ? await ipIsBlocked(env, ip) : false }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  }
   if (!isGate && (req.method === "OPTIONS" || url.pathname === "/auth/billing/webhook")) return null;
   const blocked = await ipIsBlocked(env, req.headers.get("CF-Connecting-IP") || "");
   if (isGate) { const r = json(env, { blocked }); r.headers.set("Cache-Control", "no-store"); return r; }

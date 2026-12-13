@@ -8,6 +8,7 @@
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import { aliasGroupResult } from "./revoke-state.js";
 import { ipHash } from "./bug-reports.js";
+import { edgeAdd, edgeRemove, edgeConfigured } from "./edge-list.js";
 
 export const REASON_MIN = 3;
 export const REASON_MAX = 300;
@@ -41,6 +42,13 @@ function v6Prefix64(text) {
   const missing = 8 - h.length - t.length;
   const groups = tail === undefined ? h : [...h, ...Array(Math.max(0, missing)).fill("0"), ...t];
   return groups.slice(0, 4).map((g) => (g || "0").padStart(4, "0")).join(":");
+}
+// What goes in the Cloudflare IP List for a typed address: a v4 address, or the v6 /64 (same reach as the Worker-side hash).
+export function edgeEntry(raw) {
+  const c = canonIp(raw);
+  if (!c) return null;
+  if (c.v === 4) return c.text;
+  return v6Prefix64(c.text).split(":").map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 export function maskIp(c) {
   if (!c) return null;
@@ -145,7 +153,7 @@ export async function applyPenalty(env, owner, body, deps) {
 
   // Who is the target? An account key, an email address (becomes the email-door key), a network, or a bug report (its filer).
   let memberKey = typeof body.memberKey === "string" ? body.memberKey.trim().slice(0, 200) : "";
-  let ipHashes = [], ipHints = [];
+  let ipHashes = [], ipHints = [], edgeEntries = [];
   if (!memberKey && typeof body.email === "string" && body.email.trim()) {
     const email = body.email.trim().toLowerCase();
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err("bad_email", 400);
@@ -164,6 +172,7 @@ export async function applyPenalty(env, owner, body, deps) {
     const b = await blockHashFor(env, body.ip);
     if (!b) return err("bad_ip", 400);
     ipHashes.push(b.hash); ipHints.push(b.hint);
+    const ee = edgeEntry(body.ip); if (ee) edgeEntries.push(ee);
   }
   if (level === 1 && !memberKey) return err("level1_needs_account", 400);
   if (!memberKey && !ipHashes.length) return err("no_target", 400);
@@ -216,9 +225,11 @@ export async function applyPenalty(env, owner, body, deps) {
     return err("penalties_unavailable", 503);
   }
   resetPenaltyCache();
+  // The edge (Cloudflare IP List + WAF rule): only owner-typed addresses go in, with the penalty's comment so a Lift can find them.
+  const edge = level === 2 ? await edgeAdd(env, id, edgeEntries) : { status: "none" };
   let sub = null;
   if (memberKey) { try { const b = await env.DB.prepare("SELECT status FROM member_billing WHERE member_key = ?").bind(memberKey).first(); sub = b ? String(b.status) : null; } catch (_) {} }
-  return { ok: true, id, level, memberKey: memberKey || null, label, networksBlocked: level === 2 ? ipHashes.length : 0, subscriptionStatus: sub, audit: { id, level, memberKeyHash: memberKey ? await sha256(memberKey) : null, networks: level === 2 ? ipHashes.length : 0 } };
+  return { ok: true, id, level, edge: edge.status, memberKey: memberKey || null, label, networksBlocked: level === 2 ? ipHashes.length : 0, subscriptionStatus: sub, audit: { id, level, memberKeyHash: memberKey ? await sha256(memberKey) : null, networks: level === 2 ? ipHashes.length : 0 } };
 }
 
 export async function liftPenalty(env, owner, body, deps) {
@@ -244,7 +255,8 @@ export async function liftPenalty(env, owner, body, deps) {
     return err("penalties_unavailable", 503);
   }
   resetPenaltyCache();
-  return { ok: true, id, level: Number(row.level), audit: { id, level: Number(row.level) } };
+  const edge = Number(row.level) === 2 ? await edgeRemove(env, id) : { status: "none" };
+  return { ok: true, id, level: Number(row.level), edge: edge.status, audit: { id, level: Number(row.level), edge: edge.status } };
 }
 
 export async function listPenalties(env, { limit = 200 } = {}) {
@@ -285,3 +297,5 @@ export async function searchMembers(env, q) {
   }
   return out;
 }
+
+export const edgeInfo = (env) => ({ connected: edgeConfigured(env) });
