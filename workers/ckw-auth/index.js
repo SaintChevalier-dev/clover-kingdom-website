@@ -10,6 +10,7 @@ import {
 } from "./billing.js";
 import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
+import { listPosts, createPost, patchPost, createReply, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE } from "./calendar.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
@@ -543,7 +544,7 @@ function cleanText(v, keepNewlines) {
   return v.replace(re, "").trim();
 }
 
-async function writeGuard(env, req) {
+async function writeGuard(env, req, maxBytes = 4096) {
   if (await limited(env, req, "/api/write")) return { res: json(env, { error: "rate_limited" }, 429) };
   if (req.headers.get("Origin") !== env.SITE_ORIGIN) return { res: json(env, { error: "bad_origin" }, 403) };
   const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
@@ -551,7 +552,7 @@ async function writeGuard(env, req) {
   const m = await sessionMember(env, req);
   if (!m) return { res: json(env, { signedIn: false }, 401) };
   const raw = await req.text();
-  if (raw.length > 4096) return { res: json(env, { error: "too_large" }, 413) };
+  if (raw.length > maxBytes) return { res: json(env, { error: "too_large" }, 413) };
   let body;
   try { body = JSON.parse(raw); } catch (_) { return { res: json(env, { error: "bad_json" }, 400) }; }
   if (!body || typeof body !== "object" || Array.isArray(body)) return { res: json(env, { error: "bad_json" }, 400) };
@@ -1009,7 +1010,7 @@ async function route(req, env) {
   const k = req.method + " " + url.pathname;
   if (req.method === "OPTIONS") {
     const r = cors(env, new Response(null, { status: 204 }));
-    r.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    r.headers.set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS");
     r.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
     return r;
   }
@@ -1197,6 +1198,49 @@ async function route(req, env) {
     const out = await revokeSeatKey(env, g.m, g.body, { isOwnerKey });
     if (out.error) return json(env, { error: out.error }, out.status || 400);
     return json(env, out);
+  }
+  // Agentic Calendar Feed (calendar.js, migration 0011). Public read; owner posts and edits; paid Members and the owner reply.
+  if (k === "GET /api/calendar/posts") {
+    const month = url.searchParams.get("month"), date = url.searchParams.get("date");
+    if (month !== null && !validMonth(month)) return json(env, { ok: false, error: "bad_month" }, 400);
+    if (date !== null && !validDate(date)) return json(env, { ok: false, error: "bad_date" }, 400);
+    let posts;
+    try { posts = await listPosts(env, { month: month || null, date: date || null }); }
+    catch (_) { return json(env, { ok: false, error: "calendar_unavailable" }, 503); }
+    return json(env, { ok: true, posts, total: posts.length });
+  }
+  if (k === "POST /api/calendar/posts") {
+    const g = await writeGuard(env, req, 16384);
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { ok: false, error: "forbidden" }, 403);
+    const out = await createPost(env, g.body, now());
+    if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
+    try { await audit(env, g.m.discord_id, "calendar_post_create", { id: out.post.id }); } catch (_) {}
+    return json(env, { ok: true, post: out.post }, 201);
+  }
+  const calEdit = req.method === "PATCH" ? CALENDAR_POST_ROUTE.exec(url.pathname) : null;
+  if (calEdit) {
+    const g = await writeGuard(env, req, 16384);
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { ok: false, error: "forbidden" }, 403);
+    const out = await patchPost(env, calEdit[1], g.body, now());
+    if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
+    try { await audit(env, g.m.discord_id, "calendar_post_edit", { id: out.post.id, revision: out.post.revision }); } catch (_) {}
+    return json(env, { ok: true, post: out.post });
+  }
+  const calReply = req.method === "POST" ? CALENDAR_REPLY_ROUTE.exec(url.pathname) : null;
+  if (calReply) {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    const owner = isOwnerKey(g.m.discord_id);
+    if (!owner) {
+      const acc = await libraryAccess(env, g.m.discord_id, false);
+      if (acc.libraryTier !== "members") return json(env, { ok: false, signedIn: true, error: "membership_required", membershipPaid: false }, 402);
+    }
+    const who = { memberKey: g.m.discord_id, name: owner ? "Wizard King" : String(g.m.display_name || "Member"), role: owner ? "owner" : "member" };
+    const out = await createReply(env, calReply[1], who, g.body, now());
+    if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
+    return json(env, { ok: true, reply: out.reply }, 201);
   }
   return json(env, { error: "not_found" }, 404);
 }
