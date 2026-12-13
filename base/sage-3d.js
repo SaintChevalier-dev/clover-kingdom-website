@@ -1093,6 +1093,7 @@ async function boot() {
   let chatViewT = 0; /* 0 = room centred, 1 = centred in the left half (wide chat) */
   const CHAT_VIEW_S = 0.4;
   const CHAT_WIDE = window.matchMedia ? window.matchMedia("(min-width: 900px)") : { matches: true };
+  let globeFov = 32;
   const GLOBE_FOV = 32; /* Dec 13: 28 -> 32 so her whole upper body and her station fit the ring */
   const _gLook = new THREE.Vector3(), _gDir = new THREE.Vector3(), _gBook = new THREE.Vector3();
   let narrow = layoutYard(yard, camera, renderer);
@@ -4263,17 +4264,19 @@ async function boot() {
        gestures at it, the place a tour went to, else her table and book. It pulls back as far as the pair needs. */
     let span = 0;
     const st = (GESTURE_ON && UNI.t >= 0 && typeof uniTarget === "function") ? uniTarget(_gBook) : (TOUR.want && TOUR.place ? _gBook.copy(TOUR.look) : null);
-    if (st) { span = Math.hypot(st.x - _gLook.x, st.z - _gLook.z); _gLook.lerp(st, 0.5); _gLook.y = Math.min(1.6, Math.max(_gLook.y, (st.y + _gLook.y) / 2)); }
+    if (st) { span = Math.hypot(st.x - _gLook.x, st.z - _gLook.z); _gLook.lerp(st, 0.42); _gLook.y = Math.min(1.6, Math.max(_gLook.y, (st.y + _gLook.y) / 2)); }
     _gDir.set(camera.position.x - _gLook.x, 0, camera.position.z - _gLook.z);
     if (_gDir.lengthSq() < 1e-4) _gDir.set(0, 0, 1);
     _gDir.normalize();
-    const dist = (seated ? 2.3 : 2.5) + span * 1.4;
+    /* the hall is round: pulling far back puts the globe camera behind a wall, so past ~4.6 m it widens the lens instead */
+    const dist = Math.min(4.6, (seated ? 2.3 : 2.5) + span * 0.6);
+    globeFov = span > 0.05 ? Math.min(78, Math.max(GLOBE_FOV, THREE.MathUtils.radToDeg(2 * Math.atan((span / 2 + 0.9) / dist)))) : GLOBE_FOV;
     globeCam.position.set(_gLook.x + _gDir.x * dist, _gLook.y + (seated ? 0.28 : 0.38), _gLook.z + _gDir.z * dist);
     globeCam.up.set(0, 1, 0);
     globeCam.lookAt(_gLook);
     const r = el.getBoundingClientRect();
     globeCam.aspect = Math.max(0.5, r.width) / Math.max(0.5, r.height);
-    globeCam.fov = GLOBE_FOV;
+    globeCam.fov = globeFov;
     globeCam.near = 0.1;
     globeCam.far = 40;
     globeCam.updateProjectionMatrix();
@@ -4325,7 +4328,7 @@ async function boot() {
       lookFrom.multiplyScalar(3).add(camera.position);
       globeCam.up.copy(camera.up);
       globeCam.lookAt(lookFrom.lerp(_gLook, t));
-      globeCam.fov = camera.fov + (GLOBE_FOV - camera.fov) * t;
+      globeCam.fov = camera.fov + (globeFov - camera.fov) * t;
       globeCam.aspect = camera.aspect + ((r.width / Math.max(0.5, r.height)) - camera.aspect) * t;
       globeCam.updateProjectionMatrix();
       renderer.render(scene, globeCam);
