@@ -3,8 +3,18 @@
 // Public read (no metrics: no likes, no views, no counts beyond the post list itself). Owner creates and edits (revision += 1).
 // Paid Members and the owner reply (plain text, clamped, rendered with textContent on the site). Nothing here deletes a row:
 // "archived = 1" hides a post from the public list and can be undone.
+// Dec 13 (0012): visibility public | member (guests get public only; paid Members and the owner get both), event_date / event_time
+// (the day an activity sits on), allow_signup and calendar_signups (Sign Up / Leave: an RSVP roster, never likes, views or counters
+// of attention). Paid Members schedule member-only activities (5 a day) and edit or archive their own; the owner does everything.
+// member_id / author_key never leave the worker; names that look like an email show as "Member".
 
-export const POST_KINDS = Object.freeze(["announcement", "event", "drop", "update"]);
+// Dec 13 (migration 0012, t4290u): activities, main quests and milestones; the Dec 12 kinds stay valid for old posts.
+export const POST_KINDS = Object.freeze(["activity", "quest", "milestone", "update", "announcement", "event", "drop"]);
+export const MEMBER_KIND = "activity";
+export const VISIBILITIES = Object.freeze(["public", "member"]);
+export const MAX_NOTE = 160;
+export const MEMBER_POSTS_PER_DAY = 5;
+export const SIGNUPS_PER_HOUR = 30;
 export const MAX_TITLE = 140;
 export const MAX_POST_BODY = 8000;
 export const MAX_REPLY_BODY = 1000;
@@ -47,12 +57,16 @@ export function safeHttpsUrl(s) {
   return u.toString();
 }
 
-/* create: body = { title, body, post_date, post_time?, kind?, link_url?, link_label?, author_name?, id? } -> { ok, fields } | { ok:false, error } */
+/* create: body = { title, body, post_date | event_date, post_time?, event_time?, kind?, visibility?, allow_signup?, link_url?, link_label?, author_name?, id? } */
 export function validatePostInput(b, { partial = false } = {}) {
   if (!b || typeof b !== "object") return { ok: false, error: "bad_input" };
   const f = {};
   const has = (k) => Object.prototype.hasOwnProperty.call(b, k) && b[k] !== undefined;
-  if (!partial || has("post_date")) { if (!validDate(b.post_date)) return { ok: false, error: "bad_post_date" }; f.post_date = b.post_date; }
+  if (has("event_date") && b.event_date !== null && b.event_date !== "" && !validDate(b.event_date)) return { ok: false, error: "bad_event_date" };
+  const pd = !partial && !has("post_date") && has("event_date") ? b.event_date : b.post_date;
+  if (!partial || has("post_date")) { if (!validDate(pd)) return { ok: false, error: "bad_post_date" }; f.post_date = pd; }
+  if (has("event_date")) f.event_date = b.event_date === null || b.event_date === "" ? (partial ? null : f.post_date) : b.event_date;
+  else if (!partial) f.event_date = f.post_date;
   if (!partial || has("title")) { const t = cleanText(b.title, MAX_TITLE); if (!t) return { ok: false, error: "bad_title" }; f.title = t; }
   if (!partial || has("body")) {
     if (typeof b.body === "string" && b.body.length > MAX_POST_BODY) return { ok: false, error: "body_too_long" };
@@ -60,8 +74,16 @@ export function validatePostInput(b, { partial = false } = {}) {
   }
   if (has("post_time")) { f.post_time = b.post_time === null || b.post_time === "" ? null : cleanText(b.post_time, 32) || null; }
   else if (!partial) f.post_time = null;
+  if (has("event_time")) { f.event_time = b.event_time === null || b.event_time === "" ? null : cleanText(b.event_time, 32) || null; }
+  else if (!partial) f.event_time = f.post_time;
   if (has("kind")) { if (!POST_KINDS.includes(b.kind)) return { ok: false, error: "bad_kind" }; f.kind = b.kind; }
-  else if (!partial) f.kind = "announcement";
+  else if (!partial) f.kind = "activity";
+  if (has("visibility")) { if (!VISIBILITIES.includes(b.visibility)) return { ok: false, error: "bad_visibility" }; f.visibility = b.visibility; }
+  else if (!partial) f.visibility = "public";
+  if (has("allow_signup")) {
+    if (!(b.allow_signup === 0 || b.allow_signup === 1 || b.allow_signup === true || b.allow_signup === false)) return { ok: false, error: "bad_allow_signup" };
+    f.allow_signup = b.allow_signup === true || b.allow_signup === 1 ? 1 : 0;
+  } else if (!partial) f.allow_signup = 1;
   if (has("link_url")) {
     if (b.link_url === null || b.link_url === "") f.link_url = null;
     else { const u = safeHttpsUrl(b.link_url); if (!u) return { ok: false, error: "bad_link_url" }; f.link_url = u; }
@@ -82,71 +104,133 @@ export function validatePostInput(b, { partial = false } = {}) {
   return { ok: true, fields: f };
 }
 
-const POST_COLS = "id, post_date, post_time, kind, title, body, link_label, link_url, author_name, created_at, updated_at, revision, archived";
+/* a public display name: one line, clamped, and never an email address */
+export function safeName(s, fallback = "Member") {
+  const t = cleanText(typeof s === "string" ? s : "", 64);
+  return !t || t.includes("@") ? fallback : t;
+}
+
+const POST_COLS = "id, post_date, post_time, kind, title, body, link_label, link_url, author_name, created_at, updated_at, revision, archived, visibility, event_date, event_time, allow_signup, author_key";
 export function publicPost(r) {
   return {
     id: r.id, post_date: r.post_date, post_time: r.post_time || null, kind: r.kind, title: r.title, body: r.body,
     link_label: r.link_label || null, link_url: r.link_url || null, author_name: r.author_name,
     created_at: r.created_at, updated_at: r.updated_at, revision: Number(r.revision) || 1, archived: Number(r.archived) ? 1 : 0,
+    visibility: r.visibility === "member" ? "member" : "public", event_date: r.event_date || r.post_date, event_time: r.event_time || r.post_time || null,
+    allow_signup: r.allow_signup === undefined || r.allow_signup === null ? 1 : (Number(r.allow_signup) ? 1 : 0),
   };
 }
 /* replies never expose member_key */
 export function publicReply(r) {
   return { id: r.id, post_id: r.post_id, author_name: r.author_name, author_role: r.author_role === "owner" ? "owner" : "member", body: r.body, created_at: r.created_at };
 }
-
-export async function listPosts(env, { month, date } = {}) {
-  let sql = "SELECT " + POST_COLS + " FROM calendar_posts WHERE archived = 0";
-  const binds = [];
-  if (date) { sql += " AND post_date = ?"; binds.push(date); }
-  else if (month) { sql += " AND post_date >= ? AND post_date <= ?"; binds.push(month + "-01", month + "-31"); }
-  sql += " ORDER BY post_date DESC, created_at DESC LIMIT " + MAX_POSTS;
-  const res = await env.DB.prepare(sql).bind(...binds).all();
-  const posts = ((res && res.results) || []).map(publicPost);
-  if (!posts.length) return [];
-  const ids = posts.map((p) => p.id);
-  const byPost = new Map(ids.map((id) => [id, []]));
-  for (let i = 0; i < ids.length; i += 90) {
-    const chunk = ids.slice(i, i + 90);
-    const rr = await env.DB.prepare("SELECT id, post_id, author_name, author_role, body, created_at FROM calendar_replies WHERE post_id IN (" + chunk.map(() => "?").join(", ") + ") ORDER BY created_at ASC, id ASC").bind(...chunk).all();
-    for (const r of (rr && rr.results) || []) { const a = byPost.get(r.post_id); if (a) a.push(publicReply(r)); }
-  }
-  return posts.map((p) => ({ ...p, replies: byPost.get(p.id) || [] }));
+/* sign-ups never expose member_id. Guests see names only; Members and the owner also see the note and when. */
+function signupOut(r, member) {
+  const o = { display_name: safeName(r.display_name) };
+  if (member) { o.note = r.note || null; o.created_at = r.created_at; }
+  return o;
 }
 
+/* viewer: { member: boolean (paid Member or owner), owner?: boolean, memberKey?: string } */
+const DAY = "COALESCE(event_date, post_date)";
+export async function listPosts(env, { month, date, viewer } = {}) {
+  const v = viewer || { member: false };
+  let sql = "SELECT " + POST_COLS + " FROM calendar_posts WHERE archived = 0";
+  const binds = [];
+  if (!v.member) sql += " AND visibility = 'public'";
+  if (date) { sql += " AND " + DAY + " = ?"; binds.push(date); }
+  else if (month) { sql += " AND " + DAY + " >= ? AND " + DAY + " <= ?"; binds.push(month + "-01", month + "-31"); }
+  sql += " ORDER BY " + DAY + " DESC, created_at DESC LIMIT " + MAX_POSTS;
+  const res = await env.DB.prepare(sql).bind(...binds).all();
+  const rows = (res && res.results) || [];
+  if (!rows.length) return [];
+  const posts = rows.map((r) => ({ ...publicPost(r), mine: !!(v.memberKey && r.author_key && r.author_key === v.memberKey) }));
+  const ids = posts.map((p) => p.id);
+  const byPost = new Map(ids.map((id) => [id, []]));
+  const ups = new Map(ids.map((id) => [id, []]));
+  for (let i = 0; i < ids.length; i += 90) {
+    const chunk = ids.slice(i, i + 90), q = chunk.map(() => "?").join(", ");
+    const rr = await env.DB.prepare("SELECT id, post_id, author_name, author_role, body, created_at FROM calendar_replies WHERE post_id IN (" + q + ") ORDER BY created_at ASC, id ASC").bind(...chunk).all();
+    for (const r of (rr && rr.results) || []) { const a = byPost.get(r.post_id); if (a) a.push(publicReply(r)); }
+    const sr = await env.DB.prepare("SELECT post_id, member_id, display_name, note, created_at FROM calendar_signups WHERE post_id IN (" + q + ") ORDER BY created_at ASC, id ASC").bind(...chunk).all();
+    for (const r of (sr && sr.results) || []) { const a = ups.get(r.post_id); if (a) a.push(r); }
+  }
+  return posts.map((p) => {
+    const s = ups.get(p.id) || [];
+    const out = { ...p, replies: byPost.get(p.id) || [], signup_count: s.length, signups: s.map((r) => signupOut(r, v.member)) };
+    if (v.member) out.signed_up_by_me = !!(v.memberKey && s.some((r) => r.member_id === v.memberKey));
+    if (!v.memberKey) delete out.mine;
+    return out;
+  });
+}
+
+async function getRow(env, id) { return env.DB.prepare("SELECT " + POST_COLS + " FROM calendar_posts WHERE id = ?").bind(id).first(); }
 export async function getPost(env, id) {
-  const r = await env.DB.prepare("SELECT " + POST_COLS + " FROM calendar_posts WHERE id = ?").bind(id).first();
+  const r = await getRow(env, id);
   return r ? publicPost(r) : null;
 }
 async function repliesFor(env, id) {
   const rr = await env.DB.prepare("SELECT id, post_id, author_name, author_role, body, created_at FROM calendar_replies WHERE post_id = ? ORDER BY created_at ASC, id ASC").bind(id).all();
   return ((rr && rr.results) || []).map(publicReply);
 }
+async function signupsFor(env, id) {
+  const sr = await env.DB.prepare("SELECT post_id, member_id, display_name, note, created_at FROM calendar_signups WHERE post_id = ? ORDER BY created_at ASC, id ASC").bind(id).all();
+  return (sr && sr.results) || [];
+}
+async function fullPost(env, id, who) {
+  const row = await getRow(env, id);
+  const post = publicPost(row);
+  const s = await signupsFor(env, id);
+  return { ...post, mine: !!(who && who.memberKey && row.author_key === who.memberKey), replies: await repliesFor(env, id), signup_count: s.length,
+    signups: s.map((r) => signupOut(r, true)), signed_up_by_me: !!(who && who.memberKey && s.some((r) => r.member_id === who.memberKey)) };
+}
 
-export async function createPost(env, input, nowIso) {
+/* who: { memberKey, name, owner: boolean } (the caller already checked: paid Member or owner).
+   Non-owners: visibility is always 'member', kind is always 'activity', author_name is their own name, 5 new posts a day, no custom id. */
+export async function createPost(env, input, nowIso, who = { owner: true }) {
+  const owner = !!who.owner;
+  if (!owner && input && typeof input === "object") {
+    if (input.visibility === "public") return { status: 403, error: "members_post_member_only" };
+    if (input.kind !== undefined && input.kind !== MEMBER_KIND) return { status: 403, error: "members_post_activities_only" };
+    if (input.id !== undefined) return { status: 400, error: "bad_id" };
+  }
   const v = validatePostInput(input);
   if (!v.ok) return { status: 400, error: v.error };
   const f = v.fields;
+  if (!owner) {
+    f.visibility = "member"; f.kind = MEMBER_KIND; f.author_name = safeName(who.name);
+    const since = new Date(Date.parse(nowIso) - 86400e3).toISOString();
+    const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM calendar_posts WHERE author_key = ? AND created_at >= ?").bind(who.memberKey, since).first();
+    if (c && Number(c.n) >= MEMBER_POSTS_PER_DAY) return { status: 429, error: "schedule_rate_limited" };
+  }
   if (await getPost(env, f.id)) return { status: 409, error: "post_exists" };
-  await env.DB.prepare("INSERT INTO calendar_posts (id, post_date, post_time, kind, title, body, link_label, link_url, author_name, created_at, updated_at, revision, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0)")
-    .bind(f.id, f.post_date, f.post_time, f.kind, f.title, f.body, f.link_label, f.link_url, f.author_name, nowIso, nowIso).run();
-  const post = await getPost(env, f.id);
-  return { status: 201, post: { ...post, replies: [] } };
+  await env.DB.prepare("INSERT INTO calendar_posts (id, post_date, post_time, kind, title, body, link_label, link_url, author_name, created_at, updated_at, revision, archived, visibility, event_date, event_time, allow_signup, author_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?)")
+    .bind(f.id, f.post_date, f.post_time, f.kind, f.title, f.body, f.link_label, f.link_url, f.author_name, nowIso, nowIso, f.visibility, f.event_date, f.event_time, f.allow_signup, who.memberKey || null).run();
+  return { status: 201, post: await fullPost(env, f.id, who) };
 }
 
-const EDITABLE = ["post_date", "post_time", "kind", "title", "body", "link_label", "link_url", "author_name", "archived"];
-export async function patchPost(env, id, input, nowIso) {
+const EDITABLE = ["post_date", "post_time", "kind", "title", "body", "link_label", "link_url", "author_name", "archived", "visibility", "event_date", "event_time", "allow_signup"];
+export async function patchPost(env, id, input, nowIso, who = { owner: true }) {
   if (typeof id !== "string" || !ID_RE.test(id)) return { status: 404, error: "no_such_post" };
-  const cur = await getPost(env, id);
-  if (!cur) return { status: 404, error: "no_such_post" };
+  const row = await getRow(env, id);
+  if (!row) return { status: 404, error: "no_such_post" };
+  if (!who.owner) {
+    if (!who.memberKey || row.author_key !== who.memberKey) return { status: 403, error: "forbidden" };
+    if (input && typeof input === "object") {
+      if (input.visibility !== undefined && input.visibility !== "member") return { status: 403, error: "members_post_member_only" };
+      if (input.kind !== undefined && input.kind !== MEMBER_KIND) return { status: 403, error: "members_post_activities_only" };
+      if (input.author_name !== undefined) { input = { ...input }; delete input.author_name; }
+    }
+  }
   const v = validatePostInput(input, { partial: true });
   if (!v.ok) return { status: 400, error: v.error };
+  if (v.fields.event_date === null) v.fields.event_date = v.fields.post_date || row.post_date;
   const keys = EDITABLE.filter((k) => Object.prototype.hasOwnProperty.call(v.fields, k));
+  if (!keys.length) return { status: 400, error: "nothing_to_change" };
   const sets = keys.map((k) => k + " = ?").join(", ");
   await env.DB.prepare("UPDATE calendar_posts SET " + sets + ", updated_at = ?, revision = revision + 1 WHERE id = ?")
     .bind(...keys.map((k) => v.fields[k]), nowIso, id).run();
-  const post = await getPost(env, id);
-  return { status: 200, post: { ...post, replies: await repliesFor(env, id) } };
+  return { status: 200, post: await fullPost(env, id, who) };
 }
 
 /* who: { memberKey, name, role: "owner" | "member" } (the caller already checked paid member or owner) */
@@ -170,5 +254,35 @@ export async function createReply(env, postId, who, input, nowIso) {
   return { status: 201, reply: publicReply(reply) };
 }
 
+/* Sign Up (idempotent: a second call only updates the note). who: { memberKey, name, owner } — caller checked paid Member or owner. */
+export async function signUp(env, postId, who, input, nowIso) {
+  if (typeof postId !== "string" || !ID_RE.test(postId)) return { status: 404, error: "no_such_post" };
+  const post = await getPost(env, postId);
+  if (!post || post.archived) return { status: 404, error: "no_such_post" };
+  if (!post.allow_signup) return { status: 409, error: "signup_closed" };
+  const rawNote = input && typeof input.note === "string" ? input.note : "";
+  if (rawNote.length > MAX_NOTE + 40) return { status: 400, error: "note_too_long" };
+  const note = cleanText(rawNote, MAX_NOTE + 1);
+  if (note.length > MAX_NOTE) return { status: 400, error: "note_too_long" };
+  if (!who.owner) {
+    const since = new Date(Date.parse(nowIso) - 3600e3).toISOString();
+    const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM calendar_signups WHERE member_id = ? AND created_at >= ?").bind(who.memberKey, since).first();
+    if (c && Number(c.n) >= SIGNUPS_PER_HOUR) return { status: 429, error: "signup_rate_limited" };
+  }
+  await env.DB.prepare("INSERT INTO calendar_signups (id, post_id, member_id, display_name, note, created_at) VALUES (?, ?, ?, ?, ?, ?) " +
+    "ON CONFLICT(post_id, member_id) DO UPDATE SET note = excluded.note, display_name = excluded.display_name")
+    .bind("sgn_" + rand(10), postId, who.memberKey, safeName(who.name), note || null, nowIso).run();
+  return { status: 200, post: await fullPost(env, postId, who) };
+}
+/* Leave: removes only the caller's own sign-up row (operational RSVP state; nothing else is ever deleted). */
+export async function leave(env, postId, who) {
+  if (typeof postId !== "string" || !ID_RE.test(postId)) return { status: 404, error: "no_such_post" };
+  const post = await getPost(env, postId);
+  if (!post) return { status: 404, error: "no_such_post" };
+  await env.DB.prepare("DELETE FROM calendar_signups WHERE post_id = ? AND member_id = ?").bind(postId, who.memberKey).run();
+  return { status: 200, post: await fullPost(env, postId, who) };
+}
+
 export const CALENDAR_POST_ROUTE = /^\/api\/calendar\/posts\/([a-z0-9][a-z0-9_-]{2,79})$/;
 export const CALENDAR_REPLY_ROUTE = /^\/api\/calendar\/posts\/([a-z0-9][a-z0-9_-]{2,79})\/replies$/;
+export const CALENDAR_SIGNUP_ROUTE = /^\/api\/calendar\/posts\/([a-z0-9][a-z0-9_-]{2,79})\/signup$/;

@@ -47,7 +47,7 @@ export function cleanEvents(list) {
     const title = plain(e.title, 44);
     if (!title) continue;
     const tm = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(e.time || ""));
-    out.push({ date: m[0], time: tm ? tm[0] : "", title, lane: plain(e.lane, 22) });
+    out.push({ date: m[0], time: tm ? tm[0] : "", title, lane: plain(e.lane, 22), vis: e.vis === "member" ? "member" : "public" });
   }
   out.sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : a.date + a.time > b.date + b.time ? 1 : 0));
   return out;
@@ -69,7 +69,11 @@ export function previewEvents(now) {
 
 /* LIVE FEED (Dec 12): posts from auth.cloverkingdom.net /api/calendar/posts -> wall rows. "10:17 AM CT" / "14:30" -> "10:17" / "14:30";
    the kind becomes the lane label. Still goes through cleanEvents (plain text, clamps, real dates). */
-export const KIND_LABEL = Object.freeze({ announcement: "Announcement", event: "Event", drop: "Drop", update: "Update" });
+export const KIND_LABEL = Object.freeze({ activity: "Activity", quest: "Main Quest", milestone: "Milestone", update: "Update", announcement: "Announcement", event: "Event", drop: "Drop" });
+/* Dec 13 (t4290u): the kinds the owner picks from when scheduling; the older three stay readable on old posts */
+export const SCHEDULE_KINDS = Object.freeze(["activity", "quest", "milestone", "update"]);
+/* the day an activity sits on: event_date (migration 0012), else the day it was posted */
+export const dayOf = (p) => (p && (p.event_date || p.post_date)) || "";
 export function to24h(s) {
   const t = String(s == null ? "" : s).trim();
   let m = /^([01]?\d|2[0-3]):([0-5]\d)(?!\s*[ap]\.?m)/i.exec(t);
@@ -81,7 +85,7 @@ export function to24h(s) {
 }
 export function postsToEvents(posts) {
   if (!Array.isArray(posts)) return [];
-  return cleanEvents(posts.filter((p) => p && typeof p === "object" && !p.archived).map((p) => ({ date: p.post_date, time: to24h(p.post_time), title: p.title, lane: KIND_LABEL[p.kind] || "Post" })));
+  return cleanEvents(posts.filter((p) => p && typeof p === "object" && !p.archived).map((p) => ({ date: dayOf(p), time: to24h(p.event_time || p.post_time), title: p.title, lane: KIND_LABEL[p.kind] || "Post", vis: p.visibility === "member" ? "member" : "public" })));
 }
 /* the n most recent events before todayKey, newest first (the wall shows these when nothing is upcoming) */
 export const recent = (events, todayKey, n) => events.filter((e) => e.date < todayKey).slice(-n).reverse();

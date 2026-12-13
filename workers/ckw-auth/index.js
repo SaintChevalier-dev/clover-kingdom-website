@@ -10,7 +10,7 @@ import {
 } from "./billing.js";
 import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
-import { listPosts, createPost, patchPost, createReply, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE } from "./calendar.js";
+import { listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
@@ -1005,12 +1005,35 @@ function billingError(env, out) {
   return r;
 }
 
+/* Calendar reader: guests and unpaid logins are "public"; paid Members and the owner are "member". A failed check reads as public. */
+async function calendarViewer(env, req) {
+  const v = { signedIn: false, member: false, owner: false, memberKey: null };
+  try {
+    const m = await sessionMember(env, req);
+    if (!m) return v;
+    v.signedIn = true; v.memberKey = m.discord_id; v.owner = isOwnerKey(m.discord_id);
+    if (v.owner) { v.member = true; return v; }
+    const acc = await libraryAccess(env, m.discord_id, false);
+    v.member = acc.libraryTier === "members";
+  } catch (_) { v.member = false; }
+  return v;
+}
+/* Calendar writer (schedule, edit own, sign up): paid Member or owner, else 402 */
+async function calendarWriter(env, m) {
+  const owner = isOwnerKey(m.discord_id);
+  if (!owner) {
+    const acc = await libraryAccess(env, m.discord_id, false);
+    if (acc.libraryTier !== "members") return { res: json(env, { ok: false, signedIn: true, error: "membership_required", membershipPaid: false }, 402) };
+  }
+  return { memberKey: m.discord_id, name: String(m.display_name || (owner ? "Wizard King" : "Member")), owner };
+}
+
 async function route(req, env) {
   const url = new URL(req.url);
   const k = req.method + " " + url.pathname;
   if (req.method === "OPTIONS") {
     const r = cors(env, new Response(null, { status: 204 }));
-    r.headers.set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS");
+    r.headers.set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
     r.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
     return r;
   }
@@ -1199,33 +1222,55 @@ async function route(req, env) {
     if (out.error) return json(env, { error: out.error }, out.status || 400);
     return json(env, out);
   }
-  // Agentic Calendar Feed (calendar.js, migration 0011). Public read; owner posts and edits; paid Members and the owner reply.
+  // Agentic Calendar (calendar.js, migrations 0011 + 0012). Guests read public posts; paid Members and the owner read public + member posts,
+  // sign up / leave, and schedule (Members: member-only activities, 5 a day, their own to edit or archive; owner: everything). Owner and
+  // paid Members reply. No likes, views or engagement counters: sign-ups are an RSVP roster.
   if (k === "GET /api/calendar/posts") {
     const month = url.searchParams.get("month"), date = url.searchParams.get("date");
     if (month !== null && !validMonth(month)) return json(env, { ok: false, error: "bad_month" }, 400);
     if (date !== null && !validDate(date)) return json(env, { ok: false, error: "bad_date" }, 400);
+    const viewer = await calendarViewer(env, req);
     let posts;
-    try { posts = await listPosts(env, { month: month || null, date: date || null }); }
+    try { posts = await listPosts(env, { month: month || null, date: date || null, viewer }); }
     catch (_) { return json(env, { ok: false, error: "calendar_unavailable" }, 503); }
-    return json(env, { ok: true, posts, total: posts.length });
+    const r = json(env, { ok: true, posts, total: posts.length, viewer: { signedIn: viewer.signedIn, member: viewer.member, owner: viewer.owner, canSchedule: viewer.member } });
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
   }
   if (k === "POST /api/calendar/posts") {
     const g = await writeGuard(env, req, 16384);
     if (g.res) return g.res;
-    if (!isOwnerKey(g.m.discord_id)) return json(env, { ok: false, error: "forbidden" }, 403);
-    const out = await createPost(env, g.body, now());
+    const who = await calendarWriter(env, g.m);
+    if (who.res) return who.res;
+    const out = await createPost(env, g.body, now(), who);
     if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
-    try { await audit(env, g.m.discord_id, "calendar_post_create", { id: out.post.id }); } catch (_) {}
+    try { await audit(env, g.m.discord_id, "calendar_post_create", { id: out.post.id, visibility: out.post.visibility }); } catch (_) {}
     return json(env, { ok: true, post: out.post }, 201);
   }
   const calEdit = req.method === "PATCH" ? CALENDAR_POST_ROUTE.exec(url.pathname) : null;
   if (calEdit) {
     const g = await writeGuard(env, req, 16384);
     if (g.res) return g.res;
-    if (!isOwnerKey(g.m.discord_id)) return json(env, { ok: false, error: "forbidden" }, 403);
-    const out = await patchPost(env, calEdit[1], g.body, now());
+    const who = await calendarWriter(env, g.m);
+    if (who.res) return who.res;
+    const out = await patchPost(env, calEdit[1], g.body, now(), who);
     if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
     try { await audit(env, g.m.discord_id, "calendar_post_edit", { id: out.post.id, revision: out.post.revision }); } catch (_) {}
+    return json(env, { ok: true, post: out.post });
+  }
+  const calSignup = req.method === "POST" || req.method === "DELETE" ? CALENDAR_SIGNUP_ROUTE.exec(url.pathname) : null;
+  if (calSignup) {
+    const g = await writeGuard(env, req, 2048);
+    if (g.res) return g.res;
+    if (req.method === "DELETE") {
+      const out = await leave(env, calSignup[1], { memberKey: g.m.discord_id, owner: isOwnerKey(g.m.discord_id) });
+      if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
+      return json(env, { ok: true, post: out.post });
+    }
+    const who = await calendarWriter(env, g.m);
+    if (who.res) return who.res;
+    const out = await signUp(env, calSignup[1], who, g.body, now());
+    if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
     return json(env, { ok: true, post: out.post });
   }
   const calReply = req.method === "POST" ? CALENDAR_REPLY_ROUTE.exec(url.pathname) : null;

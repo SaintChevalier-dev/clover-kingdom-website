@@ -10,7 +10,8 @@ import { envFor } from "./support/auth-db.js";
 
 const OWNER = "284731104999768067";
 const SITE = "https://cloverkingdom.net";
-const MIG = readFileSync(new URL("../migrations/0011_calendar_posts.sql", import.meta.url), "utf8");
+const MIG0011 = readFileSync(new URL("../migrations/0011_calendar_posts.sql", import.meta.url), "utf8");
+const MIG = MIG0011 + "\n" + readFileSync(new URL("../migrations/0012_calendar_activities.sql", import.meta.url), "utf8");
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const sha256 = async (s) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
 
@@ -68,7 +69,7 @@ test("calendar: public GET is open to guests, empty at first, no vanity metrics"
   const r = await req(env, "GET", "/api/calendar/posts");
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("Access-Control-Allow-Origin"), SITE);
-  assert.deepEqual(await r.json(), { ok: true, posts: [], total: 0 });
+  assert.deepEqual(await r.json(), { ok: true, posts: [], total: 0, viewer: { signedIn: false, member: false, owner: false, canSchedule: false } });
 });
 
 test("calendar: owner creates a post (201) and the public list shows it with nested replies, newest day first", async () => {
@@ -128,11 +129,14 @@ test("calendar: non-owners cannot post or edit (403), guests get 401, wrong orig
   const { env, tok } = await ownerEnv();
   await req(env, "POST", "/api/calendar/posts", { tok, body: POST });
   addMember(env, "gh:7001", { paid: true }); addMember(env, "gh:7002");
-  for (const id of ["gh:7001", "gh:7002"]) {
-    const t2 = await session(env, id, "t-" + id);
-    assert.equal((await req(env, "POST", "/api/calendar/posts", { tok: t2, body: { ...POST, id: "post-x-" + id.slice(3) } })).status, 403);
-    assert.equal((await req(env, "PATCH", "/api/calendar/posts/" + POST.id, { tok: t2, body: { title: "hijack" } })).status, 403);
-  }
+  // Dec 13 (0012): a paid Member may schedule member-only activities, but never a public post and never edit someone else's;
+  // an unpaid login gets 402 (Member prompt).
+  const tp = await session(env, "gh:7001", "t-gh:7001"), tu = await session(env, "gh:7002", "t-gh:7002");
+  const { id: _drop, ...noId } = POST;
+  assert.equal((await req(env, "POST", "/api/calendar/posts", { tok: tp, body: { ...noId, kind: "activity", visibility: "public" } })).status, 403);
+  assert.equal((await req(env, "PATCH", "/api/calendar/posts/" + POST.id, { tok: tp, body: { title: "hijack" } })).status, 403);
+  assert.equal((await req(env, "POST", "/api/calendar/posts", { tok: tu, body: { ...noId, kind: "activity" } })).status, 402);
+  assert.equal((await req(env, "PATCH", "/api/calendar/posts/" + POST.id, { tok: tu, body: { title: "hijack" } })).status, 402);
   assert.equal((await req(env, "POST", "/api/calendar/posts", { body: POST })).status, 401);
   assert.equal((await req(env, "PATCH", "/api/calendar/posts/" + POST.id, { body: { title: "x" } })).status, 401);
   assert.equal((await req(env, "POST", "/api/calendar/posts", { tok, body: POST, origin: "https://evil.example" })).status, 403);
@@ -209,7 +213,7 @@ test("calendar: CORS preflight allows PATCH; long post bodies up to 8000 chars f
 });
 
 test("migration 0011 is additive only", () => {
-  assert.doesNotMatch(MIG, /\bDROP\b|\bALTER\b|\bDELETE\b|\bUPDATE\b/i);
-  assert.match(MIG, /CREATE TABLE IF NOT EXISTS calendar_posts/); assert.match(MIG, /CREATE TABLE IF NOT EXISTS calendar_replies/);
-  assert.match(MIG, /ON calendar_posts\(post_date, archived\)/); assert.match(MIG, /ON calendar_replies\(post_id, created_at\)/);
+  assert.doesNotMatch(MIG0011, /\bDROP\b|\bALTER\b|\bDELETE\b|\bUPDATE\b/i);
+  assert.match(MIG0011, /CREATE TABLE IF NOT EXISTS calendar_posts/); assert.match(MIG0011, /CREATE TABLE IF NOT EXISTS calendar_replies/);
+  assert.match(MIG0011, /ON calendar_posts\(post_date, archived\)/); assert.match(MIG0011, /ON calendar_replies\(post_id, created_at\)/);
 });

@@ -9,7 +9,7 @@
    Dec 12 live feed: base/sage-calendar-feed.js fetches the public posts and calls setEvents(postsToEvents(posts)); days with posts glow emerald;
    the side panel lists upcoming posts (or the latest ones when nothing is ahead). A tap on the wall opens the Calendar Feed panel (sage-3d.js). */
 import * as THREE from "./vendor/three.module.min.js";
-import { MONTHS, DAYS, DAYS_LONG, LANES, monthGrid, keyOf, cleanEvents, upcoming, recent, eventDays, previewEvents, pad2 } from "./sage-calendar-data.js?v=3";
+import { MONTHS, DAYS, DAYS_LONG, LANES, monthGrid, keyOf, cleanEvents, upcoming, recent, eventDays, previewEvents, pad2 } from "./sage-calendar-data.js?v=4";
 
 export const CALENDAR_TH = -0.96;                 /* wall angle (three.js cylinder convention): mirror of UNIVERSE_TH, centre of the free arc between the board (edge -0.21) and PARAGON · D: (edge -1.65) */
 const OW = 3.6, OH = 2.52, B = 0.36;              /* outer frame 3.60 x 2.52 m, 0.36 m border (same footprint as the UNIVERSE portal) */
@@ -127,7 +127,11 @@ export function drawCalendar(g, w, h, st) {
     g.fillText(String(c.d), x + 13, yy + 42);
     if (isToday) { g.font = "800 15px " + SANS; g.fillStyle = "#3a2a08"; spaced(g, "TODAY", x + 13, yy + h2 - 12, 2.5, "left"); }
     if (evDays.has(c.key) && !isToday) { g.save(); g.shadowColor = "rgba(52,211,160,0.75)"; g.shadowBlur = 14; g.strokeStyle = "rgba(52,211,160,0.85)"; g.lineWidth = 2.5; rr(g, x, yy, w2, h2, 10); g.stroke(); g.restore(); }
-    if (evDays.has(c.key)) { const n = Math.min(3, st.events.filter((e) => e.date === c.key).length); for (let k = 0; k < n; k++) { g.beginPath(); g.arc(x + w2 - 18 - k * 16, yy + h2 - 18, 5.5, 0, 6.2832); g.fillStyle = isToday ? "#0d5a42" : EMER; g.fill(); } }
+    /* Dec 13: a gold dot per public activity, an emerald dot per Members activity (up to 3 in all; guests only ever get public rows) */
+    if (evDays.has(c.key)) {
+      const day = st.events.filter((e) => e.date === c.key), dots = day.filter((e) => e.vis !== "member").map(() => "p").concat(day.filter((e) => e.vis === "member").map(() => "m")).slice(0, 3);
+      dots.forEach((t, k) => { g.beginPath(); g.arc(x + w2 - 18 - k * 16, yy + h2 - 18, 5.5, 0, 6.2832); g.fillStyle = t === "m" ? (isToday ? "#0d5a42" : EMER) : (isToday ? "#5a3f0d" : GOLD); g.fill(); if (!isToday) { g.lineWidth = 1.2; g.strokeStyle = "rgba(10,14,12,0.85)"; g.stroke(); } });
+    }
   });
   /* right panel */
   const PX = 848, PW = LW - PX - 24;

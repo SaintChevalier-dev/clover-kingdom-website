@@ -20,8 +20,8 @@ test("feed data: posts -> wall rows (12h times to 24h, kind as the lane, archive
     { post_date: "2026-02-30", title: "Bad date" },
   ]);
   assert.deepEqual(ev, [
-    { date: "2026-12-12", time: "10:17", title: "Webverse Phase 1 is Live", lane: "Announcement" },
-    { date: "2026-12-20", time: "", title: "b Event /b".replace(/ /g, " "), lane: "Event" },
+    { date: "2026-12-12", time: "10:17", title: "Webverse Phase 1 is Live", lane: "Announcement", vis: "public" },
+    { date: "2026-12-20", time: "", title: "b Event /b".replace(/ /g, " "), lane: "Event", vis: "public" },
   ].map((e, i) => i === 1 ? { ...e, title: ev[1].title } : e));
   assert.doesNotMatch(ev[1].title, /[<>]/);
   assert.deepEqual(recent(ev, "2026-12-30", 4).map((e) => e.date), ["2026-12-20", "2026-12-12"]);
@@ -32,7 +32,7 @@ test("wall calendar: FEED · LIVE label, glowing post days, upcoming or latest p
   assert.match(c, /"FEED · LIVE · " \+ st\.events\.length/);
   assert.match(c, /"FEED · NOT CONNECTED · LIVE-READY"/);
   assert.match(c, /UPCOMING POSTS/); assert.match(c, /LATEST POSTS/);
-  assert.match(c, /sage-calendar-data\.js\?v=3/);
+  assert.match(c, /sage-calendar-data\.js\?v=4/);
   assert.doesNotMatch(c, /fetch\(|XMLHttpRequest|innerHTML/);
 });
 
@@ -79,8 +79,8 @@ test("base.js publishes who is here and applies Sage's reply.calendar only on a 
 
 test("index.html loads the feed panel; HUD pinned, no Last edited line, no stray page scroll", () => {
   const idx = read("index.html"), css = read("base/base.css");
-  assert.match(idx, /<script type="module" src="\/base\/sage-calendar-feed\.js\?v=1"><\/script>/);
-  assert.match(idx, /<link rel="stylesheet" href="\/base\/sage-calendar-feed\.css\?v=1">/);
+  assert.match(idx, /<script type="module" src="\/base\/sage-calendar-feed\.js\?v=2"><\/script>/);
+  assert.match(idx, /<link rel="stylesheet" href="\/base\/sage-calendar-feed\.css\?v=2">/);
   assert.match(idx, /base\.css\?v=36/);
   assert.doesNotMatch(idx, /Last edited|class="edited"/);
   assert.match(css, /\.library-ui \{ position: fixed; inset: 0; pointer-events: none; z-index: 5; \}/);
@@ -88,4 +88,28 @@ test("index.html loads the feed panel; HUD pinned, no Last edited line, no stray
   assert.match(css, /\.base > \.base-foot \{ position: fixed;/);
   assert.match(css, /\.base \{ min-height: calc\(100vh - 28px\); min-height: calc\(100dvh - 28px\); \}/);
   assert.match(css, /overscroll-behavior-y: none/);
+});
+
+test("Dec 13 activities: event_date wins, Members rows go emerald, Month view + Day screen + Sign Up / Leave + scheduling (t4290u)", async () => {
+  const { postsToEvents, KIND_LABEL, SCHEDULE_KINDS, dayOf } = await import(join(root, "base/sage-calendar-data.js"));
+  assert.deepEqual(SCHEDULE_KINDS, ["activity", "quest", "milestone", "update"]);
+  assert.equal(KIND_LABEL.quest, "Main Quest"); assert.equal(KIND_LABEL.milestone, "Milestone");
+  assert.equal(dayOf({ post_date: "2026-12-13", event_date: "2026-12-18" }), "2026-12-18"); assert.equal(dayOf({ post_date: "2026-12-12" }), "2026-12-12");
+  const ev = postsToEvents([{ post_date: "2026-12-13", event_date: "2026-12-18", event_time: "7:00 PM CT", title: "Forge night", kind: "activity", visibility: "member" }]);
+  assert.deepEqual(ev, [{ date: "2026-12-18", time: "19:00", title: "Forge night", lane: "Activity", vis: "member" }]);
+  const c = read("base/sage-calendar.js");
+  assert.match(c, /e\.vis === "member"/); assert.match(c, /GOLD/);
+  const f = read("base/sage-calendar-feed.js");
+  assert.match(f, /\\u2039 Back to Month/); assert.match(f, /\+ Schedule Activity/); assert.match(f, /"All Posts"/);
+  assert.match(f, /Log in to see Member activities, sign up, or schedule/);
+  assert.match(f, /"\/api\/calendar\/posts\/" \+ encodeURIComponent\(post\.id\) \+ "\/signup"/);
+  assert.match(f, /mine \? "DELETE" : "POST"/);
+  assert.match(f, /"Sign Up"/); assert.match(f, /"Leave"/); assert.match(f, /"Signed up \(" \+ n \+ "\): "/);
+  assert.match(f, /\["public", "Public \(everyone\)"\], \["member", "Members only"\]/);
+  assert.doesNotMatch(f, /innerHTML|insertAdjacentHTML|like_count|view_count/);
+  const m = await import(join(root, "base/sage-calendar-feed.js"));
+  assert.match(m.longDate("2026-12-12"), /^Saturday, Dec 12, 2026$/);
+  assert.equal(m.rosterLine({ signup_count: 0, signups: [] }), "No one has signed up yet.");
+  assert.equal(m.rosterLine({ signup_count: 2, signups: [{ display_name: "Jacob" }, { display_name: "Lou" }] }), "Signed up (2): Jacob, Lou");
+  assert.match(read("base/sage-calendar-feed.css"), /\.cf-dot-mem \{ background: #34d3a0/);
 });
