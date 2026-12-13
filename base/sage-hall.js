@@ -10,10 +10,10 @@
      for a signed-in visitor who has asked Sage what comes next; everyone else sees the same closed door.
    ?hall=0 hides the hall; ?props=0 keeps the bare hall (no furniture) for comparison. */
 import * as THREE from "./vendor/three.module.min.js";
-import { makeShelves } from "./sage-shelves.js?v=4";
+import { makeShelves } from "./sage-shelves.js?v=5";
 import { makeBoard } from "./sage-board.js?v=4";
 import { makeUniversePortal } from "./sage-universe.js?v=4";
-import { makeAgenticCalendar } from "./sage-calendar.js?v=6";
+import { makeAgenticCalendar } from "./sage-calendar.js?v=7";
 import { makeClock } from "./sage-clock.js?v=2";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
 

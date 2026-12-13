@@ -1,5 +1,5 @@
 /* The Library shelves (Dec 9): real, lit bookcases with individual books Sage can take down and put back.
-   LEFT wall  = Paragon (Jacob's home PC): a "D:" case and an "E:" case, each with a brass plaque.
+   LEFT wall  = Paragon (Jacob's home PC): a "D" case and an "E" case, each with a small letter tag, under one shared "PARAGON" plaque.
    RIGHT wall = GitHub, the cloud shelf every seat can read and write: one wide case with a plaque.
    Each case is one merged carcass (1 draw call) and one InstancedMesh of books (1 draw call), so four cases cost eight draws; phones keep
    the same layout with fewer books per row. Books keep a colour family per case so the room reads as organised: D: oxblood and ember,
@@ -94,10 +94,20 @@ function mergeBoxes(list) {
   return geo;
 }
 
-/* The three source cases. th = angle on the wall circle (three.js cylinder convention); the left wall is +a, the right wall is -a. */
+/* Paragon (Jacob 2026-12-13 5:3x PM CT): ONE plaque reading "PARAGON" centred above all the Paragon shelves, and each shelf carries a small
+   tag with just its disk letter ("D", "E"). To add a disk later, add its letter to PARAGON_DISKS: the shelves lay out from the door-side
+   anchor (D stays put) one PARAGON_STEP apart toward the window, and the PARAGON plaque re-centres over the whole group and widens with it. */
+export const PARAGON_DISKS = ["D", "E"];
+const PARAGON_A0 = 1.36, PARAGON_STEP = 0.32, PARAGON_W = 1.42;
+const PARAGON_FAMS = [
+  { h: [0.0, 0.045],  s: [0.5, 0.75],  l: [0.2, 0.36] },   /* D: oxblood and ember */
+  { h: [0.47, 0.54],  s: [0.45, 0.65], l: [0.18, 0.32] },  /* E: deep teal */
+  { h: [0.58, 0.66],  s: [0.25, 0.45], l: [0.30, 0.48] },  /* later disks: slate blue */
+  { h: [0.08, 0.12],  s: [0.45, 0.65], l: [0.26, 0.42] }   /* later disks: amber */
+];
+/* The source cases. th = angle on the wall circle (three.js cylinder convention); the left wall is +a, the right wall is -a. */
 const DEFS = [
-  { id: "d",      side: "left",  a: 1.36,  W: 1.42, label: "PARAGON · D:",      fam: { h: [0.0, 0.045],  s: [0.5, 0.75],  l: [0.2, 0.36] } },
-  { id: "e",      side: "left",  a: 1.04,  W: 1.42, label: "PARAGON · E:",      fam: { h: [0.47, 0.54],  s: [0.45, 0.65], l: [0.18, 0.32] } },
+  ...PARAGON_DISKS.map((disk, i) => ({ id: disk.toLowerCase(), side: "left", a: PARAGON_A0 - i * PARAGON_STEP, W: PARAGON_W, label: disk, tag: true, paragon: true, fam: PARAGON_FAMS[i % PARAGON_FAMS.length] })),
   /* Dec 13: the old GITHUB · CLOUD case is now CLOVER KINGDOM CONTENT, the Kingdom's own clickable shelf (content-shelf.js). The id stays "github" so the Library's source-shelf code keeps working. */
   { id: "github", side: "right", a: -1.2,  W: 2.5,  label: "CLOVER KINGDOM CONTENT", plaqueW: 2.0, content: true, fam: { h: [0.56, 0.64],  s: [0.12, 0.35], l: [0.48, 0.74] } }
 ];
@@ -147,8 +157,8 @@ export function makeShelves(opts = {}) {
     root.add(carcass);
 
     /* plaque on the crown */
-    const plW = def.plaqueW ? Math.min(def.plaqueW, W * 0.9) : Math.min(1.25, W * 0.8);
-    const plPx = plW > 1.25 ? Math.round(plW * 410) : 512; /* canvas width keeps the plate's aspect (96 px tall) */
+    const plW = def.tag ? 0.36 : def.plaqueW ? Math.min(def.plaqueW, W * 0.9) : Math.min(1.25, W * 0.8); /* a Paragon disk tag is small */
+    const plPx = def.tag ? 192 : plW > 1.25 ? Math.round(plW * 410) : 512; /* canvas width keeps the plate's aspect (96 px tall) */
     const pm = new THREE.MeshStandardMaterial({ map: plaqueTex(def.label, plPx), emissiveMap: null, color: 0xffffff, roughness: 0.5, metalness: 0.55, emissive: 0x2a1c08 });
     const plaque = new THREE.Mesh(new THREE.PlaneGeometry(plW, plW * 96 / plPx), pm);
     plaque.name = "Plaque_" + def.id;
@@ -231,6 +241,20 @@ export function makeShelves(opts = {}) {
     c.restore = (sl) => { sl.full = true; refresh(sl); inst.instanceMatrix.needsUpdate = true; };
     cases[def.id] = c;
   });
+
+  /* the one PARAGON plaque, centred above every Paragon shelf (Jacob 2026-12-13) */
+  const par = DEFS.filter((d) => d.paragon);
+  if (par.length) {
+    const aMid = (par[0].a + par[par.length - 1].a) / 2, th = Math.PI + aMid;
+    const span = (par[0].a - par[par.length - 1].a) * (R - 0.15) + PARAGON_W + 0.24; /* outer width of the whole group, cornices included */
+    const plW = Math.min(2.0 + 0.6 * (par.length - 2), span * 0.62), plH = plW * 96 / 820;
+    const pm = new THREE.MeshStandardMaterial({ map: plaqueTex("PARAGON", 820), color: 0xffffff, roughness: 0.5, metalness: 0.55, emissive: 0x2a1c08 });
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(plW, plH), pm);
+    plaque.name = "Plaque_paragon";
+    const rr = R - 0.15 - (CASE_D + 0.10); /* a little proud of the shelf fronts, clear of the curved wall at its ends */
+    plaque.position.set(rr * Math.sin(th), CASE_H + 0.17 + 0.10 + plH / 2, rr * Math.cos(th)); plaque.rotation.y = th + Math.PI;
+    group.add(plaque);
+  }
 
   /* the one animated book (spine to the room) plus its glow and a small title tooltip */
   const active = new THREE.Group(); active.name = "ShelfBook"; active.visible = false;

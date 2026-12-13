@@ -1,5 +1,5 @@
 /* THE AGENTIC CALENDAR: a wall display on the curved stone wall, on the other side of the Writing Wall from THE UNIVERSE portal
-   (the board is at wall angle 0; the UNIVERSE is at +0.96; this is its mirror at -0.96, centred in the free arc between the board and PARAGON · D:).
+   (the board is at wall angle 0; the UNIVERSE is at +0.96; this was its mirror at -0.96, and on Dec 13 it moved to -0.694 so board, calendar, Outside Realm door and Paragon are evenly spaced).
    Dark slate-and-obsidian frame, brushed brass trim and emerald inlay, a brass AGENTIC CALENDAR plaque, and a curved 16:10 screen (2.88 x 1.80 m).
    The screen is one canvas (2048 x 1280 on desktop, 1280 x 800 on phones) drawn locally: the real month from the visitor's own clock with today in gold,
    a live clock, and an "Agentic Schedule" side panel. It invents nothing: until a feed is connected the panel says "none scheduled yet" and shows open slots.
@@ -11,7 +11,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { MONTHS, DAYS, DAYS_LONG, LANES, monthGrid, keyOf, cleanEvents, upcoming, recent, eventDays, previewEvents, pad2 } from "./sage-calendar-data.js?v=5";
 
-export const CALENDAR_TH = -0.96;                 /* wall angle (three.js cylinder convention): mirror of UNIVERSE_TH, centre of the free arc between the board (edge -0.21) and PARAGON · D: (edge -1.65) */
+export const CALENDAR_TH = -0.694;                /* wall angle (three.js cylinder convention). Dec 13 (owner: "separated so its even"): moved from -0.96 toward the board so the gaps board|calendar, calendar|Outside Realm door and door|Paragon D are equal (~0.87 m) */
 const OW = 3.6, OH = 2.52, B = 0.36;              /* outer frame 3.60 x 2.52 m, 0.36 m border (same footprint as the UNIVERSE portal) */
 const SW = OW - 2 * B, SH = OH - 2 * B;           /* screen 2.88 x 1.80 m (16:10) */
 const CY = 1.95;                                  /* screen centre height: frame spans 0.69 to 3.21 m, plaque above */

@@ -13,7 +13,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { OUTSIDE_ORIGIN as O, REALM_OUTSIDE, REALM_HALL, validatePlots, plotLayout, plotPanelModel, PLOT_SIZE, nearDoor } from "./outside-realm-core.js?v=2";
 
-export const HALL_DOOR_TH = -1.41;      /* hall wall angle (three.js cylinder convention), between the Agentic Calendar (-0.96) and PARAGON · D: (-1.78) */
+export const HALL_DOOR_TH = -1.324;     /* hall wall angle (three.js cylinder convention), between the Agentic Calendar (-0.694) and Paragon D (-1.78); Dec 13 moved from -1.41 for even gaps (~0.87 m each side) */
 const HALL_R = 5.6, WALK_R = 5.0;      /* the hall wall, and how far out a visitor can walk (walk.js) */
 const KEEP_R = 7.5, KEEP_H = 9.5;      /* the hall seen from outside: a round stone keep */
 const GROUNDS_R = 80;                  /* how far the grounds reach from the keep */

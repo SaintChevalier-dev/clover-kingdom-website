@@ -16,7 +16,7 @@ test("index loads the realm after walk.js, with its stylesheet, and cache-busts 
 });
 
 test("door / exit transition: a door on the hall wall goes out, the keep door and Back to the hall come back, behind a fade", () => {
-  assert.match(realmJs, /export const HALL_DOOR_TH = -1\.41;/);
+  assert.match(realmJs, /export const HALL_DOOR_TH = -1\.324;/);
   assert.match(realmJs, /THE OUTSIDE REALM/);
   assert.match(realmJs, /function goOutside\(\)/); assert.match(realmJs, /function goInside\(\)/);
   assert.match(realmJs, /walk\.setRealm\(REALM_OUTSIDE, \{ solid: solidOut, groundY: O\.y, home: OUT_HOME \}, OUT_HOME\)/);

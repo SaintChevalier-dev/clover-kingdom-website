@@ -7,22 +7,26 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p) => readFileSync(join(root, p), "utf8");
 
-test("AGENTIC CALENDAR: mounted in the hall, mirror of UNIVERSE_TH on the free arc beside the board, no network, no invented events", () => {
+test("AGENTIC CALENDAR: mounted in the hall, evenly spaced between the board and the Outside Realm door, no network, no invented events", () => {
   const c = read("base/sage-calendar.js"), hall = read("base/sage-hall.js"), s3d = read("base/sage-3d.js"), idx = read("index.html");
-  assert.match(hall, /import \{ makeAgenticCalendar \} from "\.\/sage-calendar\.js\?v=6"/);
+  assert.match(hall, /import \{ makeAgenticCalendar \} from "\.\/sage-calendar\.js\?v=7"/);
   assert.match(hall, /makeAgenticCalendar\(\{ lite: LITE, R \}\)/);
-  assert.match(s3d, /sage-hall\.js\?v=30/);
+  assert.match(s3d, /sage-hall\.js\?v=31/);
   assert.match(idx, /sage-3d\.js\?v=11[2-9]/);
-  assert.match(c, /export const CALENDAR_TH = -0\.96;/);
+  assert.match(c, /export const CALENDAR_TH = -0\.694;/);
   assert.match(c, /OW = 3\.6, OH = 2\.52, B = 0\.36/);              /* 3.60 x 2.52 m frame, 2.88 x 1.80 m (16:10) screen */
   assert.match(c, /plaqueTex\("AGENTIC CALENDAR"\)/);
   assert.match(c, /cvs\.width = LITE \? 1280 : 2048; cvs\.height = LITE \? 800 : 1280/);
   assert.match(c, /calendarPreview=1/);
   assert.doesNotMatch(c, /fetch\(|XMLHttpRequest|<iframe|innerHTML|eval\(|new Function|localStorage|document\.cookie/);
-  /* breathing room on the R = 5.6 wall: board edge 0.21 rad, PARAGON · D: edge 1.78 - 0.13 = 1.65 rad, frame half-width 1.8 m */
-  const R = 5.6, half = 1.8 / R, boardEdge = 1.2 / R, caseEdge = 1.78 - 0.71 / R, th = 0.96;
-  assert.ok(th - half - boardEdge > 0.3, "clear of the board");
-  assert.ok(caseEdge - (th + half) > 0.3, "clear of PARAGON · D:");
+  /* Dec 13 wall layout: even gaps board | calendar | Outside Realm door | Paragon D (about 0.87 m each), frame half-width 1.8 m */
+  const R = 5.6, half = 1.8 / 5.54, boardEdge = 1.2 / R, caseEdge = 1.7816 - 0.83 / 5.45, th = 0.694;
+  const door = 1.324, doorHalf = 0.825 / 5.51;
+  assert.ok(th - half - boardEdge > 0.12, "clear of the board");
+  assert.ok((door - doorHalf) - (th + half) > 0.12, "clear of the Outside Realm door");
+  const gaps = [th - half - boardEdge, (door - doorHalf) - (th + half), caseEdge - (door + doorHalf)].map((g) => g * R);
+  gaps.forEach((g) => assert.ok(Math.abs(g - gaps[0]) < 0.05, "even gaps: " + gaps.map((x) => x.toFixed(2)).join(", ")));
+  assert.match(read("base/outside-realm.js"), /export const HALL_DOOR_TH = -1\.324;/);
 });
 
 test("calendar data: 42-cell Sunday-first month grid, real dates", async () => {
