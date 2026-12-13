@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-a4ad09c670a1",
-      "target": "github",
-      "title": "Knight amber B1-B4: a failed revocation check is not a…",
-      "ts": "2026-12-08T07:29:10-06:00"
-    },
-    {
       "id": "commit-026657a931eb",
       "target": "github",
       "title": "Knight amber C1-C4: atomic email-link claim before…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Sage arms down while speaking or using an item (Jacob…",
       "ts": "2026-12-13T14:14:07-06:00"
+    },
+    {
+      "id": "commit-86cb109d5053",
+      "target": "github",
+      "title": "Sage gestures (Jacob next steps 1-4): Universe…",
+      "ts": "2026-12-13T15:27:48-06:00"
     }
   ]
 }
