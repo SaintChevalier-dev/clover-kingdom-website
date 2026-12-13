@@ -106,7 +106,7 @@
         <div class="ck-connection" data-door="github"><span class="ck-connection-light" aria-hidden="true"></span><span class="ck-connection-name">GitHub</span><a class="ck-connection-btn" data-connect="github" href="https://auth.cloverkingdom.net/auth/link/github" hidden>Connect</a><span class="ck-connection-ok" hidden>Connected</span></div>
         <div class="ck-connection" data-door="discord"><span class="ck-connection-light" aria-hidden="true"></span><span class="ck-connection-name">Discord</span><a class="ck-connection-btn" data-connect="discord" href="https://auth.cloverkingdom.net/auth/link/discord" hidden>Connect</a><span class="ck-connection-ok" hidden>Connected</span></div>
       </div>
-      <button class="ck-topbar-drop-item" id="bug-report-btn" type="button" aria-haspopup="dialog" aria-controls="bug-report">Send feedback or report a bug</button>
+      <button class="ck-topbar-drop-item" id="bug-report-btn" type="button" aria-haspopup="dialog" aria-controls="bug-report">Report an issue or bug</button>
       <button class="ck-topbar-drop-item" id="logout-btn" type="button" hidden>Log out</button>
     </div>
   </div>
@@ -160,18 +160,17 @@
     </section>
     <section class="bug-report" id="bug-report" hidden role="dialog" aria-modal="true" aria-labelledby="bug-title">
       <form class="bug-card" id="bug-form" novalidate>
-        <h2 id="bug-title">Send feedback or report a bug</h2>
-        <p class="bug-lead">Teach us something: an idea, a playtest note, what confused you, or something broken. The Wizard King will see it. Guests can send this too.</p>
-        <label for="bug-desc">What do you want to tell us? (required)</label>
-        <textarea id="bug-desc" maxlength="2000" required placeholder="What you tried, what you thought, what you would change or teach us. For a bug: what you did, what you expected, what happened instead"></textarea>
-        <label for="bug-category">What is it about?</label>
+        <h2 id="bug-title">Report an issue or bug</h2>
+        <p class="bug-lead">Something broken or not working right? Tell us straight. The Wizard King will see it. Guests can send this too.</p>
+        <label for="bug-desc">What went wrong? (required)</label>
+        <textarea id="bug-desc" maxlength="2000" required placeholder="What you did, what you expected, what happened instead"></textarea>
+        <label for="bug-category">Where is the issue?</label>
         <select id="bug-category">
-          <option value="Feedback / idea / playtest note" selected>Feedback / idea / playtest note</option>
+          <option value="Other" selected>Bug / issue (general)</option>
           <option value="3D Room / Sage">3D Room / Sage (bug)</option>
           <option value="Login / Billing">Login / Billing</option>
           <option value="Seat Key / SI">Seat Key / SI</option>
           <option value="Calendar / Chat">Calendar / Chat</option>
-          <option value="Other">Other</option>
         </select>
         <div class="bug-row" id="bug-contact-row">
           <label for="bug-contact">Email or handle (optional, so we can follow up)</label>
@@ -204,7 +203,7 @@
           <button type="button" data-q="What is the Clover Kingdom?">What is the Clover Kingdom?</button>
           <button type="button" data-q="How do I join?">How do I join?</button>
           <button type="button" data-q="I'd like to teach you something.">Teach Sage something</button>
-          <button type="button" id="sage-feedback-btn" aria-haspopup="dialog" aria-controls="bug-report">Send feedback</button>
+          <button type="button" id="sage-report-btn" aria-haspopup="dialog" aria-controls="bug-report">Report an issue</button>
           <button type="button" id="sage-board-reset" hidden aria-label="Reset the chalkboard to the welcome board" title="Clear your chalkboard and bring back the welcome board">Reset board</button>
         </div>
         <form class="sage-form" id="sage-form" autocomplete="off">
@@ -269,6 +268,6 @@
   <script type="module" src="/base/walk.js?v=6"></script>
   <script src="/base/essence-drop.js?v=26" defer></script>
   <script src="/base/sage-library.js?v=4" defer></script>
-  <script src="/base/member-panel.js?v=2" defer></script>
+  <script src="/base/member-panel.js?v=3" defer></script>
 </body>
 </html>

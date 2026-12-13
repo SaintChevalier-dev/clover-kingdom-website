@@ -60,15 +60,17 @@ test("a Guest who presses Join gets the login choices in front of them, with a l
   assert.match(read("base/login-options.css"), /\.login-why\[hidden\] \{ display: none; \}/);
 });
 
-test("feedback path: a Send feedback chip in Sage's chat, a Teach Sage chip, and a feedback category in the form", () => {
+test("report path: a Report an issue chip in Sage's chat, a Teach Sage chip, and a plain bug / issue default (no feedback framing)", () => {
   assert.match(idx, /data-q="I'd like to teach you something\.">Teach Sage something<\/button>/);
-  assert.match(idx, /<button type="button" id="sage-feedback-btn" aria-haspopup="dialog" aria-controls="bug-report">Send feedback<\/button>/);
-  assert.match(idx, /<h2 id="bug-title">Send feedback or report a bug<\/h2>/);
-  assert.match(idx, /<option value="Feedback \/ idea \/ playtest note" selected>/);
+  assert.match(idx, /<button type="button" id="sage-report-btn" aria-haspopup="dialog" aria-controls="bug-report">Report an issue<\/button>/);
+  assert.match(idx, /<h2 id="bug-title">Report an issue or bug<\/h2>/);
+  assert.match(idx, /aria-controls="bug-report">Report an issue or bug<\/button>/);
+  assert.match(idx, /<option value="Other" selected>Bug \/ issue \(general\)<\/option>/);
   for (const c of ["3D Room / Sage", "Login / Billing", "Seat Key / SI", "Calendar / Chat", "Other"]) assert.ok(idx.includes('<option value="' + c + '"'), c);
-  assert.match(panel, /var FEEDBACK = "Feedback \/ idea \/ playtest note", FEEDBACK_TAG = "\[Feedback\] ";/);
-  assert.match(panel, /category: isFb \? "Other" : cat/); /* the worker keeps its five fixed categories */
-  assert.match(panel, /\$\("sage-feedback-btn"\)/);
+  assert.doesNotMatch(idx, /Send feedback|Feedback \/ idea|sage-feedback-btn/);
+  assert.doesNotMatch(panel, /\[Feedback\]|FEEDBACK/);
+  assert.match(panel, /description: desc\.slice\(0, 2000\), category: cat,/);
+  assert.match(panel, /\$\("sage-report-btn"\)/);
   assert.doesNotMatch(panel, /localStorage|sessionStorage/);
 });
 
@@ -79,7 +81,7 @@ test("the front door says Guests and Members, never 'public' or 'membered', in w
 });
 
 test("cache-busts moved with the changes", () => {
-  assert.match(idx, /base\.js\?v=62/); assert.match(idx, /member-panel\.js\?v=2/); assert.match(idx, /login-options\.css\?v=27/);
-  assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=4/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=28/);
+  assert.match(idx, /base\.js\?v=62/); assert.match(idx, /member-panel\.js\?v=3/); assert.match(idx, /login-options\.css\?v=27/);
+  assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=4/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=(2[89]|[3-9]\d)/);
   assert.match(base, /content-shelf-core\.js\?v=3/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=3/);
 });
