@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta name="robots" content="index, follow">
+  <meta name="description" content="Essence (ESS): the Clover Kingdom's internal count. Public totals and tiers.">
+  <link rel="canonical" href="https://cloverkingdom.net/essence/">
+  <title>Essence - Clover Kingdom</title>
+  <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
+  <link rel="stylesheet" href="/sage/sage.css?v=2">
+</head>
+<body>
+<main class="sg">
+<p><a href="/base/">&larr; Sage</a></p>
+<h1>Essence</h1>
+<p>Essence (ESS) is the Kingdom's own count. One ESS is made for each sealed money-path event: a sale closed, a product shipped, or a packet that unblocks a sale. Activity alone does not make ESS. It is not sold, it is not a market coin, and it has no outside price. It can be redeemed only for Kingdom access or service, and only against sealed Kingdom revenue.</p>
+<p>This is not the Essence Tracks count in the top bar. That count is your own chat turns in this browser.</p>
+<p id="ess-status">Loading the latest totals...</p>
+
+<h2>ESS</h2>
+<ul id="ess-totals"></ul>
+
+<h2>Power levels</h2>
+<p>Everyone and everything has a power level, a separate number built from proven work. The tier names below are a draft.</p>
+<ul id="ess-tiers"></ul>
+
+<div id="ess-optin-wrap" hidden>
+  <h2>Members who chose to show their number</h2>
+  <ul id="ess-optin"></ul>
+</div>
+
+<p class="sg-foot" id="ess-foot">Essence is an in-Kingdom count, not an investment.</p>
+</main>
+<script src="/essence/essence.js"></script>
+</body>
+</html>
