@@ -34,6 +34,58 @@ function btn(label, cls) { const b = el("button", "offer-chip find-btn " + (cls 
 function outLink(link, label) { const a = el("a", "offer-chip find-buy", label || ("Buy direct at " + link.domain)); a.href = link.url; a.target = "_blank"; a.rel = "noopener noreferrer nofollow ugc"; return a; }
 function quiet(box, line) { let q = box.querySelector(".find-quiet"); if (!q) { q = el("span", "find-quiet"); q.setAttribute("role", "status"); box.appendChild(q); } q.textContent = line; }
 
+/* "Sage buys it for you" (Phase 2, guided checkout). Shown only when GET /api/buy/status says live (BUY_FOR_YOU=on on the auth Worker;
+   it is OFF until the tax question is settled). Sage walks the person through buying on the seller's own site with their own card: the
+   Kingdom never touches the item money and never asks for a shipping address. The assistance fee checkout is a stub ("not live yet"). */
+let buyStatusP = null;
+function buyStatus() {
+  if (!buyStatusP) buyStatusP = fetch(AUTH + "/api/buy/status", { credentials: "include", cache: "no-store" }).then((r) => r.json()).catch(() => null);
+  return buyStatusP;
+}
+const BUY_ERRORS = { over_guest_cap: "Guests can use this for items up to $500. You can still buy directly from the seller.", price_needed_for_guests: "Add the price you see on the seller's page first.",
+  bad_price: "That price doesn't look right. Use a number like 249.99.", rate_limited: "That's a lot of walk-throughs for today. Try again tomorrow.", bad_url: "That link can't be used for this." };
+function assistPanel(c, item, st) {
+  const old = c.querySelector(".find-assist-panel"); if (old) { old.remove(); return; }
+  const fee = st && st.fee ? st.fee : { usd: 3, placeholder: true };
+  const p = el("div", "find-form find-assist-panel");
+  p.appendChild(el("span", "find-why", "Sage walks you through buying it on " + item.domain + " with your own card. You type your address and card into the seller's site; the Kingdom never sees them."));
+  p.appendChild(el("span", "find-price", "Assistance fee: $" + fee.usd + (fee.placeholder ? " (placeholder)" : "") + ". Fee checkout isn't live yet, so nothing is charged."));
+  if (st && st.refundRule) p.appendChild(el("span", "find-why", txt(st.refundRule, 240)));
+  p.appendChild(el("span", "find-disclaimer", DELIVERY_NOTE));
+  const price = el("input"); price.name = "price"; price.inputMode = "decimal"; price.maxLength = 12; price.placeholder = "Price you see on the seller's page"; price.setAttribute("aria-label", "Price you see on the seller's page");
+  if (item.price) price.value = String(item.price).replace(/^\$/, "");
+  const go = btn("Start the walk-through", "find-assist-go");
+  p.append(price, go);
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    const r = await post("/api/buy/start", { name: item.name, url: item.url, price: txt(price.value, 12) });
+    go.disabled = false;
+    if (r.j && r.j.state === "not_live") { quiet(p, txt(r.j.message, 200) || "This isn't switched on yet."); return; }
+    if (!r.j || !r.j.ok) { quiet(p, BUY_ERRORS[r.j && r.j.error] || "That couldn't start just now."); return; }
+    price.remove(); go.remove();
+    const ol = el("ol", "find-steps"); (Array.isArray(r.j.steps) ? r.j.steps : []).slice(0, 8).forEach((s) => ol.appendChild(el("li", null, txt(s, 300))));
+    p.appendChild(ol);
+    const link = safeLink(item.url); if (link) p.appendChild(outLink(link, "Open " + link.domain));
+    if (r.j.fee && r.j.fee.line) p.appendChild(el("span", "find-price", txt(r.j.fee.line, 200)));
+    const row = el("span", "find-row"), placed = btn("Placed", "find-assist-placed"), nope = btn("I couldn't finish", "find-assist-couldnt");
+    const finish = async (outcome) => {
+      placed.disabled = nope.disabled = true;
+      const f = await post("/api/buy/finish", { id: r.j.id, outcome });
+      if (f.j && f.j.ok) { row.remove(); quiet(p, txt(f.j.fee && f.j.fee.line, 240) || "Noted."); } else { placed.disabled = nope.disabled = false; quiet(p, "That didn't save. Try again."); }
+    };
+    placed.addEventListener("click", () => finish("placed")); nope.addEventListener("click", () => finish("couldnt"));
+    row.append(placed, nope); p.appendChild(row);
+  });
+  c.appendChild(p);
+}
+async function addBuyButton(row, c, item) {
+  const st = await buyStatus();
+  if (!st || st.live !== true) return; /* switched off: no button at all */
+  const b = btn("Have Sage walk you through buying", "find-assist");
+  b.addEventListener("click", () => assistPanel(c, item, st));
+  row.appendChild(b);
+}
+
 /* the submit form: name + link prefilled from a result (editable), or empty for something the person found themselves */
 function submitForm(box, pre, query) {
   const old = box.querySelector(".find-form"); if (old) { old.remove(); return; }
@@ -91,6 +143,7 @@ function catalogCard(item) {
     c.appendChild(f); try { ta.focus(); } catch (_) {}
   });
   row.append(own, xp); c.appendChild(row);
+  addBuyButton(row, c, { name: txt(item.name, 120), url: link.url, domain: link.domain, price: null });
   return c;
 }
 function webCard(res, query) {
@@ -104,6 +157,7 @@ function webCard(res, query) {
   const add = btn("Add to the Kingdom catalogue", "find-add");
   add.addEventListener("click", () => submitForm(c, { name: txt(res.name, 120), url: link.url, why: txt(res.why, 280) }, query));
   row.appendChild(add); c.appendChild(row);
+  addBuyButton(row, c, { name: txt(res.name, 120), url: link.url, domain: link.domain, price: res.price && /^\$[\d,]+(?:\.\d{2})?$/.test(res.price) ? res.price : null });
   return c;
 }
 

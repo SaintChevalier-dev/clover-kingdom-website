@@ -328,3 +328,5 @@ body.sage-open #sage-scroll .msg-source:hover, body.sage-open #sage-scroll .msg-
 .msg-find .find-form { display: flex; flex-direction: column; gap: 5px; }
 .msg-find .find-form input, .msg-find .find-form textarea { font: inherit; font-size: 13px; padding: 5px 7px; border-radius: 6px; border: 1px solid rgba(232,200,119,.5); background: rgba(255,255,255,.92); color: #222; width: 100%; box-sizing: border-box; }
 body.sage-open #sage-scroll .msg-find { background: rgba(255,248,228,.55); border-color: rgba(122,72,28,.5); color: #3d2a12; }
+.msg-find .find-steps { margin: 4px 0 2px 18px; padding: 0; font-size: 12.5px; }
+.msg-find .find-assist-panel { border-top: 1px dashed rgba(232,200,119,.45); padding-top: 6px; margin-top: 4px; }

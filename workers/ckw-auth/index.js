@@ -16,6 +16,7 @@ import { submitBugReport, listBugReports } from "./bug-reports.js";
 import { applyPenalty, liftPenalty, listPenalties, searchMembers, guestLockStatus, recordIpSeen, ipIsBlocked, BLOCK_MESSAGE } from "./penalties.js";
 import { submitUniverseSearch } from "./universe-search.js";
 import { universeFind, submitCatalog, ownCatalog, noteCatalog, catalogQueue, reviewCatalog, CATALOG_VERSION } from "./catalog.js";
+import { buyStatus, startAssist, finishAssist } from "./buy.js";
 import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } from "./round-table-scrolls.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
@@ -1273,7 +1274,7 @@ async function route(req, env) {
   }
   // Kingdom community catalogue + universe item finder (catalog.js, migration 0017, 2026-12-13). Guests and Members alike; a find or a
   // submission never needs a login. Submissions and XP notes wait for owner review; only the owner reads the queue and approves.
-  if (k === "POST /api/universe/find" || k === "POST /api/catalog/submit" || k === "POST /api/catalog/own" || k === "POST /api/catalog/note" || k === "POST /api/catalog/review") {
+  if (k === "POST /api/universe/find" || k === "POST /api/catalog/submit" || k === "POST /api/catalog/own" || k === "POST /api/catalog/note" || k === "POST /api/catalog/review" || k === "POST /api/buy/start" || k === "POST /api/buy/finish") {
     if (await limited(env, req, url.pathname)) return json(env, { ok: false, error: "rate_limited" }, 429);
     if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
     const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
@@ -1298,16 +1299,22 @@ async function route(req, env) {
       else if (k === "POST /api/catalog/submit") out = await submitCatalog(env, { tier, memberKey, ip, body });
       else if (k === "POST /api/catalog/own") out = await ownCatalog(env, { memberKey, ip, body });
       else if (k === "POST /api/catalog/note") out = await noteCatalog(env, { tier, memberKey, ip, body });
+      else if (k === "POST /api/buy/start") out = await startAssist(env, { tier, memberKey, ip, body });
+      else if (k === "POST /api/buy/finish") out = await finishAssist(env, { memberKey, ip, body });
       else {
         if (!owner) return json(env, { error: "forbidden" }, 403);
         out = await reviewCatalog(env, { reviewer: "owner", body });
       }
     } catch (_) { return json(env, { ok: false, error: "catalog_unavailable" }, 503); }
     if (out.error) { const r = json(env, { ok: false, error: out.error }, out.status || 400); if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter)); return r; }
-    const r = json(env, { ...out, ok: true }, k === "POST /api/catalog/submit" && !out.already ? 201 : 200);
+    if (out.state === "not_live") { const { status: _s, ...pub } = out; const r = json(env, pub, 200); r.headers.set("Cache-Control", "private, no-store"); return r; } /* buy-for-you switched off */
+    const { status: _st, ...outPub } = out;
+    const r = json(env, { ...outPub, ok: true }, k === "POST /api/catalog/submit" && !out.already ? 201 : 200);
     r.headers.set("Cache-Control", "private, no-store");
     return r;
   }
+  // "Sage buys it for you" (buy.js): guided checkout, SWITCHED OFF unless BUY_FOR_YOU=on. Public status read; no money is ever taken here.
+  if (k === "GET /api/buy/status") { const r = json(env, buyStatus(env)); r.headers.set("Cache-Control", "no-store"); return r; }
   if (k === "GET /api/catalog/queue") {
     const m = await sessionMember(env, req);
     if (!m) return json(env, { signedIn: false }, 401);
