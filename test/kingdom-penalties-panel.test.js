@@ -19,6 +19,10 @@ class Node {
   set textContent(v) { this._text = String(v); }
   get textContent() { return this._text + this.children.map((c) => (c.textContent !== undefined ? c.textContent : String(c.data || ""))).join(""); }
   addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
+  get id() { return this.attrs.id; }
+  set id(v) { this.attrs.id = v; }
+  set href(v) { this.attrs.href = v; }
+  get href() { return this.attrs.href; }
   get classList() { const s = this; return { add(c) { s.className += " " + c; } }; }
   all(out = []) { out.push(this); this.children.forEach((c) => c.all && c.all(out)); return out; }
 }
@@ -92,4 +96,23 @@ test("owner panel source: text goes in as text only, nothing stored, only the au
   assert.match(html, /noindex, nofollow/); assert.match(html, /default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:\/\/auth\.cloverkingdom\.net/);
   assert.doesNotMatch(html, /<script>|onclick=|style=/);
   assert.doesNotMatch(src + html + read("owner/penalties/penalties.css"), /\bpublic\b/i);
+});
+
+test("member panel: the owner-only Penalties link is built by script only for the owner, and is not in the page source for anyone else", () => {
+  const panel = read("base/member-panel.js"), front = read("index.html");
+  assert.doesNotMatch(front, /owner\/penalties|Penalties \(owner\)/, "not in the page markup");
+  assert.match(panel, /renderOwnerLink\(signed && me\.isOwner === true\)/);
+  const doc = makeDom(); const menu = new Node("div"); const anchor = Object.assign(new Node("button"), { attrs: { id: "manage-membership-menu-btn" } });
+  menu.appendChild(anchor); doc.body.appendChild(menu);
+  menu.insertBefore = (n, ref) => { menu.children.splice(menu.children.indexOf(ref), 0, n); n.parentNode = menu; };
+  anchor.parentNode = menu; menu.removeChild = (c) => { menu.children = menu.children.filter((x) => x !== c); };
+  const listeners = {}; let ready = "complete";
+  const ctx = vm.createContext({ document: Object.assign(doc, { readyState: ready, addEventListener() {} }), window: { addEventListener: (t, f) => { listeners[t] = f; }, MutationObserver: undefined }, fetch: () => Promise.reject(new Error("no")), navigator: {}, setTimeout, console });
+  vm.runInContext(panel, ctx);
+  const links = () => menu.children.filter((c) => c.attrs.id === "penalties-menu-link");
+  for (const me of [null, { signedIn: false }, { signedIn: true, isOwner: false }, { signedIn: true }]) { listeners["ckw:me"]({ detail: me }); assert.equal(links().length, 0); }
+  listeners["ckw:me"]({ detail: { signedIn: true, isOwner: true } });
+  assert.equal(links().length, 1); assert.equal(links()[0].attrs.href, "/owner/penalties/"); assert.equal(links()[0].textContent, "Penalties (owner)");
+  listeners["ckw:me"]({ detail: { signedIn: true, isOwner: true } }); assert.equal(links().length, 1, "not duplicated");
+  listeners["ckw:me"]({ detail: { signedIn: false } }); assert.equal(links().length, 0, "removed when no longer the owner");
 });

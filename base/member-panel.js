@@ -28,7 +28,20 @@
     var sk = $("seat-key-btn"); if (sk) sk.hidden = !(signed && paid(me));
     if (!(signed && paid(me))) closeSeatPanel();
     renderSeatStatus();
+    renderOwnerLink(signed && me.isOwner === true);
     var contact = $("bug-contact-row"); if (contact) contact.hidden = signed; /* logged in: the report is tied to the login server-side */
+  }
+
+  /* Owner-only door to the penalty panel (Level 1 Guest lock / Level 2 Block). The link does not exist in the page for anyone else:
+     it is created here only when /api/me says isOwner, and removed again if that stops being true. The auth Worker re-checks the owner on every call. */
+  function renderOwnerLink(isOwner) {
+    var old = $("penalties-menu-link");
+    if (!isOwner) { if (old && old.parentNode) old.parentNode.removeChild(old); return; }
+    if (old) return;
+    var anchor = $("manage-membership-menu-btn"); if (!anchor || !anchor.parentNode) return;
+    var a = document.createElement("a");
+    a.id = "penalties-menu-link"; a.className = "ck-topbar-drop-item"; a.href = "/owner/penalties/"; a.textContent = "Penalties (owner)";
+    anchor.parentNode.insertBefore(a, anchor);
   }
 
   /* ---------- Seat Key panel ---------- */

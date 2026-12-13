@@ -76,6 +76,7 @@
       el("div", { id: "status", role: "status" })
     ]);
     card.appendChild(form);
+    card.appendChild(el("p", { id: "edge", class: "muted" }));
     card.appendChild(el("h2", { text: "Active penalties" }));
     card.appendChild(el("div", { id: "active" }));
     card.appendChild(el("h2", { text: "Lifted (history)" }));
@@ -124,7 +125,8 @@
         if (r.status === 200 && r.body.ok) {
           var extra = r.body.level === 2 ? " Networks closed: " + r.body.networksBlocked + "." : "";
           var sub = r.body.subscriptionStatus === "active" || r.body.subscriptionStatus === "trialing" ? " Note: this account has an active Membership. A penalty does not cancel or refund it; use Revoke membership if that is what you want." : "";
-          say("Applied." + extra + sub, true); reason.value = ""; load();
+          var edgeNote = r.body.edge === "added" ? " Also closed at Cloudflare's edge, so the page itself will not load for that address." : r.body.edge === "not_connected" && v === "ip" ? " Not closed at Cloudflare's edge yet (that connection is not set up); the Kingdom's own servers still refuse it." : r.body.edge === "failed" ? " WARNING: the Cloudflare edge list could not be updated; the Kingdom's own servers still refuse it." : "";
+          say("Applied." + extra + edgeNote + sub, true); reason.value = ""; load();
         } else say(errText(r.body), false);
       }).catch(function () { applyBtn.disabled = false; say("Could not reach the Kingdom's servers.", false); });
     });
@@ -150,7 +152,7 @@
           if (note === null) return;
           b.disabled = true;
           api("POST", "/api/owner/penalties/lift", { id: p.id, reason: note }).then(function (r) {
-            if (r.status === 200 && r.body.ok) { say("Lifted.", true); load(); } else { b.disabled = false; say(errText(r.body), false); }
+            if (r.status === 200 && r.body.ok) { say(r.body.edge === "failed" ? "Lifted, but the Cloudflare edge list could not be updated. Remove that address from the list ckw_level2_blocks by hand." : "Lifted.", r.body.edge !== "failed"); load(); } else { b.disabled = false; say(errText(r.body), false); }
           }).catch(function () { b.disabled = false; say("Could not reach the Kingdom's servers.", false); });
         });
         cells.push(el("td", {}, [b]));
@@ -164,6 +166,8 @@
       var a = document.getElementById("active"), h = document.getElementById("history");
       if (!a || !h) return;
       clear(a); clear(h);
+      var e = document.getElementById("edge");
+      if (e && r.body && r.body.edge) e.textContent = r.body.edge.connected ? "Cloudflare edge list: connected. A Level 2 on a typed IP address also stops the page loading for that address." : "Cloudflare edge list: not connected yet. A Level 2 is refused by the Kingdom's servers, and the page shows a closed-door message, but the page file still loads.";
       if (r.status !== 200 || !r.body.penalties) { a.appendChild(el("p", { class: "err", text: errText(r.body) })); return; }
       a.appendChild(table(r.body.penalties.filter(function (p) { return p.active; }), true));
       h.appendChild(table(r.body.penalties.filter(function (p) { return !p.active; }), false));
