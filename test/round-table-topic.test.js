@@ -20,6 +20,7 @@ test("tableIntent: table phrases open the scroll with the topic, leave phrases b
   T("let's table the Outside World", "the Outside World");
   T("let\u2019s table pricing tiers", "pricing tiers");
   T("lets table Guests vs Members", "Guests vs Members");
+  T("let us table Guests vs Members", "Guests vs Members");
   T("table the guest vs member tiers", "the guest vs member tiers");
   T("table domain plots", "domain plots");
   T("open the round table on Webverse revenue", "Webverse revenue");
@@ -163,7 +164,7 @@ test("round-table-scroll.js: opens from the 3D click, tables a topic, logs turns
 
 test("base.js wiring: table and leave are answered first, a locked topic frames the live prompt, logs the turn and blocks room-item hijacks", () => {
   const b = read("base/base.js");
-  assert.match(b, /import\("\.\/round-table-core\.js\?v=1"\)/);
+  assert.match(b, /import\("\.\/round-table-core\.js\?v=2"\)/);
   const iMine = b.indexOf('const mine = say("you", q);'), iTable = b.indexOf("const ti = TCORE ? TCORE.tableIntent(q) : null;"), iLocked = b.indexOf("const locked = !isCrisis && !!(RT && RT.isLocked());");
   const iBoard = b.indexOf("const bc = !locked && !CRISIS_RE.test(q) ? boardCommand(q) : null;");
   assert.ok(iMine > 0 && iMine < iTable && iTable < iLocked && iLocked < iBoard, "table intents run before every other shortcut, then the lock flag");
@@ -218,12 +219,12 @@ test("room inventory lists the Round Table Scroll, and Sage's what's-in-this-roo
   assert.match(read("base/base.js"), /ok\("roundtable", window\.CKWRoundTable\)/);
 });
 
-test("cache-busted tags: round-table scroll css/js, base.js v59, sage-3d.js v109, content-shelf-core v2; CSS never covers the chat box", () => {
+test("cache-busted tags: round-table scroll css/js, base.js v60, sage-3d.js v109, content-shelf-core v2; CSS never covers the chat box", () => {
   const idx = read("index.html");
   assert.match(idx, /<link rel="stylesheet" href="\/base\/round-table-scroll\.css\?v=1">/);
-  assert.match(idx, /<script type="module" src="\/base\/round-table-scroll\.js\?v=1"><\/script>/);
-  assert.match(idx, /base\.js\?v=59/); assert.match(idx, /sage-3d\.js\?v=109/);
-  assert.match(read("base/round-table-scroll.js"), /round-table-core\.js\?v=1/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=2/); assert.match(read("base/base.js"), /content-shelf-core\.js\?v=2/);
+  assert.match(idx, /<script type="module" src="\/base\/round-table-scroll\.js\?v=2"><\/script>/);
+  assert.match(idx, /base\.js\?v=60/); assert.match(idx, /sage-3d\.js\?v=109/);
+  assert.match(read("base/round-table-scroll.js"), /round-table-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=2/); assert.match(read("base/base.js"), /content-shelf-core\.js\?v=2/);
   assert.match(idx, /script-src 'self'/);
   const css = read("base/round-table-scroll.css");
   assert.match(css, /\.rts\.rts-side \{[^}]*left: 14px[^}]*width: min\(340px, calc\(50vw - 36px\)\)/, "wide: docked on the left half; the chat keeps the right half");

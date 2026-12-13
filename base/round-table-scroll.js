@@ -5,7 +5,7 @@
      window.openRoundTable(topic?)
      window.CKWRoundTable = { open(opts), table(topic, opts), breakTable(opts), logTurn(user, sage), isOpen(), isLocked(), topic(), frame(text), state() }
    Everything shown is set with textContent. The topic passes sanitizeTopic() (max 140 chars) in round-table-core.js before it is shown or sent. */
-import { sanitizeTopic, frameMessage, lockedReply, openReply, BADGE_OPEN, BADGE_LOCKED, NOTICE_LEFT, TOPIC_MAX } from "./round-table-core.js?v=1";
+import { sanitizeTopic, frameMessage, lockedReply, openReply, BADGE_OPEN, BADGE_LOCKED, NOTICE_LEFT, TOPIC_MAX } from "./round-table-core.js?v=2";
 
 const LOG_MAX = 60;
 const S = { open: false, locked: false, topic: "", log: [] };

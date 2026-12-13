@@ -189,7 +189,7 @@ test("cache-busted tags: content-shelf css/js, base.js, sage-3d.js, sage-portal.
   const idx = read("index.html");
   assert.match(idx, /<link rel="stylesheet" href="\/base\/content-shelf\.css\?v=1">/);
   assert.match(idx, /<script type="module" src="\/base\/content-shelf\.js\?v=1"><\/script>/);
-  assert.match(idx, /base\.js\?v=59/); assert.match(idx, /sage-3d\.js\?v=109/); assert.match(idx, /sage-portal\.js\?v=3/);
+  assert.match(idx, /base\.js\?v=60/); assert.match(idx, /sage-3d\.js\?v=109/); assert.match(idx, /sage-portal\.js\?v=3/);
   assert.match(read("base/sage-portal.js"), /sage-portal-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=2/);
   assert.match(idx, /connect-src 'self'/); assert.doesNotMatch(idx, /content-shelf\.json/, "the data file is fetched, not inlined");
 });

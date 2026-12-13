@@ -25,7 +25,7 @@ export function sanitizeTopic(s) {
   return t;
 }
 
-const FILL = String.raw`(?:(?:hey|hi|hello|ok|okay|so|and|now|alright|sage)[ ,]+)*(?:(?:please|pls)[ ,]+)?(?:(?:can|could|would|will) you[ ,]+)?(?:please[ ,]+)?(?:(?:i(?:'d| would)? (?:like|want|wanna|need) to|i'?m going to|let me|we should|we need to|we can|we could)[ ,]+)?`;
+const FILL = String.raw`(?:(?:hey|hi|hello|ok|okay|so|and|now|alright|sage)[ ,]+)*(?:(?:please|pls)[ ,]+)?(?:(?:can|could|would|will) you[ ,]+)?(?:please[ ,]+)?(?:(?:i(?:'d| would)? (?:like|want|wanna|need) to|i'?m going to|let me|let us|we should|we need to|we can|we could)[ ,]+)?`;
 const TAIL = String.raw`(?:[ ,]+(?:please|pls|now|sage|for me|thanks|thank you))*\s*[.!]*`;
 const norm = (q) => String(q == null ? "" : q).replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(INVISIBLE, " ").replace(/\s+/g, " ").trim();
 const words = (q) => (q ? q.split(" ").length : 0);

@@ -1090,7 +1090,7 @@ function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.j
 /* Round Table "Table a Topic" focus lock (2026-12-13): the pure intents and the prompt frame live in round-table-core.js (tested); the scroll
    itself is round-table-scroll.js (window.CKWRoundTable). While a topic is tabled every message stays on it; see the submit handler. */
 let tableCoreP = null;
-function tableCore() { if (!tableCoreP) tableCoreP = import("./round-table-core.js?v=1").catch(() => null); return tableCoreP; }
+function tableCore() { if (!tableCoreP) tableCoreP = import("./round-table-core.js?v=2").catch(() => null); return tableCoreP; }
 function sayWithLinks(text, links) {
   const p = say("sage", text);
   if (!p || !links || !links.length) return p;
