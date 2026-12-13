@@ -14,6 +14,7 @@ import { listPosts, createPost, patchPost, createReply, signUp, leave, validMont
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import { submitBugReport, listBugReports } from "./bug-reports.js";
 import { submitUniverseSearch, getLastSearch } from "./universe-search.js";
+import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } from "./round-table-scrolls.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
   SI_PER_MEMBER_LOGIN,
@@ -40,7 +41,8 @@ import {
 // When the gate is later turned on, login still works so an unpaid person can check out (SL9: checkout requires a logged-in session, never anonymous).
 // Member-tier routes then re-check paid status on each request (SL8) instead of trusting an old session.
 // Owner keys stay exempt from the Sage lease and are not given a special rate-limit bypass in this Worker (design choice for Jacob; SL12/SL16 left as is).
-// No delete endpoints anywhere: quests archive by flag. Polls, seat votes and SI feed items stay read-only.
+// GET|POST /api/round-table/scrolls, DELETE /api/round-table/scrolls/:id (a paid Member's own tabled Round Table Scrolls; migration 0016, 2026-12-13).
+// The only delete route is a Member removing their own saved scroll. Quests archive by flag. Polls, seat votes and SI feed items stay read-only.
 // Tokens: the Discord access token is used once in memory; the refresh token is never read or stored.
 const COOKIE = "__Host-ckw_session";
 const FLOW = "__Host-ckw_oauth";
@@ -546,8 +548,8 @@ function cleanText(v, keepNewlines) {
   return v.replace(re, "").trim();
 }
 
-async function writeGuard(env, req, maxBytes = 4096) {
-  if (await limited(env, req, "/api/write")) return { res: json(env, { error: "rate_limited" }, 429) };
+async function writeGuard(env, req, maxBytes = 4096, limitKey = "/api/write") {
+  if (await limited(env, req, limitKey)) return { res: json(env, { error: "rate_limited" }, 429) };
   if (req.headers.get("Origin") !== env.SITE_ORIGIN) return { res: json(env, { error: "bad_origin" }, 403) };
   const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
   if (ct !== "application/json") return { res: json(env, { error: "bad_content_type" }, 415) };
@@ -1250,6 +1252,41 @@ async function route(req, env) {
     const out = await submitUniverseSearch(env, { tier, memberKey, ip: req.headers.get("CF-Connecting-IP") || "unknown", body });
     if (out.error) { const r = json(env, { ok: false, error: out.error }, out.status || 400); if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter)); return r; }
     return json(env, { ok: true, search: out.search });
+  }
+  // Round Table Scrolls (round-table-scrolls.js, migration 0016). Paid Members (and the owner) only: guests 401, unpaid logins 402.
+  // member_id is always the session's login row; its own rate-limit bucket so saving a scroll never eats the essence/quest write budget.
+  if (k === "GET /api/round-table/scrolls") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const blocked = await membershipRequiredResponse(env, m);
+    if (blocked) return blocked;
+    const out = await listScrolls(env, m.discord_id);
+    if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
+    const r = json(env, { ok: true, scrolls: out.scrolls });
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
+  }
+  if (k === "POST /api/round-table/scrolls") {
+    const g = await writeGuard(env, req, SCROLL_BODY_MAX, "/api/round-table");
+    if (g.res) return g.res;
+    const blocked = await membershipRequiredResponse(env, g.m);
+    if (blocked) return blocked;
+    const out = await saveScroll(env, g.m.discord_id, g.body, now());
+    if (out.error) { const r = json(env, { ok: false, error: out.error }, out.status || 400); if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter)); return r; }
+    return json(env, { ok: true, created: out.created, scroll: out.scroll }, out.created ? 201 : 200);
+  }
+  const rtsDel = req.method === "DELETE" ? SCROLL_ROUTE.exec(url.pathname) : null;
+  if (rtsDel || (req.method === "DELETE" && url.pathname.startsWith("/api/round-table/scrolls"))) {
+    if (await limited(env, req, "/api/round-table")) return json(env, { ok: false, error: "rate_limited" }, 429);
+    if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const blocked = await membershipRequiredResponse(env, m);
+    if (blocked) return blocked;
+    if (!rtsDel) return json(env, { ok: false, error: "bad_id" }, 400);
+    const out = await deleteScroll(env, m.discord_id, rtsDel[1]);
+    if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
+    return json(env, { ok: true, deleted: out.deleted });
   }
   // Webverse bug reports (bug-reports.js, migration 0014). Guests and members can file; only the owner reads.
   if (k === "POST /api/bug-report") {

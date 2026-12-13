@@ -222,8 +222,8 @@ test("room inventory lists the Round Table Scroll, and Sage's what's-in-this-roo
 
 test("cache-busted tags: round-table scroll css/js, base.js v60, sage-3d.js v109, content-shelf-core v2; CSS never covers the chat box", () => {
   const idx = read("index.html");
-  assert.match(idx, /<link rel="stylesheet" href="\/base\/round-table-scroll\.css\?v=1">/);
-  assert.match(idx, /<script type="module" src="\/base\/round-table-scroll\.js\?v=2"><\/script>/);
+  assert.match(idx, /<link rel="stylesheet" href="\/base\/round-table-scroll\.css\?v=2">/);
+  assert.match(idx, /<script type="module" src="\/base\/round-table-scroll\.js\?v=3"><\/script>/);
   assert.match(idx, /base\.js\?v=61/); assert.match(idx, /sage-3d\.js\?v=109/);
   assert.match(read("base/round-table-scroll.js"), /round-table-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=2/); assert.match(read("base/base.js"), /content-shelf-core\.js\?v=2/);
   assert.match(idx, /script-src 'self'/);
@@ -232,4 +232,113 @@ test("cache-busted tags: round-table scroll css/js, base.js v60, sage-3d.js v109
   assert.match(css, /\.rts\.rts-inline \{[^}]*position: relative[^}]*max-height: 34vh/, "phone: inline at the top of the chat column, capped");
   const js = read("base/round-table-scroll.js");
   assert.match(js, /ckw:round-table-click/); assert.match(js, /e\.key !== "Escape"/); assert.match(js, /MutationObserver/); assert.doesNotMatch(js, /innerHTML/);
+});
+
+test("Member Scrolls (D1): a signed-in Member's scroll loads Saved Scrolls, saves on table + each tabled turn, resumes a saved topic and re-locks Sage", async () => {
+  const { pathToFileURL } = require("node:url");
+  const dom = fakeDom(); const { doc, win } = dom;
+  global.window = win; global.document = doc;
+  global.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } };
+  const chat = doc.createElement("div"); chat.id = "sage-scroll"; doc.body.appendChild(chat);
+  const clog = doc.createElement("div"); clog.id = "sage-log"; chat.appendChild(clog);
+  win.CKWSageBook = { open() { doc.body.classList.add("sage-open"); } };
+  win.CKWSageChat = { say(who, text) { const p = doc.createElement("p"); dom.said.push({ who, text, el: p }); return p; } };
+  win.CKW_ME = { signedIn: true, membershipPaid: true, mode: "member", name: "Tester" };
+  /* fake auth worker: the Member's rows; every call recorded */
+  const calls = []; let n = 0;
+  const rows = [{ id: "rts_resumeresumeresume01", topic: "Outside World domain plots", turns: [{ user: "What goes on each plot?", sage: "Who owns it and what it earns.", ts: "2026-12-13T14:00:00.000Z" }], status: "closed", createdAt: "2026-12-13T14:00:00.000Z", updatedAt: "2026-12-13T14:00:00.000Z" }];
+  win.fetch = async (url, init) => {
+    const o = init || {}; calls.push({ url, method: o.method || "GET", credentials: o.credentials, body: o.body ? JSON.parse(o.body) : null });
+    const reply = (status, body) => ({ ok: status < 300, status, json: async () => body });
+    if (url === "https://auth.cloverkingdom.net/api/round-table/scrolls" && (o.method || "GET") === "GET") return reply(200, { ok: true, scrolls: rows.slice() });
+    if (url === "https://auth.cloverkingdom.net/api/round-table/scrolls" && o.method === "POST") {
+      const b = JSON.parse(o.body); const t = new Date(Date.UTC(2026, 11, 13, 15, 0, n++)).toISOString();
+      if (b.id) { const r = rows.find((x) => x.id === b.id); Object.assign(r, { topic: b.topic, turns: b.turns, status: b.status, updatedAt: t }); return reply(200, { ok: true, created: false, scroll: { ...r } }); }
+      const r = { id: "rts_newnewnewnewnewnew" + String(n).padStart(2, "0"), topic: b.topic, turns: b.turns, status: b.status, createdAt: t, updatedAt: t }; rows.unshift(r);
+      return reply(201, { ok: true, created: true, scroll: { ...r } });
+    }
+    const del = /\/api\/round-table\/scrolls\/(rts_[\w-]+)$/.exec(url);
+    if (del && o.method === "DELETE") { const i = rows.findIndex((x) => x.id === del[1]); if (i < 0) return reply(404, {}); rows.splice(i, 1); return reply(200, { ok: true, deleted: del[1] }); }
+    return reply(404, {});
+  };
+  const mod = await import(pathToFileURL(join(root, "base/round-table-scroll.js")).href + "?member-scrolls");
+  const RT = win.CKWRoundTable; const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  /* open: GET with the cookie, the strip lists the saved topic, no guest line */
+  RT.open({ announce: true }); await tick(); await tick();
+  assert.deepEqual(calls[0], { url: "https://auth.cloverkingdom.net/api/round-table/scrolls", method: "GET", credentials: "include", body: null });
+  assert.equal(dom.byId("rts-saved").hidden, false); assert.equal(dom.byId("rts-guest").hidden, true);
+  assert.match(dom.byId("rts-saved").textContent, /Saved Scrolls/); assert.match(dom.byId("rts-saved-list").textContent, /Outside World domain plots/);
+
+  /* table a topic: created on the server (no id, no member id in the body), then the quiet saved note */
+  RT.table("Member Scroll Persistence Test", { announce: true }); await RT.whenSaved();
+  const c1 = calls.filter((c) => c.method === "POST")[0];
+  assert.equal(c1.credentials, "include"); assert.deepEqual(c1.body, { topic: "Member Scroll Persistence Test", turns: [], status: "open" });
+  assert.ok(!("member_id" in c1.body) && !("memberKey" in c1.body));
+  assert.equal(dom.byId("rts-saved-note").textContent, "Saved to your Member Scroll"); assert.equal(mod.SAVED_NOTE, "Saved to your Member Scroll");
+  const newId = RT.scrollId(); assert.match(newId, /^rts_newnew/);
+
+  /* a finished tabled turn updates the same scroll with the turn */
+  assert.equal(RT.logTurn("Does this survive a reload?", "Yes, it is saved to your Member Scroll."), true); await RT.whenSaved();
+  const c2 = calls.filter((c) => c.method === "POST")[1];
+  assert.equal(c2.body.id, newId); assert.equal(c2.body.turns.length, 1); assert.equal(c2.body.turns[0].user, "Does this survive a reload?"); assert.match(c2.body.turns[0].ts, /^2\d{3}-/);
+  assert.equal(rows[0].turns.length, 1);
+  assert.match(dom.byId("rts-saved-list").textContent, /Member Scroll Persistence Test/);
+
+  /* tap the older saved scroll: its topic and turns come back and Sage is locked on it */
+  const btn = dom.byId("rts-saved-list").all().find((e) => e.getAttribute && e.getAttribute("data-scroll-id") === "rts_resumeresumeresume01");
+  assert.ok(btn); btn.click();
+  assert.equal(RT.isLocked(), true); assert.equal(RT.topic(), "Outside World domain plots"); assert.equal(RT.scrollId(), "rts_resumeresumeresume01");
+  const turns = dom.byId("rts-log").all().filter((e) => e.className === "rts-turn");
+  assert.equal(turns.length, 1); assert.match(turns[0].textContent, /You: What goes on each plot\?/); assert.match(turns[0].textContent, /Sage: Who owns it/);
+  assert.match(dom.byId("rts-log").textContent, /Resumed: Outside World domain plots/);
+  assert.match(dom.said[dom.said.length - 1].text, /^Resumed your Member Scroll\. Tabled: \u201COutside World domain plots\u201D \(1 turn so far\)/);
+  assert.match(RT.frame("next?"), /^\[ROUND TABLE LOCKED TOPIC: "Outside World domain plots"\]/, "Sage is re-locked on the resumed topic");
+  const nPost = calls.filter((c) => c.method === "POST").length;
+  RT.logTurn("And next?", "Then the plot's builder."); await RT.whenSaved();
+  const c3 = calls.filter((c) => c.method === "POST")[nPost];
+  assert.equal(c3.body.id, "rts_resumeresumeresume01"); assert.equal(c3.body.turns.length, 2, "the resumed scroll grows, it is not duplicated");
+
+  /* turn caps: the newest 50 that fit 32 KB */
+  for (let i = 0; i < 55; i++) RT.logTurn("q" + i, "a" + i);
+  await RT.whenSaved();
+  const last = calls.filter((c) => c.method === "POST").pop();
+  assert.equal(last.body.turns.length, 50); assert.equal(last.body.turns[49].user, "q54");
+
+  /* leaving the table closes the scroll on the server (kept in Saved Scrolls) */
+  RT.breakTable({ silent: true }); await RT.whenSaved();
+  assert.equal(calls.filter((c) => c.method === "POST").pop().body.status, "closed");
+
+  /* remove one saved scroll */
+  assert.equal(await RT.removeSaved(newId), true);
+  assert.deepEqual(calls.filter((c) => c.method === "DELETE").map((c) => [c.url, c.credentials]), [["https://auth.cloverkingdom.net/api/round-table/scrolls/" + newId, "include"]]);
+  assert.ok(!RT.saved().some((s) => s.id === newId));
+});
+
+test("Guest Round Table Scroll: works locally, never calls the scrolls API, shows the one quiet sign-in line", async () => {
+  const { pathToFileURL } = require("node:url");
+  const dom = fakeDom(); const { doc, win } = dom;
+  global.window = win; global.document = doc;
+  global.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } };
+  win.CKWSageBook = { open() { doc.body.classList.add("sage-open"); } };
+  win.CKWSageChat = { say() { return null; } };
+  win.CKW_ME = { signedIn: false };
+  const calls = []; win.fetch = async (url) => { calls.push(url); return { ok: false, status: 401, json: async () => ({}) }; };
+  const mod = await import(pathToFileURL(join(root, "base/round-table-scroll.js")).href + "?guest-scrolls");
+  const RT = win.CKWRoundTable;
+  RT.open({}); RT.table("Guests vs Members"); RT.logTurn("q", "a"); await RT.whenSaved();
+  assert.equal(RT.isLocked(), true); assert.equal(dom.byId("rts-log").all().filter((e) => e.className === "rts-turn").length, 1);
+  assert.deepEqual(calls, [], "a guest never calls the Member scrolls API");
+  assert.equal(dom.byId("rts-guest").hidden, false);
+  assert.equal(dom.byId("rts-guest").textContent, "Sign in as a Member to save your tabled scrolls & Essence across devices.");
+  assert.equal(mod.GUEST_NOTE, dom.byId("rts-guest").textContent);
+  assert.equal(dom.byId("rts-saved").hidden, true); assert.equal(dom.byId("rts-saved-note").hidden, true);
+  /* signing in flips it: ckw:me from base.js */
+  win.CKW_ME = { signedIn: true, membershipPaid: true }; win.dispatchEvent(new CustomEvent("ckw:me", { detail: win.CKW_ME }));
+  assert.equal(dom.byId("rts-guest").hidden, true);
+  assert.deepEqual(calls, ["https://auth.cloverkingdom.net/api/round-table/scrolls"]);
+  RT.breakTable({ silent: true });
+  const js = read("base/round-table-scroll.js");
+  assert.doesNotMatch(js, /innerHTML/); assert.match(js, /credentials: "include"/); assert.doesNotMatch(js, /member_id|memberKey/);
+  assert.match(read("base/base.js"), /RT\.logTurn\(q, a\)/, "base.js logs each finished tabled turn, which saves it");
 });
