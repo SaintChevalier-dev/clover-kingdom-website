@@ -215,7 +215,7 @@ test("wiring: Sage's chat runs searches through window.ckwUniverseSearch, links 
   assert.doesNotMatch(p, /innerHTML|eval\(|new Function|fetch\(/);
   assert.match(idx, /<script type="module" src="\/base\/universe-search\.js\?v=2"><\/script>\s*<script type="module" src="\/base\/sage-portal\.js\?v=4"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=6[2-9]"><\/script>/);
   assert.match(idx, /sage-3d\.js\?v=11[2-9]/); assert.match(idx, /base\.css\?v=38/); assert.match(idx, /sage-portal\.css\?v=2/);
-  assert.match(read("base/sage-hall.js"), /sage-universe\.js\?v=4/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=29/);
+  assert.match(read("base/sage-hall.js"), /sage-universe\.js\?v=4/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=30/);
   assert.match(idx, /connect-src 'self' https:\/\/auth\.cloverkingdom\.net/);
   assert.match(read("base/base.css"), /\.msg-source\b/); assert.match(read("base/sage-portal.css"), /\.sp-last\b/);
 });

@@ -9,7 +9,7 @@
    Dec 12 live feed: base/sage-calendar-feed.js fetches the public posts and calls setEvents(postsToEvents(posts)); days with posts glow emerald;
    the side panel lists upcoming posts (or the latest ones when nothing is ahead). A tap on the wall opens the Calendar Feed panel (sage-3d.js). */
 import * as THREE from "./vendor/three.module.min.js";
-import { MONTHS, DAYS, DAYS_LONG, LANES, monthGrid, keyOf, cleanEvents, upcoming, recent, eventDays, previewEvents, pad2 } from "./sage-calendar-data.js?v=4";
+import { MONTHS, DAYS, DAYS_LONG, LANES, monthGrid, keyOf, cleanEvents, upcoming, recent, eventDays, previewEvents, pad2 } from "./sage-calendar-data.js?v=5";
 
 export const CALENDAR_TH = -0.96;                 /* wall angle (three.js cylinder convention): mirror of UNIVERSE_TH, centre of the free arc between the board (edge -0.21) and PARAGON · D: (edge -1.65) */
 const OW = 3.6, OH = 2.52, B = 0.36;              /* outer frame 3.60 x 2.52 m, 0.36 m border (same footprint as the UNIVERSE portal) */

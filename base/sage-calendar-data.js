@@ -12,9 +12,9 @@ export const LANES = Object.freeze([
   ["Wizard King", "The collective's leader"],
   ["Saint Chevalier", "Standards & Twin Flame alignment"],
   ["Sage", "Teacher, Scribe & Essence Tracker"],
-  ["Val", "Roadmaps"],
+  ["Valhalla", "Roadmap Generator"],
   ["Painter", "Looks and cards"],
-  ["HEALER", "Coherence"]
+  ["Healer", "Coherence & Audit"]
 ]);
 
 export const pad2 = (n) => String(n).padStart(2, "0");

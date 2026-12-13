@@ -14,7 +14,7 @@
    window.sageCalendarFeed = { open(date?), close(), applyAction({action:"open", date?} | {action:"close"}), refresh(), posts(), state() }
    Events in: window "ckw:calendar-click" (sage-3d.js: the wall was tapped), "ckw:calendar-action" (same contract as Sage's reply.calendar), "ckw:me".
    While the panel is open, body.ckw-calfeed-open blocks walking (sage-3d walkBlocked) and pointer lock is released. */
-import { MONTHS, DAYS, monthGrid, keyOf, postsToEvents, KIND_LABEL, SCHEDULE_KINDS, dayOf } from "./sage-calendar-data.js?v=4";
+import { MONTHS, DAYS, monthGrid, keyOf, postsToEvents, KIND_LABEL, SCHEDULE_KINDS, dayOf } from "./sage-calendar-data.js?v=5";
 
 export const AUTH = "https://auth.cloverkingdom.net";
 export const FEED_URL = AUTH + "/api/calendar/posts";
