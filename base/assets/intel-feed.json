@@ -288,6 +288,12 @@
       "target": "github",
       "title": "Sage chat: no next-step chips (e.g. 'Explore the…",
       "ts": "2026-12-13T16:38:04-06:00"
+    },
+    {
+      "id": "commit-930e841ca175",
+      "target": "github",
+      "title": "Fix the find-turn next-steps guard so the refusal…",
+      "ts": "2026-12-13T16:38:19-06:00"
     }
   ]
 }
