@@ -50,8 +50,8 @@ test("board hook plan: skip marks and the visitor's own board are respected", as
   assert.equal(boardHookPlan("skip", false, false), "none");
   assert.equal(boardHookPlan("skip", true, false), "none");
   assert.equal(boardHookPlan("applied", false, true), "note");
-  assert.equal(boardHookPlan("auto", false, false), "say");
-  assert.equal(boardHookPlan(null, false, false), "say");
+  assert.equal(boardHookPlan("auto", false, false), "none");   /* no auto key lines: the note only when Sage wrote the board */
+  assert.equal(boardHookPlan(null, false, false), "none");
   assert.equal(boardHookPlan("auto", false, true), "none");   /* auto key lines never overwrite a saved session board */
   assert.equal(boardHookPlan("auto", true, true), "say");      /* an explicit drawing from Sage still draws */
   const b = read("base/sage-board.js");
@@ -112,7 +112,7 @@ test("sage-board.js exposes set/reset/get/applyAction, restores on load, and lis
   ["set", "reset", "get", "applyAction", "hasSession"].forEach((k) => assert.match(b, new RegExp("const api = \\{[^}]*\\b" + k + "\\b")));
   assert.match(b, /const saved = loadSessionBoard\(store\); if \(saved\) write\(saved, \{ instant: true \}\); else write\(DEFAULT\)/);
   assert.match(b, /"ckw:board-action"/);
-  assert.match(b, /sage-board-text\.js\?v=3/);
+  assert.match(b, /sage-board-text\.js\?v=4/);
   assert.match(b, /"sage-board-reset"/);
   assert.doesNotMatch(b, /innerHTML|insertAdjacentHTML|eval\(|new Function/);
   const t = read("base/sage-board-text.js");
@@ -130,7 +130,7 @@ test("index.html: a quiet Reset board button, fresh date, cache versions moved t
   assert.match(idx, /<button type="button" id="sage-board-reset" hidden[^>]*>Reset board<\/button>/);
   assert.doesNotMatch(idx, /Last edited/);   /* Jacob 2026-12-12 (t4279u): the bottom-left "Last edited" line is gone */
   assert.match(idx, /base\.js\?v=6[2-9]/);
-  assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=4/);
+  assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=5/);
 });
 
 test("shared/knight.js (Library matcher) lives in GCKI, not in this repo", () => {

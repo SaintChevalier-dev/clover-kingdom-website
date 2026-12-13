@@ -21,7 +21,7 @@
    the board, and adds a small note "Sage has written on the board behind you" with a "Turn to the board" / "Turn back" button.
    Specs are validated in sage-board-text.js (types, clamps, same-origin images only); the page never trusts a reply's JSON. */
 import * as THREE from "./vendor/three.module.min.js";
-import { cleanInput, keyLines, cleanSpec, parseBoardBlock, cleanBoardAction, loadSessionBoard, saveSessionBoard, clearSessionBoard, boardHookPlan } from "./sage-board-text.js?v=3";
+import { cleanInput, keyLines, cleanSpec, parseBoardBlock, cleanBoardAction, loadSessionBoard, saveSessionBoard, clearSessionBoard, boardHookPlan } from "./sage-board-text.js?v=4";
 
 const FONT_URL = "/base/assets/fonts/caveat-600-latin.woff2?v=1";
 const LW = 1024, LH = 576;                 /* logical board size; the canvas is this on desktop and 5/8 of it on phones */

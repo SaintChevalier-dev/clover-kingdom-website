@@ -160,5 +160,7 @@ export function boardHookPlan(mark, hadBlock, hasSessionBoard) {
   if (mark === "skip") return "none";
   if (mark === "applied") return "note";
   if (hadBlock) return "say";
-  return hasSessionBoard ? "none" : "say";
+  /* Jacob 2026-12-13 ~5:30 PM CT: no "Sage has written on the board behind you." after every reply. Plain key lines are no longer
+     auto-written; the note only follows a board Sage actually wrote (a board action, or her own board drawing). */
+  return "none";
 }
