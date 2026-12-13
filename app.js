@@ -143,7 +143,7 @@ const OFFERS = [
     buy: { label: "Buy SME Pack 1, $33", url: "https://buy.stripe.com/7sY14nddUfSE9Nw7Vkbsc06" } },
   { name: "Book: My AI and I Against the World ($33)", text: "Saint Chevalier's book. A Marine who lost everything rebuilt from first principles. $33, digital PDF.",
     detail: "A Marine who lost everything killed his ego, rebuilt himself from first principles under live fire, and built an AI that can be wrong, gets checked, and corrects itself in the open. Ten chapters, from Origin to Ascension. Digital book (PDF).",
-    buy: { label: "Buy the book, $33", url: "https://buy.stripe.com/6oUaEX0r8bCof7Q8Zobsc04" } },
+    buy: { label: "Buy the book, $33", url: "https://buy.stripe.com/14A8wP5LsfSEgbU5Ncbsc0b" } },
   { name: "Spark: First Job Bot ($27)", text: "A ready-made AI bot template for one job, with a plain setup guide you can follow in about 15 minutes. $27, one-time. Setup details arrive by email within 24 hours.",
     detail: "A ready-made AI bot template for one job, with a plain setup guide you can follow in about 15 minutes. The bot asks four setup questions, does one real task from your day, and learns as you correct it. Self-serve, no personal help. $27, one-time. Setup details arrive by email within 24 hours from Clover Kingdom. If you don't see the email, check Junk.",
     buy: { label: "Buy Spark, $27", url: "https://buy.stripe.com/14A14n0r835S3p86Rgbsc07" } },

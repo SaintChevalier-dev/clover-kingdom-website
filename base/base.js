@@ -1056,11 +1056,23 @@ if (input) {
   window.addEventListener("resize", growSageInput);
 }
 
+/* Sage's replies (2026-12-13): buy.stripe.com and cloverkingdom.net URLs in her text become real links (new tab). DOM nodes only, never HTML. */
+const SAFE_URL_RE = /https:\/\/(?:buy\.stripe\.com|(?:www\.)?cloverkingdom\.net)(?:\/[^\s<>"'\])]*)?/g;
+function linkifyInto(p, text) {
+  const t = String(text == null ? "" : text); let at = 0, m; SAFE_URL_RE.lastIndex = 0;
+  while ((m = SAFE_URL_RE.exec(t))) {
+    let url = m[0].replace(/[.,;:!?]+$/, ""); const end = m.index + url.length;
+    if (m.index > at) p.appendChild(document.createTextNode(t.slice(at, m.index)));
+    const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.className = "msg-link"; a.textContent = url;
+    p.appendChild(a); at = end; SAFE_URL_RE.lastIndex = end;
+  }
+  if (at < t.length) p.appendChild(document.createTextNode(t.slice(at)));
+}
 function say(who, text, link) {
   if (!log) return;
   const p = document.createElement("p");
   p.className = "msg msg-" + who;
-  p.textContent = text;
+  if (who === "sage") linkifyInto(p, text); else p.textContent = text;
   if (link) {
     p.appendChild(document.createTextNode(" "));
     const a = document.createElement("a");
@@ -1301,6 +1313,23 @@ function offerOf(d) {
   return { id: typeof o.id === "string" ? o.id.slice(0, 40) : "", title: o.title.trim().replace(/\s+/g, " ").slice(0, 90) };
 }
 const OFFER_YES = "yes, tell me more";
+/* ck-sage-live offers[] (2026-12-13, #65): each { name, price, url }. Only real checkout or Kingdom pages are shown, as link chips under her reply. */
+function offersOf(d) {
+  const list = d && Array.isArray(d.offers) ? d.offers : [];
+  return list.filter((o) => o && typeof o.name === "string" && o.name.trim() && typeof o.url === "string" && /^https:\/\/(?:buy\.stripe\.com|(?:www\.)?cloverkingdom\.net)(?:\/|$)/.test(o.url))
+    .slice(0, 3).map((o) => ({ name: o.name.trim().replace(/\s+/g, " ").slice(0, 60), price: o.price == null ? "" : String(o.price).replace(/^\$/, "").slice(0, 12), url: o.url }));
+}
+function showBuyChips(offers) {
+  if (!log || !offers || !offers.length) return null;
+  const wrap = document.createElement("p"); wrap.className = "msg msg-buy";
+  offers.forEach((o) => {
+    const a = document.createElement("a"); a.className = "offer-chip buy-chip"; a.href = o.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.textContent = "Get it: " + o.name + (o.price ? " $" + o.price : ""); wrap.appendChild(a);
+  });
+  const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+  log.appendChild(wrap); if (near) log.scrollTop = log.scrollHeight;
+  return wrap;
+}
 function clearOfferChips() { if (log) log.querySelectorAll(".msg-offer").forEach((n) => n.remove()); }
 function showOfferChip(offer) {
   if (!log || !offer || !form || !input) return null;
@@ -1459,7 +1488,7 @@ async function answer(q, pageEvent) {
   try { window.dispatchEvent(new CustomEvent("ckw:chat-turn", { detail: { kind: who ? "si" : "human", live: live, name: who ? who.name : "" } })); } catch (_) {}
   const shelves = live ? sourceShelves(data_last) : [];
   if (shelves.length) try { window.dispatchEvent(new CustomEvent("ckw:shelf", { detail: { shelves: shelves, shelf: shelves[0] } })); } catch (_) {}
-  return { reply, live, written, to, verified, noted, shelves, offer: live ? offerOf(data_last) : null, action: live ? actionOf(data_last) : null };
+  return { reply, live, written, to, verified, noted, shelves, offer: live ? offerOf(data_last) : null, offers: live && typeof offersOf === "function" ? offersOf(data_last) : [], action: live ? actionOf(data_last) : null };
 }
 
 /* Sage's moves (sage-3d.js listens): listen, think, teach, nod, pulse. */
@@ -1656,6 +1685,7 @@ if (form) form.addEventListener("submit", async (e) => {
   if (!CRISIS_RE.test(q) && realTurn) countTurn(q); /* a turn is counted when Sage has really answered it */
   if (locked) RT.logTurn(q, a); /* the tabled exchange builds on the open Round Table Scroll */
   if (res.offer && !locked) showOfferChip(res.offer);
+  if (res.offers && res.offers.length && !locked) showBuyChips(res.offers);
   if (!locked && !CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer && !(isPaidMember() && /member/i.test(res.offer.title)) ? 1 : 0) + (res.action ? 1 : 0));
   if (res.action && !locked) {
     showPlaceChip(res.action);
