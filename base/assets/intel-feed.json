@@ -270,6 +270,12 @@
       "target": "github",
       "title": "Sage chat: 'Don't show again' beside each Get it offer…",
       "ts": "2026-12-13T16:05:51-06:00"
+    },
+    {
+      "id": "commit-be12c54d5095",
+      "target": "github",
+      "title": "Add page: ESS supply (0 until first outside sale),…",
+      "ts": "2026-12-13T16:33:36-06:00"
     }
   ]
 }
