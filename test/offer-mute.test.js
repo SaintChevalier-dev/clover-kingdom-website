@@ -15,5 +15,5 @@ test("offer mute (2026-12-13): each Get it chip gets a 'Don't show again' contro
   const block = base.slice(base.indexOf("const mutedOffers = new Set"), base.indexOf("function clearOfferChips"));
   assert.doesNotMatch(block, /localStorage|sessionStorage|indexedDB|document\.cookie|fetch\(/);
   assert.match(rd("base/sage-book.css"), /\.mute-chip/);
-  assert.match(rd("index.html"), /base\.js\?v=67/);
+  assert.match(rd("index.html"), /base\.js\?v=68/);
 });
