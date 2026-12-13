@@ -12,7 +12,7 @@ test("AGENTIC CALENDAR: mounted in the hall, mirror of UNIVERSE_TH on the free a
   assert.match(hall, /import \{ makeAgenticCalendar \} from "\.\/sage-calendar\.js\?v=4"/);
   assert.match(hall, /makeAgenticCalendar\(\{ lite: LITE, R \}\)/);
   assert.match(s3d, /sage-hall\.js\?v=23/);
-  assert.match(idx, /sage-3d\.js\?v=103/);
+  assert.match(idx, /sage-3d\.js\?v=104/);
   assert.match(c, /export const CALENDAR_TH = -0\.96;/);
   assert.match(c, /OW = 3\.6, OH = 2\.52, B = 0\.36/);              /* 3.60 x 2.52 m frame, 2.88 x 1.80 m (16:10) screen */
   assert.match(c, /plaqueTex\("AGENTIC CALENDAR"\)/);

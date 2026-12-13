@@ -64,3 +64,9 @@ test("Report a bug modal: required description, five categories, optional contac
   assert.match(panel, /"\/api\/bug-report"/);
   assert.match(panel, /url: location\.href/); assert.match(panel, /userAgent:/); assert.match(panel, /clientTime:/);
 });
+
+test("Sage never stands flat-footed on the floor: out-of-chair modes hover continuously while seated/sitting stay in her chair", () => {
+  assert.match(s3d, /const hovering = m === "standing" \|\| m === "shelve" \|\| m === "writing" \|\| sitApproach \|\| riseLift;/);
+  assert.match(s3d, /const want = reduce\.matches \? 0 : \(FLOAT\.hold \|\| hovering\) \? 1 : 0;/);
+  assert.match(s3d, /FLOAT\.p = 1; FLOAT\.w = 1; FLOAT\.want = 1; FLOAT\.lift = FLOAT_LIFT;/, "boots directly into hover when starting out of chair");
+});

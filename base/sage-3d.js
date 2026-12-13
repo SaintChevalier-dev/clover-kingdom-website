@@ -3599,9 +3599,9 @@ async function boot() {
     const ax = D.A.x - D.tb.position.x, az = D.A.z - D.tb.position.z, al = Math.hypot(ax, az) || 1;
     D.writeP = { x: D.tb.position.x + ax / al * 0.66, z: D.tb.position.z + az / al * 0.66 };
     placeSpots();
-    if (flags.start === "stand" || !D.auto && flags.start !== "sit") { sage.position.set(D.P.x, 0, D.P.z); yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip(standingIdleClip(), true); }
+    if (flags.start === "stand" || !D.auto && flags.start !== "sit") { sage.position.set(D.P.x, FLOAT_ON && !reduce.matches ? FLOAT_LIFT : 0, D.P.z); if (FLOAT_ON && !reduce.matches) { FLOAT.p = 1; FLOAT.w = 1; FLOAT.want = 1; FLOAT.lift = FLOAT_LIFT; } yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip(standingIdleClip(), true); }
     else if (CAN_SIT) { yaw = D.A.yaw; sage.rotation.y = yaw; sage.position.set(D.A.x, 0, D.A.z); setScootPos(1); rigGo("seated"); D.t = 1.0; playClip("Sit_Idle", true); }
-    else { sage.position.set(D.P.x, 0, D.P.z); yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip(standingIdleClip(), true); }
+    else { sage.position.set(D.P.x, FLOAT_ON && !reduce.matches ? FLOAT_LIFT : 0, D.P.z); if (FLOAT_ON && !reduce.matches) { FLOAT.p = 1; FLOAT.w = 1; FLOAT.want = 1; FLOAT.lift = FLOAT_LIFT; } yaw = camYaw(); sage.rotation.y = yaw; rigGo("standing"); playClip(standingIdleClip(), true); }
     { /* the reading book floats on her side away from the camera, so it never covers her face */
       const c = camera.position.clone(), s = new THREE.Vector3(Math.sin(D.A.yaw), 0, Math.cos(D.A.yaw)), l = new THREE.Vector3(s.z, 0, -s.x);
       c.sub(new THREE.Vector3(D.A.x, 0, D.A.z)); bookSide = c.dot(l) > 0 ? -1 : 1; }
@@ -3787,22 +3787,24 @@ async function boot() {
 
   const clipDur = (n) => (clips[n] ? clips[n].duration / ((n === "Sit_Down" || n === "Stand_Up") ? TRANS_SPEED : 1) : 1.5);
   const playT = (n) => { playClip(n, false); if (action && currentClip === n) action.timeScale = TRANS_SPEED; };
-  /* Floating lift: travelling (her own glide, the seat approach, a shelving trip) lifts her; arriving lets her settle. Applied after the
-     director moved her this frame. Speed comes from her real XZ travel. ?float=hold keeps her lifted in place (review captures). */
+  /* Floating lift: Sage never stands flat-footed on the floor (Jacob 2026-12-13). She either sits in her chair (seated/sitting)
+     or floats continuously at 0.45 m with a slow angelic hover bob whenever out of the chair (idle, writing, shelving, or gliding). */
   function floatLift(dt) {
     if (!FLOAT_ON) return;
     const x = sage.position.x, z = sage.position.z;
     if (!FLOAT.init) { FLOAT.lastX = x; FLOAT.lastZ = z; FLOAT.init = true; }
     const v = dt > 0 ? Math.hypot(x - FLOAT.lastX, z - FLOAT.lastZ) / dt : 0; FLOAT.lastX = x; FLOAT.lastZ = z;
     FLOAT.speed += (Math.min(v, 3) - FLOAT.speed) * Math.min(1, dt * 6);
-    const m = D.mode, J = SH.job;
-    const travelling = !!D.mv || (m === "shelve" && J && (J.ph === "go" || J.ph === "back" || J.ph === "return")) || FLOAT.speed > 0.12;
-    const want = reduce.matches ? 0 : (FLOAT.hold || travelling) && (m === "standing" || m === "shelve" || m === "sit_turn" || m === "writing") ? 1 : 0;
+    const m = D.mode;
+    const sitApproach = m === "sit_turn" && (!!D.mv || Math.hypot(x - D.A.x, z - D.A.z) > 0.04);
+    const riseLift = m === "rising" && D.dur > 0 && D.t >= D.dur * 0.45;
+    const hovering = m === "standing" || m === "shelve" || m === "writing" || sitApproach || riseLift;
+    const want = reduce.matches ? 0 : (FLOAT.hold || hovering) ? 1 : 0;
     FLOAT.want = want;
     FLOAT.p += Math.max(-dt * 1.4, Math.min(dt * 1.6, want - FLOAT.p)); /* ~0.6-0.7 s ease in and out */
     FLOAT.w = FLOAT.p * FLOAT.p * (3 - 2 * FLOAT.p);
     FLOAT.lift = FLOAT.w * (FLOAT_LIFT + FLOAT_BOB * Math.sin(tAll * 1.9));
-    if (FLOAT.w > 0.001) sage.position.y = Math.max(sage.position.y, FLOAT.lift);
+    if (FLOAT.w > 0.001) sage.position.y = FLOAT.lift;
   }
   function director(dt) {
     directorBody(dt); floatLift(dt);
