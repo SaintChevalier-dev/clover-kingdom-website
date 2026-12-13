@@ -17,6 +17,7 @@ import { applyPenalty, liftPenalty, listPenalties, searchMembers, guestLockStatu
 import { submitUniverseSearch } from "./universe-search.js";
 import { universeFind, submitCatalog, ownCatalog, noteCatalog, catalogQueue, reviewCatalog, CATALOG_VERSION } from "./catalog.js";
 import { buyStatus, startAssist, finishAssist } from "./buy.js";
+import { handleBeacon, ownerInsights, noteCatalogUse } from "./insights.js";
 import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } from "./round-table-scrolls.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
@@ -1274,6 +1275,21 @@ async function route(req, env) {
   }
   // Kingdom community catalogue + universe item finder (catalog.js, migration 0017, 2026-12-13). Guests and Members alike; a find or a
   // submission never needs a login. Submissions and XP notes wait for owner review; only the owner reads the queue and approves.
+  // Anonymous usage counters (insights.js, migration 0020): counts only, no id of any kind. 204 whether the visit was counted or dropped on purpose.
+  if (k === "POST /api/beacon") {
+    const tierOf = async () => { const m = await sessionMember(env, req); if (!m) return "guest"; if (isOwnerKey(m.discord_id)) return "owner"; const acc = await libraryAccess(env, m.discord_id, false); return acc.libraryTier === "members" ? "member" : "guest"; };
+    const out = await handleBeacon(env, req, { limited: () => limited(env, req, "beacon"), tierOf });
+    if (out.status === 204) { const r = cors(env, new Response(null, { status: 204 })); r.headers.set("Cache-Control", "no-store"); return r; }
+    return json(env, { ok: false, error: out.error }, out.status);
+  }
+  // Owner-only usage insights (insights.js): counts by feature, rooms, offers, finds with no result, least used. Owner session only.
+  if (k === "GET /api/owner/insights") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    if (!isOwnerKey(m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    try { const r = json(env, await ownerInsights(env)); r.headers.set("Cache-Control", "private, no-store"); return r; }
+    catch (_) { return json(env, { ok: false, error: "insights_unavailable" }, 503); }
+  }
   if (k === "POST /api/universe/find" || k === "POST /api/catalog/submit" || k === "POST /api/catalog/own" || k === "POST /api/catalog/note" || k === "POST /api/catalog/review" || k === "POST /api/buy/start" || k === "POST /api/buy/finish") {
     if (await limited(env, req, url.pathname)) return json(env, { ok: false, error: "rate_limited" }, 429);
     if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
@@ -1306,6 +1322,7 @@ async function route(req, env) {
         out = await reviewCatalog(env, { reviewer: "owner", body });
       }
     } catch (_) { return json(env, { ok: false, error: "catalog_unavailable" }, 503); }
+    await noteCatalogUse(env, k, { tier, body, out }); /* anonymous counters (insights.js); skips errors, never throws */
     if (out.error) { const r = json(env, { ok: false, error: out.error }, out.status || 400); if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter)); return r; }
     if (out.state === "not_live") { const { status: _s, ...pub } = out; const r = json(env, pub, 200); r.headers.set("Cache-Control", "private, no-store"); return r; } /* buy-for-you switched off */
     const { status: _st, ...outPub } = out;
