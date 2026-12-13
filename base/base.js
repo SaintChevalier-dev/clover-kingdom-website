@@ -1268,6 +1268,7 @@ async function askLive(userText, who, pageEvent, historyText) {
     const body = { message: String(userText).slice(0, 500), history: liveHistory.slice(-6), session: PAGE_SESSION, page: location.pathname.indexOf("/sage") === 0 ? "sage" : "base" };
     if (who) body.visitor = who;
     if (pageEvent) body.pageEvent = pageEvent;
+    try { if (mutedOffers.size) body.mutedOffers = mutedOfferList(); } catch (_) {}
     try { if (window.CKWSageLease) window.CKWSageLease.attach(body); } catch (_) {}
     const headers = { "Content-Type": "application/json" };
     const pass = await getSagePass();
@@ -1317,14 +1318,33 @@ const OFFER_YES = "yes, tell me more";
 function offersOf(d) {
   const list = d && Array.isArray(d.offers) ? d.offers : [];
   return list.filter((o) => o && typeof o.name === "string" && o.name.trim() && typeof o.url === "string" && /^https:\/\/(?:buy\.stripe\.com|(?:www\.)?cloverkingdom\.net)(?:\/|$)/.test(o.url))
-    .slice(0, 3).map((o) => ({ name: o.name.trim().replace(/\s+/g, " ").slice(0, 60), price: o.price == null ? "" : String(o.price).replace(/^\$/, "").slice(0, 12), url: o.url }));
+    .slice(0, 3).map((o) => ({ id: typeof o.id === "string" ? o.id.replace(/[^a-z0-9-]/gi, "").slice(0, 40) : "", name: o.name.trim().replace(/\s+/g, " ").slice(0, 60), price: o.price == null ? "" : String(o.price).replace(/^\$/, "").slice(0, 12), url: o.url }));
 }
+/* "Don't show again" (Jacob 2026-12-13 4:02 PM CT): a person who has looked at an offer can mute it. Page memory only, for Guests AND Members:
+   nothing is written to localStorage or the server, and it resets on refresh (times change). Muted ids ride along as mutedOffers on later chat requests. */
+const mutedOffers = new Set();
+function mutedOfferList() { return Array.from(mutedOffers).slice(0, 12); }
 function showBuyChips(offers) {
   if (!log || !offers || !offers.length) return null;
+  offers = offers.filter((o) => !(o.id && mutedOffers.has(o.id)));
+  if (!offers.length) return null;
   const wrap = document.createElement("p"); wrap.className = "msg msg-buy";
   offers.forEach((o) => {
     const a = document.createElement("a"); a.className = "offer-chip buy-chip"; a.href = o.url; a.target = "_blank"; a.rel = "noopener noreferrer";
     a.textContent = "Get it: " + o.name + (o.price ? " $" + o.price : ""); wrap.appendChild(a);
+    if (o.id) {
+      const m = document.createElement("button"); m.type = "button"; m.className = "offer-chip mute-chip"; m.setAttribute("data-mute", o.id);
+      m.textContent = "Don't show again"; m.setAttribute("aria-label", "Don't show " + o.name + " again this visit");
+      m.title = "Sage won't bring this offer up again until you refresh";
+      m.addEventListener("click", () => {
+        mutedOffers.add(o.id);
+        const pair = m.previousSibling;
+        if (pair && pair.classList && pair.classList.contains("buy-chip")) pair.remove();
+        m.remove();
+        if (!wrap.querySelector(".buy-chip")) wrap.remove();
+      });
+      wrap.appendChild(m);
+    }
   });
   const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
   log.appendChild(wrap); if (near) log.scrollTop = log.scrollHeight;
