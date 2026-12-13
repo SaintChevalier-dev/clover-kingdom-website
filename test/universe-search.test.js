@@ -190,8 +190,13 @@ test("wiring: Sage's chat runs searches through window.ckwUniverseSearch, links 
   assert.match(uni, /addEventListener\("ckw:universe-search"/); assert.match(uni, /showSearch\(s, opts\)/); assert.match(uni, /setPlaque\("UNIVERSE"\)/);
   assert.doesNotMatch(p, /innerHTML|eval\(|new Function|fetch\(/);
   assert.match(idx, /<script type="module" src="\/base\/universe-search\.js\?v=1"><\/script>\s*<script type="module" src="\/base\/sage-portal\.js\?v=2"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=57"><\/script>/);
-  assert.match(idx, /sage-3d\.js\?v=105/); assert.match(idx, /base\.css\?v=37/); assert.match(idx, /sage-portal\.css\?v=2/);
+  assert.match(idx, /sage-3d\.js\?v=106/); assert.match(idx, /base\.css\?v=37/); assert.match(idx, /sage-portal\.css\?v=2/);
   assert.match(read("base/sage-hall.js"), /sage-universe\.js\?v=3/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=24/);
   assert.match(idx, /connect-src 'self' https:\/\/auth\.cloverkingdom\.net/);
   assert.match(read("base/base.css"), /\.msg-source\b/); assert.match(read("base/sage-portal.css"), /\.sp-last\b/);
+});
+
+test("the camera tour knows the UNIVERSE screen (ckw:sage-goto place universe)", () => {
+  const s3d = read("base/sage-3d.js");
+  assert.match(s3d, /if (place === "universe") {/); assert.match(s3d, /hallGrp.userData.universe/);
 });

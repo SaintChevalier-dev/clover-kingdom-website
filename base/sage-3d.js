@@ -973,6 +973,13 @@ async function boot() {
       const eye = p.clone().addScaledVector(toC, window.innerHeight > window.innerWidth ? 4.6 : 3.6); eye.y = 1.75;
       return { eye, look: new THREE.Vector3(p.x, 1.95, p.z) };
     }
+    if (place === "universe") {   /* Dec 13: glide the view to THE UNIVERSE screen (the last web search on the wall) */
+      const uw = hallGrp && hallGrp.userData.universe; if (!uw || !uw.group) return null;
+      const p = new THREE.Vector3(); uw.group.getWorldPosition(p); p.y = 0;
+      const toC = new THREE.Vector3(-p.x, 0, 2.2 - p.z).normalize();
+      const eye = p.clone().addScaledVector(toC, window.innerHeight > window.innerWidth ? 4.8 : 4.2); eye.y = 1.75;
+      return { eye, look: new THREE.Vector3(p.x, 1.95, p.z) };
+    }
     const m = /^(research|web|intel)$/.exec(place || ""); if (!m) return null;
     const sh = hallGrp && hallGrp.userData.shelves; if (!sh) return null;
     const a = sh.anchors().find((x) => x.key === m[1]); if (!a || a.ghost) return null;
