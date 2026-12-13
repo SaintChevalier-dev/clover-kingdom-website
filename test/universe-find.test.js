@@ -6,7 +6,7 @@ const rd = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8");
 test("universe finder (2026-12-13): base.js hands find.query to universe-find.js only on a real, untabled turn", () => {
   const base = rd("base/base.js");
   assert.match(base, /if \(!locked && realTurn && data_last && data_last\.find && typeof data_last\.find\.query === "string" && window\.ckwUniverseFind\)/);
-  assert.match(base, /!refused && !\(data_last && data_last\.find\)\) showNextSteps\(/, "no offers step chip beside a find");
+  assert.match(base, /if \(!\(data_last && data_last\.find\) && !locked && !CRISIS_RE\.test\(q\) && !who && !refused\) showNextSteps\(/, "no offers step chip beside a find");
   const html = rd("index.html");
   assert.match(html, /base\/universe-find\.js\?v=1/); assert.match(html, /base\.js\?v=68/); assert.match(html, /sage-book\.css\?v=21/);
 });

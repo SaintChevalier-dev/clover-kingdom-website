@@ -1709,7 +1709,7 @@ if (form) form.addEventListener("submit", async (e) => {
   /* Universe item finder (2026-12-13): find: { query } from ck-sage-live -> base/universe-find.js asks the Kingdom catalogue first, then the
      open web, and draws real results with the seller's own link. Only on a real turn, never while a topic is tabled. */
   if (!locked && realTurn && data_last && data_last.find && typeof data_last.find.query === "string" && window.ckwUniverseFind) { try { window.ckwUniverseFind.show(log, data_last.find.query.slice(0, 120)); } catch (_) {} }
-  if (!locked && !CRISIS_RE.test(q) && !who && !refused && !(data_last && data_last.find)) showNextSteps(q, a, (res.offer && !(isPaidMember() && /member/i.test(res.offer.title)) ? 1 : 0) + (res.action ? 1 : 0));
+  if (!(data_last && data_last.find) && !locked && !CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer && !(isPaidMember() && /member/i.test(res.offer.title)) ? 1 : 0) + (res.action ? 1 : 0));
   if (res.action && !locked) {
     showPlaceChip(res.action);
     /* wide screens see the room beside the chat, so Sage takes them there at once; a phone's chat is a small globe, so the chip does it */
