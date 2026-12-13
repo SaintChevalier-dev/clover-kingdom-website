@@ -57,7 +57,7 @@ test("the bookshelf plaque reads CLOVER KINGDOM CONTENT (not GITHUB - CLOUD) and
   const blk = s3.slice(i, s3.indexOf("if (RIG) { if (hit)", i));
   assert.match(blk, /ray\.intersectObject\(csRoot, true\)/); assert.match(blk, /ckw:content-click/); assert.match(blk, /return;/);
   assert.doesNotMatch(blk, /distance\s*<\s*[0-9.]+\s*\)|proximity|nearEnough|CKW_NEAR|walkTo|getWorldPosition\(camera/i, "no proximity gate: the click works from anywhere in the room");
-  assert.match(s3, /import \{ makeHall \} from "\.\/sage-hall\.js\?v=26"/); assert.match(read("base/sage-hall.js"), /sage-shelves\.js\?v=3/);
+  assert.match(s3, /import \{ makeHall \} from "\.\/sage-hall\.js\?v=27"/); assert.match(read("base/sage-hall.js"), /sage-shelves\.js\?v=4/);
   assert.match(read("docs/sage-library-shelving.md"), /CLOVER KINGDOM CONTENT/);
 });
 
@@ -189,7 +189,7 @@ test("cache-busted tags: content-shelf css/js, base.js, sage-3d.js, sage-portal.
   const idx = read("index.html");
   assert.match(idx, /<link rel="stylesheet" href="\/base\/content-shelf\.css\?v=1">/);
   assert.match(idx, /<script type="module" src="\/base\/content-shelf\.js\?v=1"><\/script>/);
-  assert.match(idx, /base\.js\?v=61/); assert.match(idx, /sage-3d\.js\?v=110/); assert.match(idx, /sage-portal\.js\?v=4/);
+  assert.match(idx, /base\.js\?v=61/); assert.match(idx, /sage-3d\.js\?v=111/); assert.match(idx, /sage-portal\.js\?v=4/);
   assert.match(read("base/sage-portal.js"), /sage-portal-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=2/);
   assert.match(idx, /connect-src 'self'/); assert.doesNotMatch(idx, /content-shelf\.json/, "the data file is fetched, not inlined");
 });

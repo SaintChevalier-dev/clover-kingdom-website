@@ -224,7 +224,7 @@ test("cache-busted tags: round-table scroll css/js, base.js v60, sage-3d.js v109
   const idx = read("index.html");
   assert.match(idx, /<link rel="stylesheet" href="\/base\/round-table-scroll\.css\?v=2">/);
   assert.match(idx, /<script type="module" src="\/base\/round-table-scroll\.js\?v=3"><\/script>/);
-  assert.match(idx, /base\.js\?v=61/); assert.match(idx, /sage-3d\.js\?v=110/);
+  assert.match(idx, /base\.js\?v=61/); assert.match(idx, /sage-3d\.js\?v=111/);
   assert.match(read("base/round-table-scroll.js"), /round-table-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=2/); assert.match(read("base/base.js"), /content-shelf-core\.js\?v=2/);
   assert.match(idx, /script-src 'self'/);
   const css = read("base/round-table-scroll.css");

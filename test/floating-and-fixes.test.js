@@ -8,12 +8,13 @@ const root = join(__dirname, "..");
 const rd = (p) => readFileSync(join(root, p), "utf8");
 const s3d = rd("base/sage-3d.js"), base = rd("base/base.js"), walk = rd("base/walk.js"), panel = rd("base/member-panel.js"), front = rd("index.html");
 
-test("Sage floats by default: the procedural walk cycle is off unless ?walk=1, and the lift is 0.35-0.55 with a hover bob", () => {
+test("Sage floats by default: the procedural walk cycle is off unless ?walk=1, and the lift is 0.20 m (0.175-0.225 with the hover bob, no longer 0.45)", () => {
   assert.match(s3d, /const FLOAT_ON = flags\.walk !== "1";/);
   assert.match(s3d, /const GAIT_OFF = flags\.walk === "0" \|\| FLOAT_ON;/);
   const lift = Number((s3d.match(/const FLOAT_LIFT = ([\d.]+), FLOAT_BOB = ([\d.]+);/) || [])[1]);
   const bob = Number((s3d.match(/FLOAT_BOB = ([\d.]+);/) || [])[1]);
-  assert.ok(lift - bob >= 0.35 && lift + bob <= 0.55, "lift " + lift + " +/- " + bob);
+  assert.ok(lift - bob >= 0.175 - 1e-9 && lift + bob <= 0.225 + 1e-9 && lift !== 0.45, "lift " + lift + " +/- " + bob);
+  assert.equal(lift, 0.20); assert.equal(bob, 0.025);
   assert.match(s3d, /if \(FLOAT_ON\) floatPose\(dt, mode, t\); else gait\(dt, mode\);/);
   assert.match(s3d, /function floatLift\(dt\)/);
   assert.match(s3d, /directorBody\(dt\); floatLift\(dt\);/);

@@ -13,7 +13,7 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=26";
+import { makeHall } from "./sage-hall.js?v=27";
 import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
@@ -46,13 +46,14 @@ let DT_MAX = 0.05; /* ?dtmax= (review captures on slow software GL only) */
 try { new URLSearchParams(location.search).forEach((v, k) => { flags[k] = v; }); } catch (e) {}
 if (+flags.dtmax > 0) DT_MAX = Math.min(0.25, +flags.dtmax);
 /* Floating pose (Jacob 2026-12-13: "no more walking. an actual floating pose when wishing to move"). Whenever Sage travels across the room she
-   lifts off the floor into a calm Holy Knight levitation (no stride, no knee pumping): body up 0.35-0.55, a slow hover bob, a small lean along
-   her travel, legs relaxed and angled slightly back with the toes pointed, arms poised with a gentle sway, wings swept back. FLOAT.w eases
+   lifts off the floor into a calm Holy Knight levitation (no stride, no knee pumping): body up 0.20 m (+/- 0.025 slow bob, so 0.175-0.225 off the tile), a small lean along
+   her travel, ARMS CROSSED over the waist, LEGS TOGETHER (thighs adducted, shins trailing a little, toes pointed), wings swept back. FLOAT.w eases
    0..1 in and out (smoothstep) so she never pops between standing / seated and gliding. ?walk=1 restores the old procedural walk for comparison;
    ?float=hold freezes her mid-glide in place for review captures. */
 const FLOAT_ON = flags.walk !== "1";
 const FLOAT = { w: 0, p: 0, want: 0, speed: 0, lift: 0, lastX: 0, lastZ: 0, init: false, hold: flags.float === "hold" };
-const FLOAT_LIFT = 0.45, FLOAT_BOB = 0.05;
+const FLOAT_POSE = { thighIn: 0.16, thighBack: 0.06, shinIn: 0.10, shinBackL: 0.30, shinBackR: 0.42, upperOut: 0.0, upperFwd: 0.42, foreAcross: 1.0, foreUp: -0.14, foreFwd: 0.12 };
+const FLOAT_LIFT = 0.20, FLOAT_BOB = 0.025; /* 2026-12-13: a low, regal glide: 0.175-0.225 m off the stone (was 0.45 +/- 0.05) */
 const LITE = window.innerWidth <= 900 || (navigator.hardwareConcurrency || 8) <= 4;
 /* Realism pass (Dec 9): Sage and the room share one light. ?real=0 brings back the old flat look for comparison. */
 const REAL = flags.real !== "0";
@@ -1925,6 +1926,7 @@ async function boot() {
     return !!(g && g.userData.hitMeshes && ray.intersectObjects(g.userData.hitMeshes, true).some((h) => !h.object.isSprite));
   };
   window.__CKW_SAGE3D = {
+    floatPose: FLOAT_POSE,
     float: () => ({ on: FLOAT_ON, w: +FLOAT.w.toFixed(3), lift: +FLOAT.lift.toFixed(3), speed: +FLOAT.speed.toFixed(2), want: FLOAT.want, y: +sage.position.y.toFixed(3) }),
     gait: (log) => { const G = ALIVE && ALIVE.GT; if (!G) return null; if (log === "start") G.log = []; const out = { w: +G.w.toFixed(2), m: +G.m.toFixed(2), ph: +G.ph.toFixed(3), speed: +G.speed.toFixed(2), S: +G.S.toFixed(2), steps: G.steps, settle: G.settle, hipDrop: +G.hipDrop.toFixed(3), ankH: +G.ankH.toFixed(3), feet: { L: G.feet.L.p.toArray().map((v) => +v.toFixed(3)), R: G.feet.R.p.toArray().map((v) => +v.toFixed(3)) } }; if (log === "take") { out.log = G.log; G.log = null; } return out; },
     quality: () => ({ lite: LITE, pbr: !PBR_OFF, governor: { on: GOV.on, done: GOV.done, avgMs: GOV.avg, steppedDown: GOV.stepped } }),
@@ -2090,7 +2092,7 @@ async function boot() {
   /* ---- free will: her own routine at the table (weighted choices, natural timing). Every motion has a reason: reading, turning pages,
      tending the book (a quill note, closing and reopening it, settling it in the air), or standing to stretch and shift, then sitting back down. ---- */
   const FW = { act: "read", until: 0, next: 14 + Math.random() * 10, nextPage: 7 + Math.random() * 6, flip: -1, closeUntil: 0, adj: 0, standUntil: 0, self: false, stretch: 0, log: [] };
-  const FW_CHOICES = [["note", 0.34], ["closeopen", 0.16], ["adjust", 0.2], ["stretch", 0.3]];
+  const FW_CHOICES = [["note", 0.5], ["closeopen", 0.24], ["adjust", 0.26]]; /* 2026-12-13: no self-started "stretch": she stays in her chair until asked (FW.force = "stretch" still works for review) */
   function fwPick() { if (FW.force) { const f = FW.force; FW.force = null; return f; } let r = Math.random(), acc = 0; for (const [n, w] of FW_CHOICES) { acc += w; if (r < acc) return n; } return "note"; }
   function fwLog(a) { FW.act = a; FW.log.push([+D.clock.toFixed(1), a]); if (FW.log.length > 30) FW.log.shift(); }
   const BOOK_POSE = { /* in her own frame (x her left, y up, z forward) */
@@ -3217,6 +3219,16 @@ async function boot() {
     /* Floating pose (2026-12-13). Layered on top of the idle clip with world-axis rotations, weighted by FLOAT.w (eased), so it blends
        in and out with no pop. Signs: about her left axis, + tips a bone's tip forward for an upward bone (spine) and backward for a downward
        bone (thigh / shin), and points the toes down for the foot. Nothing here touches the gloves, cuffs or armour meshes: they ride their bones. */
+    /* tunables for the purposeful float (exposed on __CKW_SAGE3D.floatPose for review captures) */
+    const _fv = Array.from({ length: 6 }, () => new THREE.Vector3()), _fq = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+    function aimBone(b, child, dirW, w) { /* swing bone b (about its own origin) so the vector to its child points along the world direction dirW, by weight w */
+      if (!b || !child || w < 1e-4) return;
+      b.updateWorldMatrix(true, false); child.updateWorldMatrix(true, false);
+      const cur = _fv[5].copy(child.getWorldPosition(_fv[4])).sub(b.getWorldPosition(_fv[3])); if (cur.lengthSq() < 1e-8) return; cur.normalize();
+      _fq[0].setFromUnitVectors(cur, dirW); _fq[1].identity().slerp(_fq[0], Math.min(1, w));
+      b.getWorldQuaternion(_fq[2]); b.parent.getWorldQuaternion(_fq[3]);
+      b.quaternion.copy(_fq[3].invert().multiply(_fq[1]).multiply(_fq[2])); b.updateWorldMatrix(false, true);
+    }
     function floatPose(dt, mode, t) {
       const kw = FLOAT.w; if (kw < 0.003 || !by.Hips) return;
       const k = kw * kw * (3 - 2 * kw);
@@ -3229,19 +3241,27 @@ async function boot() {
       /* a small glide lean along her travel (more when she moves faster), the chest stays open */
       if (by.Spine) rotWorld(by.Spine, left, (0.05 + 0.07 * glide) * k);
       if (by.Spine2) rotWorld(by.Spine2, left, -0.03 * k);
-      /* legs: relaxed, angled slightly back from the hip, soft knees, toes pointed; the two legs drift a little out of step so they never look pinned */
-      for (const side of ["L", "R"]) {
-        const P_ = side === "L" ? "Left" : "Right", sg = side === "L" ? 1 : -1, ph = side === "L" ? 0 : 1.7;
-        const drift = 0.035 * Math.sin(t * 1.1 + ph);
-        if (by[P_ + "UpLeg"]) { rotWorld(by[P_ + "UpLeg"], left, (0.16 + 0.06 * glide + drift) * k); rotWorld(by[P_ + "UpLeg"], fwd, sg * -0.035 * k); }
-        if (by[P_ + "Leg"]) rotWorld(by[P_ + "Leg"], left, (side === "L" ? 0.30 : 0.42) * k + drift * 0.6 * k);
-        if (by[P_ + "Foot"]) rotWorld(by[P_ + "Foot"], left, (0.55 + 0.05 * Math.sin(t * 1.4 + ph)) * k);
-      }
-      /* arms poised a little out from the body, forearms softly bent, a slow floating sway (never swinging like a walk) */
+      /* 2026-12-13 purposeful float: aim each bone along a target direction (her own frame: left / up / forward), weighted by k, so the pose
+         reads the same whatever the idle clip did. Legs together (thighs adducted so the knees nearly touch, shins trailing a little behind with
+         the toes pointed, the two feet a hair out of step); arms folded over the waist, the right forearm riding just in front of the left. */
+      const up = _fv[0].set(0, 1, 0);
+      const dir = (o, x, y, z) => _fv[1 + o].set(0, 0, 0).addScaledVector(left, x).addScaledVector(up, y).addScaledVector(fwd, z).normalize();
+      const drift = 0.02 * Math.sin(t * 1.1);
       for (const side of ["L", "R"]) {
         const P_ = side === "L" ? "Left" : "Right", sg = side === "L" ? 1 : -1;
-        if (by[P_ + "Arm"]) { rotWorld(by[P_ + "Arm"], fwd, sg * (0.12 + 0.02 * sway) * k); rotWorld(by[P_ + "Arm"], left, (-0.06 - 0.03 * sway2) * k); }
-        if (by[P_ + "ForeArm"]) rotWorld(by[P_ + "ForeArm"], left, (-0.10 - 0.02 * sway) * k);
+        const thigh = dir(0, -sg * FLOAT_POSE.thighIn, -1, -FLOAT_POSE.thighBack - (side === "R" ? 0.03 : 0));
+        aimBone(by[P_ + "UpLeg"], by[P_ + "Leg"], thigh, k);
+        const shin = dir(0, -sg * FLOAT_POSE.shinIn, -1, -(side === "L" ? FLOAT_POSE.shinBackL : FLOAT_POSE.shinBackR) - drift);
+        aimBone(by[P_ + "Leg"], by[P_ + "Foot"], shin, k);
+        const toe = dir(0, -sg * FLOAT_POSE.shinIn * 0.5, -1, -(side === "L" ? FLOAT_POSE.shinBackL : FLOAT_POSE.shinBackR) * 0.35);
+        aimBone(by[P_ + "Foot"], by[P_ + "ToeBase"] || by[P_ + "Toe_End"], toe, k);
+      }
+      for (const side of ["L", "R"]) { /* arms folded: upper arms hang a touch forward, forearms cross the waist (right one in front) */
+        const P_ = side === "L" ? "Left" : "Right", sg = side === "L" ? 1 : -1, front = side === "R" ? 1 : 0;
+        const upper = dir(0, sg * FLOAT_POSE.upperOut, -1, FLOAT_POSE.upperFwd + 0.12 * front + 0.02 * sway);
+        aimBone(by[P_ + "Arm"], by[P_ + "ForeArm"], upper, k);
+        const fore = dir(0, -sg * FLOAT_POSE.foreAcross, FLOAT_POSE.foreUp + 0.03 * sway2, FLOAT_POSE.foreFwd + 0.30 * front);
+        aimBone(by[P_ + "ForeArm"], by[P_ + "Hand"], fore, k);
       }
       sage.updateMatrixWorld(true);
     }
@@ -3641,21 +3661,26 @@ async function boot() {
      glide back to her place. No walking clip exists in her animation set, so she glides: eased speed, a gentle hover (which suits the wings) and her
      idle clip. The camera and walking controls are never touched; if the visitor stands in her way she steers round them or waits. Requests are
      queued (3 at most) and only start when she is not answering the visitor. Reduced motion: no movement, the case just glows. */
-  const SH = { q: [], job: null, lastEnd: -99, done: 0, log: [] };
+  const SH = { q: [], job: null, lastEnd: -99, done: 0, log: [], sitAt: 0 };
   /* round 3: she walks (procedural walk cycle in ALIVE.gait). A natural, unhurried indoor pace; no hover unless ?walk=0. */
   const HOVER = flags.walk === "0" ? 1 : 0, WALK_V = FLOAT_ON ? 1.05 : flags.walk === "0" ? 1.2 : 1.0; /* FLOAT_ON: the lift comes from floatLift(), HOVER stays 0 */
   const _ha = new THREE.Vector3(), _hb = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hq2 = new THREE.Quaternion(), _he = new THREE.Euler(), _hv = new THREE.Vector3(), _hc = new THREE.Color();
   const shelfLib = () => (hallGrp && hallGrp.userData.library) || null;
   const E3 = (t) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  /* 2026-12-13 prompt-driven only: a visit happens when a visitor asks (src "prompt": chat about the shelf, or a click on it) or for review ("debug").
+     Feed / research items (src "feed", "research") no longer pull her out of her chair: the case only glows. */
+  const DIRECT_SRC = (x) => x === "prompt" || x === "debug";
   function shelveRequest(target, title, src) {
     const lib = shelfLib();
     if (!RIG || !lib || !lib.cases[target]) return false;
+    if (!DIRECT_SRC(src)) { lib.caseGlow(target, 1); setTimeout(() => lib.caseGlow(target, 0), 6000); return true; }
+    if (src === "prompt" && (SH.job || SH.q.some((q) => q.src === "prompt"))) return true; /* one visit at a time */
     if (reduce.matches) { lib.caseGlow(target, 1); setTimeout(() => lib.caseGlow(target, 0), 6000); return true; }
     if (SH.q.length >= 3) return false;
     SH.q.push({ target, title: String(title || "").slice(0, 60), src: src || "" });
     return true;
   }
-  const shelveCalm = (debug) => RIG && !busy && !D.talk && !chatOpen() && D.clock - SH.lastEnd > (debug ? 1 : 8) && (debug || D.clock >= (D.cmdSitUntil || 0)) && !FW.self && D.mode !== "boot" && D.mode !== "fallback" && D.mode !== "debug";
+  const shelveCalm = (debug) => RIG && (debug || (!busy && !D.talk && !chatOpen())) && D.clock - SH.lastEnd > (debug ? 1 : 8) && (debug || D.clock >= (D.cmdSitUntil || 0)) && !FW.self && D.mode !== "boot" && D.mode !== "fallback" && D.mode !== "debug";
   /* Round 2: shelving paths come from the physics layer (pathTo): out of her place, round the table, chair and cases with room for the wings,
      and home to her standing place D.P (clear of everything), not the seat spot inside the chair-table gap. */
   function shelfPathOut(from, to) { return pathTo(from, to); }
@@ -3713,7 +3738,7 @@ async function boot() {
     J.t += dt;
     D.lastActive = D.clock;
     /* the visitor wants her: put everything back and go home */
-    if (!J.abort && (busy || D.talk || chatOpen())) {
+    if (!J.abort && !DIRECT_SRC(J.req.src) && (busy || D.talk || chatOpen())) { /* a prompted visit is not cut short by the chat that asked for it */
       J.abort = true;
       if (J.ph === "go" || J.ph === "face") { J.ph = "back"; J.t = 0; J.path = shelfPathHome({ x: sage.position.x, z: sage.position.z }); }
       else if (J.ph === "pull" || J.ph === "bring" || J.ph === "hold") { J.dest = sl; J.ph = "return"; J.t = 0; J.from.copy(lib.active.position); J.q0.copy(lib.active.quaternion); J.fast = true; }
@@ -3791,7 +3816,7 @@ async function boot() {
       turnTo(camYaw(), dt, 2.2);
       if (J.t > 0.9) {
         sage.position.y = 0; SH.job = null; SH.lastEnd = D.clock; SH.done++; SH.log.push([+D.clock.toFixed(1), J.req.target, J.req.src]); if (SH.log.length > 20) SH.log.shift();
-        D.lastActive = D.clock; rigGo("standing"); /* she stays up a while, then sits back to her book on the usual timer */
+        D.lastActive = D.clock; if (J.req.src === "prompt") SH.sitAt = D.clock + 5; rigGo("standing"); /* a prompted visit ends back in her chair a few seconds later */ /* she stays up a while, then sits back to her book on the usual timer */
       }
     }
     lib.update(dt);
@@ -3810,6 +3835,10 @@ async function boot() {
   }
   window.__CKW_SHELF_STATE = () => ({ q: SH.q.length, ph: SH.job ? SH.job.ph : null, t: SH.job ? +SH.job.t.toFixed(2) : 0, done: SH.done, mode: D.mode, x: +sage.position.x.toFixed(2), y: +sage.position.y.toFixed(3), z: +sage.position.z.toFixed(2), yaw: +yaw.toFixed(2), tgt: SH.job ? SH.job.req.target : null, wait: SH.job ? +SH.job.wait.toFixed(1) : 0, log: SH.log.slice() });
   const ROWY = (s) => 0.22 + s.r * 0.56 + 0.0175 - 0.0; /* board top of the slot's row: must match sage-shelves.js */
+  /* Prompt-driven visits (2026-12-13): she goes to the CLOVER KINGDOM CONTENT case only when a visitor asks for it, i.e. the content shelf opens
+     (chat about repos / socials / posts, or a click on the 3D shelf). Nothing else sends her there on her own. */
+  const SHELF_TITLES = { repos: "Open-source repos", socials: "Follow and socials", discord: "Discord recruitment", posts: "Kingdom posts and drops" };
+  window.addEventListener("ckw:content-shelf", (ev) => { const d = ev && ev.detail; if (!d || !d.open || !shelfLib()) return; shelveRequest("github", SHELF_TITLES[d.tab] || "Clover Kingdom Content", "prompt"); });
   if (shelfLib()) startIntel({ shelve: (t, title, src) => shelveRequest(t, title, src), ok: () => RIG && D.mode !== "boot" && D.mode !== "fallback" });
 
   const clipDur = (n) => (clips[n] ? clips[n].duration / ((n === "Sit_Down" || n === "Stand_Up") ? TRANS_SPEED : 1) : 1.5);
@@ -3857,7 +3886,7 @@ async function boot() {
     if (D.talk && (m === "sitting" || m === "rising" || m === "sit_turn" || m === "w_turn" || m === "writing")) D.talkUntil += dt; /* a reply never runs out while she is still getting up or down */
     if (m === "standing") {
       if (reviewYaw != null) for (let i = SH.q.length - 1; i >= 0; i--) if (SH.q[i].src !== "debug") SH.q.splice(i, 1); /* review shots: drop auto-queued intel walks, keep a requested one */
-      if (SH.q.length && (reviewYaw == null || SH.q[0].src === "debug") && shelveCalm(SH.q[0].src === "debug") && shelveStart()) return; /* review shots: only a requested walk */
+      if (SH.q.length && (reviewYaw == null || DIRECT_SRC(SH.q[0].src)) && shelveCalm(DIRECT_SRC(SH.q[0].src)) && shelveStart()) return; /* review shots: only a requested walk */
       const moving = standMove(dt);
       if (FW.self) { /* standing on her own to stretch and shift; then she sits back down and goes on reading */
         if (!moving) turnTo(camYaw() + 0.5, dt, 1.2);
@@ -3872,6 +3901,7 @@ async function boot() {
       const talkClip = wantTalk && (!/^Idle/.test(standingIdleClip()) || flags.talkclip === "1");
       playClip(talkClip ? "Talk_with_Hands_Open" : standingIdleClip(), true);
       if (D.talk && !wantTalk) { D.talk = false; if (D.onTalkDone) { const f = D.onTalkDone; D.onTalkDone = null; f(); } }
+      if (SH.sitAt && D.clock > SH.sitAt && !busy && !D.talk && !SH.q.length) { SH.sitAt = 0; D.forceSit = true; } /* prompted shelf visit done: back to her chair */
       const wantWrite = D.forceWrite || (busy && !D.talk && D.clock - D.busyClock > WRITE_AFTER_S) || (!D.talk && D.clock < D.noteUntil);
       if (wantWrite && !reduce.matches) { D.forceWrite = false; D.noteUntil = 0; rigGo("writing"); D.leaving = false; }
       else if (!FW.self && CAN_SIT && (D.forceSit || (D.auto && !busy && !D.talk && !chatOpen() && idleS > IDLE_SIT_S && D.clock >= (D.cmdStandUntil || 0)))) { D.forceSit = false; D.standRead = false; rigGo("sit_turn"); }
@@ -3892,7 +3922,7 @@ async function boot() {
     } else if (m === "shelve") {
       shelveStep(dt);
     } else if (m === "seated") {
-      if (SH.q.length && shelveCalm(SH.q[0].src === "debug") && !D.wantStand && !D.forceStand) { D.wantStand = true; D.forceStand = true; D.lastActive = D.clock; }
+      if (SH.q.length && shelveCalm(DIRECT_SRC(SH.q[0].src)) && !D.wantStand && !D.forceStand) { D.wantStand = true; D.forceStand = true; D.lastActive = D.clock; }
       const want = D.talk && D.clock < D.talkUntil ? "Sit_Talk" : "Sit_Idle"; /* writing is the mind-quill: her arms just rest */
       if (D.talk && D.clock >= D.talkUntil) { D.talk = false; if (D.onTalkDone) { const f = D.onTalkDone; D.onTalkDone = null; f(); } }
       playClip(want, true);

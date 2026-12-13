@@ -102,6 +102,7 @@ const DEFS = [
   { id: "github", side: "right", a: -1.2,  W: 2.5,  label: "CLOVER KINGDOM CONTENT", plaqueW: 2.0, content: true, fam: { h: [0.56, 0.64],  s: [0.12, 0.35], l: [0.48, 0.74] } }
 ];
 
+const SHELF_STANDOFF = 1.85; /* metres from the case front to where Sage floats (+0.90 m over the old 0.95) */
 const ROWS = 5, ROW_PITCH = 0.56, ROW0 = 0.22, CASE_H = 3.12, CASE_D = 0.34, SLOT = 0.115;
 
 export function makeShelves(opts = {}) {
@@ -204,7 +205,7 @@ export function makeShelves(opts = {}) {
     /* world helpers (the hall sits at the origin, so local-to-world is just the case matrix) */
     c.local = (x, y, z, out) => out.set(x, y, z).applyMatrix4(root.matrixWorld);
     c.slotFront = (sl, out) => c.local(sl.x, ROW0 + sl.r * ROW_PITCH + 0.0175 + sl.h / 2, 0.045 + sl.d + 0.02, out);
-    c.stand = (lx, out) => c.local(THREE.MathUtils.clamp(lx, -W / 2 + 0.3, W / 2 - 0.3), 0, CASE_D + 0.95, out);
+    c.stand = (lx, out) => c.local(THREE.MathUtils.clamp(lx, -W / 2 + 0.3, W / 2 - 0.3), 0, CASE_D + SHELF_STANDOFF, out); /* 2026-12-13: stands SHELF_STANDOFF back from the case front (was 0.95) so wings, body and the pulled book stay clear of the wood */
     /* yaw (Sage faces +z at yaw 0) that looks from `from` toward the slot front */
     c.faceYaw = (from, sl) => { c.slotFront(sl, tmpP); return Math.atan2(tmpP.x - from.x, tmpP.z - from.z); };
     c.outDir = (out) => out.set(-Math.sin(th), 0, -Math.cos(th));   /* the room-ward direction */
