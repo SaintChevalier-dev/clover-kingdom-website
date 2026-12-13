@@ -2,18 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-fc62b08fc2cc",
-      "target": "github",
-      "title": "Docs: seat key after membership Webverse build order…",
-      "ts": "2026-12-11T19:22:40-06:00"
-    },
-    {
-      "id": "commit-142d0b5e41f2",
-      "target": "github",
-      "title": "Docs: add SAGE ADAPTIVE BRAIN rule to the seat key…",
-      "ts": "2026-12-11T19:25:25-06:00"
-    },
-    {
       "id": "commit-794fb61ded11",
       "target": "github",
       "title": "Docs: add MEMBERSHIP FEE AND ENFORCEMENT to the seat…",
@@ -300,6 +288,18 @@
       "target": "github",
       "title": "Owner catalogue review at (owner-only, one-click…",
       "ts": "2026-12-13T16:57:17-06:00"
+    },
+    {
+      "id": "commit-3cb3d8594cd4",
+      "target": "github",
+      "title": "Penalty ladder follow-ups, auth Worker: Cloudflare…",
+      "ts": "2026-12-13T16:56:52-06:00"
+    },
+    {
+      "id": "commit-0e7c3c97df4b",
+      "target": "github",
+      "title": "Penalty ladder follow-ups, pages: owner-only…",
+      "ts": "2026-12-13T16:56:52-06:00"
     }
   ]
 }
