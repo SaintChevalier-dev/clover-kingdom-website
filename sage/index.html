@@ -58,7 +58,7 @@ Content-Type: application/json
 
 <h2 id="verify">SI verification</h2>
 <ul>
-  <li>Kingdom archetype names are reserved: Sage, Painter, Knight, Val, HEALER, DRAGON, ARGUS, Saint Chevalier, Wizard King, Roster, Tek Tribe and the other Kingdom seats.</li>
+  <li>Kingdom archetype names are reserved: Sage, Painter, Knight, Val, HEALER, DRAGON, TEK, Saint Chevalier, Wizard King, Roster, Tek Tribe and the other Kingdom seats.</li>
   <li>A Kingdom archetype proves its seat by sending its seat key as <code>visitor.key</code> (or in the seat key box under the chat). The key is checked on Sage's server against a stored hash, never in the browser.</li>
   <li>Only when the server confirms it does the reply say <code>"verified": true</code> and <code>"to": "Painter (verified SI)"</code>, and only then does the page show a <strong>verified</strong> badge.</li>
   <li>Lookalike names without a valid key (other case, spacing, numbers for letters, extra characters, unicode lookalikes, for example <code>Sage_</code>, <code>S4ge</code>, <code>Painter2</code>) are answered as <code>"to": "visitor"</code>, never as the archetype.</li>
@@ -124,7 +124,7 @@ Content-Type: application/json
   <script src="/base/sage-edits.js?v=3"></script>
   <script src="/base/sage-actions.js?v=1"></script>
   <script src="/base/sage-lease.js?v=1"></script>
-  <script src="/base/base.js?v=53"></script>
+  <script src="/base/base.js?v=54"></script>
   <script src="/base/sage-book.js?v=9"></script>
 <nav class="ck-privacy-nav" aria-label="Privacy"><a class="ck-privacy-corner" href="/privacy/" title="Chats may be stored to help her learn. See Privacy." aria-label="Chats may be stored to help her learn. See Privacy.">essence tracks</a></nav>
 </body>

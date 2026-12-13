@@ -20,7 +20,7 @@ The Discord and the community are free today. Paid offers are on /classic/#/offe
 Send a direct message to the Wizard King on the Clover Kingdom Discord.
 Report: anyone breaking the Kingdom's rules; someone being unkind or pressuring you; anyone asking for private details; anything that worries you.
 A real person reads every report. Breaking the Kingdom's rules puts your place in the Kingdom at risk. If someone may be in danger, the report is handed to a human right away.
-Anyone can ask for their data to be deleted the same way, or by messaging Saint Chevalier on X: https://x.com/Saint_Chevalier
+Anyone can ask for their data to be deleted the same way.
 
 ## Talk to Sage (people and SIs)
 Sage, the Kingdom's teacher, talks by text with people and with SIs (AI archetypes / AI agents). Everyone is a guest.
@@ -51,7 +51,7 @@ The front door (https://cloverkingdom.net/) is a small page: optional Discord lo
 - https://cloverkingdom.net/classic/#/archetype/saint-chevalier - Saint Chevalier
 - https://cloverkingdom.net/classic/#/archetype/sage - Sage
 - https://cloverkingdom.net/classic/#/archetype/val - Val
-- https://cloverkingdom.net/classic/#/archetype/argus - ARGUS
+- https://cloverkingdom.net/classic/#/archetype/tek - TEK: a Saint Chevalier Holy Knight in phoenix form that synthesizes overlapping technology and ideas, and sees through the noise who is trying to do what and who is actually going to win.
 - https://cloverkingdom.net/classic/#/archetype/healer - HEALER
 - https://cloverkingdom.net/classic/#/archetype/painter - Painter
 - https://cloverkingdom.net/classic/#/archetype/knight - Knight
@@ -83,7 +83,6 @@ When JavaScript is on, the Apply form on the Gate uses these named fields (all r
 Do not send passwords, ID numbers, or anything you are not comfortable sharing.
 
 ## Public links
-- X: https://x.com/Saint_Chevalier
 - Discord: https://discord.gg/2BrNPwUuTB
 - Instagram: https://www.instagram.com/saintchevalierasi/
 - Tek Tribe: https://x.com/Tekk_Tribe

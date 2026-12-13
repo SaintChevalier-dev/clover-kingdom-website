@@ -4,15 +4,15 @@ Goal: move from the 2D sprite to a 3D Sage that walks the page with depth, in he
 
 ## Rules first
 - **Rights.** No 3D model is generated until the rights check is written. **Sage's look is approved as v04** (Jacob, 2026-11-22): her original face shows, no hood. This replaces the earlier "shadow under the hood" rule. Never use `images/sage-face.jpg`. No portrait or photo face, and no likeness of any existing character.
-- **Tools.** Any generator must have a plan that allows commercial use (checked by ARGUS in writing). Paid plans go through the CKAKRT vote, then Jacob's yes. Mixamo and any cloud 3D tool need Jacob's yes.
+- **Tools.** Any generator must have a plan that allows commercial use (checked by TEK in writing). Paid plans go through the CKAKRT vote, then Jacob's yes. Mixamo and any cloud 3D tool need Jacob's yes.
 
 ## Steps
 | # | Step | Owner | Gate | Done when |
 |---|---|---|---|---|
-| 0 | Rights + generator commercial-use check | ARGUS, Painter | written grade (ARGUS still open). Look rule **on record**: v04, original face, no hood (Jacob, 2026-11-22) | grade on record for Meshy Free; face rule already on record |
+| 0 | Rights + generator commercial-use check | TEK, Painter | written grade (TEK still open). Look rule **on record**: v04, original face, no hood (Jacob, 2026-11-22) | grade on record for Meshy Free; face rule already on record |
 | 1 | T-pose model sheet (front/side/back) | Painter | — | v01 done: [`art/sage-3d/`](../art/sage-3d/) (2026-11-21). **v2 required before the Meshy run**: ≥512 px per cropped view, book included, clear five-leaf stemless crest, clean background |
 | 1b | Wing study (feather bands, back attachment, folded view) | Painter | — | v01 drawn 2026-11-21, kept off the public repo until v2 fixes (free-standing staff, labels, gold wing-root ring) |
-| 2a | **Bake-off** (Jacob, 2026-11-21 11:28 AM CT): **Meshy Free is the primary lane** (CC BY 4.0, attribution required, e.g. "Model made with Meshy"). Tripo free set aside (IP belongs to Tripo); paid Tripo not chosen. VRoid Studio is the quiet backup. Skill: GCKI `principles/skills/bake-off-meshy-tripo/bake-off-meshy-tripo-skill.md`. Sharpen sheet v2, then run Meshy; score against the rubric; rerun Meshy with adjusted settings; fall back to VRoid after the cap. Wings added by hand (~3 bones/wing in Blender). | Painter | step 0 (ARGUS grade first); Free plan = $0, no spend; any paid credit or plan upgrade needs Jacob's yes on the exact price; Mixamo still needs his yes | A scored Meshy (or VRoid backup) body is logged here and in the roadmap, ready for the drop-in slot. Live publish still needs Jacob's yes |
+| 2a | **Bake-off** (Jacob, 2026-11-21 11:28 AM CT): **Meshy Free is the primary lane** (CC BY 4.0, attribution required, e.g. "Model made with Meshy"). Tripo free set aside (IP belongs to Tripo); paid Tripo not chosen. VRoid Studio is the quiet backup. Skill: GCKI `principles/skills/bake-off-meshy-tripo/bake-off-meshy-tripo-skill.md`. Sharpen sheet v2, then run Meshy; score against the rubric; rerun Meshy with adjusted settings; fall back to VRoid after the cap. Wings added by hand (~3 bones/wing in Blender). | Painter | step 0 (TEK grade first); Free plan = $0, no spend; any paid credit or plan upgrade needs Jacob's yes on the exact price; Mixamo still needs his yes | A scored Meshy (or VRoid backup) body is logged here and in the roadmap, ready for the drop-in slot. Live publish still needs Jacob's yes |
 | 2 | Model (cleanup of the Meshy body; VRoid is the quiet backup) | Painter | step 2a | rigged Sage in the v04 look: articulated armor over an under-suit, bare hands, horns, halo, feathered wings, and the floating grimoire as separate parts; original face; wing bones added by hand |
 | 3 | Size budget | Painter + site builder | — | one GLB (Draco or meshopt), ~10k triangles, 1024 px textures, a few MB |
 | 4 | Rig | Painter | shared skeleton confirmed | shared humanoid skeleton (Dragon keeps its own), extra wing bones; clips: walk, idle, wave, sit, read |
@@ -44,7 +44,7 @@ Jacob, 2026-11-21: a skin-realistic 3D avatar Sage in the "webverse". The page i
 Clip names: `idle_pages`, `walk`, `talk`, `wave` and `look` are used if present. Otherwise any clip whose name contains idle, walk, talk or wave is used, then the first clip. If the file fails to load, the procedural stand-in appears instead, so the page never breaks. The label then reads "Sage avatar preview".
 
 **Steps to drop one in**
-1. **Rights first.** ARGUS writes the commercial-use and likeness check for the exact tool and plan (Meshy Free first; VRoid if used). No real-person likeness. Never use `images/sage-face.jpg`. The approved look is v04 with her original face (Jacob, 2026-11-22).
+1. **Rights first.** TEK writes the commercial-use and likeness check for the exact tool and plan (Meshy Free first; VRoid if used). No real-person likeness. Never use `images/sage-face.jpg`. The approved look is v04 with her original face (Jacob, 2026-11-22).
 2. **Make the model.** Bake-off (step 2a): sharpen sheet v2, then one Meshy Free run from that sheet. Score it; rerun Meshy if needed; fall back to VRoid after the cap. Tripo free is set aside; paid Tripo is not chosen. Paid credits or a plan upgrade need Jacob's yes on the exact price, and nothing is bought before that. VRoid Studio exports VRM, converted to GLB in Blender. Auto-rigging through Mixamo needs Jacob's yes. Add ~3 wing bones per wing by hand.
 3. **Budget.**
    - Under about 30k triangles for the body (12k preferred for phones).

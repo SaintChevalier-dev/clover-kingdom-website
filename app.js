@@ -184,7 +184,7 @@ const ARCHETYPES = [
     does: "Teaches. Writes how-to guides in plain words and checks a card is safe to share before it goes out. A public Sage answers short questions on the front page of this site, and your own Sage is summoned after you apply." },
   { name: "Val", job: "Roadmaps", line: "Plans the roadmap and prepares the next steps.",
     does: "Builds roadmaps and prepares the next steps on them, so a goal turns into a path you can follow." },
-  { name: "TEK", job: "Tek scout", line: "Grades tools, never people, and says what each costs and whether you own it.",
+  { name: "TEK", job: "Tek scout", line: "A Saint Chevalier Holy Knight in phoenix form: synthesizes overlapping technology and ideas, and sees through the noise who is trying to do what and who is actually going to win. Grades tools, never people, and says what each costs and whether you own it.",
     does: "Grades apps, tools, games and survival gear: what each one really does, what it costs, who holds the keys, and whether you own your setup or rent it. Owning your own setup scores highest. TEK grades tools, never people, takes no money for a pick, and says Unknown when something has not been graded yet.", formerSlugs: ["argus"] },
   { name: "HEALER", job: "Guard", line: "Checks for invented facts and for private information leaking out.",
     does: "Checks for invented facts and for private information leaking out, and adds guards before a card is sealed and shared." },
