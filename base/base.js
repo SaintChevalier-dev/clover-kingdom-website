@@ -1069,6 +1069,21 @@ function say(who, text, link) {
   return p;
 }
 
+/* Sage Web Search (2026-12-13): Sage's answer to a web search, with the sources as real links (DOM nodes only, never innerHTML).
+   universe-search.js (window.ckwUniverseSearch) owns the network, the validation and the 3D UNIVERSE screen. */
+function sayWithSources(text, search) {
+  const p = say("sage", text);
+  if (!p || !search || !search.results) return p;
+  const box = document.createElement("span"); box.className = "msg-sources"; box.setAttribute("data-sources", String(Math.min(search.results.length, 4)));
+  search.results.slice(0, 4).forEach((r) => {
+    const a = document.createElement("a"); a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.className = "msg-source";
+    a.textContent = r.title + " \u2014 " + r.domain; box.appendChild(a);
+  });
+  p.appendChild(box);
+  return p;
+}
+function universeSearchTool() { const U = window.ckwUniverseSearch; return U && typeof U.run === "function" && typeof U.intent === "function" ? U : null; }
+
 /* SI visitors (other AI archetypes / agents) identify themselves with the toggle. */
 const siBox = document.getElementById("sage-si");
 const siName = document.getElementById("sage-si-name");
@@ -1454,6 +1469,26 @@ if (form) form.addEventListener("submit", async (e) => {
     const last = say("sage", line);
     if (last) { last.setAttribute("data-source", "tier"); last.setAttribute("data-board", "skip"); }
     act("nod");
+    silentWrite(q, line);
+    busy = false;
+    return;
+  }
+  /* "search the web for ..." / "look up ..." / "google ..." / "what's the latest on ..." (2026-12-13): Sage runs a live web search through the auth Worker,
+     answers with the top sources as links, and the result lands on the 3D UNIVERSE screen (window.updateUniverseScreen, done by universe-search.js). */
+  const UT = !CRISIS_RE.test(q) ? universeSearchTool() : null;
+  const sq = UT ? UT.intent(q) : null;
+  if (sq) {
+    act("think");
+    const sp = document.createElement("p"); sp.className = "msg msg-sage msg-thinking"; sp.textContent = "Sage is searching the Universe\u2026";
+    if (log) { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48; log.appendChild(sp); if (near) log.scrollTop = log.scrollHeight; }
+    form.setAttribute("aria-busy", "true");
+    let sr = null; try { sr = await UT.run(sq, "sage"); } catch (_) { sr = null; }
+    form.removeAttribute("aria-busy"); sp.remove();
+    let last, line;
+    if (sr && sr.ok) { line = UT.line(sr.search); last = sayWithSources(line, sr.search); if (last) last.setAttribute("data-universe", "shown"); }
+    else { line = (UT.errors && UT.errors[sr && sr.error]) || (UT.errors && UT.errors.universe_unavailable) || "I couldn't search just now. Try again in a moment."; last = say("sage", line); if (last) last.setAttribute("data-universe", "error"); }
+    if (last) { last.setAttribute("data-source", "search"); last.setAttribute("data-board", "skip"); }
+    act(sr && sr.ok ? "teach" : "nod");
     silentWrite(q, line);
     busy = false;
     return;

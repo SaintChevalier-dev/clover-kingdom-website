@@ -160,8 +160,8 @@ test("the 3D portal follows the page state and a click on it opens the viewer", 
   assert.match(hall, /hall\.userData\.universe = furniture\.userData\.universe/);
   assert.match(s3d, /new CustomEvent\("ckw:universe-click"/);
   assert.ok(s3d.indexOf('"ckw:universe-click"') < s3d.indexOf("if (RIG) { if (hit) { noteActive();"), "the portal is checked before the Sage tap");
-  assert.match(idx, /<script type="module" src="\/base\/sage-portal\.js\?v=1"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=56"><\/script>/);
-  assert.match(idx, /sage-portal\.css\?v=1/);
+  assert.match(idx, /<script type="module" src="\/base\/sage-portal\.js\?v=2"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=57"><\/script>/);
+  assert.match(idx, /sage-portal\.css\?v=2/);
   const p = read("base/sage-portal.js");
   assert.doesNotMatch(p, /innerHTML|eval\(|new Function|fetch\(/);
   assert.match(p, /rel = "noopener noreferrer"/);

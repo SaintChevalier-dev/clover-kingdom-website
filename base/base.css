@@ -400,3 +400,8 @@ html, body { overscroll-behavior-y: none; }
 .base > .login > .login-status { pointer-events: none; }
 .base > .base-foot { position: fixed; left: 16px; bottom: 10px; z-index: 2; margin: 0; max-width: min(640px, calc(100vw - 260px)); }
 @media (min-width: 700px) { .base > .login { padding: 6px 20px 0; } .base > .base-foot { left: 20px; } }
+
+/* Sage Web Search (2026-12-13): the sources under Sage's answer */
+.msg-sources { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.msg-source { display: block; padding: 4px 8px; border: 1px solid #5a4a22; border-radius: 6px; background: #17140c; font-size: 0.92em; line-height: 1.35; overflow-wrap: anywhere; text-decoration: none; }
+.msg-source:hover, .msg-source:focus-visible { border-color: #c9a44c; outline: none; text-decoration: underline; }

@@ -5,8 +5,11 @@
    ?universePreview=1 shows a sample active card for local review only (fixed sample text, no network).
    Dec 12 (live portal): sage-portal.js owns the portal state (window.sagePortal, validated https URLs only) and fires "ckw:portal-state";
    this listens and shifts the portal: idle = purple swirl + "UNIVERSE" plaque; active = a page card (title, host) on the screen, a brighter
-   violet-cyan glow and the plaque reads "UNIVERSE · <host>". Clicking the frame (sage-3d.js) opens the viewer. */
+   violet-cyan glow and the plaque reads "UNIVERSE · <host>". Clicking the frame (sage-3d.js) opens the viewer.
+   Dec 13 (Sage Web Search): universe-search.js fires "ckw:universe-search" { search, pulse }; the screen then shows the LAST WEB SEARCH (query, top results,
+   time) as a dark-cosmic + gold card and pulses once when a new search lands. The purple swirl is the idle state only while no search is stored. */
 import * as THREE from "./vendor/three.module.min.js";
+import { drawSearchCard, cleanSearch } from "./universe-search-core.js?v=1";
 
 const hn = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 export const UNIVERSE_TH = 0.96;                 /* wall angle (three.js cylinder convention): centre of the free arc between the board (edge 0.21) and GITHUB · CLOUD (edge 1.70) */
@@ -131,7 +134,7 @@ export function makeUniversePortal(opts = {}) {
   /* on the wall, facing the room */
   group.position.set(Rw * Math.sin(th), 0, Rw * Math.cos(th)); group.rotation.y = th + Math.PI;
 
-  let state = "idle", t0 = 0, site = null;
+  let state = "idle", t0 = 0, site = null, searchData = null, pulseT = 0;
   const ACTIVE = 0x6fd8ff;
   const api = {
     group, blocks: bi, screenW: SCREEN_W, screenH: SCREEN_H, outerW: COLS * BLOCK, outerH: ROWS * BLOCK,
@@ -148,11 +151,32 @@ export function makeUniversePortal(opts = {}) {
       light.color.setHex(ACTIVE); light.intensity = KEY * 0.9; sides.forEach((L) => { L.color.setHex(ACTIVE); L.intensity = SIDE * 1.1; });
       halo.material.color.setHex(ACTIVE); halo.material.opacity = 0.42; setPlaque("UNIVERSE \u00b7 " + host); state = "active";
     },
-    idle() { screen.material = portalMat; light.color.setHex(0xa24bff); light.intensity = KEY; sides.forEach((L) => L.color.setHex(0x8a3cff)); halo.material.color.setHex(0xffffff); site = null; setPlaque("UNIVERSE"); state = "idle"; },
-    update(dt) { t0 += dt; portalMat.uniforms.t.value = t0; const p = 0.88 + 0.12 * Math.sin(t0 * 1.7); if (state === "idle") { light.intensity = KEY * p; sides.forEach((L, i) => { L.intensity = SIDE * (0.85 + 0.15 * Math.sin(t0 * 1.3 + i * 2)); }); halo.material.opacity = 0.2 + 0.07 * p; } else if (site) { halo.material.opacity = 0.36 + 0.08 * p; } }
+    /* the last web search (Dec 13): drawn on the screen; a new search (opts.pulse) makes the glow flare once */
+    showSearch(s, opts) {
+      const c = cleanSearch(s); if (!c) return false;
+      searchData = c;
+      if (state === "active") return true;                 /* a site is open in the portal: the search card is drawn when it closes */
+      let tz; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (_) { tz = undefined; }
+      drawSearchCard(cardCanvas.getContext("2d"), cardCanvas.width, cardCanvas.height, c, { timeZone: tz }); cardTex.needsUpdate = true;
+      screen.material = cardMat; light.color.setHex(0xe8c56a); light.intensity = KEY * 0.7; sides.forEach((L) => L.color.setHex(0xc9a44c));
+      halo.material.color.setHex(0xe8c56a); halo.material.opacity = 0.34; setPlaque("UNIVERSE \u00b7 LIVE SEARCH"); state = "search";
+      if (opts && opts.pulse) pulseT = 2.2;
+      return true;
+    },
+    searchShown: () => (searchData ? { query: searchData.query } : null),
+    idle() {
+      if (searchData) { site = null; state = "idle"; api.showSearch(searchData, { pulse: false }); return; }
+      screen.material = portalMat; light.color.setHex(0xa24bff); light.intensity = KEY; sides.forEach((L) => L.color.setHex(0x8a3cff)); halo.material.color.setHex(0xffffff); site = null; setPlaque("UNIVERSE"); state = "idle";
+    },
+    update(dt) { t0 += dt; portalMat.uniforms.t.value = t0; const p = 0.88 + 0.12 * Math.sin(t0 * 1.7);
+      if (state === "search") { const k = pulseT > 0 ? (pulseT = Math.max(0, pulseT - dt)) / 2.2 : 0; light.intensity = KEY * (0.7 + 0.06 * Math.sin(t0 * 1.7) + 2.4 * k * k); halo.material.opacity = 0.3 + 0.04 * p + 0.5 * k; sides.forEach((L) => { L.intensity = SIDE * (0.9 + 1.6 * k); }); }
+      else if (state === "idle") { light.intensity = KEY * p; sides.forEach((L, i) => { L.intensity = SIDE * (0.85 + 0.15 * Math.sin(t0 * 1.3 + i * 2)); }); halo.material.opacity = 0.2 + 0.07 * p; } else if (site) { halo.material.opacity = 0.36 + 0.08 * p; } }
   };
   /* follow the page's portal state (sage-portal.js); also pick up a portal opened before the hall was built */
   const sync = (d) => { if (d && d.state === "active" && d.host) api.activate(d); else if (state === "active") api.idle(); };
+  /* the last web search (universe-search.js): on the wall now if one is already known, and on every new one */
+  try { window.addEventListener("ckw:universe-search", (ev) => { const d = ev && ev.detail; if (d && d.search) api.showSearch(d.search, { pulse: !!d.pulse }); });
+    const s0 = window.ckwUniverseSearch && typeof window.ckwUniverseSearch.get === "function" ? window.ckwUniverseSearch.get() : window.__CKW_LAST_SEARCH; if (s0) api.showSearch(s0, { pulse: false }); } catch (_) {}
   try { window.addEventListener("ckw:portal-state", (ev) => sync(ev && ev.detail)); if (window.sagePortal && typeof window.sagePortal.get === "function") { const d = window.sagePortal.get(); if (d && d.state === "active") sync(d); } } catch (_) {}
   group.userData.api = api;
   /* self-animating: advances whenever the screen is drawn (no hook needed in the render loop) */
@@ -160,6 +184,6 @@ export function makeUniversePortal(opts = {}) {
   /* local review only: ?universePreview=1 shows the sample active card */
   let navUrl = ""; try { const nv = performance.getEntriesByType("navigation")[0]; navUrl = (nv && nv.name) || ""; } catch (_) {}  /* base.js may tidy the query before the hall is built */
   try { if (/[?&#]universePreview=1(?!\d)/.test(location.search + location.hash + " " + navUrl)) api.show(PREVIEW_CARD); } catch (_) {}
-  try { window.__CKW_UNIVERSE = { state: api.state, site: api.site, idle: api.idle, activate: api.activate, preview: () => api.show(PREVIEW_CARD), group }; } catch (_) {}
+  try { window.__CKW_UNIVERSE = { state: api.state, site: api.site, idle: api.idle, activate: api.activate, showSearch: api.showSearch, searchShown: api.searchShown, preview: () => api.show(PREVIEW_CARD), group }; } catch (_) {}
   return api;
 }

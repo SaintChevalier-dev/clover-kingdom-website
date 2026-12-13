@@ -303,3 +303,8 @@ body.sage-open #sage-scroll .msg-essence { color: #6b4a14; }
 #essence-count { display: inline-block; }
 #essence-count.essence-pulse { animation: ck-essence-pulse .8s ease-out; }
 @media (prefers-reduced-motion: reduce) { #essence-count.essence-pulse { animation: none; } }
+
+/* Sage Web Search (2026-12-13): source links under Sage's answer, on the parchment scroll (and its dark default) */
+.sage-scroll .msg-source { background: rgba(0,0,0,.25); border-color: rgba(232,200,119,.55); }
+body.sage-open #sage-scroll .msg-source { background: rgba(255,248,228,.5); border-color: rgba(122,72,28,.6); color: #6b1d12; }
+body.sage-open #sage-scroll .msg-source:hover, body.sage-open #sage-scroll .msg-source:focus-visible { border-color: #7a2414; background: rgba(255,248,228,.85); }

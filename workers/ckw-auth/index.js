@@ -13,6 +13,7 @@ import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import { submitBugReport, listBugReports } from "./bug-reports.js";
+import { submitUniverseSearch, getLastSearch } from "./universe-search.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
   SI_PER_MEMBER_LOGIN,
@@ -1222,6 +1223,33 @@ async function route(req, env) {
     const out = await revokeSeatKey(env, g.m, g.body, { isOwnerKey });
     if (out.error) return json(env, { error: out.error }, out.status || 400);
     return json(env, out);
+  }
+  // Sage Web Search -> 3D UNIVERSE screen (universe-search.js, migration 0015). The wall shows the last search anyone ran: public read,
+  // guests and members can search (12 an hour per guest, 60 per member), nothing personal is stored.
+  if (k === "GET /api/universe/last-search") {
+    const search = await getLastSearch(env);
+    return json(env, { ok: true, search });
+  }
+  if (k === "POST /api/universe/search") {
+    if (await limited(env, req, "/api/universe/search")) return json(env, { ok: false, error: "rate_limited" }, 429);
+    if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
+    const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    if (ct !== "application/json") return json(env, { ok: false, error: "bad_content_type" }, 415);
+    const raw = await req.text();
+    if (raw.length > 4096) return json(env, { ok: false, error: "too_large" }, 413);
+    let body;
+    try { body = JSON.parse(raw); } catch (_) { return json(env, { ok: false, error: "bad_json" }, 400); }
+    let tier = "guest", memberKey = null;
+    try {
+      const m = await sessionMember(env, req);
+      if (m) {
+        if (isOwnerKey(m.discord_id)) { tier = "wizard_king"; memberKey = m.discord_id; }
+        else { const acc = await libraryAccess(env, m.discord_id, false); if (acc.libraryTier === "members") { tier = "member"; memberKey = m.discord_id; } }
+      }
+    } catch (_) { tier = "guest"; memberKey = null; } /* a search never needs a login */
+    const out = await submitUniverseSearch(env, { tier, memberKey, ip: req.headers.get("CF-Connecting-IP") || "unknown", body });
+    if (out.error) { const r = json(env, { ok: false, error: out.error }, out.status || 400); if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter)); return r; }
+    return json(env, { ok: true, search: out.search });
   }
   // Webverse bug reports (bug-reports.js, migration 0014). Guests and members can file; only the owner reads.
   if (k === "POST /api/bug-report") {
