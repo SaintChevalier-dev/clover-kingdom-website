@@ -209,7 +209,7 @@ function boot() {
       plotHit.push(slab, stone, plaque);
     });
   }
-  fetch("/base/domain-plots.json?v=1", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => buildPlots(validatePlots(j))).catch(() => buildPlots([]));
+  fetch("/base/domain-plots.json?v=2", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => buildPlots(validatePlots(j))).catch(() => buildPlots([]));
 
   /* ================= walking outside: the edge of the grounds and the keep are solid (below roof height) ================= */
   function solidOut(x, z, alt) {

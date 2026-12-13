@@ -1670,6 +1670,8 @@ if (form) form.addEventListener("submit", async (e) => {
     mine.appendChild(b);
   }
   act(res.live ? "teach" : "nod");
+  /* Teach Sage (2026-12-13, Jacob): when a visitor teaches her something, Sage records it in her own floating book (sage-3d.js, the essence quill). */
+  if (/\bteach (you|sage|u)\b|\bi(?:'|’)?d like to teach\b|\blet me teach\b|\bhere(?:'|’)?s (?:something|a lesson)\b/i.test(q || "")) { try { window.dispatchEvent(new CustomEvent("ckw:sage-taught", { detail: { live: !!res.live } })); } catch (_) {} }
   if (res.noted) act("pulse");
   silentWrite(q, a);
   busy = false;

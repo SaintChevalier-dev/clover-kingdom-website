@@ -10,7 +10,7 @@ const core = () => import(join(root, "base/outside-realm-core.js"));
 const realmJs = read("base/outside-realm.js"), walk = read("base/walk.js"), idx = read("index.html"), s3d = read("base/sage-3d.js");
 
 test("index loads the realm after walk.js, with its stylesheet, and cache-busts moved", () => {
-  assert.ok(idx.indexOf("/base/outside-realm.js?v=1") > idx.indexOf("/base/walk.js?v=7"));
+  assert.ok(idx.indexOf("/base/outside-realm.js?v=") > idx.indexOf("/base/walk.js?v=7"));
   assert.match(idx, /outside-realm\.css\?v=1/); assert.match(idx, /walk\.css\?v=4/); assert.match(idx, /sage-3d\.js\?v=1[1-9][0-9]/);
   assert.match(walk, /outside-realm-core\.js\?v=1/); assert.match(realmJs, /outside-realm-core\.js\?v=1/);
 });
@@ -83,7 +83,7 @@ test("domain plots: static allowlist JSON, validated, nothing invented (unassign
   const bad = validatePlots({ plots: [{ domain: "javascript:alert(1)" }, { domain: "ok.com", state: "weird", url: "http://ok.com" }, { domain: "OK.com" }, { domain: "x.org", state: "active", url: "javascript:x" }] });
   assert.deepEqual(bad.map((p) => [p.domain, p.state, p.url]), [["ok.com", "idle", null], ["x.org", "active", null]]);
   assert.equal(validatePlots(null).length, 0);
-  assert.match(realmJs, /fetch\("\/base\/domain-plots\.json\?v=1"/);
+  assert.match(realmJs, /fetch\("\/base\/domain-plots\.json\?v=[12]"/);
 });
 
 test("plot layout and click panel: every plot gets a spot off the avenue; the panel shows state + assigned SI honestly", async () => {

@@ -59,7 +59,15 @@ const FLOAT_LIFT = 0.20, FLOAT_BOB = 0.025; /* 2026-12-13: a low, regal glide: 0
    them again when she is done. ?arms=crossed keeps the old always-crossed arms for comparison. */
 const ARMS_DOWN_ON = flags.arms !== "crossed";
 const ARMS = { p: 0, w: 0, want: 0, speak: 0, item: 0 };
-const ARMS_DOWN = { upperOut: 0.13, upperFwd: 0.05, foreOut: 0.05, foreFwd: 0.24 }; /* 2026-12-13: a low, regal glide: 0.175-0.225 m off the stone (was 0.45 +/- 0.05) */
+const ARMS_DOWN = { upperOut: 0.13, upperFwd: 0.05, foreOut: 0.05, foreFwd: 0.24 };
+/* Essence gestures (Jacob 2026-12-13 1:53 PM, next steps 1-2). Everything Sage works in the room she works by essence, like magic:
+   (1) when the UNIVERSE screen updates (a search lands or a portal opens), she turns toward it, raises an open hand, and a gold essence
+       trail flows from her hand to the screen; (2) when she consults a shelf, she reaches deliberately toward it and the book's glow and
+       lift play in time with the reach. ?gesture=0 turns both off for comparison. */
+const GESTURE_ON = flags.gesture !== "0";
+const UNI = { t: -1, w: 0, count: 0, why: "" };          /* t: seconds into the gesture (-1 = idle) */
+const UNI_T = { raise: 0.9, hold: 2.6, end: 3.8 };       /* raise the hand, hold while the essence flows, lower it */
+const REACH = { w: 0, raw: 0 }; /* 2026-12-13: a low, regal glide: 0.175-0.225 m off the stone (was 0.45 +/- 0.05) */
 const LITE = window.innerWidth <= 900 || (navigator.hardwareConcurrency || 8) <= 4;
 /* Realism pass (Dec 9): Sage and the room share one light. ?real=0 brings back the old flat look for comparison. */
 const REAL = flags.real !== "0";
@@ -828,7 +836,7 @@ function layoutYard(yard, camera, renderer) {
       if (pc === "old") { px = 0.2; lx = 0.2; pz = 6.8; } else if (pc === "prev") { px = 0.6; lx = 0.8; pz = 6.8; } else if (pc && /^[-\d.]+,[-\d.]+,[-\d.]+$/.test(pc)) [px, lx, pz] = pc.split(",").map(Number);
       camera.fov = 50; camera.position.set(px, 1.5, pz); camera.lookAt(lx, 1.0, 0);
     }
-    else { camera.fov = 38; camera.position.set(0.4, 1.7, 4.8); camera.lookAt(0.4, 0.95, 0); }
+    else { camera.fov = 50; camera.position.set(0.4, 1.7, 4.8); camera.lookAt(0.4, 0.95, 0); } /* Dec 13 (Jacob 3:02 PM): wider desktop field of view, 38 -> 50 (+12 deg); phones/narrow (<= 900 px) keep 50 */
     camera.updateProjectionMatrix();
   }
   if (renderer) {
@@ -1935,6 +1943,7 @@ async function boot() {
   };
   window.__CKW_SAGE3D = {
     floatPose: FLOAT_POSE,
+    gesture: () => ({ on: GESTURE_ON, uni: { t: +UNI.t.toFixed(2), w: +UNI.w.toFixed(3), count: UNI.count, why: UNI.why, trail: !!(ESS.line && ESS.line.visible) }, reach: +REACH.w.toFixed(3), ph: SH && SH.job ? SH.job.ph : null, clock: +D.clock.toFixed(1), talk: !!(D.talk && D.clock < D.talkUntil), busy: !!busy, noteUntil: +(D.noteUntil||0).toFixed(1), teach: { active: D.clock < TEACH.until, count: TEACH.count }, quill: quill ? +quill.alpha.toFixed(2) : null, book: D.bookMode, mode: D.mode }),
     arms: () => ({ on: ARMS_DOWN_ON, w: +ARMS.w.toFixed(3), want: ARMS.want, speak: +ARMS.speak.toFixed(3), item: ARMS.item, busy, talk: D.talk, mode: D.mode }),
     float: () => ({ on: FLOAT_ON, w: +FLOAT.w.toFixed(3), lift: +FLOAT.lift.toFixed(3), speed: +FLOAT.speed.toFixed(2), want: FLOAT.want, y: +sage.position.y.toFixed(3) }),
     gait: (log) => { const G = ALIVE && ALIVE.GT; if (!G) return null; if (log === "start") G.log = []; const out = { w: +G.w.toFixed(2), m: +G.m.toFixed(2), ph: +G.ph.toFixed(3), speed: +G.speed.toFixed(2), S: +G.S.toFixed(2), steps: G.steps, settle: G.settle, hipDrop: +G.hipDrop.toFixed(3), ankH: +G.ankH.toFixed(3), feet: { L: G.feet.L.p.toArray().map((v) => +v.toFixed(3)), R: G.feet.R.p.toArray().map((v) => +v.toFixed(3)) } }; if (log === "take") { out.log = G.log; G.log = null; } return out; },
@@ -3280,6 +3289,24 @@ async function boot() {
         const fore = dir(0, sg * mix(-sg * sg * FLOAT_POSE.foreAcross, ARMS_DOWN.foreOut + g2), mix(FLOAT_POSE.foreUp + 0.03 * sway2, -1), mix(FLOAT_POSE.foreFwd + 0.30 * front, ARMS_DOWN.foreFwd + g1));
         aimBone(by[P_ + "ForeArm"], by[P_ + "Hand"], fore, k);
       }
+      /* (2) shelf consult: a deliberate reach toward the case, in time with the book sliding out and glowing */
+      if (GESTURE_ON && REACH.w > 0.01 && D.mode === "shelve") {
+        const rw = k * REACH.w;
+        const upper = dir(0, -0.10, -0.42, 0.90);
+        aimBone(by.RightArm, by.RightForeArm, upper, rw);
+        const fore = dir(0, 0.16, 0.06, 0.99);
+        aimBone(by.RightForeArm, by.RightHand, fore, rw);
+        aimBone(by.RightHand, by.RightHandMiddle1, dir(0, 0.10, 0.0, 1.0), rw * 0.8);
+      }
+      /* (1) universe gesture: the right arm comes up and forward, open hand toward the screen */
+      if (GESTURE_ON && UNI.w > 0.01) {
+        const uw = k * UNI.w * (1 - REACH.w);
+        const upper = dir(0, -0.42, -0.40, 0.81);
+        aimBone(by.RightArm, by.RightForeArm, upper, uw);
+        const fore = dir(0, -0.30, 0.16, 0.94);
+        aimBone(by.RightForeArm, by.RightHand, fore, uw);
+        aimBone(by.RightHand, by.RightHandMiddle1, dir(0, 0.10, 0.35, 0.93), uw * 0.9);
+      }
       sage.updateMatrixWorld(true);
     }
     function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
@@ -3890,15 +3917,111 @@ async function boot() {
     if (!FLOAT_ON || !RIG) return;
     const speaking = !!(busy || (D.talk && D.clock < D.talkUntil));
     const item = D.mode === "shelve";
-    const want = ARMS_DOWN_ON && !reduce.matches && (speaking || item) ? 1 : 0;
+    const gest = GESTURE_ON && UNI.t >= 0;
+    const want = ARMS_DOWN_ON && !reduce.matches && (speaking || item || gest) ? 1 : 0;
     ARMS.want = want;
     ARMS.p += Math.max(-dt * 1.25, Math.min(dt * 1.4, want - ARMS.p));
     ARMS.w = ARMS.p * ARMS.p * (3 - 2 * ARMS.p);
     ARMS.speak += ((speaking ? 1 : 0) - ARMS.speak) * Math.min(1, dt * 2.5);
     ARMS.item = item ? 1 : 0;
   }
+  /* ---- gold essence trail from her right hand to the UNIVERSE screen ---- */
+  const ESS = { line: null, head: null, glow: null, N: 28, built: false };
+  const _ev = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  function essenceDot() {
+    const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,244,200,1)"); g.addColorStop(0.35, "rgba(255,206,96,0.55)"); g.addColorStop(1, "rgba(255,170,40,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function essenceBuild() {
+    if (ESS.built) return; ESS.built = true;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ESS.N * 3), 3));
+    ESS.tube = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffc85a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide }));
+    ESS.tube.frustumCulled = false; ESS.tube.renderOrder = 5; ESS.tube.visible = false; scene.add(ESS.tube);
+    ESS.line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    ESS.line.frustumCulled = false; ESS.line.renderOrder = 5; ESS.line.visible = false; scene.add(ESS.line);
+    const dot = essenceDot();
+    ESS.head = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); ESS.head.visible = false; scene.add(ESS.head);
+    ESS.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false })); ESS.glow.visible = false; scene.add(ESS.glow);
+  }
+  function essenceHide() { if (!ESS.built) return; ESS.line.visible = ESS.head.visible = ESS.glow.visible = false; if (ESS.tube) ESS.tube.visible = false; }
+  function uniTarget(out) {
+    const uni = hallGrp && hallGrp.userData.universe; if (!uni || !uni.group) return null;
+    const scr = uni.group.getObjectByName && uni.group.getObjectByName("UniverseScreen"); if (scr) scr.getWorldPosition(out); else { uni.group.getWorldPosition(out); out.y += 1.75; } /* the middle of the screen */
+    const c = _ev[4].set(0, 0, 0); const dx = c.x - out.x, dz = c.z - out.z, d = Math.hypot(dx, dz) || 1; out.x += dx / d * 0.25; out.z += dz / d * 0.25; /* just in front of the screen */
+    return out;
+  }
+  function universeGesture(why) {
+    if (!GESTURE_ON || !RIG || reduce.matches || D.mode === "boot" || D.mode === "fallback" || D.mode === "debug") return;
+    if (window.CKW_REALM === "outside") return;
+    UNI.t = 0; UNI.count++; UNI.why = why || "";
+  }
+  window.addEventListener("ckw:universe-search", (ev) => { const d = ev && ev.detail; if (d && d.search && d.pulse) universeGesture("search"); });
+  let portalWas = "idle";
+  window.addEventListener("ckw:portal-state", (ev) => { const st = ev && ev.detail && ev.detail.state; if (st && st !== "idle" && portalWas === "idle") universeGesture("portal"); if (st) portalWas = st; });
+  function gestureStep(dt) {
+    if (!RIG) return;
+    /* shelf reach weight: rises through "face", full while the book slides out and is held, eases as it goes back */
+    let rr = 0; const J = SH && SH.job;
+    if (GESTURE_ON && D.mode === "shelve" && J) {
+      if (J.ph === "face") rr = Math.min(1, J.t / 0.7);
+      else if (J.ph === "pull" || J.ph === "bring" || J.ph === "hold") rr = 1;
+      else if (J.ph === "return") rr = Math.max(0, 1 - J.t / 0.8);
+    }
+    REACH.raw = rr; REACH.w += (rr - REACH.w) * Math.min(1, dt * 4);
+    if (UNI.t < 0) { if (UNI.w > 0) UNI.w = 0; essenceHide(); return; }
+    UNI.t += dt;
+    const t = UNI.t, e = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+    UNI.w = t < UNI_T.raise ? e(t / UNI_T.raise) : t < UNI_T.hold ? 1 : e(1 - (t - UNI_T.hold) / (UNI_T.end - UNI_T.hold));
+    /* turn toward the screen while the hand is up (standing / floating only; seated she keeps her seat and still gestures) */
+    const tgt = uniTarget(_ev[0]);
+    if (tgt && (D.mode === "standing" || D.mode === "writing") && t < UNI_T.hold && D.mode !== "shelve") turnTo(Math.atan2(tgt.x - sage.position.x, tgt.z - sage.position.z), dt, 2.2);
+    /* the trail: a soft gold arc that travels from her hand to the screen, holds with a shimmer, then fades */
+    const RH = ALIVE && ALIVE.by && ALIVE.by.RightHand;
+    if (tgt && RH && t > UNI_T.raise * 0.6 && t < UNI_T.end) {
+      essenceBuild();
+      const hand = RH.getWorldPosition(_ev[1]);
+      const travel = e((t - UNI_T.raise * 0.6) / 1.1);
+      const fade = t < UNI_T.hold + 0.4 ? 1 : e(1 - (t - UNI_T.hold - 0.4) / (UNI_T.end - UNI_T.hold - 0.4));
+      const mid = _ev[2].copy(hand).lerp(tgt, 0.5); mid.y += 0.45;
+      const pos = ESS.line.geometry.attributes.position, n = Math.max(2, Math.round(ESS.N * travel));
+      for (let i = 0; i < ESS.N; i++) {
+        const u = Math.min(i, n - 1) / (ESS.N - 1), a = (1 - u) * (1 - u), b2 = 2 * (1 - u) * u, c3 = u * u;
+        const wob = 0.025 * Math.sin(u * 14 - tAll * 6) * Math.sin(u * Math.PI);
+        pos.setXYZ(i, a * hand.x + b2 * mid.x + c3 * tgt.x + wob, a * hand.y + b2 * mid.y + c3 * tgt.y, a * hand.z + b2 * mid.z + c3 * tgt.z);
+      }
+      pos.needsUpdate = true;
+      { /* a soft gold ribbon (crossed strips) so the essence trail reads at room distance; the 1 px line alone was too thin */
+        const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+        const camP = (typeof viewCam === "function" ? viewCam() : camera).position;
+        const vp = [], ix = [], RAD = 0.022;
+        for (let i = 0; i < pts.length; i++) {
+          const tg2 = pts[Math.min(pts.length - 1, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize();
+          const toC = camP.clone().sub(pts[i]).normalize();
+          const s1 = tg2.clone().cross(toC).normalize().multiplyScalar(RAD), s2 = tg2.clone().cross(s1).normalize().multiplyScalar(RAD);
+          for (const sv of [s1, s2]) { vp.push(pts[i].x + sv.x, pts[i].y + sv.y, pts[i].z + sv.z, pts[i].x - sv.x, pts[i].y - sv.y, pts[i].z - sv.z); }
+        }
+        for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 2; k++) { const b0 = i * 4 + k * 2; ix.push(b0, b0 + 1, b0 + 4, b0 + 1, b0 + 5, b0 + 4); }
+        const tg3 = ESS.tube.geometry; tg3.setAttribute("position", new THREE.Float32BufferAttribute(vp, 3)); tg3.setIndex(ix); tg3.attributes.position.needsUpdate = true;
+        ESS.tube.material.opacity = 0.7 * fade * (0.85 + 0.15 * Math.sin(tAll * 9)); ESS.tube.visible = n > 1;
+      }
+      ESS.line.material.opacity = 0.75 * fade * (0.85 + 0.15 * Math.sin(tAll * 9)); ESS.line.visible = true;
+      const tip = _ev[3]; { const u = travel, a = (1 - u) * (1 - u), b2 = 2 * (1 - u) * u, c3 = u * u; tip.set(a * hand.x + b2 * mid.x + c3 * tgt.x, a * hand.y + b2 * mid.y + c3 * tgt.y, a * hand.z + b2 * mid.z + c3 * tgt.z); }
+      ESS.head.position.copy(tip); ESS.head.scale.setScalar(0.16); ESS.head.material.opacity = 0.9 * fade * (travel < 1 ? 1 : 0.5); ESS.head.visible = true;
+      ESS.glow.position.copy(tgt); ESS.glow.scale.setScalar(0.9 + 0.2 * Math.sin(tAll * 5)); ESS.glow.material.opacity = 0.55 * fade * travel; ESS.glow.visible = true;
+    } else essenceHide();
+    if (t >= UNI_T.end) { UNI.t = -1; UNI.w = 0; essenceHide(); }
+  }
+
+  /* (3) Teach Sage: when a visitor teaches her something, she records it in her own floating book with the essence quill.
+     base.js fires ckw:sage-taught after her reply to a teaching message. */
+  window.addEventListener("ckw:sage-taught", () => { if (RIG) { D.noteUntil = Math.max(D.noteUntil || 0, D.clock + 7); TEACH.until = D.clock + 9; TEACH.count++; } });
+  const TEACH = { until: 0, count: 0 };
+
   function director(dt) {
-    directorBody(dt); floatLift(dt); armsDownStep(dt);
+    directorBody(dt); floatLift(dt); armsDownStep(dt); gestureStep(dt);
+    /* teaching: keep her book open in front of her with the quill writing while she records what she was taught */
+    if (RIG && D.clock < TEACH.until && (D.mode === "standing" || D.mode === "writing") && !(D.talk && D.clock < D.talkUntil)) D.noteUntil = Math.max(D.noteUntil, D.clock + 0.5);
   }
   function directorBody(dt) {
     D.clock += dt; D.t += dt;
@@ -3927,7 +4050,7 @@ async function boot() {
         if (!moving) turnTo(camYaw() + 0.5, dt, 1.2);
         const st = D.t; FW.stretch = st < 0.6 ? 0 : st < 3.6 ? Math.sin(Math.min(1, (st - 0.6) / 3) * Math.PI) : 0;
         if (D.t > FW.standDur || D.talk || busy) { FW.self = false; FW.stretch = 0; if (!D.talk && !busy && CAN_SIT && idleS > 2) { fwLog("sit_back"); rigGo("sit_turn"); return; } }
-      } else if (!moving) turnTo(camYaw(), dt, 2.2);
+      } else if (!moving && !(GESTURE_ON && UNI.t >= 0 && UNI.t < UNI_T.hold)) turnTo(camYaw(), dt, 2.2); /* universe gesture: she holds her turn toward the screen */
       D.standRead = (D.clock < (D.cmdReadUntil || 0) && !busy) || (!FW.self && !D.talk && !busy && idleS > 8 && D.clock - G.lastType > 8); /* nothing asked of her: she opens the book rather than stare */
       const wantTalk = D.talk && D.clock < D.talkUntil;
       /* With the library idle available she keeps it while replying (hands relaxed at her sides; the face and head carry the talk).
