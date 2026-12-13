@@ -198,5 +198,5 @@ test("wiring: Sage's chat runs searches through window.ckwUniverseSearch, links 
 
 test("the camera tour knows the UNIVERSE screen (ckw:sage-goto place universe)", () => {
   const s3d = read("base/sage-3d.js");
-  assert.match(s3d, /if (place === "universe") {/); assert.match(s3d, /hallGrp.userData.universe/);
+  assert.ok(s3d.includes('if (place === "universe") {')); assert.ok(s3d.includes("hallGrp.userData.universe"));
 });
