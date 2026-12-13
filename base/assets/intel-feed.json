@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-eb0141feeea1",
-      "target": "github",
-      "title": "Sage hands: review-only ?iso hands / ?iso body to show…",
-      "ts": "2026-12-10T21:42:14-06:00"
-    },
-    {
       "id": "commit-3babe5733932",
       "target": "github",
       "title": "Sage left wrist: drop the pale shard on the back of…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "docs: add Universe Portal live website display…",
       "ts": "2026-12-13T01:07:10-06:00"
+    },
+    {
+      "id": "commit-1763959d91d7",
+      "target": "github",
+      "title": "Sage: restore both wrists. The glove/hand surface…",
+      "ts": "2026-12-13T01:13:47-06:00"
     }
   ]
 }
