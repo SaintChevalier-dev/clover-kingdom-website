@@ -1640,7 +1640,7 @@ if (form) form.addEventListener("submit", async (e) => {
   if (last) last.setAttribute("data-calendar", calendarDone ? "opened" : (data_last && data_last.calendar ? "skip" : "none"));
   if (last) last.setAttribute("data-portal", portalDone ? (portalDone.state === "active" ? "opened" : "closed") : (data_last && data_last.portal ? "skip" : "none"));
   /* the chalkboard hook (sage-board.js) reads this: no board writes or "Turn to the board" note on a refusal, error or fallback */
-  if (last) last.setAttribute("data-board", !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");
+  if (last) last.setAttribute("data-board", locked || !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");
   if (!CRISIS_RE.test(q) && realTurn) countTurn(q); /* a turn is counted when Sage has really answered it */
   if (locked) RT.logTurn(q, a); /* the tabled exchange builds on the open Round Table Scroll */
   if (res.offer && !locked) showOfferChip(res.offer);

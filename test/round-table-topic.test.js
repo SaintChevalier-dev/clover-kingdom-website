@@ -165,6 +165,7 @@ test("round-table-scroll.js: opens from the 3D click, tables a topic, logs turns
 test("base.js wiring: table and leave are answered first, a locked topic frames the live prompt, logs the turn and blocks room-item hijacks", () => {
   const b = read("base/base.js");
   assert.match(b, /import\("\.\/round-table-core\.js\?v=2"\)/);
+  assert.match(b, /data-board", locked \|\| !realTurn/, "no chalkboard auto-write while tabled");
   const iMine = b.indexOf('const mine = say("you", q);'), iTable = b.indexOf("const ti = TCORE ? TCORE.tableIntent(q) : null;"), iLocked = b.indexOf("const locked = !isCrisis && !!(RT && RT.isLocked());");
   const iBoard = b.indexOf("const bc = !locked && !CRISIS_RE.test(q) ? boardCommand(q) : null;");
   assert.ok(iMine > 0 && iMine < iTable && iTable < iLocked && iLocked < iBoard, "table intents run before every other shortcut, then the lock flag");
@@ -223,7 +224,7 @@ test("cache-busted tags: round-table scroll css/js, base.js v60, sage-3d.js v109
   const idx = read("index.html");
   assert.match(idx, /<link rel="stylesheet" href="\/base\/round-table-scroll\.css\?v=1">/);
   assert.match(idx, /<script type="module" src="\/base\/round-table-scroll\.js\?v=2"><\/script>/);
-  assert.match(idx, /base\.js\?v=60/); assert.match(idx, /sage-3d\.js\?v=109/);
+  assert.match(idx, /base\.js\?v=61/); assert.match(idx, /sage-3d\.js\?v=109/);
   assert.match(read("base/round-table-scroll.js"), /round-table-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=2/); assert.match(read("base/base.js"), /content-shelf-core\.js\?v=2/);
   assert.match(idx, /script-src 'self'/);
   const css = read("base/round-table-scroll.css");
