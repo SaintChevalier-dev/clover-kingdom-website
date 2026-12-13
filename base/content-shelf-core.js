@@ -110,6 +110,7 @@ export function shelfReply(data, tab) {
 export const ROOM_ITEMS = Object.freeze([
   Object.freeze({ id: "universe", name: "THE UNIVERSE", how: "the obsidian portal wall: click it, or ask me to search the web, and the last live search glows on it" }),
   Object.freeze({ id: "shelf", name: "CLOVER KINGDOM CONTENT bookshelf", how: "click it, or ask me about GitHub, socials, Discord recruitment or Kingdom posts" }),
+  Object.freeze({ id: "roundtable", name: "the Round Table Scroll", how: "click the round table, or say \u201Ctable <a topic>\u201D and I'll lock onto that topic with you, with the scroll open beside our chat, until you say \u201Cleave the table\u201D" }),
   Object.freeze({ id: "clock", name: "the room clock", how: "ask \u201Cwhat time is it?\u201D" }),
   Object.freeze({ id: "calendar", name: "THE AGENTIC CALENDAR", how: "click it, or say \u201Copen the calendar\u201D" }),
   Object.freeze({ id: "board", name: "the chalkboard, library and notes", how: "ask me a Kingdom question, or say \u201Cwrite on the chalkboard: \u2026\u201D" }),

@@ -139,7 +139,7 @@ test("base.js hands reply.portal to window.sagePortal only on a real turn, and a
   assert.match(base, /if \(realTurn && data_last && data_last\.portal\) portalDone = applyPortalAction\(data_last\.portal\);/);
   assert.match(base, /const realTurn = res\.live && !refused;/);
   assert.ok(base.indexOf("portalDone = applyPortalAction") > base.indexOf("const realTurn = res.live && !refused;"));
-  assert.match(base, /const pc = !CRISIS_RE\.test\(q\) \? portalCommand\(q\) : null;/);
+  assert.match(base, /const pc = !locked && !CRISIS_RE\.test\(q\) \? portalCommand\(q\) : null;/);
   assert.ok(base.indexOf("const pc = !CRISIS_RE") < base.indexOf("const res = await answer(q);"), "typed portal commands never reach the server");
   /* the helpers themselves, run against a fake window.sagePortal */
   const src = /function applyPortalAction\(p\) \{[\s\S]*?\n\}\nfunction portalCommand\(q\) \{[\s\S]*?\n\}\n/.exec(base)[0];
@@ -160,7 +160,7 @@ test("the 3D portal follows the page state and a click on it opens the viewer", 
   assert.match(hall, /hall\.userData\.universe = furniture\.userData\.universe/);
   assert.match(s3d, /new CustomEvent\("ckw:universe-click"/);
   assert.ok(s3d.indexOf('"ckw:universe-click"') < s3d.indexOf("if (RIG) { if (hit) { noteActive();"), "the portal is checked before the Sage tap");
-  assert.match(idx, /<script type="module" src="\/base\/sage-portal\.js\?v=3"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=58"><\/script>/);
+  assert.match(idx, /<script type="module" src="\/base\/sage-portal\.js\?v=3"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=59"><\/script>/);
   assert.match(idx, /sage-portal\.css\?v=2/);
   const p = read("base/sage-portal.js");
   assert.doesNotMatch(p, /innerHTML|eval\(|new Function|fetch\(/);

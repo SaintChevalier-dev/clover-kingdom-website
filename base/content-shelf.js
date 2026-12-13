@@ -4,7 +4,7 @@
      window.CKWContentShelf = { open(tab), close(), state(), data(), load() }
    Everything shown comes from /base/content-shelf.json, which must pass validateShelf() (the PUBLIC-SEAL check) or nothing is drawn.
    All text is set with textContent; every external link is target="_blank" rel="noopener noreferrer". */
-import { TAB_IDS, TAB_LABELS, SHELF_TITLE, validateShelf, isPublicUrl } from "./content-shelf-core.js?v=1";
+import { TAB_IDS, TAB_LABELS, SHELF_TITLE, validateShelf, isPublicUrl } from "./content-shelf-core.js?v=2";
 
 const DATA_URL = "/base/content-shelf.json?v=1";
 let ui = null, DATA = null, loading = null, loadError = "", cur = "repos", lastFocus = null;

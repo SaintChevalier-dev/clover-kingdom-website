@@ -175,10 +175,10 @@ test("content-shelf.js: opens from ckw:content-click and window.openContentShelf
 
 test("base.js: room-item intents run after web search and before the server, inside the existing flow; fallback and tier checks untouched", () => {
   const b = read("base/base.js");
-  const iSearch = b.indexOf("const UT = !CRISIS_RE.test(q) ? universeSearchTool()"), iRoom = b.indexOf("const RC = await roomCore()"), iNext = b.indexOf("NEXT_RE.test(q) && q.split"), iAns = b.indexOf("const res = await answer(q);");
+  const iSearch = b.indexOf("const UT = !locked && !CRISIS_RE.test(q) ? universeSearchTool()"), iRoom = b.indexOf("const RC = await roomCore()"), iNext = b.indexOf("NEXT_RE.test(q) && q.split"), iAns = b.indexOf("const res = await answer(q);");
   assert.ok(iSearch > 0 && iSearch < iRoom && iRoom < iNext && iNext < iAns, "order: web search, room items, what's next, then the server");
   assert.ok(b.indexOf("TIER_RE.test(q) && q.split") < iSearch, "tier check still runs first");
-  assert.match(b, /import\("\.\/content-shelf-core\.js\?v=1"\)/); assert.match(b, /RC\.shelfIntent\(q\), ri = tab \? null : RC\.roomIntent\(q\)/);
+  assert.match(b, /import\("\.\/content-shelf-core\.js\?v=2"\)/); assert.match(b, /RC\.shelfIntent\(q\), ri = tab \? null : RC\.roomIntent\(q\)/);
   assert.match(b, /window\.openContentShelf\(tab\)/); assert.match(b, /data-room-item/); assert.match(b, /sayWithLinks/);
   assert.match(b, /window\.sageClock/); assert.match(b, /applyCalendarAction\(\{ action: "open" \}\)/); assert.match(b, /getElementById\("bug-report-btn"\)/); assert.match(b, /getElementById\("essence-count"\)/);
   assert.match(b, /seat-key-btn/); assert.doesNotMatch(b.slice(b.indexOf("async function roomItemReply"), b.indexOf("function universeSearchTool")), /seat-key-value/, "Sage never reads the key itself");
@@ -189,7 +189,7 @@ test("cache-busted tags: content-shelf css/js, base.js, sage-3d.js, sage-portal.
   const idx = read("index.html");
   assert.match(idx, /<link rel="stylesheet" href="\/base\/content-shelf\.css\?v=1">/);
   assert.match(idx, /<script type="module" src="\/base\/content-shelf\.js\?v=1"><\/script>/);
-  assert.match(idx, /base\.js\?v=58/); assert.match(idx, /sage-3d\.js\?v=108/); assert.match(idx, /sage-portal\.js\?v=3/);
-  assert.match(read("base/sage-portal.js"), /sage-portal-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=1/);
+  assert.match(idx, /base\.js\?v=59/); assert.match(idx, /sage-3d\.js\?v=109/); assert.match(idx, /sage-portal\.js\?v=3/);
+  assert.match(read("base/sage-portal.js"), /sage-portal-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=2/);
   assert.match(idx, /connect-src 'self'/); assert.doesNotMatch(idx, /content-shelf\.json/, "the data file is fetched, not inlined");
 });

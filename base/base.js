@@ -1086,7 +1086,11 @@ function sayWithSources(text, search) {
    content-shelf-core.js (tested); this block only reads live room state and presses the room's own buttons. Answered on the page,
    never sent to the server, and never inside a web search (the search intent runs first). */
 let roomCoreP = null;
-function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=1").catch(() => null); return roomCoreP; }
+function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=2").catch(() => null); return roomCoreP; }
+/* Round Table "Table a Topic" focus lock (2026-12-13): the pure intents and the prompt frame live in round-table-core.js (tested); the scroll
+   itself is round-table-scroll.js (window.CKWRoundTable). While a topic is tabled every message stays on it; see the submit handler. */
+let tableCoreP = null;
+function tableCore() { if (!tableCoreP) tableCoreP = import("./round-table-core.js?v=1").catch(() => null); return tableCoreP; }
 function sayWithLinks(text, links) {
   const p = say("sage", text);
   if (!p || !links || !links.length) return p;
@@ -1124,7 +1128,7 @@ async function roomItemReply(RC, tab, ri) {
   if (k === "inventory") {
     const have = []; const ok = (id, v) => { if (v) have.push(id); };
     ok("universe", window.sagePortal); ok("shelf", window.CKWContentShelf); ok("clock", window.sageClock); ok("calendar", window.sageCalendarFeed);
-    ok("board", window.sageBoard || window.CKWSageLibrary); ok("essence", document.getElementById("essence-tracks-btn")); ok("bug", document.getElementById("bug-report-btn"));
+    ok("roundtable", window.CKWRoundTable); ok("board", window.sageBoard || window.CKWSageLibrary); ok("essence", document.getElementById("essence-tracks-btn")); ok("bug", document.getElementById("bug-report-btn"));
     return { text: RC.inventoryReply(have), kind: "inventory" };
   }
   const t = tierKey(), c = document.getElementById("essence-count"), count = c ? c.textContent : "0";
@@ -1236,7 +1240,7 @@ function portalCommand(q) {
 }
 const PORTAL_LINES = { close: "Done. The Universe portal is closed and back to its idle purple glow.", launcher: "The Universe portal is open. Pick a quick portal, or tell me a site to open.",
   open: "Opening it in the Universe portal now.", fail: "I couldn't open the portal just now." };
-async function askLive(userText, who, pageEvent) {
+async function askLive(userText, who, pageEvent, historyText) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 15000);
   try {
@@ -1253,7 +1257,7 @@ async function askLive(userText, who, pageEvent) {
     if (r.status === 409 && data && data.error === "lease_elsewhere") return data;
     if (!data || typeof data.reply !== "string" || data.fallback || (r.status >= 400 && r.status !== 429)) return null;
     if (data.live && !data.limited) {
-      liveHistory.push({ role: "user", content: String(userText).slice(0, 600) }, { role: "assistant", content: data.reply.slice(0, 600) });
+      liveHistory.push({ role: "user", content: String(historyText != null ? historyText : userText).slice(0, 600) }, { role: "assistant", content: data.reply.slice(0, 600) });
       if (liveHistory.length > 6) liveHistory.splice(0, liveHistory.length - 6);
     }
     return data;
@@ -1431,11 +1435,12 @@ function showNextSteps(q, reply, used, forced) {
 }
 async function answer(q, pageEvent) {
   data_last = null;
+  const RTL = window.CKWRoundTable, framed = !CRISIS_RE.test(q) && RTL && RTL.isLocked() ? RTL.frame(q) : null; /* a tabled topic frames the prompt; crisis text is never framed */
   const who = visitor();
   const written = answerAsSage(q);
   let reply = written, live = false, to = who ? "" : "guest", verified = false, noted = false;
   if (!CRISIS_RE.test(q)) {
-    const data = await askLive(q, who, pageEvent); data_last = data;
+    const data = await askLive(framed || q, who, pageEvent, q); data_last = data;
     if (data && data.reply) { reply = data.reply; live = !!data.live && !data.limited; to = data.to || to; verified = data.verified === true; noted = data.noted === true; }
     if (data && data.limited && data.limited !== "lease") reply = data.reply + " " + written;
   }
@@ -1479,10 +1484,30 @@ if (form) form.addEventListener("submit", async (e) => {
   growSageInput();
   const who = visitor();
   const mine = say("you", q);
+  /* Round Table "Table a Topic" (2026-12-13): "table this topic: X" opens the Round Table Scroll and locks Sage on X; "leave the table" breaks out.
+     While locked (scroll open + a tabled topic) every message stays on the topic: no room-item shortcuts, and the exchange is written onto the scroll.
+     Crisis text always goes the normal way. */
+  const RT = window.CKWRoundTable, isCrisis = CRISIS_RE.test(q);
+  let TCORE = null; try { TCORE = !isCrisis && RT ? await tableCore() : null; } catch (_) { TCORE = null; }
+  const ti = TCORE ? TCORE.tableIntent(q) : null;
+  if (ti && RT) {
+    let line;
+    if (ti.kind === "table") { const was = RT.isLocked() ? RT.topic() : ""; const st = RT.table(ti.topic, { announce: false }); line = st ? TCORE.lockedReply(st.topic, !!was && was.toLowerCase() !== st.topic.toLowerCase()) : TCORE.openReply(); }
+    else if (ti.kind === "open") { RT.open({ announce: false }); line = RT.isLocked() ? "The Round Table is already open, tabled on \u201C" + RT.topic() + "\u201D. Say \u201Cleave the table\u201D to break out." : TCORE.openReply(); }
+    else { const w = RT.breakTable({ silent: true }); line = TCORE.leaveReply(!!(w && (w.open || w.locked))); }
+    const last = say("sage", line);
+    if (last) { last.setAttribute("data-source", "round-table"); last.setAttribute("data-round-table", ti.kind); last.setAttribute("data-board", "skip"); }
+    if (ti.kind === "table" && RT.isLocked()) RT.logTurn(q, line);
+    act(ti.kind === "leave" ? "nod" : "teach");
+    silentWrite(q, line);
+    busy = false;
+    return;
+  }
+  const locked = !isCrisis && !!(RT && RT.isLocked());
   /* Allowed actions by talking (sage-actions.js): a short ask for a whitelisted move is answered here and performed, so her words
      and her body agree; longer messages still go to the server and the move is added to her reply. Animation only. */
   /* "reset chalkboard" / "write on the chalkboard: a; b" is answered here, on the visitor's own word. */
-  const bc = !CRISIS_RE.test(q) ? boardCommand(q) : null;
+  const bc = !locked && !CRISIS_RE.test(q) ? boardCommand(q) : null;
   if (bc && window.sageBoard && typeof window.sageBoard.applyAction === "function") {
     const r = bc.kind === "reset" ? applyBoardAction({ action: "reset" }) : applyBoardAction({ action: "update", title: "My board", lines: bc.lines });
     const line = r ? (bc.kind === "reset" ? "Done. The chalkboard behind you is back to the welcome board." : "Done. It's written on the chalkboard behind you, and it stays for your next visit. Say \u201Creset chalkboard\u201D whenever you want it cleared.") : "I couldn't write on the chalkboard just now.";
@@ -1494,7 +1519,7 @@ if (form) form.addEventListener("submit", async (e) => {
     return;
   }
   /* "close portal" / "open the portal" / "open Wikipedia in the portal" (quick-launch names only) is answered here, on the visitor's own word. */
-  const pc = !CRISIS_RE.test(q) ? portalCommand(q) : null;
+  const pc = !locked && !CRISIS_RE.test(q) ? portalCommand(q) : null;
   if (pc) {
     const P = window.sagePortal; let r = null;
     try { r = pc.kind === "close" ? P.close() : pc.kind === "launcher" ? P.showLauncher() : P.open({ url: pc.portal.url, title: pc.portal.title }, { source: "command" }); } catch (_) { r = null; }
@@ -1506,7 +1531,7 @@ if (form) form.addEventListener("submit", async (e) => {
     busy = false;
     return;
   }
-  const AX = window.CKWSageActions; let cmd = AX && !CRISIS_RE.test(q) ? AX.match(q) : null;
+  const AX = window.CKWSageActions; let cmd = AX && !locked && !CRISIS_RE.test(q) ? AX.match(q) : null;
   if (cmd && cmd.kind === "notyet" && NAV_HINT.test(q)) cmd = null; /* "go to the shelf" is a place ask for Sage, not a body move */
   if (cmd && AX.words(q) <= 16) {
     const r = AX.perform(cmd, q);
@@ -1519,7 +1544,7 @@ if (form) form.addEventListener("submit", async (e) => {
   }
   /* "What tier am I on?" / "am I a member?" (2026-12-13): answered here from the signed-in account (/api/me, decided by the auth worker),
      so a paid Member is told plainly they are an active Member and is never pitched membership again. */
-  if (!CRISIS_RE.test(q) && TIER_RE.test(q) && q.split(/\s+/).length <= 24) {
+  if (!locked && !CRISIS_RE.test(q) && TIER_RE.test(q) && q.split(/\s+/).length <= 24) {
     const line = tierReply();
     const last = say("sage", line);
     if (last) { last.setAttribute("data-source", "tier"); last.setAttribute("data-board", "skip"); }
@@ -1530,7 +1555,7 @@ if (form) form.addEventListener("submit", async (e) => {
   }
   /* "search the web for ..." / "look up ..." / "google ..." / "what's the latest on ..." (2026-12-13): Sage runs a live web search through the auth Worker,
      answers with the top sources as links, and the result lands on the 3D UNIVERSE screen (window.updateUniverseScreen, done by universe-search.js). */
-  const UT = !CRISIS_RE.test(q) ? universeSearchTool() : null;
+  const UT = !locked && !CRISIS_RE.test(q) ? universeSearchTool() : null;
   const sq = UT ? UT.intent(q) : null;
   if (sq) {
     act("think");
@@ -1550,7 +1575,7 @@ if (form) form.addEventListener("submit", async (e) => {
   }
   /* Room items (2026-12-13): "show me your GitHub repos" / "what time is it?" / "open the calendar" / "how much essence do I have?" / "report a bug" /
      "what's in this room?" are answered on the page from the live room, and the matching station opens. */
-  if (!CRISIS_RE.test(q)) {
+  if (!locked && !CRISIS_RE.test(q)) {
     let rr = null;
     try { const RC = await roomCore(); if (RC) { const tab = RC.shelfIntent(q), ri = tab ? null : RC.roomIntent(q); if (tab || ri) rr = await roomItemReply(RC, tab, ri); } } catch (_) { rr = null; }
     if (rr) {
@@ -1563,7 +1588,7 @@ if (form) form.addEventListener("submit", async (e) => {
     }
   }
   /* "What's next?": Sage answers about the next webverse step; a signed-in visitor's passage opens (local tracking only). */
-  if (!who && !CRISIS_RE.test(q) && NEXT_RE.test(q) && q.split(/\s+/).length <= 20) {
+  if (!locked && !who && !CRISIS_RE.test(q) && NEXT_RE.test(q) && q.split(/\s+/).length <= 20) {
     const line = nextReply(q);
     const last = say("sage", line);
     publishEssence();
@@ -1590,7 +1615,7 @@ if (form) form.addEventListener("submit", async (e) => {
   form.removeAttribute("aria-busy");
   p.remove();
   let a = res.reply;
-  const memberAsk = !cmd && !CRISIS_RE.test(q) && !who && !isPaidMember() && MEMBERSHIP_RE.test(q) && q.split(/\s+/).length <= 20;
+  const memberAsk = !locked && !cmd && !CRISIS_RE.test(q) && !who && !isPaidMember() && MEMBERSHIP_RE.test(q) && q.split(/\s+/).length <= 20;
   if (memberAsk) a = MEMBERSHIP_INVITE; /* the live reply guesses at prices; the invitation is the one line Jacob wrote */
   if (AX && !CRISIS_RE.test(q)) {
     if (cmd) { const r = AX.perform(cmd, q), f = AX.fromReply(a, r.did); const t = r.did ? r.line + " " + f.text : f.text + " " + r.line; if (t !== a) a = t.trim(); }
@@ -1598,6 +1623,7 @@ if (form) form.addEventListener("submit", async (e) => {
   }
   const refused = isRefusalReply(res.reply, data_last) || isRefusalReply(a, null);
   const realTurn = res.live && !refused;   /* a refusal, error or written fallback is not a real turn */
+  if (locked && data_last) data_last = Object.assign({}, data_last, { board: null, portal: null, calendar: null }); /* while a topic is tabled Sage's reply never opens the board, portal or calendar: no drift off the topic */
   let boardDone = null;
   if (realTurn && data_last && data_last.board) boardDone = applyBoardAction(data_last.board);
   /* Sage's reply.portal opens or closes the Universe portal, but never on a refusal, error or written fallback */
@@ -1616,9 +1642,10 @@ if (form) form.addEventListener("submit", async (e) => {
   /* the chalkboard hook (sage-board.js) reads this: no board writes or "Turn to the board" note on a refusal, error or fallback */
   if (last) last.setAttribute("data-board", !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");
   if (!CRISIS_RE.test(q) && realTurn) countTurn(q); /* a turn is counted when Sage has really answered it */
-  if (res.offer) showOfferChip(res.offer);
-  if (!CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer && !(isPaidMember() && /member/i.test(res.offer.title)) ? 1 : 0) + (res.action ? 1 : 0));
-  if (res.action) {
+  if (locked) RT.logTurn(q, a); /* the tabled exchange builds on the open Round Table Scroll */
+  if (res.offer && !locked) showOfferChip(res.offer);
+  if (!locked && !CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer && !(isPaidMember() && /member/i.test(res.offer.title)) ? 1 : 0) + (res.action ? 1 : 0));
+  if (res.action && !locked) {
     showPlaceChip(res.action);
     /* wide screens see the room beside the chat, so Sage takes them there at once; a phone's chat is a small globe, so the chip does it */
     const wide = window.matchMedia && window.matchMedia("(min-width: 900px)").matches;

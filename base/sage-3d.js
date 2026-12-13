@@ -1836,6 +1836,13 @@ async function boot() {
     if (SD.want) { dragged = false; return; } /* in the study the room behind is not tappable */
     const hit = ray.intersectObject(sage, true).find((h) => h.object.visible && !(h.object.isSprite) && !(h.object.isPoints));
     if (dragged) { dragged = false; return; } /* a drag turns her; it isn't a tap */
+    /* Dec 13: a tap on the ROUND TABLE itself opens the Round Table Scroll ("Table a Topic", round-table-scroll.js) from anywhere in the room: no walking up and no range check.
+       The table is solid, so it is checked first (the shelves and the door sit behind it), and Sage in front of it still wins. */
+    const rtObj = propObj.table;
+    if (rtObj && rtObj.visible !== false) {
+      const th = ray.intersectObject(rtObj, true).filter((h) => h.object.isMesh && h.object.visible);
+      if (th.length && (!hit || th[0].distance < hit.distance)) { window.dispatchEvent(new CustomEvent("ckw:round-table-click", { detail: { via: "table" } })); return; }
+    }
     /* a tap on the open door (or the study seen through it) walks a member in */
     if (window.CKW_PASSAGE_OPEN && window.CKW_MEMBER) {
       const g = passageGrp(), st = g && g.getObjectByName("Study");
