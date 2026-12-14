@@ -787,8 +787,6 @@ function randomLetters(n) {
   return s;
 }
 
-// Jacob 2026-12-13 8:39 PM CT: Membership has no refunds, so joining is an obvious join-or-don't decision.
-export const NO_REFUNDS_LINE = "Membership is $33 a month. No refunds. Cancel any time to stop the next charge.";
 export const CHECKOUT_CAP_PER_HOUR = 3;
 const CHECKOUT_CAP_WINDOW_MS = 3600e3;
 
@@ -846,8 +844,6 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
     subscription_data: { metadata: { member_key: memberKey } },
     integration_identifier: "ckw-mem-" + randomLetters(8),
     // Membership is never free: no allow_promotion_codes. Stripe Tax stays off (Jacob's open decision).
-    // No refunds (Jacob 2026-12-13 8:39 PM CT): shown on the Stripe Checkout page above the pay button.
-    custom_text: { submit: { message: NO_REFUNDS_LINE } },
   };
   // Money amber: reuse only the PAYER'S OWN Stripe customer (its own member_billing row). `row` above can be a linked
   // key's row (G1 group check). Reusing a linked key's customer made a Checkout Session with customer=main and

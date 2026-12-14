@@ -14,7 +14,7 @@ test("front door has a Terms link, a membership screen without the DRAFT banner,
   assert.match(front, /id="membership-required"/);
   assert.match(front, /id="join-membership-btn"/);
   assert.doesNotMatch(front, /DRAFT/); /* Jacob 2026-12-13 7:48 PM CT: Membership is open; the DRAFT banner is gone */
-  assert.match(front, /\$33 a month/);
+  assert.match(front, /\$33 per month/);
   assert.doesNotMatch(front, /essence score|proctored Kingdom courses/i);
   assert.match(front, /src="\/base\/base\.js\?v=\w+"/);
 });
@@ -50,7 +50,8 @@ test("join posts to billing checkout and the review flag opens the screen", () =
 
 test("no-refunds line is on the join screen, Terms and Privacy (Jacob 2026-12-13 8:39 PM CT)", () => {
   const LINE = "Membership is $33 a month. No refunds. Cancel any time to stop the next charge.";
-  assert.ok(front.includes(LINE), "join screen line");
+  /* Jacob 2026-12-13 9:00 PM CT: no refunds is not announced on the join screen; small print (Terms) and Sage on ask only */
+  assert.doesNotMatch(front, /refund/i, "join screen must not announce refunds");
   assert.ok(terms.includes(LINE), "terms line");
   for (const [name, html] of [["front", front], ["terms", terms], ["privacy", privacy]]) {
     assert.doesNotMatch(html, /consider a refund|will consider|money[- ]back|draft refund/i, name + " must not promise refunds");
