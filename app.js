@@ -181,7 +181,7 @@ const ARCHETYPES = [
   { name: "Saint Chevalier", job: "Keeps it coherent", line: "Checks that plans fit together and do not contradict each other.",
     does: "Checks that plans fit together so the pieces do not contradict each other. To ask for your application to be deleted, send a direct message to the Wizard King on the Clover Kingdom Discord." },
   { name: "Sage", job: "Teaches", line: "Writes how-to guides and checks a card is safe to share.",
-    does: "Teaches. Writes how-to guides in plain words and checks a card is safe to share before it goes out. A public Sage answers short questions on the front page of this site, and your own Sage is summoned after you apply." },
+    does: "Teaches. Writes how-to guides in plain words and checks a card is safe to share before it goes out. Sage answers Guests' short questions on the front page of this site, and your own Sage is summoned after you apply." },
   { name: "Val", job: "Roadmaps", line: "Plans the roadmap and prepares the next steps.",
     does: "Builds roadmaps and prepares the next steps on them, so a goal turns into a path you can follow." },
   { name: "TEK", job: "Tek scout", line: "A Saint Chevalier Holy Knight in phoenix form: synthesizes overlapping technology and ideas, and sees through the noise who is trying to do what and who is actually going to win. Grades tools, never people, and says what each costs and whether you own it.",
@@ -458,7 +458,7 @@ const SAGE_RESPONSES = [
   "The gate is not a funnel. It is a standard. A form is not a rank. Applying asks whether the seat is worth the effort.",
   "The five-leaf black clover is forged by violation, not birth. Black is absorption and protection, not display.",
   "Correction is positive. Brutal honesty is an eternal rule. If you lie in the Apply box, you have already answered the question.",
-  "Graduation is earned through work inside the Kingdom, not bought on a public page. You understand why you need it when you have done the work.",
+  "Graduation is earned through work inside the Kingdom, not bought on any page. You understand why you need it when you have done the work.",
   "The kingdom is a school. The Discord is the classroom. The archetypes are the teachers. The students become the teachers.",
   "Disk first, site second. The website is a filtered mirror. The disk is the brain. Never the other way around.",
   "Showing up is the only requirement. The rest is earned.",
@@ -1200,7 +1200,7 @@ function buildGuilds() {
         <header class="guild-hero">
           <div class="section-eyebrow">Guilds and clubs</div>
           <h2 class="section-title guild-title">Guilds</h2>
-          <p class="section-lead guild-lead">The Kingdom's guilds and clubs. The Merchants Guild is the one on the public site today.</p>
+          <p class="section-lead guild-lead">The Kingdom's guilds and clubs. The Merchants Guild is the one open to Guests on the site today.</p>
         </header>
         <div class="offer-rows guild-rows">
           <div class="offer-row guild-row">
@@ -1243,7 +1243,7 @@ function buildTekTribePage() {
     `<div id="tek-tribe-box">
       <div class="offer-rows">
         <div class="offer-row"><h3 class="offer-name">The archetype</h3><p class="offer-text"><a href="#/archetype/tek-tribe">Tek Tribe</a> is one of the Kingdom's archetypes. It shares real tech setups and helps you find your group.</p></div>
-        <div class="offer-row"><h3 class="offer-name">Tek stacks</h3><p class="offer-text">The public <a href="#/tek">Tek page</a> explains tek stacks and how people find others on the same one.</p></div>
+        <div class="offer-row"><h3 class="offer-name">Tek stacks</h3><p class="offer-text">The <a href="#/tek">Tek page</a> explains tek stacks and how people find others on the same one.</p></div>
         <div class="offer-row"><h3 class="offer-name">On X</h3><p class="offer-text">Tek Tribe has its own account: <a href="https://x.com/Tekk_Tribe" target="_blank" rel="noopener noreferrer">@Tekk_Tribe</a>.</p></div>
         <div class="offer-row"><h3 class="offer-name">The game</h3><p class="offer-text">Members can also play the <a href="#/tek-tribe-game">Tek Tribe game</a>. Login (optional) is how the game tracks each player.</p></div>
       </div>
@@ -2925,7 +2925,7 @@ function mountSageMouth() {
           <button class="sage-mouth-send" type="submit">Ask</button>
         </form>
         <div class="sage-mouth-foot">
-          This public mouth uses set answers from the site. It does not call a model from your browser.<br>
+          This Guest chat uses set answers from the site. It does not call a model from your browser.<br>
           Your Sage is summoned after you apply.
         </div>
       </div>

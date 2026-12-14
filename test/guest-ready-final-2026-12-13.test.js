@@ -1,0 +1,26 @@
+// Guest readiness final pass (2026-12-13, Jacob pt4517u): dialogs show over the open chat; no "public" in classic Guest copy; Sage-signed turns.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const rd = (p) => readFileSync(join(root, p), "utf8");
+test("an open dialog inside main (Report an issue, Become a member) stays visible while Sage's chat hides main", () => {
+  assert.match(rd("base/sage-book.css"), /body\.sage-open main \{ visibility: hidden; \}/);
+  assert.match(rd("base/member-panel.css"), /body\.sage-open main > \[role="dialog"\]:not\(\[hidden\]\) \{ visibility: visible; z-index: 60; \}/);
+  assert.match(rd("index.html"), /member-panel\.css\?v=3/);
+  const idx = rd("index.html"), main = idx.slice(idx.indexOf("<main"), idx.indexOf("</main>"));
+  for (const id of ["bug-report", "membership-required"]) assert.match(main, new RegExp('<section[^>]*id="' + id + '"[^>]*role="dialog"'));
+});
+test("classic Guest copy never says 'public' for the Guest side", () => {
+  const app = rd("app.js");
+  for (const s of ["A public Sage answers", "the public site today", "not bought on a public page", "The public <a href=\"#/tek\">", "This public mouth"]) assert.ok(!app.includes(s), s);
+  assert.match(rd("classic/index.html"), /app\.js\?v=20261213c/);
+});
+test("a Member question is sent to the server only with Sage's ticket, and a tabled frame signs the visitor's own words", () => {
+  const base = rd("base/base.js");
+  assert.match(base, /countTurn\(q, TEACH_RE\.test\(q \|\| ""\) \? "teach" : "ask", data_last && data_last\.essence\)/);
+  assert.match(base, /body\.essenceText = String\(historyText\)\.slice\(0, 500\)/);
+  assert.match(base, /import\("\.\/essence-rules\.js\?v=2"\)/);
+});

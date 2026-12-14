@@ -39,3 +39,7 @@
 #login-btn[hidden] + .ck-topbar-menu .ck-topbar-drop { right: auto; left: 0; }
 .ck-topbar-drop { max-width: calc(100vw - 16px); }
 #essence-drop:has(#ck-account:not([hidden])) { min-width: 260px; }
+/* 2026-12-13 Guest readiness: while Sage's chat is open the page's main text steps back (sage-book.css hides main), but an open
+   dialog inside main (Report an issue, Become a member) must still show above the chat scroll. Before this, "How do I report an
+   issue?" and the Report an issue chip opened an invisible form. */
+body.sage-open main > [role="dialog"]:not([hidden]) { visibility: visible; z-index: 60; }
