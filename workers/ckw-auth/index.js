@@ -787,7 +787,8 @@ export function essenceMerge(cur, inc) {
 /* what a browser is allowed to see: the totals and the member's own steps, never the repeat-detection sketches or request ids */
 export function essenceView(p) {
   const q = p || {}, o = {};
-  for (const f of ["passage", "turns", "askedNextAt", "firstTalkAt", "passageAt", "steps", "lastTurnAt", "carriedAt", "areas"]) if (q[f] !== undefined) o[f] = q[f];
+  for (const f of ["passage", "askedNextAt", "firstTalkAt", "passageAt", "steps", "lastTurnAt", "carriedAt", "areas"]) if (q[f] !== undefined) o[f] = q[f];
+  o.turns = Number(q.turns) || 0;
   const day = new Date().toISOString().slice(0, 10);
   o.today = { earned: q.turnDay === day ? (q.dayEc || 0) : 0, cap: ESSENCE_CONFIG.dailyCap, unit: ESSENCE_CONFIG.unit };
   if (q.ec !== undefined) o.ec = q.ec;
@@ -863,7 +864,7 @@ export async function awardTurn(env, m, body) {
     if (!p.firstTalkAt && kind !== "explore") p.firstTalkAt = new Date(nowMs).toISOString().replace(/\.\d{3}Z$/, "Z");
     const w = await essenceCas(env, m.discord_id, cur ? cur.raw : null, p);
     if (!w.ok) continue;
-    return json(env, { ok: true, awarded: true, centi: res.centi, kind, progress: essenceView(p), updatedAt: w.t });
+    return json(env, { ok: true, awarded: true, reason: "ok", centi: res.centi, kind, progress: essenceView(p), updatedAt: w.t });
   }
   return none("busy");
 }
