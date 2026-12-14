@@ -711,8 +711,16 @@ export async function verifySagePass(secret, pass) {
 // table member_essence, GET/POST /api/essence. Both read or write ONLY the row of the session's own member (discord_id from
 // sessionMember); there is no id in the request, so no member can name another's row. Guests get 401 and keep nothing here.
 // Progress only ratchets forward (an open passage stays open; turns never go down), so a stale browser cannot reset it.
-// No change to login, sessions, the owner lock or edit rights.
+// ESSENCE LOCK-DOWN (2026-12-13, Jacob t4514u): the server alone decides every Essence a Member earns. The page can no longer send a
+// count (POST /api/essence ignores turns and ec), a question must arrive with its text and a one-time id (the rules in essence-rules.js
+// judge it: a real, new question, a teach-back, or a first visit to an area), every write is compare-and-swap so parallel requests
+// cannot double-credit, and there is no Guest carry-over (Guests keep nothing). All numbers live in essence-config.js.
+import { ESSENCE_CONFIG } from "./essence-config.js";
+import { judge } from "./essence-rules.js";
 const ESSENCE_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+const ESSENCE_INT = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
+/* fields only the server writes (a browser's copy of them is always thrown away) */
+const ESSENCE_SERVER_FIELDS = ["lastTurnAt", "carriedAt", "turnDay", "turnDayCount", "dayEc", "ec", "teachDay", "topics", "recent", "fp", "ids", "areas"];
 export function essenceClean(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) return null;
   const out = {};
@@ -724,11 +732,22 @@ export function essenceClean(p) {
   for (const f of ["firstTalkAt", "passageAt"]) {
     if (p[f] !== undefined && p[f] !== null) { if (typeof p[f] !== "string" || !ESSENCE_ISO.test(p[f])) return null; out[f] = p[f]; }
   }
-  // additive 2026-12-10: server-owned turn bookkeeping (never trusted from a browser; saveEssence drops them from input)
-  if (p.lastTurnAt !== undefined && p.lastTurnAt !== null) { if (typeof p.lastTurnAt !== "string" || !ESSENCE_ISO.test(p.lastTurnAt)) return null; out.lastTurnAt = p.lastTurnAt; }
-  if (p.carriedAt !== undefined && p.carriedAt !== null) { if (typeof p.carriedAt !== "string" || !ESSENCE_ISO.test(p.carriedAt)) return null; out.carriedAt = p.carriedAt; }
-  if (p.turnDay !== undefined && p.turnDay !== null) { if (typeof p.turnDay !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.turnDay)) return null; out.turnDay = p.turnDay; }
-  if (p.turnDayCount !== undefined && p.turnDayCount !== null) { if (!Number.isInteger(p.turnDayCount) || p.turnDayCount < 0 || p.turnDayCount > 100000) return null; out.turnDayCount = p.turnDayCount; }
+  // server-owned bookkeeping (never trusted from a browser; saveEssence drops them from input). Lenient on read: a bad value is dropped, not fatal.
+  if (typeof p.lastTurnAt === "string" && ESSENCE_ISO.test(p.lastTurnAt)) out.lastTurnAt = p.lastTurnAt;
+  if (typeof p.carriedAt === "string" && ESSENCE_ISO.test(p.carriedAt)) out.carriedAt = p.carriedAt;
+  if (typeof p.turnDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.turnDay)) out.turnDay = p.turnDay;
+  if (ESSENCE_INT(p.turnDayCount, 100000)) out.turnDayCount = p.turnDayCount;
+  if (ESSENCE_INT(p.dayEc, 100000000)) out.dayEc = p.dayEc;
+  if (ESSENCE_INT(p.ec, 1000000000)) out.ec = p.ec;
+  if (ESSENCE_INT(p.teachDay, 1000)) out.teachDay = p.teachDay;
+  if (p.topics && typeof p.topics === "object" && !Array.isArray(p.topics)) {
+    const t = {}; for (const [k, v] of Object.entries(p.topics)) if (/^[a-z]{1,20}$/.test(k) && ESSENCE_INT(v, 100000)) t[k] = v;
+    out.topics = t;
+  }
+  if (Array.isArray(p.recent)) out.recent = p.recent.filter((n) => ESSENCE_INT(n, 4102444800)).slice(-50);
+  if (Array.isArray(p.fp)) out.fp = p.fp.filter((a) => Array.isArray(a) && a.length <= 32 && a.every((n) => ESSENCE_INT(n, 4294967295))).slice(0, 60);
+  if (Array.isArray(p.ids)) out.ids = p.ids.filter((x) => typeof x === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(x)).slice(0, 100);
+  if (Array.isArray(p.areas)) out.areas = p.areas.filter((x) => typeof x === "string" && ESSENCE_CONFIG.explore.areas.includes(x));
   if (p.steps !== undefined && p.steps !== null) {
     if (typeof p.steps !== "object" || Array.isArray(p.steps)) return null;
     const st = {};
@@ -749,10 +768,11 @@ const essenceFirst = (...xs) => xs.filter((x) => typeof x === "string" && ESSENC
 export function essenceMerge(cur, inc) {
   const a = cur || {}, b = inc || {}, out = {};
   if (a.passage || b.passage) out.passage = true;
-  const t = Math.max(Number(a.turns) || 0, Number(b.turns) || 0); if (t) out.turns = t;
   const asked = [a.askedNextAt, b.askedNextAt].filter((x) => typeof x === "string" && ESSENCE_ISO.test(x)).sort()[0]; if (asked) out.askedNextAt = asked;
   for (const f of ["firstTalkAt", "passageAt"]) { const v = essenceFirst(a[f], b[f]); if (v) out[f] = v; }
-  for (const f of ["lastTurnAt", "carriedAt", "turnDay", "turnDayCount"]) if (a[f] !== undefined) out[f] = a[f]; /* from the stored row only */
+  /* turns and every server-owned field come from the stored row only: nothing a browser sends can raise them */
+  if (Number(a.turns)) out.turns = Number(a.turns);
+  for (const f of ESSENCE_SERVER_FIELDS) if (a[f] !== undefined) out[f] = a[f];
   const sa = a.steps || {}, sb = b.steps || {}, st = {};
   for (const id of ESSENCE_STEPS) {
     if (!sa[id] && !sb[id]) continue;
@@ -764,71 +784,93 @@ export function essenceMerge(cur, inc) {
   if (Object.keys(st).length) out.steps = st;
   return out;
 }
+/* what a browser is allowed to see: the totals and the member's own steps, never the repeat-detection sketches or request ids */
+export function essenceView(p) {
+  const q = p || {}, o = {};
+  for (const f of ["passage", "turns", "askedNextAt", "firstTalkAt", "passageAt", "steps", "lastTurnAt", "carriedAt", "areas"]) if (q[f] !== undefined) o[f] = q[f];
+  const day = new Date().toISOString().slice(0, 10);
+  o.today = { earned: q.turnDay === day ? (q.dayEc || 0) : 0, cap: ESSENCE_CONFIG.dailyCap, unit: ESSENCE_CONFIG.unit };
+  if (q.ec !== undefined) o.ec = q.ec;
+  return o;
+}
 async function essenceRow(env, id) {
   const r = await env.DB.prepare("SELECT progress_json, updated_at FROM member_essence WHERE discord_id = ?").bind(id).first();
   if (!r) return null;
-  try { const v = JSON.parse(r.progress_json); return { progress: essenceClean(v) || {}, updatedAt: r.updated_at }; } catch (_) { return { progress: {}, updatedAt: r.updated_at }; }
+  try { const v = JSON.parse(r.progress_json); return { progress: essenceClean(v) || {}, updatedAt: r.updated_at, raw: r.progress_json }; } catch (_) { return { progress: {}, updatedAt: r.updated_at, raw: r.progress_json }; }
 }
+/* One atomic write: only succeeds if the row is still exactly what this request read (or still absent). Two parallel requests can
+   never both win; the loser re-reads and re-judges. */
+async function essenceCas(env, id, raw, next) {
+  const t = now(), body = JSON.stringify(next);
+  const r = raw === null || raw === undefined
+    ? await env.DB.prepare("INSERT INTO member_essence (discord_id, progress_json, created_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(discord_id) DO NOTHING").bind(id, body, t, t).run()
+    : await env.DB.prepare("UPDATE member_essence SET progress_json = ?, updated_at = ? WHERE discord_id = ? AND progress_json = ?").bind(body, t, id, raw).run();
+  return { ok: !!(r && r.meta && r.meta.changes > 0), t };
+}
+const ESSENCE_TRIES = 4;
+const essenceStable = (o) => JSON.stringify(o, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1))) : v));
 export async function getEssence(env, m) {
   const r = await essenceRow(env, m.discord_id);
   // joinedAt: the member's own account date (members.created_at, read by the session's id only), for the study's first note.
   const j = await env.DB.prepare("SELECT created_at FROM members WHERE discord_id = ?").bind(m.discord_id).first();
-  return json(env, { signedIn: true, progress: r ? r.progress : {}, updatedAt: r ? r.updatedAt : null, joinedAt: (j && j.created_at) || null });
+  return json(env, { signedIn: true, progress: essenceView(r ? r.progress : {}), updatedAt: r ? r.updatedAt : null, joinedAt: (j && j.created_at) || null });
 }
 export async function saveEssence(env, m, body) {
   const inc = essenceClean(body && body.progress);
   if (!inc) return json(env, { error: "bad_input" }, 400);
-  for (const f of ["lastTurnAt", "carriedAt", "turnDay", "turnDayCount"]) delete inc[f];
-  const cur = await essenceRow(env, m.discord_id);
-  const next = essenceMerge(cur && cur.progress, inc);
-  // 2026-12-10: a browser can no longer jump its own turns. Chat turns come from POST /api/essence/turn and the one-time guest
-  // carry from POST /api/essence/carry; this older save still takes steps and the connection-door awards (at most +5 a save).
-  const before = Number(cur && cur.progress && cur.progress.turns) || 0;
-  if ((Number(next.turns) || 0) > before + ESSENCE_SAVE_MAX_JUMP) next.turns = before + ESSENCE_SAVE_MAX_JUMP;
-  const t = now();
-  await env.DB.prepare("INSERT INTO member_essence (discord_id, progress_json, created_at, updated_at) VALUES (?, ?, ?, ?) " +
-    "ON CONFLICT(discord_id) DO UPDATE SET progress_json = excluded.progress_json, updated_at = excluded.updated_at").bind(m.discord_id, JSON.stringify(next), t, t).run();
-  if (next.passage && !(cur && cur.progress && cur.progress.passage)) await audit(env, m.discord_id, "essence_passage_open", null);
-  return json(env, { ok: true, progress: next, updatedAt: t });
+  /* a browser can set steps and the passage, never a count or any server bookkeeping */
+  delete inc.turns;
+  for (const f of ESSENCE_SERVER_FIELDS) delete inc[f];
+  for (let i = 0; i < ESSENCE_TRIES; i++) {
+    const cur = await essenceRow(env, m.discord_id);
+    const next = essenceMerge(cur && cur.progress, inc);
+    if (cur && cur.raw && essenceStable(next) === essenceStable(cur.progress)) return json(env, { ok: true, progress: essenceView(next), updatedAt: cur.updatedAt });
+    const w = await essenceCas(env, m.discord_id, cur ? cur.raw : null, next);
+    if (!w.ok) continue;
+    if (next.passage && !(cur && cur.progress && cur.progress.passage)) await audit(env, m.discord_id, "essence_passage_open", null);
+    return json(env, { ok: true, progress: essenceView(next), updatedAt: w.t });
+  }
+  return json(env, { error: "busy" }, 409);
 }
 
-// 2026-12-10: chat turns are awarded here, by the server, for the session's own member only.
-// Rules: one essence per turn, at least 3 s after the last one, at most 60 a day (UTC) per member. The page sends no number.
-const ESSENCE_SAVE_MAX_JUMP = 5;
-const ESSENCE_TURN_GAP_MS = 3000;
-const ESSENCE_TURNS_PER_DAY = 60;
-const ESSENCE_CARRY_MAX = 20;
-export async function awardTurn(env, m) {
-  const cur = await essenceRow(env, m.discord_id);
-  const p = Object.assign({}, cur && cur.progress);
-  const nowMs = Date.now(), nowIso = new Date(nowMs).toISOString(), day = nowIso.slice(0, 10);
-  if (p.lastTurnAt && nowMs - Date.parse(p.lastTurnAt) < ESSENCE_TURN_GAP_MS) return json(env, { ok: true, awarded: false, reason: "too_fast", progress: p });
-  const count = p.turnDay === day ? (Number(p.turnDayCount) || 0) : 0;
-  if (count >= ESSENCE_TURNS_PER_DAY) return json(env, { ok: true, awarded: false, reason: "daily_limit", progress: p });
-  p.turns = (Number(p.turns) || 0) + 1;
-  if (!p.firstTalkAt) p.firstTalkAt = nowIso.replace(/\.\d{3}Z$/, "Z");
-  p.lastTurnAt = nowIso; p.turnDay = day; p.turnDayCount = count + 1;
-  const t = now();
-  await env.DB.prepare("INSERT INTO member_essence (discord_id, progress_json, created_at, updated_at) VALUES (?, ?, ?, ?) " +
-    "ON CONFLICT(discord_id) DO UPDATE SET progress_json = excluded.progress_json, updated_at = excluded.updated_at").bind(m.discord_id, JSON.stringify(p), t, t).run();
-  return json(env, { ok: true, awarded: true, progress: p, updatedAt: t });
+// Chat turns, teach-backs and first visits to an area are credited HERE, by the rules in essence-rules.js, for the session's own member
+// only. The request must carry a one-time id; a question must carry its text (the page sends no number and nothing else counts).
+// A question earns nothing unless it is real, new (not a repeat of a recent one), not too fast, inside the burst and daily limits.
+async function producedToday(env, id, nowMs) {
+  const since = new Date(nowMs - 24 * 3600 * 1000).toISOString();
+  try {
+    const s = await env.DB.prepare("SELECT 1 AS p FROM round_table_scrolls WHERE member_id = ? AND updated_at >= ? AND json_array_length(turns_json) >= 3 LIMIT 1").bind(id, since).first();
+    if (s) return true;
+    const q = await env.DB.prepare("SELECT 1 AS p FROM member_quests WHERE discord_id = ? AND status = 'done' AND updated_at >= ? LIMIT 1").bind(id, since).first();
+    return !!q;
+  } catch (_) { return false; }
 }
-// One time per member: the essence a guest earned before logging in, at most ESSENCE_CARRY_MAX. The server clamps whatever the
-// browser says; a second call (any amount) changes nothing.
-export async function carryGuestEssence(env, m, body) {
-  const n = body && body.turns;
-  if (!Number.isInteger(n) || n < 0 || n > 100000) return json(env, { error: "bad_input" }, 400);
+export async function awardTurn(env, m, body) {
+  const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
+  const kind = b.kind === "teach" || b.kind === "explore" ? b.kind : "ask";
+  const id = typeof b.id === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.id) ? b.id : null;
+  const none = async (reason) => { const r = await essenceRow(env, m.discord_id); return json(env, { ok: true, awarded: false, reason, progress: essenceView(r ? r.progress : {}) }); };
+  if (!id) return none("no_id");
+  const text = typeof b.q === "string" ? b.q : "";
+  if (kind !== "explore" && !text.trim()) return none("no_text");
+  const nowMs = Date.now();
+  const produced = kind === "ask" ? await producedToday(env, m.discord_id, nowMs) : false;
+  for (let i = 0; i < ESSENCE_TRIES; i++) {
+    const cur = await essenceRow(env, m.discord_id);
+    const res = judge(cur ? cur.progress : {}, { kind, id, text, area: typeof b.area === "string" ? b.area : "", produced }, nowMs);
+    if (!res.changed) return json(env, { ok: true, awarded: false, reason: res.reason, progress: essenceView(cur ? cur.progress : {}) });
+    const p = res.state;
+    if (!p.firstTalkAt && kind !== "explore") p.firstTalkAt = new Date(nowMs).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const w = await essenceCas(env, m.discord_id, cur ? cur.raw : null, p);
+    if (!w.ok) continue;
+    return json(env, { ok: true, awarded: true, centi: res.centi, kind, progress: essenceView(p), updatedAt: w.t });
+  }
+  return none("busy");
+}
+// Guest carry-over is closed (Jacob 2026-12-13: Guests keep nothing, Guests get no rewards). Old pages may still call this; it changes nothing.
+export async function carryGuestEssence(env, m) {
   const cur = await essenceRow(env, m.discord_id);
-  const p = Object.assign({}, cur && cur.progress);
-  if (p.carriedAt) return json(env, { ok: true, carried: 0, already: true, progress: p });
-  const add = Math.min(n, ESSENCE_CARRY_MAX);
-  p.turns = (Number(p.turns) || 0) + add;
-  p.carriedAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-  const t = now();
-  await env.DB.prepare("INSERT INTO member_essence (discord_id, progress_json, created_at, updated_at) VALUES (?, ?, ?, ?) " +
-    "ON CONFLICT(discord_id) DO UPDATE SET progress_json = excluded.progress_json, updated_at = excluded.updated_at").bind(m.discord_id, JSON.stringify(p), t, t).run();
-  if (add) await audit(env, m.discord_id, "essence_guest_carry", { turns: add });
-  return json(env, { ok: true, carried: add, capped: n > ESSENCE_CARRY_MAX, progress: p, updatedAt: t });
+  return json(env, { ok: true, carried: 0, disabled: true, progress: essenceView(cur ? cur.progress : {}) });
 }
 
 
@@ -1177,11 +1219,11 @@ async function route(req, env) {
     return getEssence(env, m);
   }
   if (k === "POST /api/essence/turn" || k === "POST /api/essence/carry") {
-    const g = await writeGuard(env, req);
+    const g = await writeGuard(env, req, 4096, "/api/essence/turn");
     if (g.res) return g.res;
     const blocked = await membershipRequiredResponse(env, g.m);
     if (blocked) return blocked;
-    return k === "POST /api/essence/turn" ? awardTurn(env, g.m) : carryGuestEssence(env, g.m, g.body);
+    return k === "POST /api/essence/turn" ? awardTurn(env, g.m, g.body) : carryGuestEssence(env, g.m);
   }
   if (k === "POST /api/essence") {
     const g = await writeGuard(env, req);

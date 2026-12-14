@@ -16,7 +16,7 @@ test("Guest essence lives in page memory only: no sessionStorage / localStorage 
   assert.doesNotMatch(base, /sessionStorage\.setItem\(PROGRESS_GUEST/);
   assert.doesNotMatch(base, /localStorage\.setItem\(GUEST_CARRY/);
   assert.match(base, /sessionStorage\.removeItem\(PROGRESS_GUEST\); localStorage\.removeItem\("ckw-guest-carry"\)/);
-  assert.match(base, /function guestCarryTurns\(\) \{ return 0; \}/);
+  assert.doesNotMatch(base, /guestCarryTurns|carryGuest|\/api\/essence\/carry/); /* the Guest carry-over is closed for good (essence lock-down 2026-12-13) */
 });
 
 test("the Guest's essence line says it is for this visit only and resets on refresh or close", () => {

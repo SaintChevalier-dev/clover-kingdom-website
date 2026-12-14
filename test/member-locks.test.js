@@ -31,9 +31,9 @@ test("1 SI per Member login is stated plainly on the page and in the client", ()
   assert.match(front, /1 SI per Member login: your seat key lets one SI operate with your login/);
 });
 
-test("essence on the Member login: the page uses the server turn, the one-time carry and the account save", () => {
+test("essence on the Member login: the page uses the server turn (with a one-time id and the question) and the account save; no carry", () => {
   assert.match(base, /\/api\/essence\/turn/);
-  assert.match(base, /\/api\/essence\/carry/);
+  assert.doesNotMatch(base, /\/api\/essence\/carry/);
   assert.match(base, /CKW_AUTH \+ "\/api\/essence", \{ method: "POST"/);
   assert.match(front, /Your essence is kept on your Member login/);
 });

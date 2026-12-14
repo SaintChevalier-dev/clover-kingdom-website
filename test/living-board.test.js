@@ -29,7 +29,7 @@ test("guest copy says what really happens: a Guest visit resets on refresh or cl
   assert.doesNotMatch(base, /localStorage\.setItem\(GUEST_CARRY/);
   assert.doesNotMatch(base, /sessionStorage\.setItem\(PROGRESS_GUEST/);
   assert.match(base, /let guestProgress = \{\};/);
-  assert.match(base, /Math\.min\(Math\.max\(0, turns \| 0\), 20\)/); /* the worker-side clamp stays as a safety net */
+  assert.doesNotMatch(base, /Math\.min\(Math\.max\(0, turns \| 0\), 20\)|carryNotice/); /* no carry at all now: the server closed it */
 });
 
 test("refusals and errors earn no essence, no next-step chips and no board note", () => {
@@ -37,7 +37,7 @@ test("refusals and errors earn no essence, no next-step chips and no board note"
   ["That's not something I share.", "Thats not something I share", "I can't help with that here.", "I can't share that.", "I won't share that"].forEach((s) => assert.ok(re.test(s), s));
   ["The Clover Kingdom is a school.", "Members can log in.", "You can open Google in the portal."].forEach((s) => assert.ok(!re.test(s), s));
   assert.match(base, /const realTurn = res\.live && !refused;/);
-  assert.match(base, /if \(!CRISIS_RE\.test\(q\) && realTurn\) countTurn\(q\);/);
+  assert.match(base, /if \(!CRISIS_RE\.test\(q\) && realTurn\) countTurn\(q, TEACH_RE\.test\(q \|\| ""\) \? "teach" : "ask"\);/);
   assert.match(base, /!realTurn \|\| CRISIS_RE\.test\(q\)[^;]*"skip"/);
   assert.match(base, /!who && !refused\) showNextSteps/);
   /* the canned "what's next" and body-move lines never write the board either */

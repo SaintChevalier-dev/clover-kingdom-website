@@ -329,72 +329,54 @@ function mergeProgress(a, b) {
 }
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 function firstIso(...xs) { return xs.filter((x) => typeof x === "string" && ISO_RE.test(x)).sort()[0]; }
-/* Saves steps and the passage on the account. Turns are NOT sent here (the server awards chat turns itself, see serverTurn) except
-   for the connection doors, which pass withTurns and which the server limits to a few at a time. */
-function pushEssence(p, withTurns) {
+/* Saves steps and the passage on the account. It NEVER sends a count: the server decides every Essence a Member earns (login worker,
+   essence-rules.js). The account's total comes back from the server and this browser only shows it. */
+function pushEssence(p) {
   if (!session) return Promise.resolve(null);
   const prog = Object.assign(mergeProgress(p, {}), { passage: !!p.passage });
-  if (withTurns) prog.turns = +p.turns || 0; else delete prog.turns;
-  const body = { progress: prog };
-  return fetch(CKW_AUTH + "/api/essence", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+  delete prog.turns;
+  return fetch(CKW_AUTH + "/api/essence", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ progress: prog }) })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null);
 }
-/* The server awards one essence per real chat turn for the signed-in member (3 s apart, 60 a day) and tells us the new total. */
-function serverTurn() {
-  if (!session) return;
-  const me = session;
-  fetch(CKW_AUTH + "/api/essence/turn", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: "{}" })
-    .then((r) => (r.ok ? r.json() : (r.status === 404 ? "old" : null)))
+/* The same rules file the server runs, loaded only to PREVIEW what a Guest would earn (Guests keep nothing, so it is display only). */
+let ER = null;
+import("./essence-rules.js?v=1").then((m) => { ER = m; }).catch(() => { ER = null; });
+function newRequestId() { try { return crypto.randomUUID().replace(/-/g, ""); } catch (_) { return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); } }
+/* A Member's turn, teach-back or first visit to an area goes to the server with a one-time id. The server judges it and tells us the new total. */
+function serverTurn(q, kind, area) {
+  if (!session) return Promise.resolve(null);
+  const me = session, body = { id: newRequestId(), kind: kind || "ask" };
+  if (body.kind === "explore") body.area = String(area || ""); else body.q = String(q || "").slice(0, 600);
+  return fetch(CKW_AUTH + "/api/essence/turn", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then((r) => (r.ok ? r.json() : null))
     .then((d) => {
-      if (session !== me) return;
-      /* a worker without the turn endpoint yet: keep the older behaviour (save the total every 5th turn) */
-      if (d === "old") { const q = loadProgress(); if (q.turns === 1 || q.turns % 5 === 0) pushEssence(q, true); return; }
-      if (!d || !d.progress || !Number.isInteger(d.progress.turns)) return;
+      if (session !== me || !d || !d.progress || !Number.isInteger(d.progress.turns)) return null;
       const p = loadProgress();
-      if (p.turns !== d.progress.turns) { p.turns = d.progress.turns; saveProgress(p); publishEssence(); if (log && log.querySelector(".msg-essence")) essenceToast(p); }
-    }).catch(() => {});
-}
-/* One time, on the first login after a guest visit: the essence earned as a guest (at most 20; the server clamps it too). */
-function carryGuest(turns) {
-  return fetch(CKW_AUTH + "/api/essence/carry", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ turns: Math.min(Math.max(0, turns | 0), 20) }) })
-    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
-}
-/* A guest's turns also wait two hours in this browser so they survive an email login link opened in a new tab. Used once, then removed. */
-const GUEST_CARRY = "ckw-guest-carry";
-function guestCarryTurns() { return 0; } /* retired 2026-12-13: Guests keep nothing between pages, so there is no carry copy to read */
-function carryNotice(n, capped) {
-  if (!log || !n) return;
-  const el = document.createElement("p");
-  el.className = "msg msg-essence";
-  el.textContent = "\u2726 " + n + " essence carried over from your visit" + (capped ? " (the most I can carry is 20)" : "") + ". It stays on your account now.";
-  log.appendChild(el);
+      p.turns = d.progress.turns; if (typeof d.progress.firstTalkAt === "string") p.firstTalkAt = d.progress.firstTalkAt;
+      saveProgress(p); publishEssence();
+      essenceToast(p, d);
+      return d;
+    }).catch(() => null);
 }
 function syncEssence() {
   const me = session;
   fetch(CKW_AUTH + "/api/essence", { credentials: "include" })
     .then((r) => (r.ok ? r.json() : null))
-    .then(async (d) => {
+    .then((d) => {
       if (!d || session !== me) return;
-      let guest = {};
-      guest = guestProgress || {};
-      let carryFailed = false;
-      const gt = Math.max(Math.max(0, Math.floor(+guest.turns || 0)), guestCarryTurns());
-      if (gt > 0 && !(d.progress && d.progress.carriedAt)) {
-        const r = await carryGuest(gt);
-        if (session !== me) return;
-        if (r && r.progress) { d.progress = r.progress; carryNotice(r.carried, r.capped || gt > 20); }
-        else carryFailed = true; /* a worker without the carry endpoint yet: fall back to the older merge below */
-      }
-      if (!carryFailed) { try { localStorage.removeItem(GUEST_CARRY); } catch (_) {} }
+      const guest = guestProgress || {};
       essenceMeta = { joinedAt: typeof d.joinedAt === "string" ? d.joinedAt : null, lastSavedAt: typeof d.updatedAt === "string" ? d.updatedAt : null };
-      const local = mergeProgress(loadProgress(), { turns: carryFailed ? guest.turns : undefined, askedNextAt: guest.askedNextAt, firstTalkAt: guest.firstTalkAt }); /* guest turns went through the carry above */
+      /* a Guest visit carries nothing over (no essence, no count): only the steps are merged */
+      const local = mergeProgress(loadProgress(), { askedNextAt: guest.askedNextAt, firstTalkAt: guest.firstTalkAt });
       const merged = mergeProgress(d.progress, local);
+      merged.turns = d.progress && Number.isInteger(d.progress.turns) ? d.progress.turns : 0; /* the server's count is the only count (a tampered browser copy is ignored) */
+      if (!merged.turns) delete merged.turns;
       /* "come back another day": taken when they're here on a later calendar day than the day Sage offered it */
       const ret = (merged.steps || {}).return;
       if (ret && ret.offeredAt && !ret.takenAt && dayKey(new Date()) !== dayKey(new Date(ret.offeredAt)) && Date.now() > Date.parse(ret.offeredAt)) ret.takenAt = new Date().toISOString();
       saveProgress(merged);
       guestProgress = {};
-      if (JSON.stringify(mergeProgress(d.progress, {})) !== JSON.stringify(merged)) pushEssence(merged, carryFailed);
+      if (JSON.stringify(mergeProgress(d.progress, {})) !== JSON.stringify(merged)) pushEssence(merged);
       setPassage(!!merged.passage);
       publishEssence();
       greetReturning(d.progress, essenceMeta.lastSavedAt);
@@ -443,7 +425,7 @@ function takeStep(id) {
 let nextAwarded = false;
 function nextReply(q) {
   const p = loadProgress();
-  nextAwarded = takeTurn(p, q);
+  nextAwarded = true; /* the server decides whether this question earns anything */
   p.askedNextAt = p.askedNextAt || nowIso();
   if (!session) { saveProgress(p); return NEXT_GUEST; }
   if (!roomsOpen()) { saveProgress(p); return window.CKW_SEAT_KEY ? window.CKW_SEAT_KEY.heldLine(session) : NEXT_GUEST; }
@@ -459,43 +441,48 @@ function nextReply(q) {
   saveProgress(p); pushEssence(p); publishEssence();
   return (again ? "Your next step is still waiting: " : "Your next step: ") + STEPS[id].offer.charAt(0).toUpperCase() + STEPS[id].offer.slice(1) + " When you do, " + STEPS[id].object.toLowerCase().replace(/^/, "the ") + " appears in your study.";
 }
-/* Essence: one for each real conversation turn. A turn is real when it has some substance (two words or eight characters) and
-   comes a few seconds after the last one, so mashing Send or an empty ping earns nothing. Counted when Sage answers. */
-let lastTurnAt = 0;
-function takeTurn(p, q) {
-  const text = String(q || "").trim(), now = Date.now();
-  if (text.length < 8 && text.split(/\s+/).filter(Boolean).length < 2) return false;
-  if (now - lastTurnAt < 3000) return false;
-  lastTurnAt = now;
-  p.turns = (p.turns || 0) + 1;
-  if (!p.firstTalkAt && p.turns === 1) p.firstTalkAt = nowIso();
-  return true;
+/* Essence is earned by real contribution, not by pressing Send. Members: the server judges each question (new, real, not a repeat, inside the
+   limits), each teach-back and each first visit to an area. Guests: the same rules run here only to preview the number for this visit
+   (display only, kept in page memory, gone on refresh, no reward). A turn is counted when Sage has really answered it. */
+let guestEssence = {};
+const TEACH_RE = /\bteach (you|sage|u)\b|\bi(?:'|’)?d like to teach\b|\blet me teach\b|\bhere(?:'|’)?s (?:something|a lesson)\b/i;
+function awardTurn(q, kind, area) {
+  kind = kind || "ask";
+  if (session) return serverTurn(q, kind, area);
+  if (!ER || kind === "explore") return null;
+  const res = ER.judge(guestEssence, { kind, text: q }, Date.now());
+  const p = loadProgress();
+  if (res.changed) {
+    guestEssence = res.state; p.turns = res.state.turns; if (!p.firstTalkAt) p.firstTalkAt = nowIso();
+    saveProgress(p); publishEssence(); essenceToast(p, { awarded: true, centi: res.centi, reason: "ok" });
+  } else essenceToast(p, { awarded: false, reason: res.reason });
+  return null;
 }
-/* The visible "+1 essence" line under Sage's answer, and a pulse on the Essence Tracks counter. Guests are told once that it
-   is for this visit only and resets when the page is refreshed or closed; Members, that it is kept on their account. */
+/* The visible essence line under Sage's answer, and a pulse on the Essence Tracks counter. Guests are told once that it is for this visit only
+   and resets when the page is refreshed or closed; Members, that it is kept on their account. Only two refusals are worth saying out loud. */
 let guestToldEssence = false;
-function essenceToast(p) {
+const NO_ESSENCE_NOTE = { repeat: "\u2726 Same question as before, so no new essence. A new angle earns again.", daily_limit: "\u2726 That is today's essence limit. It opens again tomorrow." };
+function fmtEss(centi) { const n = (centi || 100) / 100; return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ""); }
+function essenceToast(p, d) {
   if (!log) return;
+  let t;
+  if (d && !d.awarded) { t = NO_ESSENCE_NOTE[d.reason]; if (!t) return; }
+  else {
+    t = "\u2726 +" + fmtEss(d && d.centi) + " essence (" + (+p.turns || 0) + ")";
+    if (!session && !guestToldEssence) { guestToldEssence = true; t += ": for this visit only. It resets when you refresh or close the page. Members keep theirs."; }
+    else if (session) t += ": kept on your account";
+  }
   log.querySelectorAll(".msg-essence").forEach((n) => n.remove());
   const el = document.createElement("p");
   el.className = "msg msg-essence"; el.setAttribute("data-essence", String(+p.turns || 0));
-  let t = "\u2726 +1 essence (" + (+p.turns || 0) + ")";
-  if (!session && !guestToldEssence) { guestToldEssence = true; t += ": for this visit only. It resets when you refresh or close the page. Members keep theirs."; }
-  else if (session) t += ": kept on your account";
   el.textContent = t;
   log.appendChild(el);
-  const c = document.getElementById("essence-count");
-  if (c) { c.classList.remove("essence-pulse"); void c.offsetWidth; c.classList.add("essence-pulse"); }
+  if (!d || d.awarded) {
+    const c = document.getElementById("essence-count");
+    if (c) { c.classList.remove("essence-pulse"); void c.offsetWidth; c.classList.add("essence-pulse"); }
+  }
 }
-function countTurn(q) {
-  const p = loadProgress();
-  if (!takeTurn(p, q)) return false;
-  saveProgress(p);
-  publishEssence();
-  essenceToast(p);
-  serverTurn(); /* members: the account's total comes back from the server */
-  return true;
-}
+function countTurn(q, kind) { awardTurn(q, kind); return true; }
 document.addEventListener("click", (e) => {
   const a = e.target && e.target.closest ? e.target.closest("#member-links a") : null; if (!a) return;
   const href = a.getAttribute("href");
@@ -516,7 +503,7 @@ function studySteps(p) {
   const out = [];
   if (!session) return out;
   out.push({ key: "account", title: "You made your account", when: essenceMeta.joinedAt, unlocked: "Your essence is kept on your account, so it never resets and follows you to any device." });
-  if ((+p.turns || 0) > 0) out.push({ key: "talk", title: "First talk with Sage", when: p.firstTalkAt, unlocked: "Your essence vessel started filling: one essence for each turn you talk with Sage." });
+  if ((+p.turns || 0) > 0) out.push({ key: "talk", title: "First talk with Sage", when: p.firstTalkAt, unlocked: "Your essence vessel started filling: you earn essence for real questions, for teaching Sage, and for exploring." });
   if (p.askedNextAt) out.push({ key: "asked", title: "Asked Sage what's next", when: p.askedNextAt, unlocked: "Sage began offering you next steps in the webverse." });
   if (p.passage) out.push({ key: "passage", title: "Opened the passage", when: p.passageAt, unlocked: "The door behind the round table, and this study." });
   const next = p.passage ? STEP_IDS.find((k) => { const st = (p.steps || {})[k] || {}; return st.offeredAt && !st.takenAt; }) : null;
@@ -572,7 +559,7 @@ const studyUI = (() => {
   enter.type = "button"; enter.className = "study-enter"; enter.textContent = "Enter your study"; enter.hidden = true;
   const wrap = document.createElement("section");
   wrap.className = "study-ui"; wrap.hidden = true; wrap.setAttribute("aria-label", "Your study");
-  wrap.innerHTML = '<h2 class="sr-only">Your study</h2><p class="study-vessel"><span class="study-n">0</span> <span class="study-unit">essence</span><small>one for each turn you’ve talked with Sage</small></p>' +
+  wrap.innerHTML = '<h2 class="sr-only">Your study</h2><p class="study-vessel"><span class="study-n">0</span> <span class="study-unit">essence</span><small>earned by real questions, teaching and exploring</small></p>' +
     '<ol class="study-notes" aria-label="Your saved steps"></ol><ul class="study-objs" aria-label="On your desk"></ul>' +
     '<button type="button" class="study-arch">Future rooms<small>closed for now</small></button>' +
     '<div class="study-card" role="dialog" aria-labelledby="study-card-h" hidden><h3 id="study-card-h"></h3><p class="study-when"></p><p class="study-unl"></p><button type="button" class="study-card-x">Close</button></div>' +
@@ -759,16 +746,6 @@ function renderConnections(doors) {
     if (btn) btn.hidden = on;
   }
 }
-function awardConnectionEssence(doors) {
-  if (!session || !doors) return;
-  const p = loadProgress();
-  p.connections = p.connections || {};
-  let added = 0;
-  for (const door of ["email", "github", "discord"]) {
-    if (doors[door] && !p.connections[door]) { p.connections[door] = true; added += 1; }
-  }
-  if (added) { p.turns = (+p.turns || 0) + added; saveProgress(p); pushEssence(p, true); publishEssence(); }
-}
 function publishMe(me) {   /* Dec 12: the Calendar Feed panel (sage-calendar-feed.js) reads who is here: owner, paid Member or guest */
   try { window.CKW_ME = me; window.dispatchEvent(new CustomEvent("ckw:me", { detail: me })); } catch (_) {}
 }
@@ -779,7 +756,6 @@ function showSignedIn(me) {
   window.CKW_OPERATOR = window.CKW_SEAT_KEY ? window.CKW_SEAT_KEY.view(me).operator : "member";
   setPassage(!!loadProgress().passage);
   renderConnections(me.doors);
-  awardConnectionEssence(me.doors);
   publishEssence();
   syncEssence();
   if (!hasLogin) { setGuestChrome(); setMembershipChrome(me); return; }
@@ -1391,18 +1367,27 @@ function actionOf(d) {
   if (a.type === "link" && Object.prototype.hasOwnProperty.call(LINK_PLACES, a.place) && a.href === LINK_PLACES[a.place]) return { type: "link", place: a.place, href: LINK_PLACES[a.place], label: label || a.place };
   return null;
 }
+/* A Member's first visit to an area (once per area, ever) earns a little essence; the server checks the area and remembers it. */
+const exploredHere = new Set();
+function exploreArea(place) {
+  if (!session || exploredHere.has(place)) return;
+  exploredHere.add(place);
+  awardTurn("", "explore", place);
+}
 function goPlace(a) {
   if (!a || a.type !== "goto") return;
   if (a.place === "study") {
     if (!roomsOpen()) return; /* Sage walks in only an account whose rooms are open; no other way in */
     if (!window.CKW_PASSAGE_OPEN) { const p = loadProgress(); p.passage = true; p.passageAt = p.passageAt || nowIso(); const st = stepOf(p, "study"); st.offeredAt = st.offeredAt || nowIso(); saveProgress(p); setPassage(true); pushEssence(p); publishEssence(); }
     window.dispatchEvent(new CustomEvent("ckw:sage-goto", { detail: { place: "study" } }));
+    exploreArea("study");
     setTimeout(() => { try { window.dispatchEvent(new CustomEvent("ckw:study", { detail: { enter: true } })); } catch (_) {} }, 60);
     return;
   }
   const shelf = { research: "research", web: "web", intel: "intel" }[a.place];
   if (shelf) try { window.dispatchEvent(new CustomEvent("ckw:shelf", { detail: { shelves: [shelf], shelf: shelf } })); } catch (_) {}
   try { window.dispatchEvent(new CustomEvent("ckw:sage-goto", { detail: { place: a.place } })); } catch (_) {}
+  exploreArea(a.place);
   act("emphasis");
 }
 function clearPlaceChips() { if (log) log.querySelectorAll(".msg-place").forEach((n) => n.remove()); }
@@ -1653,7 +1638,7 @@ if (form) form.addEventListener("submit", async (e) => {
     const line = nextReply(q);
     const last = say("sage", line);
     publishEssence();
-    if (nextAwarded) { essenceToast(loadProgress()); serverTurn(); }
+    if (nextAwarded) countTurn(q, "ask");
     showNextSteps(q, line, 0, ["membership", "archetypes"]);
     if (session && window.CKW_PASSAGE_OPEN && window.matchMedia && window.matchMedia("(min-width: 900px)").matches) setTimeout(() => goPlace({ type: "goto", place: "door" }), 350);
     if (last) { last.setAttribute("data-source", "next"); last.setAttribute("data-board", "skip"); }
@@ -1702,7 +1687,7 @@ if (form) form.addEventListener("submit", async (e) => {
   if (last) last.setAttribute("data-portal", portalDone ? (portalDone.state === "active" ? "opened" : "closed") : (data_last && data_last.portal ? "skip" : "none"));
   /* the chalkboard hook (sage-board.js) reads this: no board writes or "Turn to the board" note on a refusal, error or fallback */
   if (last) last.setAttribute("data-board", locked || !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");
-  if (!CRISIS_RE.test(q) && realTurn) countTurn(q); /* a turn is counted when Sage has really answered it */
+  if (!CRISIS_RE.test(q) && realTurn) countTurn(q, TEACH_RE.test(q || "") ? "teach" : "ask"); /* a turn is counted when Sage has really answered it */
   if (locked) RT.logTurn(q, a); /* the tabled exchange builds on the open Round Table Scroll */
   if (res.offer && !locked) showOfferChip(res.offer);
   if (res.offers && res.offers.length && !locked) showBuyChips(res.offers);
@@ -1726,7 +1711,7 @@ if (form) form.addEventListener("submit", async (e) => {
   }
   act(res.live ? "teach" : "nod");
   /* Teach Sage (2026-12-13, Jacob): when a visitor teaches her something, Sage records it in her own floating book (sage-3d.js, the essence quill). */
-  if (/\bteach (you|sage|u)\b|\bi(?:'|’)?d like to teach\b|\blet me teach\b|\bhere(?:'|’)?s (?:something|a lesson)\b/i.test(q || "")) { try { window.dispatchEvent(new CustomEvent("ckw:sage-taught", { detail: { live: !!res.live } })); } catch (_) {} }
+  if (TEACH_RE.test(q || "")) { try { window.dispatchEvent(new CustomEvent("ckw:sage-taught", { detail: { live: !!res.live } })); } catch (_) {} }
   if (res.noted) act("pulse");
   silentWrite(q, a);
   busy = false;

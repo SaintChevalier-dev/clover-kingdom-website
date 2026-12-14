@@ -60,8 +60,9 @@ test("lock 2: a paid Member's essence survives a reload and a brand-new session 
   const env = newEnv({ PAID_LOGIN_GATE: "on" });
   await paidMember(env, "gh:3101");
   const tok = await session(env, "gh:3101", "t-ess-1");
+  const QS = ["How does the Round Table decide which topic gets tabled first?", "Which archetype would help me write a short story about my grandfather?", "What happens to my saved scrolls if I cancel my membership next month?"];
   for (let i = 0; i < 3; i++) {
-    const r = await post(env, tok, "/api/essence/turn", {});
+    const r = await post(env, tok, "/api/essence/turn", { id: "lock2-turn-" + i + "-abcd", q: QS[i] });
     assert.equal(r.status, 200);
     assert.equal((await r.json()).awarded, true);
     env.DB.essence.get("gh:3101").progress_json = JSON.stringify({ ...JSON.parse(env.DB.essence.get("gh:3101").progress_json), lastTurnAt: "2026-01-01T00:00:00.000Z" });
@@ -74,26 +75,24 @@ test("lock 2: a paid Member's essence survives a reload and a brand-new session 
   const tok2 = await session(env, "gh:3101", "t-ess-2");
   const again = await (await get(env, tok2, "/api/essence")).json();
   assert.equal(again.progress.turns, 3); assert.equal(again.progress.steps.study.takenAt, "2026-12-12T12:00:00Z");
-  // A stale browser cannot reset it, and cannot jump its own turns.
+  // A stale browser cannot reset it, and cannot jump its own turns (the server decides every count).
   await post(env, tok2, "/api/essence", { progress: { turns: 0, passage: false } });
   assert.equal(JSON.parse(env.DB.essence.get("gh:3101").progress_json).turns, 3);
   await post(env, tok2, "/api/essence", { progress: { turns: 9999 } });
-  assert.equal(JSON.parse(env.DB.essence.get("gh:3101").progress_json).turns, 8, "legacy save is clamped to +5");
+  assert.equal(JSON.parse(env.DB.essence.get("gh:3101").progress_json).turns, 3, "a save can never raise the count");
   // Exactly one row for this member; no other storage.
   assert.equal([...env.DB.essence.keys()].filter((k) => k === "gh:3101").length, 1);
 });
 
-test("lock 2: server-awarded turns are rate limited and the guest carry happens once (max 20)", async () => {
+test("lock 2: server-awarded turns are rate limited and the guest carry is closed (Guests keep nothing)", async () => {
   const env = newEnv();
   await paidMember(env, "gh:3102");
   const tok = await session(env, "gh:3102", "t-ess-3");
-  assert.equal((await (await post(env, tok, "/api/essence/turn", {})).json()).awarded, true);
-  const fast = await (await post(env, tok, "/api/essence/turn", {})).json();
+  assert.equal((await (await post(env, tok, "/api/essence/turn", { id: "lock2-fast-0001-ab", q: "How does the Round Table decide which topic gets tabled first?" })).json()).awarded, true);
+  const fast = await (await post(env, tok, "/api/essence/turn", { id: "lock2-fast-0002-ab", q: "Which archetype would help me write a short story about my grandfather?" })).json();
   assert.deepEqual([fast.awarded, fast.reason], [false, "too_fast"]);
   const c1 = await (await post(env, tok, "/api/essence/carry", { turns: 50 })).json();
-  assert.deepEqual([c1.carried, c1.capped, c1.progress.turns], [20, true, 21]);
-  const c2 = await (await post(env, tok, "/api/essence/carry", { turns: 5 })).json();
-  assert.deepEqual([c2.carried, c2.already, c2.progress.turns], [0, true, 21]);
+  assert.deepEqual([c1.carried, c1.disabled, c1.progress.turns], [0, true, 1]);
 });
 
 test("lock 2: public, unpaid (gate on), revoked and banned logins keep nothing on the account", async () => {

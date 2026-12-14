@@ -33,6 +33,8 @@ export class AuthDB {
       async first() {
         if (/FROM stripe_events WHERE event_id/.test(sql)) return self.events.get(binds[0]) || null;
         if (/FROM member_essence WHERE discord_id/.test(sql)) return self.essence.get(binds[0]) || null;
+        if (/FROM round_table_scrolls WHERE member_id = \? AND updated_at >= \?/.test(sql)) return self.producedScroll === binds[0] ? { p: 1 } : null;
+        if (/FROM member_quests WHERE discord_id = \? AND status = 'done'/.test(sql)) return self.producedQuest === binds[0] ? { p: 1 } : null;
         if (/FROM members WHERE discord_id/.test(sql) && /seat_key_|paid_at/.test(sql)) {
           if (self.seatColumnsMode === "missing") throw new Error("D1_ERROR: no such column: seat_key_revoked_at");
           if (self.seatColumnsMode === "error") throw new Error("D1_ERROR: network connection lost");
@@ -213,8 +215,19 @@ export class AuthDB {
         }
         if (/INSERT INTO member_essence/.test(sql)) {
           const [id, json, created, updated] = binds;
+          if (self.essenceRace) { const f = self.essenceRace; self.essenceRace = null; f(); } /* a concurrent request lands just before this write */
           const prev = self.essence.get(id);
+          if (/ON CONFLICT\(discord_id\) DO NOTHING/.test(sql)) { if (prev) return { meta: { changes: 0 } }; }
           self.essence.set(id, { discord_id: id, progress_json: json, created_at: prev ? prev.created_at : created, updated_at: updated });
+          return { meta: { changes: 1 } };
+        }
+        /* compare-and-swap write: only when the stored text is exactly what the caller read */
+        if (/^UPDATE member_essence SET progress_json = \?, updated_at = \? WHERE discord_id = \? AND progress_json = \?/.test(sql)) {
+          const [json, updated, id, was] = binds;
+          if (self.essenceRace) { const f = self.essenceRace; self.essenceRace = null; f(); }
+          const prev = self.essence.get(id);
+          if (!prev || prev.progress_json !== was) return { meta: { changes: 0 } };
+          prev.progress_json = json; prev.updated_at = updated;
           return { meta: { changes: 1 } };
         }
         // Webverse Phase 1 seat key writes (migration 0010 columns on the members login row).
