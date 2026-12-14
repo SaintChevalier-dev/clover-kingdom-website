@@ -2,18 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-3d975b29b5bd",
-      "target": "github",
-      "title": "ckw-auth: success-page billing sync passes the Stripe…",
-      "ts": "2026-12-12T10:45:20-06:00"
-    },
-    {
-      "id": "commit-74639c5b6dac",
-      "target": "github",
-      "title": "base.js: hide the Connections panel until sends doors…",
-      "ts": "2026-12-12T10:46:47-06:00"
-    },
-    {
       "id": "commit-c5311dd8e0e1",
       "target": "github",
       "title": "ckw-auth: Agentic Calendar Feed (migration 0011…",
@@ -300,6 +288,18 @@
       "target": "github",
       "title": "Guest wording: seat-card lines come from…",
       "ts": "2026-12-13T19:58:23-06:00"
+    },
+    {
+      "id": "commit-ccd59f3c5128",
+      "target": "github",
+      "title": "Essence lock-down (Jacob 2026-12-13 7:57 PM CT): the…",
+      "ts": "2026-12-13T20:11:34-06:00"
+    },
+    {
+      "id": "commit-0a159aac9eb5",
+      "target": "github",
+      "title": "ckw-auth essence: the view always carries turns and an…",
+      "ts": "2026-12-13T20:21:01-06:00"
     }
   ]
 }
