@@ -427,7 +427,7 @@ function buildGate() {
       <div class="container" style="display:block;text-align:center">
         <img class="hero-crest" src="/images/logo-crimson-seal.svg" alt="The five-leaf black clover crest, the mark of the Clover Kingdom" width="96" height="96">
         <h1 class="gate-name">CLOVER<span> KINGDOM</span></h1>
-        <div class="gate-sub">The public front door</div>
+        <div class="gate-sub">The front door for Guests</div>
         <p class="hero-line">Build your own archetype. Level up your life. Find your people.</p>
         <div class="cta-row">
           <a class="cta cta-primary" href="#/join" data-guest-only>Join the Kingdom</a>
@@ -878,7 +878,7 @@ function applyMemberNav() {
 
 function fetchMemberSession() {
   if (memberSessionPromise) return memberSessionPromise;
-  memberSessionPromise = fetch(CKW_AUTH + "/api/me", { credentials: "include" })
+  memberSessionPromise = fetch(CKW_AUTH + "/api/me?quiet=1", { credentials: "include" })
     .then((r) => r.json().catch(() => null))
     .then((me) => {
       memberSession = { known: true, signedIn: !!(me && me.signedIn), me: (me && me.signedIn) ? me : null };
@@ -1939,7 +1939,7 @@ function buildTekTribeGame() {
 
   const loginWhy = loginWhyFromHash();
 
-  fetch(CKW_AUTH + "/api/me", { credentials: "include" })
+  fetch(CKW_AUTH + "/api/me?quiet=1", { credentials: "include" })
     .then((r) => r.json().catch(() => null))
     .then((me) => {
       memberSession = { known: true, signedIn: !!(me && me.signedIn), me: (me && me.signedIn) ? me : null };
@@ -2381,7 +2381,7 @@ function memberPage(opts) {
     box.innerHTML = lockedPageHtml(msg, opts.what, opts.previewKind);
   };
   const why = loginWhyFromHash();
-  fetch(CKW_AUTH + "/api/me", { credentials: "include" })
+  fetch(CKW_AUTH + "/api/me?quiet=1", { credentials: "include" })
     .then((r) => r.json().catch(() => null))
     .then((me) => {
       memberSession = { known: true, signedIn: !!(me && me.signedIn), me: (me && me.signedIn) ? me : null };
