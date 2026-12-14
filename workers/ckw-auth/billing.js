@@ -787,6 +787,7 @@ function randomLetters(n) {
   return s;
 }
 
+export const CHECKOUT_DISPLAY_NAME = "Clover Kingdom";
 export const CHECKOUT_CAP_PER_HOUR = 3;
 const CHECKOUT_CAP_WINDOW_MS = 3600e3;
 
@@ -843,6 +844,9 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
     metadata: { member_key: memberKey },
     subscription_data: { metadata: { member_key: memberKey } },
     integration_identifier: "ckw-mem-" + randomLetters(8),
+    // The checkout tab and header say "Clover Kingdom", not the Stripe account's display name ("Scroll"). Per-session only; the
+    // account's own settings are untouched (2026-12-13 Guest readiness). If Stripe ever refuses it, the session opens without it.
+    branding_settings: { display_name: CHECKOUT_DISPLAY_NAME },
     // Membership is never free: no allow_promotion_codes. Stripe Tax stays off (Jacob's open decision).
   };
   // Money amber: reuse only the PAYER'S OWN Stripe customer (its own member_billing row). `row` above can be a linked
@@ -853,7 +857,12 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
   try { ownRow = await membershipRow(env, memberKey); }
   catch (_) { return { error: "billing_unavailable", status: 503, retryAfter: 30 }; }
   if (ownRow && ownRow.stripe_customer_id) params.customer = ownRow.stripe_customer_id;
-  const got = await request(env, "POST", "/v1/checkout/sessions", params);
+  let got = await request(env, "POST", "/v1/checkout/sessions", params);
+  const se = got.error && got.data && got.data.error ? got.data.error : null;
+  if (se && /branding/i.test(String(se.param || "") + " " + String(se.message || ""))) {
+    delete params.branding_settings;
+    got = await request(env, "POST", "/v1/checkout/sessions", params);
+  }
   if (got.error) return { error: got.error, status: got.status || 502 };
   const url = got.data && got.data.url;
   if (!checkoutRedirectOk(url)) return { error: "bad_checkout_url", status: 502 };
