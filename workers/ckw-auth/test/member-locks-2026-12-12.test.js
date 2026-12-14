@@ -7,13 +7,14 @@ import assert from "node:assert/strict";
 import worker, { verifySagePass, MEMBER_LABEL } from "../index.js";
 import * as S from "../seat-key.js";
 import { envFor } from "./support/auth-db.js";
+import { signTicket } from "../essence-ticket.js";
 
 const OWNER = "284731104999768067";
 const SECRET = "test-seat-key-secret-0123456789abcdef";
 const SITE = "https://cloverkingdom.net";
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const sha256 = async (s) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
-const newEnv = (over = {}) => envFor({ SEAT_KEY_SECRET: SECRET, ...over });
+const newEnv = (over = {}) => envFor({ SEAT_KEY_SECRET: SECRET, ESSENCE_TICKET_KEY: "test-essence-ticket-key-0123456789abcdef0123", ...over });
 
 async function paidMember(env, id, over = {}) {
   const src = "cs_test_" + id.replace(/[^A-Za-z0-9]/g, "");
@@ -35,7 +36,14 @@ async function session(env, id, tok) {
   return tok;
 }
 const get = (env, tok, path, headers = {}) => worker.fetch(new Request("https://auth.cloverkingdom.net" + path, { headers: { Cookie: "__Host-ckw_session=" + tok, Origin: SITE, ...headers } }), env);
-const post = (env, tok, path, body) => worker.fetch(new Request("https://auth.cloverkingdom.net" + path, { method: "POST", headers: { Cookie: "__Host-ckw_session=" + tok, Origin: SITE, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }), env);
+const rawPost = (env, tok, path, body) => worker.fetch(new Request("https://auth.cloverkingdom.net" + path, { method: "POST", headers: { Cookie: "__Host-ckw_session=" + tok, Origin: SITE, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }), env);
+/* Sage-signed credits: a page turn carries the ticket ck-sage-live signed for that text. Tests sign like Sage does unless they pass t themselves. */
+const TICKET_KEY = "test-essence-ticket-key-0123456789abcdef0123";
+const tid = (s) => { let h = 0n; for (const ch of String(s)) h = (h * 131n + BigInt(ch.codePointAt(0))) % (1n << 128n); return h.toString(16).padStart(32, "0").slice(-32); };
+async function post(env, tok, path, body) {
+  if (path === "/api/essence/turn" && body && typeof body.q === "string" && !("t" in body) && env.ESSENCE_TICKET_KEY) body = { ...body, t: await signTicket(env.ESSENCE_TICKET_KEY, body.q, Date.now(), tid(body.id || body.q)) };
+  return rawPost(env, tok, path, body);
+}
 const verify = (env, pass) => worker.fetch(new Request("https://auth.cloverkingdom.net/api/sage-pass/verify", { method: "POST", headers: { Authorization: "Bearer " + pass } }), env);
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 

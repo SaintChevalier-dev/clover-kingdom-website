@@ -37,7 +37,7 @@ test("refusals and errors earn no essence, no next-step chips and no board note"
   ["That's not something I share.", "Thats not something I share", "I can't help with that here.", "I can't share that.", "I won't share that"].forEach((s) => assert.ok(re.test(s), s));
   ["The Clover Kingdom is a school.", "Members can log in.", "You can open Google in the portal."].forEach((s) => assert.ok(!re.test(s), s));
   assert.match(base, /const realTurn = res\.live && !refused;/);
-  assert.match(base, /if \(!CRISIS_RE\.test\(q\) && realTurn\) countTurn\(q, TEACH_RE\.test\(q \|\| ""\) \? "teach" : "ask"\);/);
+  assert.match(base, /if \(!CRISIS_RE\.test\(q\) && realTurn\) countTurn\(q, TEACH_RE\.test\(q \|\| ""\) \? "teach" : "ask", data_last && data_last\.essence\);/);
   assert.match(base, /!realTurn \|\| CRISIS_RE\.test\(q\)[^;]*"skip"/);
   assert.match(base, /!who && !refused\) showNextSteps/);
   /* the canned "what's next" and body-move lines never write the board either */
@@ -129,7 +129,7 @@ test("index.html: a quiet Reset board button, fresh date, cache versions moved t
   const idx = read("index.html");
   assert.match(idx, /<button type="button" id="sage-board-reset" hidden[^>]*>Reset board<\/button>/);
   assert.doesNotMatch(idx, /Last edited/);   /* Jacob 2026-12-12 (t4279u): the bottom-left "Last edited" line is gone */
-  assert.match(idx, /base\.js\?v=6[2-9]/);
+  assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9])/);
   assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=5/);
 });
 

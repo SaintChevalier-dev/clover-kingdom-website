@@ -22,7 +22,9 @@ test("the page never sends a count: saves drop turns, there is no carry, no conn
   assert.match(base, /merged\.turns = d\.progress && Number\.isInteger\(d\.progress\.turns\) \? d\.progress\.turns : 0;/);
   /* a turn goes to the server with a one-time id and the question; an explore goes with an area, never a number */
   assert.match(base, /const me = session, body = \{ id: newRequestId\(\), kind: kind \|\| "ask" \};/);
-  assert.match(base, /if \(body\.kind === "explore"\) body\.area = String\(area \|\| ""\); else body\.q = String\(q \|\| ""\)\.slice\(0, 600\);/);
+  assert.match(base, /if \(body\.kind === "explore"\) body\.area = String\(area \|\| ""\); else \{ body\.q = String\(q \|\| ""\)\.slice\(0, 1500\); body\.t = ticket; \}/);
+  /* Sage-signed credits: a question or teach-back without Sage's ticket never reaches the server */
+  assert.match(base, /if \(\(kind \|\| "ask"\) !== "explore" && !\(ticket && typeof ticket === "object"\)\) return Promise\.resolve\(null\);/);
   assert.doesNotMatch(base, /turns: *(\+?p\.turns|n\b)[^;]*api\/essence/);
 });
 

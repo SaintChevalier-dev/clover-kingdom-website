@@ -23,6 +23,7 @@ export class AuthDB {
     this.billingReadMode = null; // null | 'error' | 'no_table' (F3: member_billing cannot be read) // makes "FROM members WHERE discord_id" throw (transient D1 error)
     this.ops = []; // ordered log of writes, for "happens before" assertions
     this.seatColumnsMode = null; // null | 'missing' (migration 0010 not applied) | 'error' (seat key read fails)
+    this.essenceTickets = new Map(); // essence_tickets: id -> used_at (single-use Sage tickets)
     this.essence = new Map(); // member_essence: discord_id -> { progress_json, created_at, updated_at } (D1 table, never a file)
   }
   prepare(sql) {
@@ -213,6 +214,12 @@ export class AuthDB {
           if (r) { r.stripe_cancel_pending = pending; r.stripe_cancel_error = err; r.canceled_at = canceled_at; }
           return { meta: { changes: r ? 1 : 0 } };
         }
+        if (/INSERT OR IGNORE INTO essence_tickets/.test(sql)) {
+          if (self.ticketsMode === "no_table") throw new Error("D1_ERROR: no such table: essence_tickets");
+          const [id, at] = binds; if (self.essenceTickets.has(id)) return { meta: { changes: 0 } };
+          self.essenceTickets.set(id, at); return { meta: { changes: 1 } };
+        }
+        if (/DELETE FROM essence_tickets WHERE used_at/.test(sql)) { let n = 0; for (const [k, v] of self.essenceTickets) if (v < binds[0]) { self.essenceTickets.delete(k); n++; } return { meta: { changes: n } }; }
         if (/INSERT INTO member_essence/.test(sql)) {
           const [id, json, created, updated] = binds;
           if (self.essenceRace) { const f = self.essenceRace; self.essenceRace = null; f(); } /* a concurrent request lands just before this write */

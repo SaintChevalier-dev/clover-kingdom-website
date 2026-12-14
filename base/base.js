@@ -340,13 +340,15 @@ function pushEssence(p) {
 }
 /* The same rules file the server runs, loaded only to PREVIEW what a Guest would earn (Guests keep nothing, so it is display only). */
 let ER = null;
-import("./essence-rules.js?v=1").then((m) => { ER = m; }).catch(() => { ER = null; });
+import("./essence-rules.js?v=2").then((m) => { ER = m; }).catch(() => { ER = null; });
 function newRequestId() { try { return crypto.randomUUID().replace(/-/g, ""); } catch (_) { return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); } }
 /* A Member's turn, teach-back or first visit to an area goes to the server with a one-time id. The server judges it and tells us the new total. */
-function serverTurn(q, kind, area) {
+function serverTurn(q, kind, area, ticket) {
   if (!session) return Promise.resolve(null);
+  /* A question or teach-back earns only with the ticket Sage signed when she really answered it (ck-sage-live essence-ticket.js). */
+  if ((kind || "ask") !== "explore" && !(ticket && typeof ticket === "object")) return Promise.resolve(null);
   const me = session, body = { id: newRequestId(), kind: kind || "ask" };
-  if (body.kind === "explore") body.area = String(area || ""); else body.q = String(q || "").slice(0, 600);
+  if (body.kind === "explore") body.area = String(area || ""); else { body.q = String(q || "").slice(0, 1500); body.t = ticket; }
   return fetch(CKW_AUTH + "/api/essence/turn", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => {
@@ -446,9 +448,9 @@ function nextReply(q) {
    (display only, kept in page memory, gone on refresh, no reward). A turn is counted when Sage has really answered it. */
 let guestEssence = {};
 const TEACH_RE = /\bteach (you|sage|u)\b|\bi(?:'|’)?d like to teach\b|\blet me teach\b|\bhere(?:'|’)?s (?:something|a lesson)\b/i;
-function awardTurn(q, kind, area) {
+function awardTurn(q, kind, area, ticket) {
   kind = kind || "ask";
-  if (session) return serverTurn(q, kind, area);
+  if (session) return serverTurn(q, kind, area, ticket);
   if (!ER || kind === "explore") return null;
   const res = ER.judge(guestEssence, { kind, text: q }, Date.now());
   const p = loadProgress();
@@ -482,7 +484,7 @@ function essenceToast(p, d) {
     if (c) { c.classList.remove("essence-pulse"); void c.offsetWidth; c.classList.add("essence-pulse"); }
   }
 }
-function countTurn(q, kind) { awardTurn(q, kind); return true; }
+function countTurn(q, kind, ticket) { awardTurn(q, kind, undefined, ticket); return true; }
 document.addEventListener("click", (e) => {
   const a = e.target && e.target.closest ? e.target.closest("#member-links a") : null; if (!a) return;
   const href = a.getAttribute("href");
@@ -1244,6 +1246,8 @@ async function askLive(userText, who, pageEvent, historyText) {
     const body = { message: String(userText).slice(0, 500), history: liveHistory.slice(-6), session: PAGE_SESSION, page: location.pathname.indexOf("/sage") === 0 ? "sage" : "base" };
     if (who) body.visitor = who;
     if (pageEvent) body.pageEvent = pageEvent;
+    /* When a tabled topic frames the prompt, Sage signs the Essence ticket for the visitor's own words (she checks they are inside the message). */
+    if (historyText != null && String(historyText) !== String(userText)) body.essenceText = String(historyText).slice(0, 500);
     try { if (mutedOffers.size) body.mutedOffers = mutedOfferList(); } catch (_) {}
     try { if (window.CKWSageLease) window.CKWSageLease.attach(body); } catch (_) {}
     const headers = { "Content-Type": "application/json" };
@@ -1687,7 +1691,7 @@ if (form) form.addEventListener("submit", async (e) => {
   if (last) last.setAttribute("data-portal", portalDone ? (portalDone.state === "active" ? "opened" : "closed") : (data_last && data_last.portal ? "skip" : "none"));
   /* the chalkboard hook (sage-board.js) reads this: no board writes or "Turn to the board" note on a refusal, error or fallback */
   if (last) last.setAttribute("data-board", locked || !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");
-  if (!CRISIS_RE.test(q) && realTurn) countTurn(q, TEACH_RE.test(q || "") ? "teach" : "ask"); /* a turn is counted when Sage has really answered it */
+  if (!CRISIS_RE.test(q) && realTurn) countTurn(q, TEACH_RE.test(q || "") ? "teach" : "ask", data_last && data_last.essence); /* a turn is counted when Sage has really answered it */
   if (locked) RT.logTurn(q, a); /* the tabled exchange builds on the open Round Table Scroll */
   if (res.offer && !locked) showOfferChip(res.offer);
   if (res.offers && res.offers.length && !locked) showBuyChips(res.offers);

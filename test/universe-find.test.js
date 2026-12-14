@@ -8,7 +8,7 @@ test("universe finder (2026-12-13): base.js hands find.query to universe-find.js
   assert.match(base, /if \(!locked && realTurn && data_last && data_last\.find && typeof data_last\.find\.query === "string" && window\.ckwUniverseFind\)/);
   assert.match(base, /if \(!\(data_last && data_last\.find\) && !locked && !CRISIS_RE\.test\(q\) && !who && !refused\) showNextSteps\(/, "no offers step chip beside a find");
   const html = rd("index.html");
-  assert.match(html, /base\/universe-find\.js\?v=2/); assert.match(html, /base\.js\?v=69/); assert.match(html, /sage-book\.css\?v=22/);
+  assert.match(html, /base\/universe-find\.js\?v=2/); assert.match(html, /base\.js\?v=(69|7[0-9])/); assert.match(html, /sage-book\.css\?v=22/);
 });
 test("universe finder: real links only, seller's own link, Kingdom never the merchant, Guests keep nothing", () => {
   const f = rd("base/universe-find.js");

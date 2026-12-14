@@ -717,6 +717,7 @@ export async function verifySagePass(secret, pass) {
 // cannot double-credit, and there is no Guest carry-over (Guests keep nothing). All numbers live in essence-config.js.
 import { ESSENCE_CONFIG } from "./essence-config.js";
 import { judge } from "./essence-rules.js";
+import { verifyTicket } from "./essence-ticket.js";
 const ESSENCE_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const ESSENCE_INT = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
 /* fields only the server writes (a browser's copy of them is always thrown away) */
@@ -846,15 +847,31 @@ async function producedToday(env, id, nowMs) {
     return !!q;
   } catch (_) { return false; }
 }
+/* One row per redeemed Sage ticket, across all Members (single use everywhere). Rows older than a day are swept now and then. */
+async function ticketUse(env, tid, nowMs) {
+  try {
+    const r = await env.DB.prepare("INSERT OR IGNORE INTO essence_tickets (id, used_at) VALUES (?, ?)").bind(tid, nowMs).run();
+    if (Math.random() < 0.02) { try { await env.DB.prepare("DELETE FROM essence_tickets WHERE used_at < ?").bind(nowMs - 86400000).run(); } catch (_) {} }
+    return !!(r && r.meta && r.meta.changes === 1);
+  } catch (_) { return false; }
+}
 export async function awardTurn(env, m, body) {
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
-  const kind = b.kind === "teach" || b.kind === "explore" ? b.kind : "ask";
-  const id = typeof b.id === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.id) ? b.id : null;
+  let kind = b.kind === "teach" || b.kind === "explore" ? b.kind : "ask";
+  let id = typeof b.id === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.id) ? b.id : null;
   const none = async (reason) => { const r = await essenceRow(env, m.discord_id); return json(env, { ok: true, awarded: false, reason, progress: essenceView(r ? r.progress : {}) }); };
-  if (!id) return none("no_id");
   const text = typeof b.q === "string" ? b.q : "";
   if (kind !== "explore" && !text.trim()) return none("no_text");
   const nowMs = Date.now();
+  /* Sage-signed credits (2026-12-13): a question or teach-back earns only with a valid, fresh, never-used ticket that ck-sage-live signed
+     for this very text when she really answered it. Sage decides ask vs teach. Unsigned, forged, stale or replayed tickets earn nothing. */
+  if (kind !== "explore") {
+    const tv = await verifyTicket(env.ESSENCE_TICKET_KEY, b.t, text, nowMs);
+    if (!tv.ok) return none(tv.reason);
+    kind = tv.kind; id = tv.id;
+    if (!(await ticketUse(env, tv.id, nowMs))) return none("duplicate");
+  }
+  if (!id) return none("no_id");
   const produced = kind === "ask" ? await producedToday(env, m.discord_id, nowMs) : false;
   for (let i = 0; i < ESSENCE_TRIES; i++) {
     const cur = await essenceRow(env, m.discord_id);
