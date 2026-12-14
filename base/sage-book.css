@@ -330,3 +330,15 @@ body.sage-open #sage-scroll .msg-source:hover, body.sage-open #sage-scroll .msg-
 body.sage-open #sage-scroll .msg-find { background: rgba(255,248,228,.55); border-color: rgba(122,72,28,.5); color: #3d2a12; }
 .msg-find .find-steps { margin: 4px 0 2px 18px; padding: 0; font-size: 12.5px; }
 .msg-find .find-assist-panel { border-top: 1px dashed rgba(232,200,119,.45); padding-top: 6px; margin-top: 4px; }
+/* Short landscape phones (2026-12-13 emulation pass: iPhone 14 / Pixel 7 landscape, 340-360 px tall): the footer blocks pushed the input
+   off the bottom of the open chat. Here the log takes the room, the quick chips scroll sideways, and the extras step out of the way. */
+@media (max-height: 520px) and (orientation: landscape) {
+  body.sage-open #sage-scroll { top: 40px; padding: 4px 14px; gap: 4px; }
+  body.sage-open #sage-scroll .sage-log { min-height: 0; margin-top: 6px; }
+  body.sage-open #sage-scroll .sage-chat-note, body.sage-open #sage-scroll .sage-si-row, body.sage-open #sage-scroll .guest-card,
+  body.sage-open #sage-scroll .sage-layers, body.sage-open #sage-scroll > details { display: none; }
+  body.sage-open #sage-scroll .sage-hints { flex-wrap: nowrap; overflow-x: auto; flex: 0 0 auto; }
+  body.sage-open #sage-scroll .sage-hints button { flex: 0 0 auto; }
+  body.sage-open #sage-scroll .sage-form { flex-wrap: nowrap; }
+  body.sage-open #sage-scroll .sage-form textarea { flex: 1 1 auto; order: 0; min-width: 0; }
+}

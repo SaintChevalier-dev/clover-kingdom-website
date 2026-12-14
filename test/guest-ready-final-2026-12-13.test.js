@@ -33,3 +33,15 @@ test("the content shelf says 'open to Guests', never 'public'; walking stops 0.9
   assert.match(w, /function hallR\(\) \{ const here = Math\.hypot\(S\.x, S\.z\); if \(here <= outerR\(\)\) S\.limit = 0; return Math\.max\(outerR\(\), Math\.min\(S\.limit \|\| 0, here\)\); \}/);
   assert.equal((w.match(/const R = hallR\(\)/g) || []).length, 2);
 });
+test("Terms is final (Jacob 2026-12-13): effective line, no DRAFT banner or placeholders, no-refunds small print kept", () => {
+  const t = rd("terms/index.html");
+  assert.match(t, /Effective December 13, 2026\./);
+  assert.doesNotMatch(t, /DRAFT|first draft|not final|JACOB DECIDES|open decision|draft refund|consider a refund/i);
+  assert.match(t, /Membership is \$33 a month\. No refunds\. Cancel any time to stop the next charge\./);
+  assert.match(t, /Membership payments are not refunded\./);
+});
+test("short landscape phones keep Sage's input on screen", () => {
+  const c = rd("base/sage-book.css");
+  assert.match(c, /@media \(max-height: 520px\) and \(orientation: landscape\)/);
+  assert.match(rd("index.html"), /sage-book\.css\?v=23/);
+});
