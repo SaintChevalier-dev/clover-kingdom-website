@@ -92,7 +92,7 @@ export function shelfReply(data, tab) {
   const t = data && data.tabs && data.tabs[tab]; if (!t) return { text: "The Clover Kingdom Content shelf isn't loading just now. Try again in a moment.", links: [] };
   if (tab === "repos") {
     const items = t.items.slice(0, 6);
-    return { text: "These are our public, open-source repos (the private builds stay private): " + items.map((i) => i.name).join(" and ") + ". I've opened the Clover Kingdom Content shelf to the Open-Source Repos tab, and the links are below.", links: items.map((i) => ({ label: i.name + " \u2014 github.com", url: i.url })) };
+    return { text: "These are our open-source repos (the private builds stay private): " + items.map((i) => i.name).join(" and ") + ". I've opened the Clover Kingdom Content shelf to the Open-Source Repos tab, and the links are below.", links: items.map((i) => ({ label: i.name + " \u2014 github.com", url: i.url })) };
   }
   if (tab === "socials") {
     const items = t.items.slice(0, 6);

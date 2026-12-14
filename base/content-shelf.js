@@ -4,9 +4,9 @@
      window.CKWContentShelf = { open(tab), close(), state(), data(), load() }
    Everything shown comes from /base/content-shelf.json, which must pass validateShelf() (the PUBLIC-SEAL check) or nothing is drawn.
    All text is set with textContent; every external link is target="_blank" rel="noopener noreferrer". */
-import { TAB_IDS, TAB_LABELS, SHELF_TITLE, validateShelf, isPublicUrl } from "./content-shelf-core.js?v=4";
+import { TAB_IDS, TAB_LABELS, SHELF_TITLE, validateShelf, isPublicUrl } from "./content-shelf-core.js?v=5";
 
-const DATA_URL = "/base/content-shelf.json?v=2";
+const DATA_URL = "/base/content-shelf.json?v=3";
 let ui = null, DATA = null, loading = null, loadError = "", cur = "repos", lastFocus = null;
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -28,7 +28,7 @@ function build() {
   const panel = el("div", "cs-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-modal", "true"); panel.setAttribute("aria-labelledby", "cs-title");
   const head = el("div", "cs-head");
   const titles = el("div", "cs-titles");
-  titles.appendChild(el("p", "cs-eyebrow", "THE KINGDOM'S OWN SHELF \u00b7 public only"));
+  titles.appendChild(el("p", "cs-eyebrow", "THE KINGDOM'S OWN SHELF \u00b7 open to Guests"));
   const title = el("h2", "cs-title", SHELF_TITLE); title.id = "cs-title"; titles.appendChild(title);
   head.appendChild(titles);
   const x = el("button", "cs-x", "\u00d7"); x.type = "button"; x.id = "cs-close"; x.setAttribute("aria-label", "Close the Clover Kingdom Content shelf"); head.appendChild(x);

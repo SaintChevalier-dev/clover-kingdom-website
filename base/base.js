@@ -23,7 +23,7 @@ const SAGE_RESPONSES = [
   "The gate is not a funnel. It is a standard. Guests explore, paying makes a Member, and Family is earned through logged reciprocity.",
   "The five-leaf black clover is forged by violation, not birth. Black is absorption and protection, not display.",
   "Correction is positive. Brutal honesty is an eternal rule. Honest answers are how trust gets built here.",
-  "Graduation is earned through work inside the Kingdom, not bought on a public page. You understand why you need it when you have done the work.",
+  "Graduation is earned through work inside the Kingdom, not bought on any page. You understand why you need it when you have done the work.",
   "The kingdom is a school. The Discord is the classroom. The archetypes are the teachers. The students become the teachers.",
   "Disk first, site second. The website is a filtered mirror. The disk is the brain. Never the other way around.",
   "Showing up is the only requirement. The rest is earned.",
@@ -158,15 +158,15 @@ function answerAsSage(userText) {
 
 function daskeSummary(userText, reply) {
   const q = (userText || "").replace(/\s+/g, " ").trim() || "(greeting)";
-  if (!userText) return "Sage greeted a guest at the public front door.";
+  if (!userText) return "Sage greeted a Guest at the front door.";
   if (CRISIS_RE.test(q)) return "Guest raised a crisis-related topic. Sage pointed to 988 / local emergency services and offered to listen.";
   if (IDENTITY.test(q)) return "Guest asked who they are. Sage said it does not know them and treats them as a guest.";
   if (KNOW.test(q) || SAVED.test(q)) return "Guest asked what Sage knows or whether chats are saved. Sage answered honestly at the guest level.";
   if (PRIVATE.test(q)) return "Guest asked about a member-only or private topic. Sage declined and pointed to login.";
-  if (JOIN_HOW.test(q)) return "Guest asked how to join. Sage gave the three public join steps.";
+  if (JOIN_HOW.test(q)) return "Guest asked how to join. Sage gave the three join steps.";
   if (JOIN.test(q)) return "Guest asked about signing in. Sage pointed to Log in, with no promises.";
-  if (ABOUT_Q.test(q)) return "Guest asked about Sage or the Clover Kingdom. Sage answered with public wording.";
-  return "Guest and Sage talked something through at the public guest level.";
+  if (ABOUT_Q.test(q)) return "Guest asked about Sage or the Clover Kingdom. Sage answered with Guest wording.";
+  return "Guest and Sage talked something through at the Guest level.";
 }
 
 function silentWrite(userText, reply) {
@@ -1085,7 +1085,7 @@ function sayWithSources(text, search) {
    content-shelf-core.js (tested); this block only reads live room state and presses the room's own buttons. Answered on the page,
    never sent to the server, and never inside a web search (the search intent runs first). */
 let roomCoreP = null;
-function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=4").catch(() => null); return roomCoreP; }
+function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=5").catch(() => null); return roomCoreP; }
 /* Round Table "Table a Topic" focus lock (2026-12-13): the pure intents and the prompt frame live in round-table-core.js (tested); the scroll
    itself is round-table-scroll.js (window.CKWRoundTable). While a topic is tabled every message stays on it; see the submit handler. */
 let tableCoreP = null;

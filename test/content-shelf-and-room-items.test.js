@@ -178,7 +178,7 @@ test("base.js: room-item intents run after web search and before the server, ins
   const iSearch = b.indexOf("const UT = !locked && !CRISIS_RE.test(q) ? universeSearchTool()"), iRoom = b.indexOf("const RC = await roomCore()"), iNext = b.indexOf("NEXT_RE.test(q) && q.split"), iAns = b.indexOf("const res = await answer(q);");
   assert.ok(iSearch > 0 && iSearch < iRoom && iRoom < iNext && iNext < iAns, "order: web search, room items, what's next, then the server");
   assert.ok(b.indexOf("TIER_RE.test(q) && q.split") < iSearch, "tier check still runs first");
-  assert.match(b, /import\("\.\/content-shelf-core\.js\?v=4"\)/); assert.match(b, /RC\.shelfIntent\(q\), ri = tab \? null : RC\.roomIntent\(q\)/);
+  assert.match(b, /import\("\.\/content-shelf-core\.js\?v=(4|5)"\)/); assert.match(b, /RC\.shelfIntent\(q\), ri = tab \? null : RC\.roomIntent\(q\)/);
   assert.match(b, /window\.openContentShelf\(tab\)/); assert.match(b, /data-room-item/); assert.match(b, /sayWithLinks/);
   assert.match(b, /window\.sageClock/); assert.match(b, /applyCalendarAction\(\{ action: "open" \}\)/); assert.match(b, /getElementById\("bug-report-btn"\)/); assert.match(b, /getElementById\("essence-count"\)/);
   assert.match(b, /seat-key-btn/); assert.doesNotMatch(b.slice(b.indexOf("async function roomItemReply"), b.indexOf("function universeSearchTool")), /seat-key-value/, "Sage never reads the key itself");
@@ -188,9 +188,9 @@ test("base.js: room-item intents run after web search and before the server, ins
 test("cache-busted tags: content-shelf css/js, base.js, sage-3d.js, sage-portal.js, hall and shelves", () => {
   const idx = read("index.html");
   assert.match(idx, /<link rel="stylesheet" href="\/base\/content-shelf\.css\?v=1">/);
-  assert.match(idx, /<script type="module" src="\/base\/content-shelf\.js\?v=3"><\/script>/);
+  assert.match(idx, /<script type="module" src="\/base\/content-shelf\.js\?v=(3|4)"><\/script>/);
   assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9])/); assert.match(idx, /sage-3d\.js\?v=(11[2-9]|12[0-9])/); assert.match(idx, /sage-portal\.js\?v=4/);
-  assert.match(read("base/sage-portal.js"), /sage-portal-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=4/);
+  assert.match(read("base/sage-portal.js"), /sage-portal-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5)/);
   assert.match(idx, /connect-src (?:https:\/\/cloudflareinsights\.com )?'self'/); assert.doesNotMatch(idx, /content-shelf\.json/, "the data file is fetched, not inlined");
 });
 

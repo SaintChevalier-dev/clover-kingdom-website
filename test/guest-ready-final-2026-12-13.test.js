@@ -24,3 +24,11 @@ test("a Member question is sent to the server only with Sage's ticket, and a tab
   assert.match(base, /body\.essenceText = String\(historyText\)\.slice\(0, 500\)/);
   assert.match(base, /import\("\.\/essence-rules\.js\?v=2"\)/);
 });
+test("the content shelf says 'open to Guests', never 'public'; walking stops 0.9 m from the wall and never drifts further out", () => {
+  assert.match(rd("base/content-shelf.js"), /OWN SHELF \\u00b7 open to Guests/);
+  assert.doesNotMatch(rd("base/content-shelf.json").replace(/"_note": "[^"]*"/, ""), /\b[Pp]ublic\b/);
+  assert.doesNotMatch(rd("base/content-shelf-core.js"), /our public, open-source/);
+  const w = rd("base/walk.js");
+  assert.match(w, /const outerR = \(\) => WALL_R - 0\.9;/);
+  assert.equal((w.match(/Math\.max\(outerR\(\), Math\.min\(S\.limit \|\| 0, Math\.hypot\(S\.x, S\.z\) \+ 0\.001\)\)/g) || []).length, 2);
+});
