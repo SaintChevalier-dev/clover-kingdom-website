@@ -30,5 +30,6 @@ test("the content shelf says 'open to Guests', never 'public'; walking stops 0.9
   assert.doesNotMatch(rd("base/content-shelf-core.js"), /our public, open-source/);
   const w = rd("base/walk.js");
   assert.match(w, /const outerR = \(\) => WALL_R - 0\.9;/);
-  assert.equal((w.match(/Math\.max\(outerR\(\), Math\.min\(S\.limit \|\| 0, Math\.hypot\(S\.x, S\.z\) \+ 0\.001\)\)/g) || []).length, 2);
+  assert.match(w, /function hallR\(\) \{ const here = Math\.hypot\(S\.x, S\.z\); if \(here <= outerR\(\)\) S\.limit = 0; return Math\.max\(outerR\(\), Math\.min\(S\.limit \|\| 0, here\)\); \}/);
+  assert.equal((w.match(/const R = hallR\(\)/g) || []).length, 2);
 });

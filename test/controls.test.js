@@ -69,6 +69,6 @@ test("(c) the 1x-4x movement speed slider is still present and intact", () => {
 test("asset versions are bumped so browsers load the amended files", () => {
   assert.match(front, /\/base\/base\.css\?v=38/);
   assert.match(front, /\/base\/walk\.css\?v=[3-9]/);
-  assert.match(front, /\/base\/walk\.js\?v=[6-9]/);
+  assert.match(front, /\/base\/walk\.js\?v=([6-9]|1[0-9])/);
   assert.match(front, /\/base\/essence-drop\.js\?v=26/);
 });

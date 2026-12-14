@@ -47,13 +47,15 @@ function boot() {
     return out;
   }
   const outerR = () => WALL_R - 0.9;           /* 4.7 m from the middle (XTT M3, 2026-12-13: at 5.0 m the eye sat inside the bookcase fronts and the near plane cut them, a blank dark wall) */
+  /* the walkable radius: 4.7 m, or (only until the visitor first steps inside it) the smaller of their start radius and where they stand now */
+  function hallR() { const here = Math.hypot(S.x, S.z); if (here <= outerR()) S.limit = 0; return Math.max(outerR(), Math.min(S.limit || 0, here)); }
   let obs = null, obsAt = 0;
   /* the visitor's body: a 0.3 m circle from knee to head height */
   const physReady = () => !!PHYS.get("table");
   function solid(x, z) {
     if (S.realm === REALM_OUTSIDE && S.realmOpt && S.realmOpt.solid) return S.realmOpt.solid(x, z, S.lev.alt);
     if (physReady()) {
-      const R = Math.max(outerR(), Math.min(S.limit || 0, Math.hypot(S.x, S.z) + 0.001)) /* a visitor who starts outside the circle may step in, never further out */; let r = Math.hypot(x, z);
+      const R = hallR() /* a visitor who starts outside the circle may step in, never further out */; let r = Math.hypot(x, z);
       if (r > R) { x *= R / r; z *= R / r; }
       const q = PHYS.resolve(x, z, BODY, 0.3, 1.8, ["visitor"]);
       r = Math.hypot(q[0], q[1]); if (r > R) { q[0] *= R / r; q[1] *= R / r; }
@@ -61,7 +63,7 @@ function boot() {
     }
     const t = performance.now();
     if (!obs || t - obsAt > 2000) { obs = obstacles(); obsAt = t; }
-    const R = Math.max(outerR(), Math.min(S.limit || 0, Math.hypot(S.x, S.z) + 0.001)) /* a visitor who starts outside the circle may step in, never further out */;
+    const R = hallR() /* a visitor who starts outside the circle may step in, never further out */;
     let r = Math.hypot(x, z);
     if (r > R) { x *= R / r; z *= R / r; }
     for (let i = 0; i < obs.length; i++) {
