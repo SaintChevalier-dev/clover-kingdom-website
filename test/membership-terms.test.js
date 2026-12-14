@@ -26,7 +26,7 @@ test("Terms page states the fee, canceling, no refunds, and no coupons", () => {
   assert.doesNotMatch(terms, /consider a refund|draft refund|JACOB DECIDES/i);
   assert.match(terms, /Membership is never free/);
   assert.match(terms, /no coupon codes/i);
-  assert.match(terms, /Stripe Tax is an open decision/);
+  assert.match(terms, /We do not currently collect sales tax at checkout\./);
   assert.match(terms, /href="\/privacy\/"/);
   assert.match(terms, /Rules of conduct/);
   assert.match(terms, /Breaking these rules can end your membership/);
