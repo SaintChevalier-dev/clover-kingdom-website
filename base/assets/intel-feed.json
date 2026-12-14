@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-3b0cf1c9de2c",
-      "target": "github",
-      "title": "Agentic Calendar Feed live in the hall: wall calendar…",
-      "ts": "2026-12-12T19:10:16-06:00"
-    },
-    {
       "id": "commit-65f50e8ace0b",
       "target": "github",
       "title": "Agentic Calendar: expose the wall on the hall…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "No refunds (Jacob 2026-12-13 8:39 PM CT): join screen,…",
       "ts": "2026-12-13T20:42:40-06:00"
+    },
+    {
+      "id": "commit-3595fb893487",
+      "target": "github",
+      "title": "No refunds stays in the small print only (Jacob…",
+      "ts": "2026-12-13T21:01:31-06:00"
     }
   ]
 }
