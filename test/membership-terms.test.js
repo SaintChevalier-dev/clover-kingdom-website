@@ -14,15 +14,16 @@ test("front door has a Terms link, a membership screen without the DRAFT banner,
   assert.match(front, /id="membership-required"/);
   assert.match(front, /id="join-membership-btn"/);
   assert.doesNotMatch(front, /DRAFT/); /* Jacob 2026-12-13 7:48 PM CT: Membership is open; the DRAFT banner is gone */
-  assert.match(front, /\$33 per month/);
+  assert.match(front, /\$33 a month/);
   assert.doesNotMatch(front, /essence score|proctored Kingdom courses/i);
   assert.match(front, /src="\/base\/base\.js\?v=\w+"/);
 });
 
-test("Terms page states the fee, canceling, draft refund policy, and no coupons", () => {
+test("Terms page states the fee, canceling, no refunds, and no coupons", () => {
   assert.match(terms, /\$33 per month/);
   assert.match(terms, /Cancel anytime|cancel anytime/i);
-  assert.match(terms, /DRAFT refund policy/);
+  assert.match(terms, /No refunds\./);
+  assert.doesNotMatch(terms, /consider a refund|draft refund|JACOB DECIDES/i);
   assert.match(terms, /Membership is never free/);
   assert.match(terms, /no coupon codes/i);
   assert.match(terms, /Stripe Tax is an open decision/);
@@ -33,8 +34,6 @@ test("Terms page states the fee, canceling, draft refund policy, and no coupons"
   assert.match(terms, /harass/i);
   assert.match(terms, /private information/i);
   assert.match(terms, /jailbreak or abuse Sage/i);
-  assert.match(terms, /\[JACOB DECIDES\]/);
-  assert.match(terms, /not decided yet/);
 });
 
 test("Privacy links to Terms and says Stripe handles cards", () => {
@@ -47,4 +46,14 @@ test("join posts to billing checkout and the review flag opens the screen", () =
   assert.match(js, /membership"\) === "review"/);
   assert.match(js, /checkout\.stripe\.com/);
   assert.match(js, /PAID_LOGIN_GATE stays off/);
+});
+
+test("no-refunds line is on the join screen, Terms and Privacy (Jacob 2026-12-13 8:39 PM CT)", () => {
+  const LINE = "Membership is $33 a month. No refunds. Cancel any time to stop the next charge.";
+  assert.ok(front.includes(LINE), "join screen line");
+  assert.ok(terms.includes(LINE), "terms line");
+  for (const [name, html] of [["front", front], ["terms", terms], ["privacy", privacy]]) {
+    assert.doesNotMatch(html, /consider a refund|will consider|money[- ]back|draft refund/i, name + " must not promise refunds");
+  }
+  assert.match(privacy, /no refunds/i);
 });
