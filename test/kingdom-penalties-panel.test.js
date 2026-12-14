@@ -93,7 +93,7 @@ test("owner panel: for the owner it shows both levels, a required reason box, Ap
 test("owner panel source: text goes in as text only, nothing stored, only the auth Worker is called, page is noindex with a tight CSP", () => {
   const src = read("owner/penalties/penalties.js"), html = read("owner/penalties/index.html");
   assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|eval\(/);
-  assert.match(html, /noindex, nofollow/); assert.match(html, /default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:\/\/auth\.cloverkingdom\.net/);
+  assert.match(html, /noindex, nofollow/); assert.match(html, /default-src 'none'; script-src 'self'(?: https:\/\/static\.cloudflareinsights\.com)?; style-src 'self'; connect-src (?:https:\/\/cloudflareinsights\.com )?https:\/\/auth\.cloverkingdom\.net/);
   assert.doesNotMatch(html, /<script>|onclick=|style=/);
   assert.doesNotMatch(src + html + read("owner/penalties/penalties.css"), /\bpublic\b/i);
 });

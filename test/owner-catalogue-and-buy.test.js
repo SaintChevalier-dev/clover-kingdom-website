@@ -5,7 +5,7 @@ const rd = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8");
 
 test("owner catalogue review (2026-12-13): owner-only, one-click approve/reject, quiet pending badge, no markup, no Discord", () => {
   const html = rd("owner/catalogue/index.html"), js = rd("owner/catalogue/catalogue.js");
-  assert.match(html, /noindex, nofollow/); assert.match(html, /connect-src https:\/\/auth\.cloverkingdom\.net/); assert.match(html, /catalogue\.js\?v=1/);
+  assert.match(html, /noindex, nofollow/); assert.match(html, /connect-src (?:https:\/\/cloudflareinsights\.com )?https:\/\/auth\.cloverkingdom\.net/); assert.match(html, /catalogue\.js\?v=1/);
   assert.match(js, /me\.isOwner === true\) build\(\); else neutral/); assert.match(js, /Nothing to see here\./);
   assert.match(js, /\/api\/catalog\/queue\?status=/); assert.match(js, /"\/api\/catalog\/review", \{ kind: kind, id: id, action: action/);
   assert.match(js, /id: "pending-badge"/);

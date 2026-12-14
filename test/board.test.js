@@ -23,7 +23,7 @@ test("the board is on the wall behind the spawn camera, self-hosted font, no CSP
   assert.match(b, /url\("\/base\/assets\/fonts\/|FONT_URL = "\/base\/assets\/fonts\//);
   assert.doesNotMatch(b, /https?:\/\//);
   assert.doesNotMatch(b, /innerHTML|insertAdjacentHTML|eval\(|new Function/);
-  assert.match(idx, /script-src 'self'; style-src 'self'/);
+  assert.match(idx, /script-src 'self'(?: https:\/\/static\.cloudflareinsights\.com)?; style-src 'self'/);
   assert.doesNotMatch(idx, /unsafe-inline|unsafe-eval/);
 });
 

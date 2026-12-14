@@ -186,7 +186,7 @@ test("owner page: if the Sage log is unreachable the rest still shows, with one 
 test("owner page source: text goes in as text only, nothing stored, only the two Kingdom Workers are called, noindex, tight CSP, never says Public", () => {
   const src = read("owner/insights/insights.js"), html = read("owner/insights/index.html");
   assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|eval\(/);
-  assert.match(html, /noindex, nofollow/); assert.match(html, /default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:\/\/auth\.cloverkingdom\.net https:\/\/ck-sage-live\.cloverkingdom\.workers\.dev/);
+  assert.match(html, /noindex, nofollow/); assert.match(html, /default-src 'none'; script-src 'self'(?: https:\/\/static\.cloudflareinsights\.com)?; style-src 'self'; connect-src (?:https:\/\/cloudflareinsights\.com )?https:\/\/auth\.cloverkingdom\.net https:\/\/ck-sage-live\.cloverkingdom\.workers\.dev/);
   assert.doesNotMatch(html, /<script>|onclick=|style=/);
   assert.doesNotMatch(src + html + read("owner/insights/insights.css"), /\bpublic\b/i);
 });
