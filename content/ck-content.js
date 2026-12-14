@@ -83,7 +83,7 @@
     var extra = ps.slice(2).filter(Boolean);
     extra.forEach(function (p) { li.appendChild(el("p", "seat-lane", p)); });
     if ((s.items || []).length) {
-      var d = el("details", "seat-card"); d.appendChild(el("summary", null, "From " + (s.id === "sage" ? "her" : "the") + " Kingdom card (public part)"));
+      var d = el("details", "seat-card"); d.appendChild(el("summary", null, "From " + (s.id === "sage" ? "her" : "the") + " Kingdom card (Guest part)"));
       var ul = el("ul"); s.items.forEach(function (it) { ul.appendChild(item(it)); }); d.appendChild(ul); li.appendChild(d);
     }
     if (ps[1] || (s.links || []).length) {
