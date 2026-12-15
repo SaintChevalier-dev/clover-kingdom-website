@@ -107,7 +107,10 @@ function build() {
   const title = el("h2", "cf-title", "Agentic Calendar"); title.id = "cf-title"; titles.appendChild(title);
   titles.appendChild(el("p", "cf-sub", "Activities, main quests and milestones, pinned to their day. Tap a day to see it all. No algorithms, no metrics."));
   head.appendChild(titles);
-  const x = btn("cf-x", "\u00d7", () => close(), "Close the calendar"); x.id = "cf-close"; head.appendChild(x);
+  const actions = el("div", "cf-head-actions");
+  const backTop = btn("cf-x", "‹", () => { S.view = "month"; S.editing = null; render(); }, "Back to the month");
+  backTop.id = "cf-back-top"; backTop.hidden = true;
+  const x = btn("cf-x", "\u00d7", () => close(), "Close the calendar"); x.id = "cf-close"; actions.appendChild(backTop); actions.appendChild(x); head.appendChild(actions);
   panel.appendChild(head);
   const bar = el("div", "cf-bar");
   const prev = btn("cf-nav", "\u2039", () => shiftMonth(-1), "Previous month"); prev.id = "cf-prev";
@@ -134,7 +137,7 @@ function build() {
   });
   overlay.addEventListener("keyup", (e) => e.stopPropagation());
   (document.body || document.documentElement).appendChild(overlay);
-  ui = { overlay, panel, month, list: body, add, mv, all, prev, next };
+  ui = { overlay, panel, month, list: body, add, mv, all, prev, next, backTop };
   return ui;
 }
 
@@ -373,6 +376,7 @@ function card(post, who, showDay) {
 export function render() {
   const u = build(), who = viewer();
   u.add.hidden = !who.owner || S.view === "day";
+  if (u.backTop) u.backTop.hidden = S.view !== "day";
   const [y, m] = curYM();
   u.month.textContent = MONTHS[m].charAt(0) + MONTHS[m].slice(1).toLowerCase() + " " + y;
   u.mv.classList.toggle("cf-tab-on", S.view !== "feed"); u.all.classList.toggle("cf-tab-on", S.view === "feed");
