@@ -5,6 +5,8 @@
   background: linear-gradient(180deg, #0f1a16 0%, #070c0a 100%); border: 2px solid #8c6a2a; border-radius: 10px;
   box-shadow: 0 0 0 1px rgba(227, 194, 122, 0.35), 0 0 42px rgba(52, 211, 160, 0.18), inset 0 0 24px rgba(184, 146, 63, 0.12); }
 .cf-head { display: flex; align-items: flex-start; gap: 12px; }
+.cf-head-actions { display: flex; gap: 8px; flex: none; }
+.cf-x[hidden] { display: none; }
 .cf-titles { flex: 1; min-width: 0; }
 .cf-eyebrow { margin: 0; font: 700 11px/1.4 system-ui, sans-serif; letter-spacing: 0.16em; color: #34d3a0; }
 .cf-title { margin: 2px 0 0; font: 700 23px/1.25 Georgia, "Times New Roman", serif; color: #e3c27a; }
