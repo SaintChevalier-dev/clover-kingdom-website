@@ -8,6 +8,7 @@
    Plain module, same-origin only (CSP script-src 'self'). It drives the camera through one hook that sage-3d.js calls just
    before each frame is drawn, so there is no second render loop.
    The Outside Realm (2026-12-13): base/outside-realm.js calls __CKW_WALK.setRealm("outside", ...) when the visitor steps out of the hall.
+   The cave command room uses the same hook with its own floor solid and stays on the floor (no levitation).
    Indoors the visitor stays on the floor (Space does nothing). Outside, Space jumps and engages levitation ("walk through air",
    Morrowind style): keep walking in the air, hold Space to rise, hold C or Q to sink, let go to hover with a slow drift, land softly.
    Phones get Rise / Sink buttons at bottom right, shown only outside. */
@@ -53,7 +54,7 @@ function boot() {
   /* the visitor's body: a 0.3 m circle from knee to head height */
   const physReady = () => !!PHYS.get("table");
   function solid(x, z) {
-    if (S.realm === REALM_OUTSIDE && S.realmOpt && S.realmOpt.solid) return S.realmOpt.solid(x, z, S.lev.alt);
+    if (S.realm !== REALM_HALL && S.realmOpt && typeof S.realmOpt.solid === "function") return S.realmOpt.solid(x, z, S.lev.alt);
     if (physReady()) {
       const R = hallR() /* a visitor who starts outside the circle may step in, never further out */; let r = Math.hypot(x, z);
       if (r > R) { x *= R / r; z *= R / r; }
@@ -74,7 +75,7 @@ function boot() {
   }
   /* if the straight line to the goal would cut through a solid circle, step round its nearer side first */
   function route(fx, fz, gx, gz) {
-    if (S.realm === REALM_OUTSIDE) return [{ x: gx, z: gz }];   /* open grounds: straight there (solid() still slides round the keep) */
+    if (S.realm !== REALM_HALL) return [{ x: gx, z: gz }];   /* outside and the cave: straight there (solid() still holds the edge) */
     if (physReady()) { const p = PHYS.route({ x: fx, z: fz }, { x: gx, z: gz }, BODY, { y0: 0.3, y1: 1.8, pad: 0.1, skip: ["visitor"] }); if (p) return p.map((q) => ({ x: q.x, z: q.z })); }
     const pts = [];
     for (const o of (obs || (obs = obstacles()))) {
@@ -343,12 +344,15 @@ function boot() {
       if (!S.home) adopt(api.camera());
       touch();
       if (S.realm === REALM_HALL && S.hallY == null) S.hallY = S.y;
-      S.realm = name === REALM_OUTSIDE ? REALM_OUTSIDE : REALM_HALL; S.realmOpt = S.realm === REALM_OUTSIDE ? (opt || {}) : null;
+      const outside = name === REALM_OUTSIDE;
+      const custom = !outside && name !== REALM_HALL && !!(opt && typeof opt.solid === "function");
+      S.realm = outside ? REALM_OUTSIDE : (custom ? name : REALM_HALL);
+      S.realmOpt = (outside || custom) ? (opt || {}) : null;
       S.lev = newLevState(); S.jumpQ = false; S.rise = S.sink = false; S.vx = S.vz = 0; S.path.length = 0;
       if (S.realm === REALM_HALL && S.hallY != null) S.y = S.hallY;
       if (at) { S.x = at.x; S.z = at.z; if (at.yaw != null) S.yaw = at.yaw; if (at.pitch != null) S.pitch = at.pitch; }
-      if (S.realm === REALM_OUTSIDE) S.y = (S.realmOpt.groundY || 0) + LEV.EYE;
-      document.body.classList.toggle("ckw-outside", S.realm === REALM_OUTSIDE);
+      if (outside || custom) S.y = ((S.realmOpt && S.realmOpt.groundY) || 0) + LEV.EYE;
+      document.body.classList.toggle("ckw-outside", outside);
     },
     realm: () => ({ realm: S.realm, alt: +S.lev.alt.toFixed(3), vy: +S.lev.vy.toFixed(3), lev: S.lev.lev, landed: S.lev.landed, y: +S.y.toFixed(3) }),
     /* review/test only: drive the vertical controls without a keyboard */

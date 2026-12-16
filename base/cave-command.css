@@ -1,0 +1,47 @@
+/* Cave command room: the homeroom platform cue, the room list, and the workstation panel.
+   Calm clover blue and green on dark stone. */
+.ckw-cave-fade { position: fixed; inset: 0; z-index: 60; background: #07090c; opacity: 0; pointer-events: none; transition: opacity .34s ease; }
+.ckw-cave-fade.on { opacity: 1; }
+.ckw-cave-back, .ckw-cave-rooms {
+  position: fixed; left: 16px; z-index: 26; padding: 9px 14px; border-radius: 12px; font: 600 14px/1.1 system-ui, sans-serif;
+  color: #e7fff4; background: rgba(8, 14, 16, .72); border: 1px solid rgba(61, 214, 154, .55); cursor: pointer; min-height: 44px;
+}
+.ckw-cave-back { top: 72px; }
+.ckw-cave-rooms { top: 124px; }
+.ckw-cave-back:hover, .ckw-cave-back:focus-visible, .ckw-cave-rooms:hover, .ckw-cave-rooms:focus-visible { background: rgba(31, 143, 90, .35); }
+.ckw-cave-back[hidden], .ckw-cave-toast[hidden], .ckw-cave-panel[hidden], .ckw-cave-list[hidden] { display: none; }
+body.sage-open .ckw-cave-back, body.sage-open .ckw-cave-rooms { opacity: 0; pointer-events: none; }
+.ckw-cave-toast {
+  position: fixed; left: 50%; top: 74px; transform: translateX(-50%); z-index: 26; max-width: min(92vw, 460px); padding: 8px 14px; border-radius: 12px;
+  font: 500 14px/1.3 system-ui, sans-serif; color: #dffaf0; background: rgba(8, 16, 14, .72); border: 1px solid rgba(61, 214, 154, .45); pointer-events: none; text-align: center;
+}
+.ckw-cave-panel, .ckw-cave-list {
+  position: fixed; right: 16px; top: 72px; z-index: 40; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 150px); overflow: auto;
+  padding: 16px 18px 14px; border-radius: 16px; color: #e7f6ef; background: rgba(8, 12, 14, .92); border: 1px solid rgba(61, 180, 214, .45);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .5); font: 400 14px/1.45 system-ui, sans-serif;
+}
+.ckw-cave-x { position: absolute; right: 8px; top: 6px; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: #e7f6ef; font-size: 24px; cursor: pointer; }
+.ckw-cave-x:hover, .ckw-cave-x:focus-visible { background: rgba(255, 255, 255, .08); }
+.ckw-cave-kicker { margin: 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #7ddec0; }
+.ckw-cave-seat, .ckw-cave-list h2 { margin: 2px 44px 8px 0; font: 600 21px/1.2 Georgia, "Times New Roman", serif; }
+.ckw-cave-status { display: inline-block; margin: 0 0 8px; padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; color: #9fd9c4; border: 1px solid rgba(61, 214, 154, .55); }
+.ckw-cave-screen { margin: 0 0 12px; color: #c9e7dc; }
+.ckw-cave-assign {
+  display: block; width: 100%; min-height: 44px; margin: 0 0 6px; padding: 10px 12px; border-radius: 12px;
+  font: 600 15px/1.2 system-ui, sans-serif; color: #8aa399; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .14); cursor: not-allowed;
+}
+.ckw-cave-assign:disabled { opacity: 1; }
+.ckw-cave-note { margin: 0; color: #9fb8ae; font-size: 13px; }
+.ckw-cave-list button.ckw-cave-room {
+  display: block; width: 100%; text-align: left; margin: 0 0 8px; padding: 10px 12px; min-height: 44px; border-radius: 12px;
+  font: 600 15px/1.3 system-ui, sans-serif; color: #e7fff4; background: rgba(20, 40, 36, .8); border: 1px solid rgba(61, 214, 154, .4); cursor: pointer;
+}
+.ckw-cave-list button.ckw-cave-room:disabled { cursor: default; color: #9fb8ae; }
+.ckw-cave-list button.ckw-cave-room small { display: block; font-weight: 500; color: #9fd9c4; }
+@media (max-width: 600px) {
+  .ckw-cave-back { top: 140px; left: 12px; }
+  .ckw-cave-rooms { top: 192px; left: 12px; }
+  .ckw-cave-toast { top: 248px; }
+  .ckw-cave-panel, .ckw-cave-list { left: 12px; right: 12px; width: auto; top: auto; bottom: 16px; max-height: 52vh; }
+}
+@media (prefers-reduced-motion: reduce) { .ckw-cave-fade { transition: none; } }
