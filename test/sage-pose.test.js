@@ -66,7 +66,7 @@ test("prompt-driven only: feed/research never send her to the shelf, free will n
   assert.match(sage3d, /const FW_CHOICES = \[\["note", 0\.5\], \["closeopen", 0\.24\], \["adjust", 0\.26\]\];/);
   assert.doesNotMatch(sage3d, /FW_CHOICES = [^;]*"stretch"/);
   assert.match(sage3d, /const DIRECT_SRC = \(x\) => x === "prompt" \|\| x === "debug";/);
-  assert.match(sage3d, /if \(!DIRECT_SRC\(src\)\) \{ lib\.caseGlow\(target, 1\);/, "feed and research only glow the case");
+  assert.match(sage3d, /if \(!DIRECT_SRC\(src\)\) \{ lib\.caseGlow\(caseId, 1\);/, "feed and research only glow the case");
   assert.match(sage3d, /window\.addEventListener\("ckw:content-shelf", \(ev\) => \{[^\n]*shelveRequest\("github", [^\n]*"prompt"\); \}\);/);
   assert.match(sage3d, /if \(J\.req\.src === "prompt"\) SH\.sitAt = D\.clock \+ 5;/);
   assert.match(sage3d, /SH\.sitAt && D\.clock > SH\.sitAt && !busy && !D\.talk && !SH\.q\.length\) \{ SH\.sitAt = 0; D\.forceSit = true;/);

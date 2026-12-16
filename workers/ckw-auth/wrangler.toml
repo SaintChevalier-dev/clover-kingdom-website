@@ -19,6 +19,9 @@ PAID_LOGIN_GATE = "on"
 STRIPE_LIVE_CHARGES = "1"
 # STRIPE_PRICE_ID_TEST is required for test-mode checkout (never use the live price with a test key).
 # Live catalog price (used only with a live key after go-live): price_1UgzW4Fk3QjSH3ekTmwqlaEs
+# MEMBER_CONTENT_REPOS is a secret (wrangler secret put), never a [vars] entry and never committed.
+# It is a JSON array of { name, description, url } for repos a verified Member may see.
+# Leave it unset until that catalog exists. Unset means members get no extra repo names.
 # Secrets (never commit). Put these with the secure form / wrangler secret put, never in this file:
 #   Existing: DISCORD_CLIENT_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, RESEND_API_KEY, SAGE_PASS_KEY
 #   Test loop: STRIPE_SECRET_KEY_TEST, STRIPE_WEBHOOK_SECRET (or STRIPE_WEBHOOK_SECRET_TEST), STRIPE_PRICE_ID_TEST

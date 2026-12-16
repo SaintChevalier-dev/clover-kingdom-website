@@ -1085,7 +1085,7 @@ function sayWithSources(text, search) {
    content-shelf-core.js (tested); this block only reads live room state and presses the room's own buttons. Answered on the page,
    never sent to the server, and never inside a web search (the search intent runs first). */
 let roomCoreP = null;
-function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=5").catch(() => null); return roomCoreP; }
+function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=6").catch(() => null); return roomCoreP; }
 /* Round Table "Table a Topic" focus lock (2026-12-13): the pure intents and the prompt frame live in round-table-core.js (tested); the scroll
    itself is round-table-scroll.js (window.CKWRoundTable). While a topic is tabled every message stays on it; see the submit handler. */
 let tableCoreP = null;

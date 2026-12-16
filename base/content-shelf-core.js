@@ -91,8 +91,12 @@ export function roomIntent(q) {
 export function shelfReply(data, tab) {
   const t = data && data.tabs && data.tabs[tab]; if (!t) return { text: "The Clover Kingdom Content shelf isn't loading just now. Try again in a moment.", links: [] };
   if (tab === "repos") {
-    const items = t.items.slice(0, 6);
-    return { text: "These are our open-source repos (the private builds stay private): " + items.map((i) => i.name).join(" and ") + ". I've opened the Clover Kingdom Content shelf to the Open-Source Repos tab, and the links are below.", links: items.map((i) => ({ label: i.name + " \u2014 github.com", url: i.url })) };
+    const items = t.items.slice(0, 8);
+    const pub = items.filter((i) => !i.member), mem = items.filter((i) => i.member);
+    let text = "These are our open-source repos (the private builds stay private): " + pub.map((i) => i.name).join(" and ") + ".";
+    if (mem.length) text += " Your membership also opens: " + mem.map((i) => i.name).join(" and ") + ".";
+    text += " I've opened the Clover Kingdom Content shelf to the Open-Source Repos tab, and the links are below.";
+    return { text, links: items.map((i) => ({ label: i.name + " \u2014 github.com", url: i.url })) };
   }
   if (tab === "socials") {
     const items = t.items.slice(0, 6);

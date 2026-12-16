@@ -23,6 +23,7 @@ import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
   SI_PER_MEMBER_LOGIN,
 } from "./seat-key.js";
+import { contentShelfBody } from "./content-shelf-gate.js";
 
 // CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
 // Deploy target: auth.cloverkingdom.net ONLY (workers_dev = false). Never workers.dev.
@@ -38,6 +39,7 @@ import {
 // POST /api/seat-key/rotate (1 SI per Member login: replaces the one seat key; 2026-12-12).
 // POST /api/essence/turn (server awards one chat turn: 3 s gap, 60 a day), POST /api/essence/carry (one-time guest carry, max 20; additive 2026-12-10).
 // GET /api/library-access (read-only: paid/owner library tier for Sage; additive 2026-11-29).
+// GET /api/content-shelf (member repos only; guests get an empty list. Catalog is the MEMBER_CONTENT_REPOS secret, never this file).
 // POST /auth/billing/checkout, POST /auth/billing/portal, POST /auth/billing/sync (logged-in member; inert without Stripe keys).
 // POST /auth/billing/webhook (Stripe signatures; no cookie).
 // POST /api/owner/membership/revoke, POST /api/owner/membership/unrevoke (owner session only).
@@ -1180,6 +1182,11 @@ async function route(req, env) {
     const m = await sessionMember(env, req);
     if (!m) return json(env, { signedIn: false, owner: false, membershipPaid: false, libraryTier: "public" }, 401);
     return json(env, await libraryAccess(env, m.discord_id, isOwnerKey(m.discord_id)));
+  }
+  if (k === "GET /api/content-shelf") {
+    const viewer = await calendarViewer(env, req);
+    const out = contentShelfBody(viewer, env.MEMBER_CONTENT_REPOS);
+    return json(env, out.body, out.status);
   }
   // Billing is inert without Stripe secrets. Live keys cannot charge unless STRIPE_LIVE_CHARGES === "1".
   if (k === "POST /auth/billing/webhook") {

@@ -57,7 +57,7 @@ test("the bookshelf plaque reads CLOVER KINGDOM CONTENT (not GITHUB - CLOUD) and
   const blk = s3.slice(i, s3.indexOf("if (RIG) { if (hit)", i));
   assert.match(blk, /ray\.intersectObject\(csRoot, true\)/); assert.match(blk, /ckw:content-click/); assert.match(blk, /return;/);
   assert.doesNotMatch(blk, /distance\s*<\s*[0-9.]+\s*\)|proximity|nearEnough|CKW_NEAR|walkTo|getWorldPosition\(camera/i, "no proximity gate: the click works from anywhere in the room");
-  assert.match(s3, /import \{ makeHall \} from "\.\/sage-hall\.js\?v=32"/); assert.match(read("base/sage-hall.js"), /sage-shelves\.js\?v=5/);
+  assert.match(s3, /import \{ makeHall \} from "\.\/sage-hall\.js\?v=33"/); assert.match(read("base/sage-hall.js"), /sage-shelves\.js\?v=6/);
   assert.match(read("docs/sage-library-shelving.md"), /CLOVER KINGDOM CONTENT/);
 });
 
@@ -171,6 +171,56 @@ test("content-shelf.js: opens from ckw:content-click and window.openContentShelf
   window.openContentShelf("repos"); dom.byId("cs-close").click(); assert.equal(ov.hidden, true);
   window.openContentShelf("repos"); dom.byId("cs-done").click(); assert.equal(ov.hidden, true);
   assert.ok(dom.events.some((e) => e.type === "ckw:content-shelf"));
+
+  /* Guest stays on the public file. A member response is shown only when the auth worker says tier "members". */
+  const urls = [];
+  const memberBody = { ok: true, tier: "members", memberCatalog: "live", items: [{ name: "member-shelf-fixture", url: "https://github.com/SaintChevalier-dev/member-shelf-fixture", description: "Member shelf fixture." }] };
+  global.fetch = async (u) => {
+    urls.push(String(u));
+    if (String(u).includes("/api/content-shelf")) return { ok: true, json: async () => JSON.parse(JSON.stringify(memberBody)) };
+    return { ok: true, json: async () => JSON.parse(JSON.stringify(SHELF)) };
+  };
+  window.CKW_ME = { signedIn: false };
+  window.dispatchEvent(new CustomEvent("ckw:me", { detail: window.CKW_ME }));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(urls.some((u) => u.includes("/api/content-shelf")), false, "a guest does not call the member endpoint");
+  window.openContentShelf("repos");
+  assert.doesNotMatch(dom.byId("cs-body").textContent, /member-shelf-fixture/);
+
+  window.CKW_ME = { signedIn: true, membershipPaid: true, mode: "member", libraryTier: "members" };
+  window.dispatchEvent(new CustomEvent("ckw:me", { detail: window.CKW_ME }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(urls.some((u) => u.includes("https://auth.cloverkingdom.net/api/content-shelf")));
+  window.openContentShelf("repos");
+  assert.match(dom.byId("cs-body").textContent, /clover-kingdom-website/);
+  assert.match(dom.byId("cs-body").textContent, /member-shelf-fixture/);
+  assert.match(dom.byId("cs-body").textContent, /Member repos/);
+
+  memberBody.tier = "public";
+  memberBody.items = [{ name: "leaked-repo", url: "https://github.com/SaintChevalier-dev/leaked-repo", description: "Must not render." }];
+  window.dispatchEvent(new CustomEvent("ckw:me", { detail: window.CKW_ME }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.doesNotMatch(dom.byId("cs-body").textContent, /leaked-repo/);
+
+  memberBody.tier = "members";
+  memberBody.items = [{ name: "GCKI", url: "https://github.com/SaintChevalier-dev/GCKI", description: "Refused on every tier." }];
+  memberBody.memberCatalog = "live";
+  window.dispatchEvent(new CustomEvent("ckw:me", { detail: window.CKW_ME }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.doesNotMatch(dom.byId("cs-body").textContent, /gcki/i);
+
+  memberBody.items = [];
+  memberBody.memberCatalog = "unavailable";
+  memberBody.reason = "member_catalog_unconfigured";
+  window.dispatchEvent(new CustomEvent("ckw:me", { detail: window.CKW_ME }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.match(dom.byId("cs-body").textContent, /Member repos are unavailable/);
+  assert.doesNotMatch(dom.byId("cs-body").textContent, /member-shelf-fixture|leaked-repo|gcki/i);
+
+  window.CKW_ME = { signedIn: false };
+  window.dispatchEvent(new CustomEvent("ckw:me", { detail: window.CKW_ME }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.doesNotMatch(dom.byId("cs-body").textContent, /member-shelf-fixture|Member repos are unavailable/);
 });
 
 test("base.js: room-item intents run after web search and before the server, inside the existing flow; fallback and tier checks untouched", () => {
@@ -178,7 +228,7 @@ test("base.js: room-item intents run after web search and before the server, ins
   const iSearch = b.indexOf("const UT = !locked && !CRISIS_RE.test(q) ? universeSearchTool()"), iRoom = b.indexOf("const RC = await roomCore()"), iNext = b.indexOf("NEXT_RE.test(q) && q.split"), iAns = b.indexOf("const res = await answer(q);");
   assert.ok(iSearch > 0 && iSearch < iRoom && iRoom < iNext && iNext < iAns, "order: web search, room items, what's next, then the server");
   assert.ok(b.indexOf("TIER_RE.test(q) && q.split") < iSearch, "tier check still runs first");
-  assert.match(b, /import\("\.\/content-shelf-core\.js\?v=(4|5)"\)/); assert.match(b, /RC\.shelfIntent\(q\), ri = tab \? null : RC\.roomIntent\(q\)/);
+  assert.match(b, /import\("\.\/content-shelf-core\.js\?v=(4|5|6)"\)/); assert.match(b, /RC\.shelfIntent\(q\), ri = tab \? null : RC\.roomIntent\(q\)/);
   assert.match(b, /window\.openContentShelf\(tab\)/); assert.match(b, /data-room-item/); assert.match(b, /sayWithLinks/);
   assert.match(b, /window\.sageClock/); assert.match(b, /applyCalendarAction\(\{ action: "open" \}\)/); assert.match(b, /getElementById\("bug-report-btn"\)/); assert.match(b, /getElementById\("essence-count"\)/);
   assert.match(b, /seat-key-btn/); assert.doesNotMatch(b.slice(b.indexOf("async function roomItemReply"), b.indexOf("function universeSearchTool")), /seat-key-value/, "Sage never reads the key itself");
@@ -188,17 +238,25 @@ test("base.js: room-item intents run after web search and before the server, ins
 test("cache-busted tags: content-shelf css/js, base.js, sage-3d.js, sage-portal.js, hall and shelves", () => {
   const idx = read("index.html");
   assert.match(idx, /<link rel="stylesheet" href="\/base\/content-shelf\.css\?v=1">/);
-  assert.match(idx, /<script type="module" src="\/base\/content-shelf\.js\?v=(3|4)"><\/script>/);
+  assert.match(idx, /<script type="module" src="\/base\/content-shelf\.js\?v=(3|4|5)"><\/script>/);
   assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9])/); assert.match(idx, /sage-3d\.js\?v=(11[2-9]|12[0-9])/); assert.match(idx, /sage-portal\.js\?v=4/);
-  assert.match(read("base/sage-portal.js"), /sage-portal-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5)/);
+  assert.match(read("base/sage-portal.js"), /sage-portal-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5|6)/);
   assert.match(idx, /connect-src (?:https:\/\/cloudflareinsights\.com )?'self'/); assert.doesNotMatch(idx, /content-shelf\.json/, "the data file is fetched, not inlined");
 });
 
-test("Paragon shelves: one PARAGON plaque over the group, small D / E disk tags, laid out from a disk list (Dec 13)", () => {
+test("Paragon shelves: one PARAGON plaque, C and D together, E alone, bars with no invented percent", () => {
   const sh = read("base/sage-shelves.js");
-  assert.match(sh, /export const PARAGON_DISKS = \["D", "E"\];/);
+  const cap = read("base/disk-capacity.js");
+  assert.match(cap, /id: "cd", disks: Object.freeze\(\["C", "D"\]\)/);
+  assert.match(cap, /id: "e", disks: Object.freeze\(\["E"\]\)/);
+  assert.match(sh, /HOMEROOM_SHELVES\.map/);
   assert.match(sh, /plaqueTex\("PARAGON", 820\)/);
-  assert.match(sh, /label: disk, tag: true, paragon: true/);
-  assert.doesNotMatch(sh, /PARAGON · [DE]/);
+  assert.match(sh, /plaqueTex\(letter, 192\)/);
+  assert.match(sh, /addCapacityBar/);
+  assert.match(sh, /api\.setCapacity\(null\)/);
   assert.match(sh, /a: PARAGON_A0 - i \* PARAGON_STEP/);
+  assert.doesNotMatch(sh, /PARAGON · [CDE]/);
+  assert.doesNotMatch(sh + cap, /\b\d{1,3}%/, "no hardcoded percent");
+  assert.match(read("base/sage-3d.js"), /shelfCaseId\(target\)/);
+  assert.match(read("base/sage-3d.js"), /shelfCaseId\(req\.target\)/);
 });
