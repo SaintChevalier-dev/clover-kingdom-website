@@ -1,0 +1,29 @@
+/* Homeroom: UNIVERSE search, Sage purchase research, optional notes. Session only. */
+/* Sits below the chamber view, same idea as the older playtest notes, so the room stays the first screen. */
+.homeroom { position: relative; z-index: 8; margin: 62svh 0 8px; padding: 14px 14px 16px; scroll-margin-top: 44px; border: 1px solid rgba(232, 200, 119, .45); border-radius: 10px; background: #121214; color: #f3ecff; display: flex; flex-direction: column; gap: 12px; pointer-events: auto; }
+.homeroom h2, .homeroom h3 { margin: 0; color: #e8d6a0; letter-spacing: .04em; }
+.homeroom h2 { font-size: 18px; }
+.homeroom h3 { font-size: 15px; }
+.homeroom p { margin: 0; font-size: 14px; line-height: 1.45; color: #ddd6c4; }
+.homeroom-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.homeroom-form, .homeroom-yes { display: flex; flex-direction: column; align-items: stretch; gap: 8px; max-width: 36rem; }
+.homeroom-form button, .homeroom-yes button { align-self: flex-start; }
+.homeroom button, .homeroom-handoff { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(232, 200, 119, .8); background: transparent; color: #ffd98a; font: 600 14px/1.2 system-ui, sans-serif; cursor: pointer; text-decoration: none; }
+.homeroom button:hover, .homeroom button:focus-visible, .homeroom-handoff:hover, .homeroom-handoff:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(232, 200, 119, .45); color: #fff; }
+.homeroom label { display: block; margin: 0 0 4px; font-size: 14px; color: #e8d6a0; }
+.homeroom input[type="text"], .homeroom textarea { width: 100%; max-width: 36rem; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid #3a3428; background: #0e0e10; color: #f3ecff; font: 16px/1.4 system-ui, sans-serif; }
+.homeroom textarea { min-height: 64px; resize: vertical; }
+.homeroom-kicker { font: 700 11px/1.4 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #b99be8; }
+.homeroom-quiet { color: #b9b3a3; }
+.homeroom-note-line { padding: 6px 0; border-top: 1px solid rgba(232, 200, 119, .25); }
+#sage-freewill { padding: 8px 10px; border-left: 2px solid rgba(232, 200, 119, .65); }
+#purchase-panel, .homeroom-feedback { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(232, 200, 119, .25); }
+#purchase-panel[hidden], #sage-freewill[hidden], #purchase-card[hidden], #purchase-handoff[hidden] { display: none; }
+.homeroom-picks { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+/* The room canvas is fixed over the page. These blocks sit above it so a mouse click reaches the buy links. */
+.base > .doors { position: relative; z-index: 8; pointer-events: auto; margin: 0 0 28px; padding: 12px 14px 16px; scroll-margin-top: 44px; border-radius: 10px; background: #121214; }
+.base > .doors a { color: #ffd98a; }
+@media (max-width: 600px) {
+  .homeroom { padding: 12px; }
+  .homeroom-row button, .homeroom-form button, .homeroom-yes button { width: 100%; }
+}

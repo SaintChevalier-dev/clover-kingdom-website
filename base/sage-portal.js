@@ -35,6 +35,7 @@ function build() {
 
   /* LAST WEB SEARCH + "Search the Universe" box (Dec 13) */
   const lastBox = el("section", "sp-last"); lastBox.id = "sp-last"; lastBox.setAttribute("aria-label", "Last web search");
+  const intel = el("div", "sp-intel"); intel.id = "sp-intel"; intel.setAttribute("aria-live", "polite"); lastBox.appendChild(intel);
   const lastBody = el("div", "sp-last-body"); lastBody.id = "sp-last-body"; lastBox.appendChild(lastBody);
   const sform = el("form", "sp-search"); sform.id = "sp-search"; sform.setAttribute("role", "search");
   const sinput = el("input", "sp-search-input"); sinput.id = "sp-search-input"; sinput.type = "text"; sinput.maxLength = 200; sinput.placeholder = "Search the Universe\u2026"; sinput.setAttribute("aria-label", "Search the Universe"); sinput.setAttribute("autocomplete", "off");
@@ -72,7 +73,7 @@ function build() {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
   (document.body || document.documentElement).appendChild(overlay);
-  ui = { overlay, panel, title, url, newTab, closeBtn, quick, stage, hideBtn, lastBody, sinput, sbtn, sstat };
+  ui = { overlay, panel, title, url, newTab, closeBtn, quick, stage, hideBtn, lastBody, intel, sinput, sbtn, sstat };
   renderLast();
   return ui;
 }
@@ -98,6 +99,14 @@ function renderLast() {
   if (when) b.appendChild(el("p", "sp-last-when", when + (lastSearch.source ? " \u00b7 via " + lastSearch.source : "")));
 }
 function setStatus(t) { if (ui) ui.sstat.textContent = t || ""; }
+function renderIntel(detail) {
+  if (!ui) return;
+  const box = ui.intel; box.textContent = "";
+  const notes = detail && Array.isArray(detail.notes) ? detail.notes.filter((t) => typeof t === "string").slice(0, 3) : [];
+  box.appendChild(el("p", "sp-intel-eyebrow", "KINGDOM INTEL"));
+  if (!notes.length) box.appendChild(el("p", "sp-intel-empty", "No Kingdom note for that. The internet search follows in this same session."));
+  else notes.forEach((t) => box.appendChild(el("p", "sp-intel-note", t)));
+}
 async function runSearch(raw) {
   const q = String(raw || "").trim(), U = window.ckwUniverseSearch;
   if (searching) return null;
@@ -194,7 +203,8 @@ const api = { open, close, get, applyAction, showLauncher, hide, command, quick:
 try {
   window.sagePortal = api;
   window.addEventListener("ckw:portal-action", (ev) => { if (ev && ev.detail) applyAction(ev.detail); });
-  window.addEventListener("ckw:universe-click", () => { showLauncher(); });
+  window.addEventListener("ckw:universe-click", (ev) => { if (ev && ev.detail && ev.detail.source === "homeroom") return; showLauncher(); });
+  window.addEventListener("ckw:kingdom-intel", (ev) => { build(); renderIntel(ev && ev.detail); });
   window.addEventListener("ckw:universe-search", (ev) => { const s = cleanSearch(ev && ev.detail && ev.detail.search); if (s) { lastSearch = s; renderLast(); if (ui && !ui.overlay.hidden && cur.state !== "active") renderStage(); } });
   try { const s0 = window.ckwUniverseSearch && window.ckwUniverseSearch.get ? window.ckwUniverseSearch.get() : window.__CKW_LAST_SEARCH; lastSearch = cleanSearch(s0) || lastSearch; } catch (_) {}
   window.dispatchEvent(new CustomEvent("ckw:portal-ready", { detail: get() }));

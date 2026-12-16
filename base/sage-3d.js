@@ -4021,6 +4021,7 @@ async function boot() {
     UNI.t = 0; UNI.count++; UNI.why = why || "";
   }
   window.addEventListener("ckw:universe-search", (ev) => { const d = ev && ev.detail; if (d && d.search && d.pulse) universeGesture("search"); });
+  window.addEventListener("ckw:sage-mouth", () => { if (FACE && FACE.cue) FACE.cue("smile", 0.8, true); });
   let portalWas = "idle";
   window.addEventListener("ckw:portal-state", (ev) => { const st = ev && ev.detail && ev.detail.state; if (st && st !== "idle" && portalWas === "idle") universeGesture("portal"); if (st) portalWas = st; });
   function gestureStep(dt) {
