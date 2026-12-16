@@ -1,5 +1,6 @@
 /* The Library shelves (Dec 9): real, lit bookcases with individual books Sage can take down and put back.
-   LEFT wall  = Paragon (Jacob's home PC): a "D" case and an "E" case, each with a small letter tag, under one shared "PARAGON" plaque.
+   LEFT wall  = Paragon homeroom disks. Two shelves (GCKI 2026-12-15): the first holds C and D together, the second is E.
+   Each disk has a percent bar. The bar shows a percent only for a live Paragon volume reading; otherwise it reads "unavailable".
    RIGHT wall = GitHub, the cloud shelf every seat can read and write: one wide case with a plaque.
    Each case is one merged carcass (1 draw call) and one InstancedMesh of books (1 draw call), so four cases cost eight draws; phones keep
    the same layout with fewer books per row. Books keep a colour family per case so the room reads as organised: D: oxblood and ember,
@@ -8,6 +9,7 @@
    Procedural only: canvas textures and primitive boxes, no image files. */
 import * as THREE from "./vendor/three.module.min.js";
 import { roomSet, roomTex, PBR_OFF } from "./room-tex.js?v=1";
+import { HOMEROOM_SHELVES, unavailableCapacity, capacityFrom, barLabel } from "./disk-capacity.js?v=1";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
@@ -94,20 +96,18 @@ function mergeBoxes(list) {
   return geo;
 }
 
-/* Paragon (Jacob 2026-12-13 5:3x PM CT): ONE plaque reading "PARAGON" centred above all the Paragon shelves, and each shelf carries a small
-   tag with just its disk letter ("D", "E"). To add a disk later, add its letter to PARAGON_DISKS: the shelves lay out from the door-side
-   anchor (D stays put) one PARAGON_STEP apart toward the window, and the PARAGON plaque re-centres over the whole group and widens with it. */
-export const PARAGON_DISKS = ["D", "E"];
+/* Paragon: ONE plaque reading "PARAGON" centred above the Paragon shelves.
+   2026-12-16: two shelves, laid out from the door-side anchor. The first holds C and D (a letter tag and a capacity bar each).
+   The next is E alone. A shelving request for "c" or "d" uses the shared case id "cd" (see shelfCaseId). */
 const PARAGON_A0 = 1.36, PARAGON_STEP = 0.32, PARAGON_W = 1.42;
-const PARAGON_FAMS = [
-  { h: [0.0, 0.045],  s: [0.5, 0.75],  l: [0.2, 0.36] },   /* D: oxblood and ember */
-  { h: [0.47, 0.54],  s: [0.45, 0.65], l: [0.18, 0.32] },  /* E: deep teal */
-  { h: [0.58, 0.66],  s: [0.25, 0.45], l: [0.30, 0.48] },  /* later disks: slate blue */
-  { h: [0.08, 0.12],  s: [0.45, 0.65], l: [0.26, 0.42] }   /* later disks: amber */
-];
+const FAM_BY_DISK = {
+  D: { h: [0.0, 0.045],  s: [0.5, 0.75],  l: [0.2, 0.36] },   /* D: oxblood and ember */
+  E: { h: [0.47, 0.54],  s: [0.45, 0.65], l: [0.18, 0.32] },  /* E: deep teal */
+  C: { h: [0.08, 0.12],  s: [0.45, 0.65], l: [0.26, 0.42] }   /* C: amber */
+};
 /* The source cases. th = angle on the wall circle (three.js cylinder convention); the left wall is +a, the right wall is -a. */
 const DEFS = [
-  ...PARAGON_DISKS.map((disk, i) => ({ id: disk.toLowerCase(), side: "left", a: PARAGON_A0 - i * PARAGON_STEP, W: PARAGON_W, label: disk, tag: true, paragon: true, fam: PARAGON_FAMS[i % PARAGON_FAMS.length] })),
+  ...HOMEROOM_SHELVES.map((shelf, i) => ({ id: shelf.id, side: "left", a: PARAGON_A0 - i * PARAGON_STEP, W: PARAGON_W, disks: shelf.disks.slice(), paragon: true, fam: FAM_BY_DISK[shelf.disks[0]] })),
   /* Dec 13: the old GITHUB · CLOUD case is now CLOVER KINGDOM CONTENT, the Kingdom's own clickable shelf (content-shelf.js). The id stays "github" so the Library's source-shelf code keeps working. */
   { id: "github", side: "right", a: -1.2,  W: 2.5,  label: "CLOVER KINGDOM CONTENT", plaqueW: 2.0, content: true, fam: { h: [0.56, 0.64],  s: [0.12, 0.35], l: [0.48, 0.74] } }
 ];
@@ -129,6 +129,43 @@ export function makeShelves(opts = {}) {
   const glow = glowTex();
   const bookGeo = new THREE.BoxGeometry(1, 1, 1);
   const cases = {};
+  const barSlots = {};
+  const BAR_W = 0.5;
+  function paintBar(canvas, tex, text) {
+    const g = canvas.getContext("2d");
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = "#1a1208"; g.fillRect(0, 0, canvas.width, canvas.height);
+    g.strokeStyle = "#c9a44c"; g.lineWidth = 4; g.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
+    let fs = 36; g.font = "600 " + fs + "px Georgia, 'Times New Roman', serif";
+    while (fs > 18 && g.measureText(text).width > canvas.width - 24) { fs -= 2; g.font = "600 " + fs + "px Georgia, 'Times New Roman', serif"; }
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#f4e6bf";
+    g.fillText(text, canvas.width / 2, canvas.height / 2);
+    tex.needsUpdate = true;
+  }
+  function applyBar(slot, reading) {
+    slot.reading = reading;
+    const on = !!(reading && reading.available === true && typeof reading.percent === "number");
+    const p = on ? Math.max(0, Math.min(100, reading.percent)) / 100 : 0;
+    slot.fill.visible = p > 0;
+    slot.fill.scale.x = p > 0 ? p : 1;
+    slot.fill.position.x = -BAR_W / 2 + (BAR_W * p) / 2;
+    paintBar(slot.canvas, slot.tex, barLabel(reading && reading.disk ? reading : { disk: slot.letter, available: false }));
+  }
+  function addCapacityBar(parent, letter, x, y, z) {
+    const g = new THREE.Group(); g.name = "Capacity_" + letter; g.position.set(x, y, z);
+    const track = new THREE.Mesh(new THREE.PlaneGeometry(BAR_W, 0.05), new THREE.MeshBasicMaterial({ color: 0x2a2116 }));
+    track.name = "CapacityTrack_" + letter; g.add(track);
+    const fill = new THREE.Mesh(new THREE.PlaneGeometry(BAR_W, 0.05), new THREE.MeshBasicMaterial({ color: 0xe6c36a }));
+    fill.name = "CapacityFill_" + letter; fill.position.z = 0.002; fill.visible = false; g.add(fill);
+    const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 96;
+    const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(BAR_W, 0.09), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    label.name = "CapacityLabel_" + letter; label.position.set(0, -0.08, 0.002); g.add(label);
+    parent.add(g);
+    const slot = { letter, fill, canvas, tex, reading: null };
+    applyBar(slot, (unavailableCapacity().disks[letter]) || { disk: letter, available: false });
+    return slot;
+  }
 
   /* one soft warm shelf light, moved to whichever case she is working at (0 when nobody is) */
   const work = new THREE.PointLight(0xffc98a, 0, 5.5, 1.5);
@@ -156,18 +193,35 @@ export function makeShelves(opts = {}) {
     carcass.castShadow = !LITE; carcass.receiveShadow = !LITE;
     root.add(carcass);
 
-    /* plaque on the crown */
-    const plW = def.tag ? 0.36 : def.plaqueW ? Math.min(def.plaqueW, W * 0.9) : Math.min(1.25, W * 0.8); /* a Paragon disk tag is small */
-    const plPx = def.tag ? 192 : plW > 1.25 ? Math.round(plW * 410) : 512; /* canvas width keeps the plate's aspect (96 px tall) */
-    const pm = new THREE.MeshStandardMaterial({ map: plaqueTex(def.label, plPx), emissiveMap: null, color: 0xffffff, roughness: 0.5, metalness: 0.55, emissive: 0x2a1c08 });
-    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(plW, plW * 96 / plPx), pm);
-    plaque.name = "Plaque_" + def.id;
-    plaque.position.set(0, CASE_H + 0.06, CASE_D + 0.083); root.add(plaque);
+    /* plaque on the crown. A Paragon shelf gets one small letter tag per disk, and a capacity bar under that tag.
+       The content shelf keeps its wide name plate. Bars start unavailable until setCapacity receives a live reading. */
+    if (def.disks) {
+      const n = def.disks.length, tagW = 0.36, gap = 0.18, total = n * tagW + (n - 1) * gap;
+      def.disks.forEach((letter, ti) => {
+        const x = -total / 2 + tagW / 2 + ti * (tagW + gap);
+        const pm = new THREE.MeshStandardMaterial({ map: plaqueTex(letter, 192), color: 0xffffff, roughness: 0.5, metalness: 0.55, emissive: 0x2a1c08 });
+        const plaque = new THREE.Mesh(new THREE.PlaneGeometry(tagW, tagW * 96 / 192), pm);
+        plaque.name = "Plaque_" + letter;
+        plaque.position.set(x, CASE_H + 0.06, CASE_D + 0.083); root.add(plaque);
+        barSlots[letter] = addCapacityBar(root, letter, x, CASE_H - 0.1, CASE_D + 0.02);
+      });
+    } else {
+      const plW = def.plaqueW ? Math.min(def.plaqueW, W * 0.9) : Math.min(1.25, W * 0.8);
+      const plPx = plW > 1.25 ? Math.round(plW * 410) : 512; /* canvas width keeps the plate's aspect (96 px tall) */
+      const pm = new THREE.MeshStandardMaterial({ map: plaqueTex(def.label, plPx), emissiveMap: null, color: 0xffffff, roughness: 0.5, metalness: 0.55, emissive: 0x2a1c08 });
+      const plaque = new THREE.Mesh(new THREE.PlaneGeometry(plW, plW * 96 / plPx), pm);
+      plaque.name = "Plaque_" + def.id;
+      plaque.position.set(0, CASE_H + 0.06, CASE_D + 0.083); root.add(plaque);
+    }
 
     /* books: one slot per SLOT of width, every row; a few left empty so books can be moved */
     const M = Math.floor((W - 0.1) / SLOT);
     const slots = [];
-    const fam = def.fam;
+    const famFor = (s) => {
+      if (!def.disks || !def.disks.length) return def.fam;
+      const letter = def.disks.length > 1 && s >= M / 2 ? def.disks[1] : def.disks[0];
+      return FAM_BY_DISK[letter] || def.fam;
+    };
     const inst = new THREE.InstancedMesh(bookGeo, spineMat, ROWS * M);
     inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     inst.frustumCulled = false; inst.castShadow = !LITE; inst.receiveShadow = false;
@@ -180,6 +234,7 @@ export function makeShelves(opts = {}) {
         const empty = emptyLeft > 0 && hn(seed * 1.7) < 0.2 && s > 0 && s < M - 1;
         if (empty) emptyLeft--;
         const w = SLOT * (0.62 + hn(seed * 2.3) * 0.32), h = 0.24 + hn(seed * 3.9) * 0.15, d = 0.18 + hn(seed * 5.1) * 0.08;
+        const fam = famFor(s);
         const k = (n) => fam.h[0] + hn(seed * n) * (fam.h[1] - fam.h[0]);
         col.setHSL(k(4.4), fam.s[0] + hn(seed * 6.6) * (fam.s[1] - fam.s[0]), fam.l[0] + hn(seed * 8.8) * (fam.l[1] - fam.l[0]));
         if (hn(seed * 9.3) > 0.9) col.setHSL(0.11, 0.5, 0.42); /* the odd gilt-bound volume */
@@ -296,6 +351,14 @@ export function makeShelves(opts = {}) {
       tip.material.opacity = tipV; 
     },
     caseGlow(id, v) { const c = cases[id]; if (!c) return; c.glowT = v; },
+    /* Live Paragon readings only. Anything else (including no payload) leaves every bar on "unavailable" with no percent. */
+    setCapacity(payload) {
+      const view = capacityFrom(payload);
+      for (const letter of Object.keys(barSlots)) if (view.disks[letter]) applyBar(barSlots[letter], view.disks[letter]);
+      api._capacity = view;
+      return view;
+    },
+    capacity() { return api._capacity || unavailableCapacity(); },
     /* the work light follows her: v is 0..1 */
     work(id, v) { lightState.target = v; if (id && cases[id]) { lightState.at = cases[id]; } },
     update(dt) {
@@ -307,6 +370,7 @@ export function makeShelves(opts = {}) {
     }
   };
   api.group.userData.api = api;
+  api.setCapacity(null);
   return api;
 }
 

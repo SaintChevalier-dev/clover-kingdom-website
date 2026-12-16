@@ -13,7 +13,8 @@
       copyrighted character. Armor rules: docs/archetype-armor-standard.md. */
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
-import { makeHall } from "./sage-hall.js?v=32";
+import { makeHall } from "./sage-hall.js?v=33";
+import { shelfCaseId, barLabel } from "./disk-capacity.js?v=1";
 import { startIntel } from "./sage-intel.js?v=1";
 import PHYS from "./physics.js?v=1";
 import { roomSet, PBR_OFF } from "./room-tex.js?v=1";
@@ -3785,10 +3786,11 @@ async function boot() {
   const DIRECT_SRC = (x) => x === "prompt" || x === "debug";
   function shelveRequest(target, title, src) {
     const lib = shelfLib();
-    if (!RIG || !lib || !lib.cases[target]) return false;
-    if (!DIRECT_SRC(src)) { lib.caseGlow(target, 1); setTimeout(() => lib.caseGlow(target, 0), 6000); return true; }
+    const caseId = shelfCaseId(target);
+    if (!RIG || !lib || !lib.cases[caseId]) return false;
+    if (!DIRECT_SRC(src)) { lib.caseGlow(caseId, 1); setTimeout(() => lib.caseGlow(caseId, 0), 6000); return true; }
     if (src === "prompt" && (SH.job || SH.q.some((q) => q.src === "prompt"))) return true; /* one visit at a time */
-    if (reduce.matches) { lib.caseGlow(target, 1); setTimeout(() => lib.caseGlow(target, 0), 6000); return true; }
+    if (reduce.matches) { lib.caseGlow(caseId, 1); setTimeout(() => lib.caseGlow(caseId, 0), 6000); return true; }
     if (SH.q.length >= 3) return false;
     SH.q.push({ target, title: String(title || "").slice(0, 60), src: src || "" });
     return true;
@@ -3800,12 +3802,12 @@ async function boot() {
   function shelfPathHome(from) { return pathTo(from, D.P).concat([{ x: D.P.x, z: D.P.z, home: true }]); }
   function shelveStart() {
     const lib = shelfLib(), req = SH.q.shift(); if (!lib || !req) return false;
-    const c = lib.cases[req.target], sl = c.pick(); if (!sl) return false;
+    const c = lib.cases[shelfCaseId(req.target)], sl = c.pick(); if (!sl) return false;
     const J = { req, c, sl, dest: null, ph: "go", t: 0, v: 0, hov: 0, path: [], holdYaw: 0, wait: 0, from: new THREE.Vector3(), q0: new THREE.Quaternion(), pos: new THREE.Vector3(), gl: 0, tipv: 0, fast: false };
     c.stand(sl.x, _ha); J.stand = { x: _ha.x, z: _ha.z };
     J.path = shelfPathOut({ x: sage.position.x, z: sage.position.z }, J.stand);
     SH.job = J; rigGo("shelve"); D.lastActive = D.clock;
-    lib.work(req.target, 1);
+    lib.work(c.id, 1);
     return true;
   }
   /* glide along J.path (a list of {x,z}); returns true on arrival. Steers round the visitor and waits if they block the way. */
@@ -3947,6 +3949,13 @@ async function boot() {
     _he.set(-0.18, yaw + Math.PI + 0.3 * Math.sin(t * 1.1), 0.0, "YXZ"); out.setFromEuler(_he); return out; /* turned so the front cover faces the visitor behind her, not the thin spine */
   }
   window.__CKW_SHELF_STATE = () => ({ q: SH.q.length, ph: SH.job ? SH.job.ph : null, t: SH.job ? +SH.job.t.toFixed(2) : 0, done: SH.done, mode: D.mode, x: +sage.position.x.toFixed(2), y: +sage.position.y.toFixed(3), z: +sage.position.z.toFixed(2), yaw: +yaw.toFixed(2), tgt: SH.job ? SH.job.req.target : null, wait: SH.job ? +SH.job.wait.toFixed(1) : 0, log: SH.log.slice() });
+  window.__CKW_DISK_CAPACITY = () => {
+    const lib = shelfLib(); if (!lib || typeof lib.capacity !== "function") return null;
+    const view = lib.capacity();
+    const labels = {}; for (const letter of Object.keys(view.disks || {})) labels[letter] = barLabel(view.disks[letter]);
+    const names = []; lib.group.traverse((o) => { if (o.name && /^Capacity_/.test(o.name)) names.push(o.name); });
+    return { source: view.source, labels, bars: names.sort() };
+  };
   const ROWY = (s) => 0.22 + s.r * 0.56 + 0.0175 - 0.0; /* board top of the slot's row: must match sage-shelves.js */
   /* Prompt-driven visits (2026-12-13): she goes to the CLOVER KINGDOM CONTENT case only when a visitor asks for it, i.e. the content shelf opens
      (chat about repos / socials / posts, or a click on the 3D shelf). Nothing else sends her there on her own. */
