@@ -27,7 +27,8 @@
   <link rel="stylesheet" href="/base/sage-library.css?v=2">
   <link rel="stylesheet" href="/base/walk.css?v=4">
   <link rel="stylesheet" href="/base/outside-realm.css?v=1">
-  <link rel="stylesheet" href="/base/sage-portal.css?v=2">
+  <link rel="stylesheet" href="/base/sage-portal.css?v=3">
+  <link rel="stylesheet" href="/base/homeroom.css?v=3">
   <link rel="stylesheet" href="/base/sage-calendar-feed.css?v=2">
   <link rel="stylesheet" href="/base/member-panel.css?v=3">
   <link rel="stylesheet" href="/base/content-shelf.css?v=1">
@@ -240,6 +241,60 @@
       </div>
     </section>
 
+    <section class="homeroom" id="homeroom" aria-label="Webverse homeroom" data-proof="closed">
+      <h2>Homeroom</h2>
+      <p id="homeroom-proof" role="status">Universe search in this tab is not done yet. Buy links stay closed until Kingdom intel is checked and an internet search finishes here.</p>
+      <div class="homeroom-row">
+        <button type="button" id="universe-open">UNIVERSE</button>
+        <button type="button" id="purchase-open" aria-expanded="false" aria-controls="purchase-panel">Sage purchase portal</button>
+      </div>
+      <div id="universe-panel">
+        <p>Click UNIVERSE, then search. Kingdom intel is checked first. The internet search runs in this same tab. Nothing is saved. We are a third party: the site you open is outside the Kingdom, and whether it is real is your discernment.</p>
+        <div id="universe-intel" aria-live="polite"></div>
+        <form class="homeroom-form" id="universe-form" action="#" method="get">
+          <label for="universe-q">Search the UNIVERSE</label>
+          <input id="universe-q" type="text" maxlength="200" autocomplete="off" enterkeyhint="search">
+          <button type="submit">Search</button>
+        </form>
+        <p id="universe-status" role="status"></p>
+      </div>
+      <div id="sage-freewill" hidden>
+        <p class="homeroom-kicker">Sage</p>
+        <p id="sage-freewill-text"></p>
+      </div>
+      <div id="purchase-panel" hidden>
+        <h3>Sage purchase portal</h3>
+        <p>Guest research stops before Pay. We are a third party. This page does not take a card and does not press a buy button. Typed yes shows the seller's link for you to open.</p>
+        <p>Buying on request stays closed on this page.</p>
+        <div id="purchase-intel" aria-live="polite"></div>
+        <form class="homeroom-form" id="purchase-form" action="#" method="get">
+          <label for="purchase-q">What do you want to research?</label>
+          <input id="purchase-q" type="text" maxlength="200" autocomplete="off">
+          <button type="submit">Research</button>
+        </form>
+        <p id="purchase-status" role="status"></p>
+        <div class="homeroom-picks" id="purchase-rows"></div>
+        <div id="purchase-card" hidden></div>
+        <div class="homeroom-yes">
+          <label for="purchase-yes">Type yes for this item, seller, and total</label>
+          <input id="purchase-yes" type="text" maxlength="12" autocomplete="off">
+          <button type="button" id="purchase-yes-btn">Confirm yes</button>
+        </div>
+        <p id="purchase-error" role="status"></p>
+        <div id="purchase-handoff" hidden></div>
+      </div>
+      <div class="homeroom-feedback">
+        <h3>Playtest notes (optional)</h3>
+        <p>Both notes are optional. They stay in this tab and are not sent anywhere.</p>
+        <label for="fb-universe">UNIVERSE search</label>
+        <textarea id="fb-universe" maxlength="1000"></textarea>
+        <label for="fb-purchase">Purchase research</label>
+        <textarea id="fb-purchase" maxlength="1000"></textarea>
+        <button type="button" id="fb-keep">Keep for this tab</button>
+        <p id="fb-status" role="status"></p>
+      </div>
+    </section>
+
     <section class="doors" aria-label="Offers">
       <h2>Doors</h2>
       <p>Live links only. Prices shown where supplied.</p>
@@ -260,16 +315,17 @@
   <script src="/base/sage-actions.js?v=1" defer></script>
   <script src="/base/sage-lease.js?v=1"></script>
   <script src="/base/seat-key.js?v=2"></script>
-  <script type="module" src="/base/universe-search.js?v=2"></script>
-  <script type="module" src="/base/sage-portal.js?v=4"></script>
+  <script type="module" src="/base/universe-search.js?v=3"></script>
+  <script type="module" src="/base/sage-portal.js?v=5"></script>
   <script type="module" src="/base/base.js?v=70"></script>
+  <script type="module" src="/base/homeroom-wire.js?v=1"></script>
   <script type="module" src="/base/universe-find.js?v=2"></script>
   <script type="module" src="/base/content-shelf.js?v=4"></script>
   <script type="module" src="/base/round-table-scroll.js?v=3"></script>
   <script type="module" src="/base/sage-calendar-feed.js?v=4"></script>
   <script src="/base/sage-book.js?v=9" defer></script>
   <script src="/base/human-todo.js?v=2" defer></script>
-  <script type="module" src="/base/sage-3d.js?v=120"></script>
+  <script type="module" src="/base/sage-3d.js?v=121"></script>
   <!-- local-move.js retired 2026-12-03 (camera hijack left a gray screen); walk.js replaces it and drives the camera through a hook inside sage-3d.js -->
   <script type="module" src="/base/walk.js?v=10"></script>
   <script type="module" src="/base/outside-realm.js?v=4"></script>

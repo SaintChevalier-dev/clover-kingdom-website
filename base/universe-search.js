@@ -11,7 +11,21 @@ import { cleanSearch, SEARCH_ERRORS, searchIntent, sageSearchLine } from "./univ
 const AUTH = "https://auth.cloverkingdom.net";
 let last = null;
 
-function emit(pulse) { try { window.dispatchEvent(new CustomEvent("ckw:universe-search", { detail: { search: last, pulse: !!pulse } })); } catch (_) {} }
+function emit(pulse, source) { try { window.dispatchEvent(new CustomEvent("ckw:universe-search", { detail: { search: last, pulse: !!pulse, source: source || "" } })); } catch (_) {} }
+
+/* Kingdom intel first, in this tab, then the internet search below. The hook is optional and local. */
+async function kingdomFirst(query) {
+  let notes = [];
+  try {
+    const hook = window.ckwKingdomIntel;
+    if (hook && hook.ready && typeof hook.ready.then === "function") await hook.ready;
+    if (hook && typeof hook.match === "function") {
+      const m = hook.match(query);
+      if (Array.isArray(m)) notes = m.filter((x) => typeof x === "string").slice(0, 3);
+    }
+  } catch (_) { notes = []; }
+  try { window.dispatchEvent(new CustomEvent("ckw:kingdom-intel", { detail: { query: String(query).slice(0, 200), notes } })); } catch (_) {}
+}
 
 export function get() { return last ? { ...last, results: last.results.map((r) => ({ ...r })) } : null; }
 
@@ -20,7 +34,7 @@ export function update(search, opts) {
   const c = cleanSearch(search); if (!c) return null;
   last = c;
   try { window.__CKW_LAST_SEARCH = c; } catch (_) {}
-  emit(!opts || opts.pulse !== false);
+  emit(!opts || opts.pulse !== false, opts && opts.source);
   return get();
 }
 
@@ -28,13 +42,16 @@ export function update(search, opts) {
 export async function run(query, source) {
   const q = String(query == null ? "" : query).trim();
   if (q.length < 2) return { ok: false, error: "query_required" };
+  await kingdomFirst(q);
   const ctl = typeof AbortController === "function" ? new AbortController() : null;
   const t = ctl ? setTimeout(() => ctl.abort(), 20000) : null;
+  const posted = source === "portal" || source === "purchase" ? "portal" : "sage";
+  const heard = source === "purchase" ? "purchase" : posted;
   try {
-    const r = await fetch(AUTH + "/api/universe/search", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q.slice(0, 200), source: source === "portal" ? "portal" : "sage" }), signal: ctl ? ctl.signal : undefined });
+    const r = await fetch(AUTH + "/api/universe/search", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q.slice(0, 200), source: posted }), signal: ctl ? ctl.signal : undefined });
     let j = null; try { j = await r.json(); } catch (_) { j = null; }
     if (!r.ok || !j || !j.ok) { const e = j && typeof j.error === "string" && SEARCH_ERRORS[j.error] ? j.error : (r.status === 429 ? "rate_limited" : "universe_unavailable"); return { ok: false, error: e, status: r.status }; }
-    const shown = update(j.search, { pulse: true });
+    const shown = update(j.search, { pulse: true, source: heard });
     return shown ? { ok: true, search: shown } : { ok: false, error: "search_unavailable" };
   } catch (_) { return { ok: false, error: "network" }; }
   finally { if (t) clearTimeout(t); }

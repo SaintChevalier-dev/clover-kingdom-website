@@ -131,6 +131,10 @@ test("window.sagePortal: open / get / close / applyAction, the viewer and the st
   assert.equal(P.get().host, "en.wikipedia.org"); assert.ok(dom.byId("sp-frame"));
   dom.byId("sp-hide").click(); assert.equal(ov.hidden, true); assert.equal(P.get().state, "active", "hiding the viewer keeps the portal open");
   dom.byId("sp-close").click(); assert.equal(P.get().state, "idle");
+  window.dispatchEvent(new CustomEvent("ckw:universe-click", { detail: { source: "homeroom" } }));
+  assert.equal(ov.hidden, true, "the homeroom UNIVERSE button does not cover the page with the portal viewer");
+  window.dispatchEvent(new CustomEvent("ckw:universe-click", { detail: {} }));
+  assert.equal(ov.hidden, false, "a click on the room portal still opens the viewer");
   assert.deepEqual(P.command("close the universe portal"), { kind: "close" });
 });
 
@@ -160,8 +164,8 @@ test("the 3D portal follows the page state and a click on it opens the viewer", 
   assert.match(hall, /hall\.userData\.universe = furniture\.userData\.universe/);
   assert.match(s3d, /new CustomEvent\("ckw:universe-click"/);
   assert.ok(s3d.indexOf('"ckw:universe-click"') < s3d.indexOf("if (RIG) { if (hit) { noteActive();"), "the portal is checked before the Sage tap");
-  assert.match(idx, /<script type="module" src="\/base\/sage-portal\.js\?v=4"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=(6[2-9]|7[0-9])"><\/script>/);
-  assert.match(idx, /sage-portal\.css\?v=2/);
+  assert.match(idx, /<script type="module" src="\/base\/sage-portal\.js\?v=5"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=(6[2-9]|7[0-9])"><\/script>/);
+  assert.match(idx, /sage-portal\.css\?v=3/);
   const p = read("base/sage-portal.js");
   assert.doesNotMatch(p, /innerHTML|eval\(|new Function|fetch\(/);
   assert.match(p, /rel = "noopener noreferrer"/);
