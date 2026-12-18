@@ -9,7 +9,7 @@ const rd = (p) => readFileSync(join(root, p), "utf8");
 test("an open dialog inside main (Report an issue, Become a member) stays visible while Sage's chat hides main", () => {
   assert.match(rd("base/sage-book.css"), /body\.sage-open main \{ visibility: hidden; \}/);
   assert.match(rd("base/member-panel.css"), /body\.sage-open main > \[role="dialog"\]:not\(\[hidden\]\) \{ visibility: visible; z-index: 60; \}/);
-  assert.match(rd("index.html"), /member-panel\.css\?v=3/);
+  assert.match(rd("index.html"), /member-panel\.css\?v=4/);
   const idx = rd("index.html"), main = idx.slice(idx.indexOf("<main"), idx.indexOf("</main>"));
   for (const id of ["bug-report", "membership-required"]) assert.match(main, new RegExp('<section[^>]*id="' + id + '"[^>]*role="dialog"'));
 });
