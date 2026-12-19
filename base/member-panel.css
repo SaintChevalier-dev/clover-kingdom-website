@@ -51,3 +51,11 @@ body.sage-open main > [role="dialog"]:not([hidden]) { visibility: visible; z-ind
 body.sage-open main > #login:has(> #login-options:not([hidden])) { z-index: 60; }
 body.sage-open #login-options:not([hidden]),
 body.sage-open #login-options:not([hidden]) * { visibility: visible; }
+
+/* 2026-12-19 Mobile login fix: on phones (under 700px wide) the open Become a member screen (#membership-required, z 40,
+   fixed over the whole viewport) covers the Log in button in the top bar (z 30), and a tap there closes the screen instead
+   of opening login. On wider screens the screen is capped at 640px and centered, so Log in stays clear. While that screen is
+   open, lift the top bar and the login choices box above it. !important so this also wins over the z 60 rule above when
+   Sage's chat is open at the same time. */
+body:has(#membership-required:not([hidden])) .ck-topbar { z-index: 61; }
+body:has(#membership-required:not([hidden])) .base > .login { z-index: 61 !important; }
