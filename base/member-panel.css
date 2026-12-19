@@ -43,3 +43,11 @@
    dialog inside main (Report an issue, Become a member) must still show above the chat scroll. Before this, "How do I report an
    issue?" and the Report an issue chip opened an invisible form. */
 body.sage-open main > [role="dialog"]:not([hidden]) { visibility: visible; z-index: 60; }
+
+/* 2026-12-18 Login fix: the Log in button stays visible while Sage's chat scroll is open (it is in the top bar), but the
+   Email / GitHub / Discord panel (#login-options) sits inside main, which sage-book.css hides then
+   (body.sage-open main { visibility: hidden; }). The panel opened but nobody could see it, so Log in looked broken.
+   Same remedy as the dialog rule above: show the open panel, and lift its #login box (z 6) above the scroll (z 29). */
+body.sage-open main > #login:has(> #login-options:not([hidden])) { z-index: 60; }
+body.sage-open #login-options:not([hidden]),
+body.sage-open #login-options:not([hidden]) * { visibility: visible; }
