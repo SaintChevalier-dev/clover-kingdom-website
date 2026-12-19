@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-88ef92ef2c86",
-      "target": "github",
-      "title": "test: fix universe tour assertion (escaped regex)",
-      "ts": "2026-12-13T07:59:58-06:00"
-    },
-    {
       "id": "commit-8afe297442c3",
       "target": "github",
       "title": "Webverse: CLOVER KINGDOM CONTENT bookshelf (was GITHUB…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Add the day-page back arrow next to the calendar close…",
       "ts": "2026-12-15T10:25:14-06:00"
+    },
+    {
+      "id": "commit-06bf79a8417b",
+      "target": "github",
+      "title": "Keep login options visible while Sage chat is open",
+      "ts": "2026-12-18T10:33:17Z"
     }
   ]
 }
