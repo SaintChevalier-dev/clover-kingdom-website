@@ -292,10 +292,15 @@ body.sage-globe #sage-scroll.sage-rolling-up::after { display: none; }
 .offer-chip:hover, .offer-chip:focus-visible { background: rgba(201,164,76,.22); outline: none; border-color: #e8c877; }
 body.sage-open #sage-scroll .offer-chip { color: #6b1d12; border-color: rgba(122,72,28,.75); background: rgba(255,248,228,.45); text-shadow: none; }
 body.sage-open #sage-scroll .offer-chip:hover, body.sage-open #sage-scroll .offer-chip:focus-visible { background: rgba(255,240,200,.8); }
-/* "Don't show again" beside a Get it chip (2026-12-13): small and quiet, never louder than the offer itself */
-.mute-chip { font-size: 11.5px; padding: 3px 9px; margin-left: 6px; opacity: .78; border-style: dashed; }
+/* Inline Sage offer card: one offer at a time, with a quiet "Not interested" control */
+.msg-offer-card { display: flex; }
+.offer-card-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%;
+  padding: 7px 9px; border: 1px solid rgba(232,200,119,.4); border-radius: 12px; background: rgba(0,0,0,.18); }
+body.sage-open #sage-scroll .offer-card-inline { border-color: rgba(122,72,28,.45); background: rgba(255,248,228,.35); }
+/* "Not interested" beside an offer (quiet, never louder than the offer itself) */
+.mute-chip { font-size: 12px; padding: 5px 10px; margin-left: 0; opacity: .86; border-style: dashed; min-height: 28px; }
 .mute-chip:hover, .mute-chip:focus-visible { opacity: 1; }
-.msg-buy .buy-chip + .mute-chip { margin-right: 8px; }
+.msg-buy .buy-chip + .mute-chip, .msg-offer .offer-chip + .mute-chip { margin-right: 0; }
 
 /* Chat next steps, essence line, long words (2026-12-10 playtest) */
 .sage-scroll .msg { overflow-wrap: anywhere; }
