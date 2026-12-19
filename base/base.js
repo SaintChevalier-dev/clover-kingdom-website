@@ -1086,6 +1086,9 @@ function sayWithSources(text, search) {
    never sent to the server, and never inside a web search (the search intent runs first). */
 let roomCoreP = null;
 function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=5").catch(() => null); return roomCoreP; }
+/* Cave command room travel (2026-12-16): the pure ask lives in cave-command-core.js. This only speaks and dispatches the move. */
+let caveCoreP = null;
+function caveCore() { if (!caveCoreP) caveCoreP = import("./cave-command-core.js?v=1").catch(() => null); return caveCoreP; }
 /* Round Table "Table a Topic" focus lock (2026-12-13): the pure intents and the prompt frame live in round-table-core.js (tested); the scroll
    itself is round-table-scroll.js (window.CKWRoundTable). While a topic is tabled every message stays on it; see the submit handler. */
 let tableCoreP = null;
@@ -1643,6 +1646,24 @@ if (form) form.addEventListener("submit", async (e) => {
       if (last) { last.setAttribute("data-source", "room-item"); last.setAttribute("data-room-item", rr.kind); last.setAttribute("data-board", "skip"); if (rr.tab) last.setAttribute("data-shelf-tab", rr.tab); }
       act(rr.kind === "shelf" || rr.kind === "inventory" ? "teach" : "nod");
       silentWrite(q, rr.text);
+      busy = false;
+      return;
+    }
+  }
+  /* Cave command room: "take me to the cave command room" or "room list". The platform in the homeroom is the entry.
+     No agent is called and Assign task stays disconnected (cave-command.js). */
+  if (!locked && !CRISIS_RE.test(q)) {
+    let tr = null;
+    try {
+      const CC = await caveCore();
+      if (CC) tr = CC.sageTravel(CC.roomFromRealm(window.CKW_REALM), q);
+    } catch (_) { tr = null; }
+    if (tr && tr.line) {
+      if (tr.move) { try { window.dispatchEvent(new CustomEvent("ckw:cave-travel", { detail: { room: tr.room, via: "sage", entry: tr.entry || "" } })); } catch (_) {} }
+      const last = say("sage", tr.line);
+      if (last) { last.setAttribute("data-source", "room-travel"); last.setAttribute("data-room", tr.room || ""); last.setAttribute("data-board", "skip"); if (tr.list) last.setAttribute("data-room-list", "1"); }
+      act("nod");
+      silentWrite(q, tr.line);
       busy = false;
       return;
     }
