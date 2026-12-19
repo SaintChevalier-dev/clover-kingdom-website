@@ -10,7 +10,7 @@ h2 { font-size: 16px; margin: 18px 0 8px; }
 .tabs button[aria-pressed="true"] { background: #8a6a1f; color: #fff6dc; }
 .item { border: 1px solid #3f3522; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
 .item strong { display: block; }
-.item a { color: #e8c877; word-break: break-all; }
+.item a, .card a { color: #e8c877; word-break: break-all; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
 .row button.approve { border-color: #5aa06a; }
 .row button.reject { border-color: #a0574a; }

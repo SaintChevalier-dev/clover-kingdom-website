@@ -1,5 +1,6 @@
 body { margin: 0; background: #14110c; color: #f2e6c9; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .card { max-width: 860px; margin: 24px auto; padding: 18px 20px; background: #1d1912; border: 1px solid #5a4a2a; border-radius: 12px; }
+@media (max-width: 520px) { .card { margin: 12px; } }
 h1 { font-size: 22px; margin: 0 0 6px; }
 h2 { font-size: 16px; margin: 18px 0 8px; }
 .muted { color: #b9ab88; font-size: 13px; }

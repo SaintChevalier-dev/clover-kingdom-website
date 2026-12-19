@@ -60,6 +60,7 @@
     var kitsR = pair[0], itemsR = pair[1];
     if ((!kitsR.body || !kitsR.body.ok) && (!itemsR.body || !itemsR.body.ok)) {
       clear(card);
+      card.appendChild(el("p", {}, [el("a", { class: "home", href: "/", text: "Clover Kingdom" })]));
       card.appendChild(el("h1", { text: "Kingdom catalogue" }));
       card.appendChild(el("p", { class: "muted", text: "The catalogue couldn't be reached. Try again in a moment." }));
       return;
@@ -67,6 +68,7 @@
     draw((kitsR.body && kitsR.body.kits) || [], (itemsR.body && itemsR.body.items) || [], (itemsR.body && itemsR.body.note) || NOTE);
   }, function () {
     clear(card);
+    card.appendChild(el("p", {}, [el("a", { class: "home", href: "/", text: "Clover Kingdom" })]));
     card.appendChild(el("h1", { text: "Kingdom catalogue" }));
     card.appendChild(el("p", { class: "muted", text: "The catalogue couldn't be reached. Try again in a moment." }));
   });
