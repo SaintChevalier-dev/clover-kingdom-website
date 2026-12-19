@@ -15,7 +15,7 @@ import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from ".
 import { submitBugReport, listBugReports } from "./bug-reports.js";
 import { applyPenalty, liftPenalty, listPenalties, searchMembers, guestLockStatus, recordIpSeen, ipIsBlocked, edgeInfo, BLOCK_MESSAGE } from "./penalties.js";
 import { submitUniverseSearch } from "./universe-search.js";
-import { universeFind, submitCatalog, ownCatalog, noteCatalog, catalogQueue, reviewCatalog, CATALOG_VERSION } from "./catalog.js";
+import { universeFind, submitCatalog, ownCatalog, noteCatalog, catalogQueue, reviewCatalog, listApprovedItems, listKits, readKit, saveKit, deleteKit, kitItemChange, CATALOG_VERSION, DELIVERY_NOTE } from "./catalog.js";
 import { buyStatus, startAssist, finishAssist } from "./buy.js";
 import { handleBeacon, ownerInsights, noteCatalogUse } from "./insights.js";
 import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } from "./round-table-scrolls.js";
@@ -1350,7 +1350,7 @@ async function route(req, env) {
     try { const r = json(env, await ownerInsights(env)); r.headers.set("Cache-Control", "private, no-store"); return r; }
     catch (_) { return json(env, { ok: false, error: "insights_unavailable" }, 503); }
   }
-  if (k === "POST /api/universe/find" || k === "POST /api/catalog/submit" || k === "POST /api/catalog/own" || k === "POST /api/catalog/note" || k === "POST /api/catalog/review" || k === "POST /api/buy/start" || k === "POST /api/buy/finish") {
+  if (k === "POST /api/universe/find" || k === "POST /api/catalog/submit" || k === "POST /api/catalog/own" || k === "POST /api/catalog/note" || k === "POST /api/catalog/review" || k === "POST /api/catalog/kit" || k === "POST /api/catalog/kit/delete" || k === "POST /api/catalog/kit/item" || k === "POST /api/buy/start" || k === "POST /api/buy/finish") {
     if (await limited(env, req, url.pathname)) return json(env, { ok: false, error: "rate_limited" }, 429);
     if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
     const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
@@ -1379,14 +1379,17 @@ async function route(req, env) {
       else if (k === "POST /api/buy/finish") out = await finishAssist(env, { memberKey, ip, body });
       else {
         if (!owner) return json(env, { error: "forbidden" }, 403);
-        out = await reviewCatalog(env, { reviewer: "owner", body });
+        if (k === "POST /api/catalog/kit") out = await saveKit(env, { reviewer: "owner", body });
+        else if (k === "POST /api/catalog/kit/delete") out = await deleteKit(env, { body });
+        else if (k === "POST /api/catalog/kit/item") out = await kitItemChange(env, { body });
+        else out = await reviewCatalog(env, { reviewer: "owner", body });
       }
     } catch (_) { return json(env, { ok: false, error: "catalog_unavailable" }, 503); }
     await noteCatalogUse(env, k, { tier, body, out }); /* anonymous counters (insights.js); skips errors, never throws */
     if (out.error) { const r = json(env, { ok: false, error: out.error }, out.status || 400); if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter)); return r; }
     if (out.state === "not_live") { const { status: _s, ...pub } = out; const r = json(env, pub, 200); r.headers.set("Cache-Control", "private, no-store"); return r; } /* buy-for-you switched off */
     const { status: _st, ...outPub } = out;
-    const r = json(env, { ...outPub, ok: true }, k === "POST /api/catalog/submit" && !out.already ? 201 : 200);
+    const r = json(env, { ...outPub, ok: true }, (k === "POST /api/catalog/submit" && !out.already) || (k === "POST /api/catalog/kit" && out.created) ? 201 : 200);
     r.headers.set("Cache-Control", "private, no-store");
     return r;
   }
@@ -1402,6 +1405,43 @@ async function route(req, env) {
     const r = json(env, { ok: true, version: CATALOG_VERSION, ...q });
     r.headers.set("Cache-Control", "private, no-store");
     return r;
+  }
+  // Public catalogue reads: approved items and approved kits only. No login. Owner kit queue is a separate owner-only GET.
+  if (k === "GET /api/catalog/items") {
+    try {
+      const items = await listApprovedItems(env);
+      const r = json(env, { ok: true, version: CATALOG_VERSION, items, note: DELIVERY_NOTE });
+      r.headers.set("Cache-Control", "no-store");
+      return r;
+    } catch (_) { return json(env, { ok: false, error: "catalog_unavailable" }, 503); }
+  }
+  if (k === "GET /api/catalog/kits") {
+    try {
+      const q = await listKits(env, {});
+      const r = json(env, { ok: true, version: CATALOG_VERSION, ...q });
+      r.headers.set("Cache-Control", "no-store");
+      return r;
+    } catch (_) { return json(env, { ok: false, error: "catalog_unavailable" }, 503); }
+  }
+  if (k === "GET /api/catalog/kit") {
+    try {
+      const out = await readKit(env, { slug: url.searchParams.get("slug"), id: url.searchParams.get("id") });
+      if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
+      const r = json(env, { ok: true, version: CATALOG_VERSION, kit: out.kit });
+      r.headers.set("Cache-Control", "no-store");
+      return r;
+    } catch (_) { return json(env, { ok: false, error: "catalog_unavailable" }, 503); }
+  }
+  if (k === "GET /api/catalog/kits/queue") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    if (!isOwnerKey(m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    try {
+      const q = await listKits(env, { owner: true, status: url.searchParams.get("status") });
+      const r = json(env, { ok: true, version: CATALOG_VERSION, ...q });
+      r.headers.set("Cache-Control", "private, no-store");
+      return r;
+    } catch (_) { return json(env, { ok: false, error: "catalog_unavailable" }, 503); }
   }
   // Round Table Scrolls (round-table-scrolls.js, migration 0016). Paid Members (and the owner) only: guests 401, unpaid logins 402.
   // member_id is always the session's login row; its own rate-limit bucket so saving a scroll never eats the essence/quest write budget.
