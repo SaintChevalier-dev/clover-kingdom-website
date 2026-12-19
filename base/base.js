@@ -1248,7 +1248,7 @@ async function askLive(userText, who, pageEvent, historyText) {
     if (pageEvent) body.pageEvent = pageEvent;
     /* When a tabled topic frames the prompt, Sage signs the Essence ticket for the visitor's own words (she checks they are inside the message). */
     if (historyText != null && String(historyText) !== String(userText)) body.essenceText = String(historyText).slice(0, 500);
-    try { if (mutedOffers.size) body.mutedOffers = mutedOfferList(); } catch (_) {}
+    try { const hidden = mutedOfferList(); if (hidden.length) body.mutedOffers = hidden; } catch (_) {}
     try { if (window.CKWSageLease) window.CKWSageLease.attach(body); } catch (_) {}
     const headers = { "Content-Type": "application/json" };
     const pass = await getSagePass();
@@ -1291,63 +1291,73 @@ function sourceShelves(d) {
 function offerOf(d) {
   const o = d && d.offer;
   if (!o || typeof o !== "object" || typeof o.title !== "string" || !o.title.trim()) return null;
-  return { id: typeof o.id === "string" ? o.id.slice(0, 40) : "", title: o.title.trim().replace(/\s+/g, " ").slice(0, 90) };
+  return { id: typeof o.id === "string" ? o.id.slice(0, 40) : "", slug: typeof o.slug === "string" ? o.slug.slice(0, 40) : "", title: o.title.trim().replace(/\s+/g, " ").slice(0, 90) };
 }
 const OFFER_YES = "yes, tell me more";
-/* ck-sage-live offers[] (2026-12-13, #65): each { name, price, url }. Only real checkout or Kingdom pages are shown, as link chips under her reply. */
+/* ck-sage-live offers[] (2026-12-13, #65): each { name, price, url }. Only real checkout or Kingdom pages are shown, as link chips under her reply.
+   A slug is kept when present so later member-established offers can use the same dismiss key as Kingdom offers. */
 function offersOf(d) {
   const list = d && Array.isArray(d.offers) ? d.offers : [];
   return list.filter((o) => o && typeof o.name === "string" && o.name.trim() && typeof o.url === "string" && /^https:\/\/(?:buy\.stripe\.com|(?:www\.)?cloverkingdom\.net)(?:\/|$)/.test(o.url))
-    .slice(0, 3).map((o) => ({ id: typeof o.id === "string" ? o.id.replace(/[^a-z0-9-]/gi, "").slice(0, 40) : "", name: o.name.trim().replace(/\s+/g, " ").slice(0, 60), price: o.price == null ? "" : String(o.price).replace(/^\$/, "").slice(0, 12), url: o.url }));
+    .slice(0, 3).map((o) => ({
+      id: typeof o.id === "string" ? o.id.replace(/[^a-z0-9-]/gi, "").slice(0, 40) : "",
+      slug: typeof o.slug === "string" ? o.slug.replace(/[^a-z0-9-]/gi, "").slice(0, 40) : "",
+      name: o.name.trim().replace(/\s+/g, " ").slice(0, 60),
+      price: o.price == null ? "" : String(o.price).replace(/^\$/, "").slice(0, 12),
+      url: o.url
+    }));
 }
-/* "Don't show again" (Jacob 2026-12-13 4:02 PM CT): a person who has looked at an offer can mute it. Page memory only, for Guests AND Members:
-   nothing is written to localStorage or the server, and it resets on refresh (times change). Muted ids ride along as mutedOffers on later chat requests. */
-const mutedOffers = new Set();
-function mutedOfferList() { return Array.from(mutedOffers).slice(0, 12); }
+/* "Not interested" (Jacob): hide that inline offer and remember it for a day in this browser.
+   Works for Kingdom offers and any later member-established offer. The button copy stays "Not interested".
+   Hidden ids still ride along as mutedOffers on later chat requests. */
+const offerDismissApi = (function () {
+  try { return window.CKWSageOfferDismiss || null; } catch (_) { return null; }
+})();
+const offerStore = offerDismissApi ? offerDismissApi.create() : null;
+let buyQueue = null;
+function mutedOfferList() { return offerStore ? offerStore.suppressedOfferIds() : []; }
+function offerIsHidden(offer) { return !!(offerStore && offer && offerStore.isSuppressed(offer)); }
+function clearBuyCards() {
+  buyQueue = null;
+  if (log) log.querySelectorAll(".msg-buy").forEach((n) => n.remove());
+}
+function paintBuyCard() {
+  if (!log) return null;
+  const existing = log.querySelector(".msg-buy");
+  const next = buyQueue && buyQueue.current();
+  if (!next) { if (existing) existing.remove(); buyQueue = null; return null; }
+  const wrap = offerDismissApi.renderBuyCard(document, next, () => {
+    if (buyQueue) buyQueue.dismiss();
+    paintBuyCard();
+  });
+  if (existing && existing.parentNode) existing.replaceWith(wrap);
+  else {
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+    log.appendChild(wrap); if (near) log.scrollTop = log.scrollHeight;
+  }
+  return wrap;
+}
 function showBuyChips(offers) {
   if (!log || !offers || !offers.length) return null;
-  offers = offers.filter((o) => !(o.id && mutedOffers.has(o.id)));
-  if (!offers.length) return null;
-  const wrap = document.createElement("p"); wrap.className = "msg msg-buy";
-  offers.forEach((o) => {
-    const a = document.createElement("a"); a.className = "offer-chip buy-chip"; a.href = o.url; a.target = "_blank"; a.rel = "noopener noreferrer";
-    a.textContent = "Get it: " + o.name + (o.price ? " $" + o.price : ""); wrap.appendChild(a);
-    if (o.id) {
-      const m = document.createElement("button"); m.type = "button"; m.className = "offer-chip mute-chip"; m.setAttribute("data-mute", o.id);
-      m.textContent = "Don't show again"; m.setAttribute("aria-label", "Don't show " + o.name + " again this visit");
-      m.title = "Sage won't bring this offer up again until you refresh";
-      m.addEventListener("click", () => {
-        mutedOffers.add(o.id);
-        const pair = m.previousSibling;
-        if (pair && pair.classList && pair.classList.contains("buy-chip")) pair.remove();
-        m.remove();
-        if (!wrap.querySelector(".buy-chip")) wrap.remove();
-      });
-      wrap.appendChild(m);
-    }
-  });
-  const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
-  log.appendChild(wrap); if (near) log.scrollTop = log.scrollHeight;
-  return wrap;
+  if (!offerDismissApi || !offerStore) return null;
+  buyQueue = offerStore.createQueue(offers);
+  return paintBuyCard();
 }
 function clearOfferChips() { if (log) log.querySelectorAll(".msg-offer").forEach((n) => n.remove()); }
 function showOfferChip(offer) {
   if (!log || !offer || !form || !input) return null;
+  if (offerIsHidden(offer)) return null;
   clearOfferChips();
-  const wrap = document.createElement("p");
-  wrap.className = "msg msg-offer";
-  const b = document.createElement("button");
-  b.type = "button"; b.className = "offer-chip";
-  if (offer.id) b.setAttribute("data-offer", offer.id);
-  b.textContent = "Tell me more: " + offer.title;
-  b.setAttribute("aria-label", "Yes, tell me more about " + offer.title);
-  b.addEventListener("click", () => {
+  const wrap = offerDismissApi ? offerDismissApi.renderMoreCard(document, offer, () => {
     if (busy) return;
     clearOfferChips();
     input.value = OFFER_YES;
     if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event("submit", { cancelable: true }));
-  });
-  wrap.appendChild(b);
+  }, () => {
+    if (offerStore) offerStore.suppress(offer);
+    clearOfferChips();
+  }) : null;
+  if (!wrap) return null;
   const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
   log.appendChild(wrap);
   if (near) log.scrollTop = log.scrollHeight;
@@ -1529,7 +1539,7 @@ if (form) form.addEventListener("submit", async (e) => {
   if (!q) { input.focus(); return; }
   if (busy) return;
   busy = true;
-  clearOfferChips(); clearPlaceChips();
+  clearOfferChips(); clearBuyCards(); clearPlaceChips();
   input.value = "";
   growSageInput();
   const who = visitor();
