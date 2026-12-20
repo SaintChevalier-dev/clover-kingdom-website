@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-62a3492e069c",
-      "target": "github",
-      "title": "Round Table: 'let us table X' phrase; core v2, scroll…",
-      "ts": "2026-12-13T08:45:43-06:00"
-    },
-    {
       "id": "commit-8998dc3e6bbf",
       "target": "github",
       "title": "Round Table: no chalkboard auto-write while a topic is…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Add Not interested dismiss for Sage inline offers",
       "ts": "2026-12-19T20:00:02Z"
+    },
+    {
+      "id": "commit-40c3ffd84358",
+      "target": "github",
+      "title": "Wire Essence Tracks top-bar count to public ESS supply…",
+      "ts": "2026-12-19T20:06:58-06:00"
     }
   ]
 }
