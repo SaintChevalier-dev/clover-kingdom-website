@@ -300,7 +300,8 @@ body.sage-open #sage-scroll .offer-card-inline { border-color: rgba(122,72,28,.4
 /* "Not interested" beside an offer (quiet, never louder than the offer itself) */
 .mute-chip { font-size: 12px; padding: 5px 10px; margin-left: 0; opacity: .86; border-style: dashed; min-height: 28px; }
 .mute-chip:hover, .mute-chip:focus-visible { opacity: 1; }
-.msg-buy .buy-chip + .mute-chip, .msg-offer .offer-chip + .mute-chip { margin-right: 0; }
+.msg-buy .buy-chip + .mute-chip, .msg-buy .gated-chip + .mute-chip, .msg-offer .offer-chip + .mute-chip { margin-right: 0; }
+.gated-chip { text-decoration: none; display: inline-block; }
 
 /* Chat next steps, essence line, long words (2026-12-10 playtest) */
 .sage-scroll .msg { overflow-wrap: anywhere; }

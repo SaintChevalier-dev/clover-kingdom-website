@@ -401,6 +401,25 @@ html, body { overscroll-behavior-y: none; }
 .base > .base-foot { position: fixed; left: 16px; bottom: 10px; z-index: 2; margin: 0; max-width: min(640px, calc(100vw - 260px)); }
 @media (min-width: 700px) { .base > .login { padding: 6px 20px 0; } .base > .base-foot { left: 20px; } }
 
+/* Webverse offer doors: a visible HUD plaque over the hall. The 3D yard is a fixed full-screen layer, so this list cannot live in normal page flow. */
+.doors { position: fixed; left: 16px; top: 92px; z-index: 8; max-width: min(380px, calc(100vw - 84px)); color: #f3ead2; text-shadow: 0 1px 2px #000, 0 0 6px rgba(0,0,0,.95); }
+.doors-toggle, .doors-close { font: inherit; font-size: 13px; color: #ffd98a; background: rgba(10,10,11,.72); border: 1px solid rgba(232,200,119,.8); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.doors-panel { margin-top: 8px; max-height: min(68vh, 560px); overflow: auto; padding: 10px 12px; background: rgba(10,10,11,.86); border: 1px solid rgba(201,164,76,.5); border-radius: 10px; }
+.doors-panel[hidden] { display: none; }
+.doors h2 { margin: 0 0 6px; font-size: 16px; color: #ffd98a; }
+.doors p { margin: 0 0 8px; font-size: 14px; }
+.doors ul { margin: 0; padding: 0 0 0 18px; }
+.doors li { margin: 0 0 6px; }
+.doors a { color: #ffd98a; }
+.door-templates-head { list-style: none; margin: 10px 0 6px -18px; }
+.door-badge { font-size: 12px; }
+.door-badge.staged { color: #f0a090; }
+.door-badge.owned { color: #9fd3a8; }
+.doors-close { margin-top: 8px; }
+@media (min-width: 700px) { .doors { left: 20px; top: 72px; max-width: min(420px, calc(100vw - 120px)); } }
+@media (max-width: 699px) { .doors { top: 128px; } }
+body.sage-open .doors, body.ckw-chat-open .doors { visibility: hidden; }
+
 /* Sage Web Search (2026-12-13): the sources under Sage's answer */
 .msg-sources { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .msg-source { display: block; padding: 4px 8px; border: 1px solid #5a4a22; border-radius: 6px; background: #17140c; font-size: 0.92em; line-height: 1.35; overflow-wrap: anywhere; text-decoration: none; }

@@ -38,6 +38,8 @@ test("the public registry lists the 7 live Scroll doors and 4 staged paid templa
     assert.equal(o.kind, "grok_bot_template");
     assert.equal(o.state, "staged");
     assert.equal(o.freeAccess, false);
+    assert.equal(o.gated, true);
+    assert.equal(o.checkoutOpen, false);
     assert.equal(o.buyUrl, null);
     assert.equal(o.priceLabel, null);
     assert.equal(o.priceCents, null);
@@ -52,6 +54,25 @@ test("OfferShownInSage hides staged, dismissed, and owned offers", () => {
   assert.equal(Offers.offerShownInSage(live, [], ["roster"]), false);
   assert.equal(Offers.offerShownInSage(staged, [], []), false);
   assert.equal(Offers.offerShownInSage({ id: "roster", state: "live" }, ["spark"], ["book"]), true);
+  assert.equal(Offers.offerShownAsGatedInSage(staged, [], []), true);
+  assert.equal(Offers.offerShownAsGatedInSage(staged, ["grok_bot_template_sage"], []), false);
+  assert.equal(Offers.offerShownAsGatedInSage(staged, [], ["grok_bot_template_sage"]), false);
+});
+
+test("Sage catalog chips keep live Stripe doors and gated templates apart", () => {
+  const general = Offers.catalogSageOffers(Offers.listOffers(), [], [], { q: "what are the offers?", reply: "", paidMember: false });
+  assert.equal(general.buy.length, 3);
+  assert.ok(general.buy.every((o) => /^https:\/\/buy\.stripe\.com\//.test(o.url)));
+  const spark = Offers.catalogSageOffers(Offers.listOffers(), [], [], { q: "how much is spark?", reply: "", paidMember: false });
+  assert.deepEqual(spark.buy.map((o) => o.id), ["spark"]);
+  assert.equal(spark.buy[0].url, "https://buy.stripe.com/14A14n0r835S3p86Rgbsc07");
+  const templates = Offers.catalogSageOffers(Offers.listOffers(), [], [], { q: "tell me about the grok bot archetype templates", reply: "", paidMember: false, templates: true });
+  assert.equal(templates.gated.length, 4);
+  assert.ok(templates.gated.every((o) => o.buyUrl == null && o.priceLabel == null && o.gated === true));
+  const paid = Offers.catalogSageOffers(Offers.listOffers(), [], [], { q: "membership", reply: "", paidMember: true });
+  assert.equal(paid.buy.some((o) => o.id === "membership"), false);
+  const dismissed = Offers.catalogSageOffers(Offers.listOffers(), ["spark"], [], { q: "spark", reply: "" });
+  assert.equal(dismissed.buy.length, 0);
 });
 
 test("the storefront and registries stay public-safe and keep the live Stripe doors", () => {
@@ -63,7 +84,7 @@ test("the storefront and registries stay public-safe and keep the live Stripe do
   const blob = [html, js, css, front, worker, rd("docs/OFFERS_AND_TEMPLATE_GATING.md")].join("\n");
   for (const [, url] of LIVE_DOORS) assert.ok(blob.includes(url), url);
   assert.match(html, /\/offers\/offers\.js\?v=1/);
-  assert.match(html, /kingdom-offers\.js\?v=1/);
+  assert.match(html, /kingdom-offers\.js\?v=2/);
   assert.match(html, /never free/);
   assert.match(js, /Paid/);
   assert.match(js, /Gated/);
@@ -86,6 +107,14 @@ test("the storefront and registries stay public-safe and keep the live Stripe do
   assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/7sY14nddUfSE9Nw7Vkbsc06/);
   assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/14A14n0r835S3p86Rgbsc07/);
   assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/14AfZh8XE6i4bVEfnMbsc08/);
+  assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/fZu8wP3Dk5e00cWejIbsc09/);
+  assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/7sY8wP2zgdKwf7Qa3sbsc0a/);
+  assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/9B64gzddUbCo7Fo2B0bsc0c/);
+  assert.match(rd("index.html"), /webverse-offers\.js\?v=1/);
+  assert.match(rd("index.html"), /Not open yet/);
+  assert.match(rd("base/webverse-offers.js"), /Paid/);
+  assert.match(rd("base/webverse-offers.js"), /Gated/);
+  assert.doesNotMatch(rd("base/webverse-offers.js"), /innerHTML|priceCents:\s*[1-9]/);
   assert.equal(fs.existsSync(new URL("../workers/ckw-auth/migrations/0022_catalog_kits.sql", import.meta.url)), false);
   assert.match(rd("workers/ckw-auth/migrations/0023_paid_offer_entitlements.sql"), /CREATE TABLE IF NOT EXISTS offer_entitlements/);
   assert.match(rd("docs/OFFERS_AND_TEMPLATE_GATING.md"), /OfferShownInSage/);

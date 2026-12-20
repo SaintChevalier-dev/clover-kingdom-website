@@ -111,11 +111,13 @@ test("template checkout fails closed until the live price env var is set", async
   const { env, db } = makeEnv();
   addMember(db, "gh:42", "Buyer");
   const tok = await addSession(db, "gh:42");
-  const closed = await call(env, "POST", "/api/offers/grok_bot_template_sage/checkout", { tok, body: {} });
-  assert.equal(closed.status, 503);
-  assert.equal((await closed.json()).error, "offer_not_live");
-  const guest = await call(env, "POST", "/api/offers/grok_bot_template_sage/checkout", { body: {} });
-  assert.equal(guest.status, 401);
+  for (const id of ["grok_bot_template_sage", "grok_bot_template_knight", "grok_bot_template_painter", "grok_bot_template_roster"]) {
+    const closed = await call(env, "POST", "/api/offers/" + id + "/checkout", { tok, body: {} });
+    assert.equal(closed.status, 503, id);
+    assert.equal((await closed.json()).error, "offer_not_live", id);
+    const guest = await call(env, "POST", "/api/offers/" + id + "/checkout", { body: {} });
+    assert.equal(guest.status, 401, id);
+  }
 });
 
 test("live template checkout opens a one-time Stripe session and stays under 6 per hour", async () => {
