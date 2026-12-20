@@ -744,7 +744,14 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
   let result = { skipped: "unhandled", type: event.type };
   try {
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
-      result = await fulfillCheckoutSession(env, obj, request, livemode, event.created);
+      // One-time paid offers (mode payment + metadata.offer_id) grant offer_entitlements.
+      // Membership stays on the subscription path below.
+      if (obj && obj.mode === "payment") {
+        const offers = await import("./offers.js");
+        result = await offers.fulfillPaidOfferCheckout(env, obj);
+      } else {
+        result = await fulfillCheckoutSession(env, obj, request, livemode, event.created);
+      }
     } else if (event.type === "customer.subscription.created" || event.type === "customer.subscription.updated") {
       const id = obj && obj.id;
       if (!id) return { ok: false, status: 503, error: "missing_subscription", type: event.type };
@@ -764,7 +771,13 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
     } else if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
       result = await applyInvoiceEvent(env, obj, "paid", request, livemode, event.created);
     } else if (event.type === "charge.refunded" || event.type === "charge.dispute.created" || event.type === "dispute.created") {
-      result = await revokeFromStripeObject(env, event.type, obj, request, { ...opts, eventId: event.id, eventType: event.type });
+      // A full refund or dispute whose payment intent matches a paid offer flips that entitlement
+      // to refunded/disputed and stops. Membership refunds still follow revokeFromStripeObject.
+      const offers = await import("./offers.js");
+      const offerFlip = await offers.revokeOfferEntitlementFromStripe(env, event.type, obj, request);
+      if (offerFlip && offerFlip.error) result = offerFlip;
+      else if (offerFlip && offerFlip.matched) result = offerFlip;
+      else result = await revokeFromStripeObject(env, event.type, obj, request, { ...opts, eventId: event.id, eventType: event.type });
     }
   } catch (_) {
     return { ok: false, status: 500, error: "handler_error", type: event.type };

@@ -745,7 +745,7 @@ function buildOffers() {
   const wrap = pageShell("The merchant's table", "Offers",
     "The merchant's table, laid out. Paid offers are listed first; ask about anything else you see. No promises of results.",
     `<div class="offer-rows">${items}</div>
-     <p class="muted" style="margin-top:20px">Want to know more? <a href="#/join">See how to join</a>, or read the <a href="#/faq">questions people ask</a>.</p>
+     <p class="muted" style="margin-top:20px">The full paid list, including gated Grok Bot archetype templates, is on the <a href="/offers/">Offers storefront</a>. Want to know more? <a href="#/join">See how to join</a>, or read the <a href="#/faq">questions people ask</a>.</p>
      <div class="cta-row cta-left">${APPLY_BUTTON}${DISCORD_BUTTON()}</div>`);
   wirePageButtons(wrap);
   return wrap;
