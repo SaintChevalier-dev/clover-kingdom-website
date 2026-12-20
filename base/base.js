@@ -31,7 +31,7 @@ const SAGE_RESPONSES = [
 ];
 
 const SAGE_FAQ = [
-  { re: /\b(free|cost|price|priced|pay|payment|subscription)\b/, a: "Exploring as a Guest and talking with Sage cost nothing. Membership is $33 a month. Paid offers are on the Offers page: SME Pack 1 and the book at $33 each, Spark at $27, Guided at $97, Done-for-you at $297, and Roster at $897." },
+  { re: /\b(free|cost|price|priced|pay|payment|subscription)\b/, a: "Exploring as a Guest and talking with Sage cost nothing. Membership is $33 a month. Paid offers are on the Offers page at /offers/: SME Pack 1 and the book at $33 each, Spark at $27, Guided at $97, Done-for-you at $297, and Roster at $897. Grok Bot archetype templates are paid and gated." },
   { re: /\b(welcome|who can join|anyone)\b/, a: "Yes. Everyone is welcome. Join our internet kingdom, and we help you build up your own kingdom in real life. The full rules live in #rules on the Clover Kingdom Discord. Breaking them puts your place in the Kingdom at risk." },
   { re: /\b(magic knight|mk\b|what is a rank)\b/, a: "Magic Knights is what the Discord community is called for now. On the website, people who join are simply Members. Nobody is handed a title they did not choose: if someone wants to be called a Magic Knight, that becomes clear over time through their own checkable work. A form is not a rank. The ranks are on the Ranks page." },
   { re: /\b(what is this|what is the clover kingdom|what is clover kingdom)\b/, a: "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. It has a Discord community, a house of archetypes, librarians who serve the Kingdom and its people, and written intelligence the House keeps." },
@@ -270,6 +270,7 @@ function setMemberLinks(on) {
 }
 function showSignedOut(msg) {
   session = null;
+  ownedOfferIds = [];
   publishMe({ signedIn: false });
   window.CKW_MEMBER = false;
   setPassage(false);
@@ -753,6 +754,7 @@ function publishMe(me) {   /* Dec 12: the Calendar Feed panel (sage-calendar-fee
 }
 function showSignedIn(me) {
   session = me;
+  refreshOwnedOffers();
   publishMe(me);
   window.CKW_MEMBER = roomsOpen();
   window.CKW_OPERATOR = window.CKW_SEAT_KEY ? window.CKW_SEAT_KEY.view(me).operator : "member";
@@ -1299,13 +1301,14 @@ const OFFER_YES = "yes, tell me more";
 function offersOf(d) {
   const list = d && Array.isArray(d.offers) ? d.offers : [];
   return list.filter((o) => o && typeof o.name === "string" && o.name.trim() && typeof o.url === "string" && /^https:\/\/(?:buy\.stripe\.com|(?:www\.)?cloverkingdom\.net)(?:\/|$)/.test(o.url))
-    .slice(0, 3).map((o) => ({
-      id: typeof o.id === "string" ? o.id.replace(/[^a-z0-9-]/gi, "").slice(0, 40) : "",
-      slug: typeof o.slug === "string" ? o.slug.replace(/[^a-z0-9-]/gi, "").slice(0, 40) : "",
+    .map((o) => ({
+      id: typeof o.id === "string" ? o.id.replace(/[^a-z0-9_-]/gi, "").slice(0, 40) : "",
+      slug: typeof o.slug === "string" ? o.slug.replace(/[^a-z0-9_-]/gi, "").slice(0, 40) : "",
       name: o.name.trim().replace(/\s+/g, " ").slice(0, 60),
       price: o.price == null ? "" : String(o.price).replace(/^\$/, "").slice(0, 12),
-      url: o.url
-    }));
+      url: o.url,
+      state: typeof o.state === "string" ? o.state : ""
+    })).filter((o) => offerShownInSage(o)).slice(0, 3);
 }
 /* "Not interested" (Jacob): hide that inline offer and remember it for a day in this browser.
    Works for Kingdom offers and any later member-established offer. The button copy stays "Not interested".
@@ -1313,10 +1316,35 @@ function offersOf(d) {
 const offerDismissApi = (function () {
   try { return window.CKWSageOfferDismiss || null; } catch (_) { return null; }
 })();
+const kingdomOffersApi = (function () {
+  try { return window.CKWKingdomOffers || null; } catch (_) { return null; }
+})();
 const offerStore = offerDismissApi ? offerDismissApi.create() : null;
 let buyQueue = null;
+let ownedOfferIds = [];
 function mutedOfferList() { return offerStore ? offerStore.suppressedOfferIds() : []; }
 function offerIsHidden(offer) { return !!(offerStore && offer && offerStore.isSuppressed(offer)); }
+/* OfferShownInSage(offer, dismissedIds, ownedIds) =
+     (offer.state == "live") AND (offer.id not in dismissedIds) AND (offer.id not in ownedIds) */
+function offerShownInSage(offer) {
+  const dismissed = mutedOfferList();
+  if (kingdomOffersApi && typeof kingdomOffersApi.offerShownInSage === "function") {
+    const state = typeof kingdomOffersApi.sageOfferState === "function" ? kingdomOffersApi.sageOfferState(offer) : (offer && offer.state);
+    return kingdomOffersApi.offerShownInSage(Object.assign({}, offer, { state: state || "live" }), dismissed, ownedOfferIds);
+  }
+  return !offerIsHidden(offer);
+}
+function refreshOwnedOffers() {
+  if (!session) { ownedOfferIds = []; return Promise.resolve(ownedOfferIds); }
+  return fetch(CKW_AUTH + "/api/offers", { method: "GET", credentials: "include", cache: "no-store" })
+    .then((r) => r.json().catch(() => ({})))
+    .then((data) => {
+      const list = data && Array.isArray(data.offers) ? data.offers : [];
+      ownedOfferIds = list.filter((o) => o && o.owned && o.id).map((o) => o.id);
+      return ownedOfferIds;
+    })
+    .catch(() => ownedOfferIds);
+}
 function clearBuyCards() {
   buyQueue = null;
   if (log) log.querySelectorAll(".msg-buy").forEach((n) => n.remove());
@@ -1340,13 +1368,14 @@ function paintBuyCard() {
 function showBuyChips(offers) {
   if (!log || !offers || !offers.length) return null;
   if (!offerDismissApi || !offerStore) return null;
+  offers = offers.filter((o) => offerShownInSage(o));
   buyQueue = offerStore.createQueue(offers);
   return paintBuyCard();
 }
 function clearOfferChips() { if (log) log.querySelectorAll(".msg-offer").forEach((n) => n.remove()); }
 function showOfferChip(offer) {
   if (!log || !offer || !form || !input) return null;
-  if (offerIsHidden(offer)) return null;
+  if (!offerShownInSage(offer)) return null;
   clearOfferChips();
   const wrap = offerDismissApi ? offerDismissApi.renderMoreCard(document, offer, () => {
     if (busy) return;
@@ -1368,7 +1397,7 @@ function showOfferChip(offer) {
    goto: the view glides to that place (sage-3d.js) and Sage gestures; on a phone the chat is a small globe, so a chip lets the
    visitor close it and go. link: a chip opens a real published page (payment only ever happens there, never in the chat). */
 const GOTO_PLACES = { table: "the round table", research: "the Research shelf", web: "the Web shelf", intel: "the Kingdom Intel shelf", door: "the door to the study", study: "your study" };
-const LINK_PLACES = { offers: "/classic/#/offers", join: "/classic/#/join", privacy: "/privacy/" };
+const LINK_PLACES = { offers: "/offers/", join: "/classic/#/join", privacy: "/privacy/" };
 const NAV_HINT = /\b(take me|bring me|show me|walk me|lead me|guide me|go (to|back to|over to)|head (to|over)|let'?s go|can (we|i|you) (go|see|visit))\b/i;
 function actionOf(d) {
   const a = d && d.action;
@@ -1378,7 +1407,7 @@ function actionOf(d) {
     if (a.place === "study" && !roomsOpen()) return null; /* the server already checked membership; a signed-out page can't open it anyway */
     return { type: "goto", place: a.place, label: label || GOTO_PLACES[a.place] };
   }
-  if (a.type === "link" && Object.prototype.hasOwnProperty.call(LINK_PLACES, a.place) && a.href === LINK_PLACES[a.place]) return { type: "link", place: a.place, href: LINK_PLACES[a.place], label: label || a.place };
+  if (a.type === "link" && Object.prototype.hasOwnProperty.call(LINK_PLACES, a.place) && (a.href === LINK_PLACES[a.place] || (a.place === "offers" && a.href === "/classic/#/offers"))) return { type: "link", place: a.place, href: LINK_PLACES[a.place], label: label || a.place };
   return null;
 }
 /* A Member's first visit to an area (once per area, ever) earns a little essence; the server checks the area and remembers it. */
@@ -1454,7 +1483,7 @@ const MEMBERSHIP_INVITE = "Membership is open: $33 a month. Press Become a membe
 const STEP_CHIPS = {
   membership: { label: "Become a member", act: "join", re: /member|join|become|invit|sign ?up/i },
   archetypes: { label: "Meet the archetypes", href: "/classic/#/archetypes", re: /archetype|\bsis?\b|teacher|knight|painter|healer|seat/i },
-  offers: { label: "Explore the offers", href: "/classic/#/offers", re: /offer|price|cost|how much|pack|\$\d|paid|buy/i },
+  offers: { label: "Explore the offers", href: "/offers/", re: /offer|price|cost|how much|pack|\$\d|paid|buy/i },
   essence: { label: "See Essence Tracks", act: "essence", re: /essence|\bess\b|earn|points|vessel/i },
   report: { label: "Report an issue", act: "report", re: /report an issue|\bbugs?\b|broken|not working/i },
   kingdom: { label: "Explore the Kingdom", href: "/classic/", re: /webverse|own (?:part|room|study|space)|create|build|explore|kingdom|library|school/i }

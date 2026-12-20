@@ -12,5 +12,6 @@ Public notes for the people and archetypes who build cloverkingdom.net. Everythi
 | [ci-loops.md](ci-loops.md) | Smoke test and leak scan automation (waiting on a GitHub permission) |
 | [sage-3d-phase6.md](sage-3d-phase6.md) | Path from the 2D sprite to a 3D Sage |
 | [roadmap-status.md](roadmap-status.md) | The six-phase site path and where each step stands |
+| [OFFERS_AND_TEMPLATE_GATING.md](OFFERS_AND_TEMPLATE_GATING.md) | Unified offers, paid Grok Bot archetype templates, checkout, and Sage visibility |
 
 Wording rule: say "archetype", never "SI".

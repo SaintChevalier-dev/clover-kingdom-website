@@ -17,6 +17,9 @@ import { applyPenalty, liftPenalty, listPenalties, searchMembers, guestLockStatu
 import { submitUniverseSearch } from "./universe-search.js";
 import { universeFind, submitCatalog, ownCatalog, noteCatalog, catalogQueue, reviewCatalog, CATALOG_VERSION } from "./catalog.js";
 import { buyStatus, startAssist, finishAssist } from "./buy.js";
+import {
+  listPublicOffers, createOfferCheckout, readOfferDelivery, upsertOfferDelivery, offerIdOk,
+} from "./offers.js";
 import { handleBeacon, ownerInsights, noteCatalogUse } from "./insights.js";
 import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } from "./round-table-scrolls.js";
 import {
@@ -40,6 +43,8 @@ import {
 // GET /api/library-access (read-only: paid/owner library tier for Sage; additive 2026-11-29).
 // POST /auth/billing/checkout, POST /auth/billing/portal, POST /auth/billing/sync (logged-in member; inert without Stripe keys).
 // POST /auth/billing/webhook (Stripe signatures; no cookie).
+// GET /api/offers (public metadata + live status; signed-in members also get owned). POST /api/offers/:offerId/checkout (one-time, fail closed).
+// GET /api/offers/entitlements/:offerId/delivery (paid or owner only). POST /api/owner/offers/delivery (owner vault upsert).
 // POST /api/owner/membership/revoke, POST /api/owner/membership/unrevoke (owner session only).
 // PAID_LOGIN_GATE stays off: guests keep free public Sage; joining unlocks member tier.
 // When the gate is later turned on, login still works so an unpaid person can check out (SL9: checkout requires a logged-in session, never anonymous).
@@ -1211,6 +1216,60 @@ async function route(req, env) {
     if (out.error) return billingError(env, out);
     const mem = await membershipPayload(env, g.m);
     return json(env, { ok: true, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier });
+  }
+  if (k === "GET /api/offers") {
+    let memberKey = null;
+    try {
+      const m = await sessionMember(env, req);
+      if (m) memberKey = m.discord_id;
+    } catch (err) {
+      if (err instanceof RevocationCheckUnavailable) return unavailableJson(env);
+      throw err;
+    }
+    const out = await listPublicOffers(env, memberKey);
+    if (out.error) {
+      const r = json(env, { ok: false, error: out.error }, out.status || 503);
+      if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter));
+      return r;
+    }
+    const r = json(env, { ok: true, signedIn: !!memberKey, offers: out.offers });
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
+  }
+  const offerCheckout = req.method === "POST" ? /^\/api\/offers\/([a-z0-9_-]+)\/checkout$/.exec(url.pathname) : null;
+  if (offerCheckout) {
+    const g = await writeGuard(env, req, 4096, "/api/offers/checkout");
+    if (g.res) return g.res;
+    if (!offerIdOk(offerCheckout[1])) return json(env, { error: "unknown_offer" }, 404);
+    const out = await createOfferCheckout(env, g.m, offerCheckout[1]);
+    if (out.error) return billingError(env, out);
+    try { await audit(env, g.m.discord_id, "offer_checkout", { offerId: offerCheckout[1] }); } catch (_) {}
+    return json(env, { url: out.url, offerId: out.offerId });
+  }
+  const offerDelivery = req.method === "GET" ? /^\/api\/offers\/entitlements\/([a-z0-9_-]+)\/delivery$/.exec(url.pathname) : null;
+  if (offerDelivery) {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    if (!offerIdOk(offerDelivery[1])) return json(env, { error: "unknown_offer" }, 404);
+    const out = await readOfferDelivery(env, m.discord_id, offerDelivery[1]);
+    if (out.error) {
+      const r = json(env, { error: out.error }, out.status || 403);
+      if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter));
+      r.headers.set("Cache-Control", "private, no-store");
+      return r;
+    }
+    const r = json(env, out);
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
+  }
+  if (k === "POST /api/owner/offers/delivery") {
+    const g = await writeGuard(env, req, 8192, "/api/owner/offers/delivery");
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    const out = await upsertOfferDelivery(env, g.m.discord_id, g.body);
+    if (out.error) return json(env, { error: out.error }, out.status || 400);
+    try { await audit(env, g.m.discord_id, "offer_delivery_upsert", { offerId: out.offerId }); } catch (_) {}
+    return json(env, out);
   }
   if (k === "POST /api/owner/membership/revoke" || k === "POST /api/owner/membership/unrevoke") {
     const g = await writeGuard(env, req);
