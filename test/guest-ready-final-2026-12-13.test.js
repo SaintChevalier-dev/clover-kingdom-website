@@ -43,5 +43,5 @@ test("Terms is final (Jacob 2026-12-13): effective line, no DRAFT banner or plac
 test("short landscape phones keep Sage's input on screen", () => {
   const c = rd("base/sage-book.css");
   assert.match(c, /@media \(max-height: 520px\) and \(orientation: landscape\)/);
-  assert.match(rd("index.html"), /sage-book\.css\?v=24/);
+  assert.match(rd("index.html"), /sage-book\.css\?v=25/);
 });

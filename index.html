@@ -20,9 +20,9 @@
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
   <link rel="modulepreload" href="/base/vendor/three.module.min.js">
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
-  <link rel="stylesheet" href="/base/base.css?v=38">
+  <link rel="stylesheet" href="/base/base.css?v=39">
   <link rel="stylesheet" href="/base/login-options.css?v=27">
-  <link rel="stylesheet" href="/base/sage-book.css?v=24">
+  <link rel="stylesheet" href="/base/sage-book.css?v=25">
   <link rel="stylesheet" href="/base/human-todo.css?v=2">
   <link rel="stylesheet" href="/base/sage-library.css?v=2">
   <link rel="stylesheet" href="/base/walk.css?v=4">
@@ -35,7 +35,7 @@
   <meta name="ck-sage-library-api" content="https://ck-sage-library.cloverkingdom.workers.dev">
   <meta name="ck-sage-pass-url" content="https://auth.cloverkingdom.net/api/sage-pass">
   <script src="/base/kingdom-gate.js?v=1" defer></script>
-  <script src="/base/insights.js?v=1" defer></script>
+  <script src="/base/insights.js?v=2" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#sage-book">Skip to Sage (chat)</a>
@@ -104,6 +104,7 @@
       <a class="ck-topbar-drop-item" href="/seats/">Day-one seats</a>
       <a class="ck-topbar-drop-item" href="/tek-tribe/party-painting/">Party painting</a>
       <a class="ck-topbar-drop-item" href="/classic/#/faq">FAQ</a>
+      <a class="ck-topbar-drop-item" href="/offers/">Offers</a>
       <a class="ck-topbar-drop-item" href="/classic/">Full site</a>
       <a class="ck-topbar-drop-item" href="/privacy/">Privacy</a>
       <a class="ck-topbar-drop-item" href="/terms/">Terms</a>
@@ -240,15 +241,27 @@
       </div>
     </section>
 
-    <section class="doors" aria-label="Offers">
+    <section class="doors" id="doors" aria-label="Offers">
+      <button type="button" class="doors-toggle" id="doors-toggle" aria-expanded="false" aria-controls="doors-panel">Offers</button>
+      <div class="doors-panel" id="doors-panel" hidden>
       <h2>Doors</h2>
-      <p>Live links only. Prices shown where supplied. <a href="/offers/">See every offer</a>.</p>
-      <ul>
-        <li><a href="https://buy.stripe.com/14A8wP5LsfSEgbU5Ncbsc0b">Book 1 — $33</a></li>
-        <li><a href="https://buy.stripe.com/7sY14nddUfSE9Nw7Vkbsc06">SME Pack 1 — $33</a></li>
-        <li><a href="https://buy.stripe.com/14A14n0r835S3p86Rgbsc07">Spark — $27</a></li>
-        <li><a href="https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08">Guided — $97</a></li>
+      <p>Live paid offers open Stripe checkout. Grok Bot archetype templates are paid and gated. <a href="/offers/">See every offer</a>.</p>
+      <ul id="webverse-offers">
+        <li><a href="https://buy.stripe.com/7sY14nddUfSE9Nw7Vkbsc06">SME Pack 1: Human Psyche — $33</a></li>
+        <li><a href="https://buy.stripe.com/14A8wP5LsfSEgbU5Ncbsc0b">Book: My AI and I Against the World — $33</a></li>
+        <li><a href="https://buy.stripe.com/14A14n0r835S3p86Rgbsc07">Spark: First Job Bot — $27</a></li>
+        <li><a href="https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08">Guided Job Bot Setup — $97</a></li>
+        <li><a href="https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09">Tek Tribe Done-for-you — $297</a></li>
+        <li><a href="https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a">Tek Tribe Roster — $897</a></li>
+        <li><a href="https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c">Clover Kingdom Membership — $33/month</a></li>
+        <li class="door-templates-head"><strong>Grok Bot archetype templates</strong></li>
+        <li class="door-template"><a href="/offers/">Grok Bot archetype template: Sage</a> — Paid · Gated · Not open yet</li>
+        <li class="door-template"><a href="/offers/">Grok Bot archetype template: Knight</a> — Paid · Gated · Not open yet</li>
+        <li class="door-template"><a href="/offers/">Grok Bot archetype template: Painter</a> — Paid · Gated · Not open yet</li>
+        <li class="door-template"><a href="/offers/">Grok Bot archetype template: Roster</a> — Paid · Gated · Not open yet</li>
       </ul>
+      <button type="button" class="doors-close" id="doors-close">Close</button>
+      </div>
     </section>
 
     <footer class="base-foot">
@@ -260,11 +273,12 @@
   <script src="/base/sage-actions.js?v=1" defer></script>
   <script src="/base/sage-lease.js?v=1"></script>
   <script src="/base/seat-key.js?v=2"></script>
-  <script src="/base/sage-offer-dismiss.js?v=1"></script>
-  <script src="/base/kingdom-offers.js?v=1"></script>
+  <script src="/base/sage-offer-dismiss.js?v=2"></script>
+  <script src="/base/kingdom-offers.js?v=2"></script>
+  <script src="/base/webverse-offers.js?v=1"></script>
   <script type="module" src="/base/universe-search.js?v=2"></script>
   <script type="module" src="/base/sage-portal.js?v=4"></script>
-  <script type="module" src="/base/base.js?v=71"></script>
+  <script type="module" src="/base/base.js?v=72"></script>
   <script type="module" src="/base/universe-find.js?v=2"></script>
   <script type="module" src="/base/content-shelf.js?v=4"></script>
   <script type="module" src="/base/round-table-scroll.js?v=3"></script>

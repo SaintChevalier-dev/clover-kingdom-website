@@ -31,7 +31,7 @@ const SAGE_RESPONSES = [
 ];
 
 const SAGE_FAQ = [
-  { re: /\b(free|cost|price|priced|pay|payment|subscription)\b/, a: "Exploring as a Guest and talking with Sage cost nothing. Membership is $33 a month. Paid offers are on the Offers page at /offers/: SME Pack 1 and the book at $33 each, Spark at $27, Guided at $97, Done-for-you at $297, and Roster at $897. Grok Bot archetype templates are paid and gated." },
+  { re: /\b(free|cost|price|priced|pay|payment|subscription)\b/, a: "Exploring as a Guest and talking with Sage cost nothing. Membership is $33 a month. Paid offers are on the Offers page at /offers/: SME Pack 1 and the book at $33 each, Spark at $27, Guided at $97, Done-for-you at $297, and Roster at $897. Grok Bot archetype templates for Sage, Knight, Painter, and Roster are paid and gated, and they are not open yet." },
   { re: /\b(welcome|who can join|anyone)\b/, a: "Yes. Everyone is welcome. Join our internet kingdom, and we help you build up your own kingdom in real life. The full rules live in #rules on the Clover Kingdom Discord. Breaking them puts your place in the Kingdom at risk." },
   { re: /\b(magic knight|mk\b|what is a rank)\b/, a: "Magic Knights is what the Discord community is called for now. On the website, people who join are simply Members. Nobody is handed a title they did not choose: if someone wants to be called a Magic Knight, that becomes clear over time through their own checkable work. A form is not a rank. The ranks are on the Ranks page." },
   { re: /\b(what is this|what is the clover kingdom|what is clover kingdom)\b/, a: "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. It has a Discord community, a house of archetypes, librarians who serve the Kingdom and its people, and written intelligence the House keeps." },
@@ -199,16 +199,6 @@ const logoutBtn = document.getElementById("logout-btn");
 
 const RETURN_KEY = "ckw_return";
 const HERE = location.pathname === "/" ? "/" : "/base/";
-if (location.pathname === "/" && location.hash === "#doors") {
-  history.replaceState(null, "", "/");
-  window.scrollTo(0, 0);
-}
-window.addEventListener("pageshow", () => {
-  if (location.pathname === "/" && location.hash === "#doors") {
-    history.replaceState(null, "", "/");
-    window.scrollTo(0, 0);
-  }
-});
 
 const loginOptions = document.getElementById("login-options");
 function closeLoginOptions() {
@@ -1322,6 +1312,7 @@ const kingdomOffersApi = (function () {
 const offerStore = offerDismissApi ? offerDismissApi.create() : null;
 let buyQueue = null;
 let ownedOfferIds = [];
+let liveOfferList = [];
 function mutedOfferList() { return offerStore ? offerStore.suppressedOfferIds() : []; }
 function offerIsHidden(offer) { return !!(offerStore && offer && offerStore.isSuppressed(offer)); }
 /* OfferShownInSage(offer, dismissedIds, ownedIds) =
@@ -1335,16 +1326,25 @@ function offerShownInSage(offer) {
   return !offerIsHidden(offer);
 }
 function refreshOwnedOffers() {
-  if (!session) { ownedOfferIds = []; return Promise.resolve(ownedOfferIds); }
+  if (!session) ownedOfferIds = [];
   return fetch(CKW_AUTH + "/api/offers", { method: "GET", credentials: "include", cache: "no-store" })
     .then((r) => r.json().catch(() => ({})))
     .then((data) => {
       const list = data && Array.isArray(data.offers) ? data.offers : [];
-      ownedOfferIds = list.filter((o) => o && o.owned && o.id).map((o) => o.id);
+      liveOfferList = kingdomOffersApi && typeof kingdomOffersApi.mergeLiveOffers === "function"
+        ? kingdomOffersApi.mergeLiveOffers(list)
+        : list;
+      ownedOfferIds = session ? list.filter((o) => o && o.owned && o.id).map((o) => o.id) : [];
       return ownedOfferIds;
     })
     .catch(() => ownedOfferIds);
 }
+function catalogOfferList() {
+  if (liveOfferList && liveOfferList.length) return liveOfferList;
+  if (window.CKWLiveOffers && window.CKWLiveOffers.length) return window.CKWLiveOffers;
+  return kingdomOffersApi && kingdomOffersApi.listOffers ? kingdomOffersApi.listOffers() : [];
+}
+refreshOwnedOffers();
 function clearBuyCards() {
   buyQueue = null;
   if (log) log.querySelectorAll(".msg-buy").forEach((n) => n.remove());
@@ -1354,10 +1354,18 @@ function paintBuyCard() {
   const existing = log.querySelector(".msg-buy");
   const next = buyQueue && buyQueue.current();
   if (!next) { if (existing) existing.remove(); buyQueue = null; return null; }
-  const wrap = offerDismissApi.renderBuyCard(document, next, () => {
-    if (buyQueue) buyQueue.dismiss();
-    paintBuyCard();
-  });
+  let wrap;
+  if ((next.gated || next.kind === "grok_bot_template") && offerDismissApi.renderGatedCard) {
+    wrap = offerDismissApi.renderGatedCard(document, next, () => {
+      if (buyQueue) buyQueue.dismiss();
+      paintBuyCard();
+    });
+  } else {
+    wrap = offerDismissApi.renderBuyCard(document, next, () => {
+      if (buyQueue) buyQueue.dismiss();
+      paintBuyCard();
+    });
+  }
   if (existing && existing.parentNode) existing.replaceWith(wrap);
   else {
     const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
@@ -1368,9 +1376,29 @@ function paintBuyCard() {
 function showBuyChips(offers) {
   if (!log || !offers || !offers.length) return null;
   if (!offerDismissApi || !offerStore) return null;
-  offers = offers.filter((o) => offerShownInSage(o));
+  offers = offers.filter((o) => (o && (o.gated || o.kind === "grok_bot_template"))
+    ? (kingdomOffersApi && kingdomOffersApi.offerShownAsGatedInSage
+      ? kingdomOffersApi.offerShownAsGatedInSage(o, mutedOfferList(), ownedOfferIds)
+      : !offerIsHidden(o))
+    : offerShownInSage(o));
+  if (!offers.length) return null;
   buyQueue = offerStore.createQueue(offers);
   return paintBuyCard();
+}
+function catalogChipsForSage(q, reply) {
+  if (!kingdomOffersApi || typeof kingdomOffersApi.catalogSageOffers !== "function") return [];
+  if (!kingdomOffersApi.offerAsk(q, reply)) return [];
+  const picked = kingdomOffersApi.catalogSageOffers(catalogOfferList(), mutedOfferList(), ownedOfferIds, {
+    q: q,
+    reply: reply,
+    paidMember: isPaidMember(),
+    templates: kingdomOffersApi.templateAsk(q, reply)
+  });
+  if (kingdomOffersApi.templateAsk(q, reply) && picked.gated.length) {
+    return picked.gated.map((o) => Object.assign({}, o, { gated: true }));
+  }
+  if (picked.buy.length) return picked.buy;
+  return picked.gated.map((o) => Object.assign({}, o, { gated: true }));
 }
 function clearOfferChips() { if (log) log.querySelectorAll(".msg-offer").forEach((n) => n.remove()); }
 function showOfferChip(offer) {
@@ -1733,7 +1761,17 @@ if (form) form.addEventListener("submit", async (e) => {
   if (!CRISIS_RE.test(q) && realTurn) countTurn(q, TEACH_RE.test(q || "") ? "teach" : "ask", data_last && data_last.essence); /* a turn is counted when Sage has really answered it */
   if (locked) RT.logTurn(q, a); /* the tabled exchange builds on the open Round Table Scroll */
   if (res.offer && !locked) showOfferChip(res.offer);
-  if (res.offers && res.offers.length && !locked) showBuyChips(res.offers);
+  if (!locked && !CRISIS_RE.test(q) && !refused) {
+    const templateAsk = !!(kingdomOffersApi && kingdomOffersApi.templateAsk(q, a));
+    if (templateAsk) {
+      const catalog = catalogChipsForSage(q, a);
+      if (catalog.length) showBuyChips(catalog);
+    } else if (res.offers && res.offers.length) showBuyChips(res.offers);
+    else {
+      const catalog = catalogChipsForSage(q, a);
+      if (catalog.length) showBuyChips(catalog);
+    }
+  }
   /* Universe item finder (2026-12-13): find: { query } from ck-sage-live -> base/universe-find.js asks the Kingdom catalogue first, then the
      open web, and draws real results with the seller's own link. Only on a real turn, never while a topic is tabled. */
   if (!locked && realTurn && data_last && data_last.find && typeof data_last.find.query === "string" && window.ckwUniverseFind) { try { window.ckwUniverseFind.show(log, data_last.find.query.slice(0, 120)); } catch (_) {} }

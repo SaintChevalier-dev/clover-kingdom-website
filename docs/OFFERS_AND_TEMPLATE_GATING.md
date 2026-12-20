@@ -51,6 +51,25 @@ OfferShownInSage(offer, dismissedIds, ownedIds) =
 
 `dismissedIds` come from the 24-hour "Not interested" store in `base/sage-offer-dismiss.js`. The button still says only "Not interested".
 
+The Webverse page (`/`) lists the same 11 offers under a visible Offers plaque. The 3D hall is a fixed full-screen layer, so that plaque sits above the yard. Live Scroll doors keep their Stripe Payment Links. Templates stay Paid / Gated / Not open yet and link to `/offers/`. `#doors` opens the plaque.
+
+```
+OfferShownInWebverse(offer) =
+  (offer.kind != "grok_bot_template" AND offer.state == "live" AND offer.buyUrl is the known Stripe door)
+  OR (offer.kind == "grok_bot_template" AND offer.freeAccess == false AND offer.gated == true)
+```
+
+A staged template is never a Sage buy chip. Sage may still name it:
+
+```
+TemplateShownInSage(offer, dismissedIds, ownedIds) =
+  (offer.kind == "grok_bot_template")
+  AND (offer.id not in dismissedIds)
+  AND (offer.id not in ownedIds)
+```
+
+Sage fills those chips from the live Sage `offers[]` list when it is present. If that list is empty and the visitor asked about offers, prices, or templates, Sage uses the unified catalog instead. A paid Member is not shown the membership buy chip again.
+
 A person may open a paid template only when they are not revoked, and they either paid or are the owner:
 
 ```
@@ -108,3 +127,5 @@ Both tables use `CREATE TABLE IF NOT EXISTS`, so the migration can be applied mo
 ## What this change does not do
 
 It does not apply the migration or deploy the Worker. It does not invent template prices. It does not put delivery URLs in the public site. It does not change the seven live Stripe Payment Links.
+
+The `/offers/` page allows Cloudflare Web Analytics by keeping the existing Insights hosts and adding `'self'` to `connect-src`, which is what `/cdn-cgi/rum` needs. The favicon is the same `/images/crest.svg` icon the Webverse and `/sage/` already use.

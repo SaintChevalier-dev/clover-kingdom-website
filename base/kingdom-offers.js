@@ -115,7 +115,9 @@
       priceLabel: null,
       buyUrl: null,
       state: "staged",
-      freeAccess: false
+      freeAccess: false,
+      gated: true,
+      checkoutOpen: false
     },
     {
       id: "grok_bot_template_knight",
@@ -128,7 +130,9 @@
       priceLabel: null,
       buyUrl: null,
       state: "staged",
-      freeAccess: false
+      freeAccess: false,
+      gated: true,
+      checkoutOpen: false
     },
     {
       id: "grok_bot_template_painter",
@@ -141,7 +145,9 @@
       priceLabel: null,
       buyUrl: null,
       state: "staged",
-      freeAccess: false
+      freeAccess: false,
+      gated: true,
+      checkoutOpen: false
     },
     {
       id: "grok_bot_template_roster",
@@ -154,7 +160,9 @@
       priceLabel: null,
       buyUrl: null,
       state: "staged",
-      freeAccess: false
+      freeAccess: false,
+      gated: true,
+      checkoutOpen: false
     }
   ];
 
@@ -200,6 +208,115 @@
     if (known) return known.state;
     return "live";
   }
+  function priceDigits(offer) {
+    if (!offer || offer.priceLabel == null) return "";
+    return String(offer.priceLabel).replace(/^\$/, "");
+  }
+  function sageBuyOffer(offer) {
+    if (!offer || typeof offer !== "object") return null;
+    if (offer.kind === "grok_bot_template") return null;
+    const state = sageOfferState(offer);
+    const buyUrl = typeof offer.buyUrl === "string" ? offer.buyUrl : (offerById(offer.id) || {}).buyUrl;
+    if (state !== "live" || typeof buyUrl !== "string" || buyUrl.indexOf("https://buy.stripe.com/") !== 0) return null;
+    return {
+      id: offer.id,
+      name: offer.name,
+      price: priceDigits(offer.priceLabel ? offer : (offerById(offer.id) || offer)),
+      url: buyUrl,
+      state: "live"
+    };
+  }
+  /* TemplateShownInSage(offer, dismissedIds, ownedIds) =
+       (offer.kind == "grok_bot_template")
+       AND (offer.id not in dismissedIds)
+       AND (offer.id not in ownedIds)
+     Staged templates never become buy chips. They surface as Paid / Gated / Not open yet. */
+  function offerShownAsGatedInSage(offer, dismissedIds, ownedIds) {
+    if (!offer || typeof offer !== "object") return false;
+    const known = offer.id ? offerById(offer.id) : null;
+    const kind = offer.kind || (known && known.kind) || "";
+    if (kind !== "grok_bot_template") return false;
+    const id = typeof offer.id === "string" ? offer.id : "";
+    if (!id) return false;
+    if (offer.owned === true) return false;
+    const dismissed = idSet(dismissedIds);
+    const owned = idSet(ownedIds);
+    return !dismissed[id] && !owned[id];
+  }
+  function mergeLiveOffers(remote) {
+    const byId = Object.create(null);
+    (Array.isArray(remote) ? remote : []).forEach(function (o) {
+      if (o && typeof o.id === "string") byId[o.id] = o;
+    });
+    return listOffers().map(function (local) {
+      const live = byId[local.id];
+      if (!live) return local;
+      const out = Object.assign({}, local, {
+        state: live.state === "live" || live.state === "staged" ? live.state : local.state,
+        owned: live.owned === true
+      });
+      if (local.kind === "grok_bot_template") {
+        out.gated = true;
+        out.checkoutOpen = live.checkoutOpen === true && out.state === "live";
+        out.priceCents = null;
+        out.priceLabel = null;
+        out.buyUrl = null;
+        out.freeAccess = false;
+      } else if (typeof live.buyUrl === "string" && live.buyUrl === local.buyUrl) {
+        out.buyUrl = local.buyUrl;
+      }
+      return out;
+    });
+  }
+  const ASK_RE = /\b(offers?|prices?|priced|cost|how much|pack|paid|buy|buying|checkout|templates?|spark|guided|membership|sme|roster|done[- ]for[- ]you)\b|\$\d/i;
+  const TEMPLATE_ASK_RE = /\b(templates?|gated|grok bot archetype|not open yet)\b/i;
+  const SPECIFIC = [
+    { id: "sme-pack", re: /\b(sme(?:\s+pack)?|human psyche)\b/i },
+    { id: "book", re: /\b(book|my ai and i)\b/i },
+    { id: "spark", re: /\bspark\b/i },
+    { id: "guided", re: /\bguided\b/i },
+    { id: "done-for-you", re: /\b(done[- ]for[- ]you|dfy)\b/i },
+    { id: "roster", re: /\b(tek tribe roster|roster offer|\$897)\b/i },
+    { id: "membership", re: /\b(membership|become a member)\b/i },
+    { id: "grok_bot_template_sage", re: /\b(sage template|template sage|archetype template:?\s*sage)\b/i },
+    { id: "grok_bot_template_knight", re: /\b(knight template|template knight|archetype template:?\s*knight)\b/i },
+    { id: "grok_bot_template_painter", re: /\b(painter template|template painter|archetype template:?\s*painter)\b/i },
+    { id: "grok_bot_template_roster", re: /\b(roster template|template roster|archetype template:?\s*roster)\b/i }
+  ];
+  function offerAsk(q, reply) {
+    const hay = String(q || "") + " " + String(reply || "");
+    return ASK_RE.test(hay) || TEMPLATE_ASK_RE.test(hay);
+  }
+  function templateAsk(q, reply) {
+    return TEMPLATE_ASK_RE.test(String(q || "") + " " + String(reply || ""));
+  }
+  function namedOfferIds(q, reply) {
+    const hay = String(q || "") + " " + String(reply || "");
+    return SPECIFIC.filter(function (row) { return row.re.test(hay); }).map(function (row) { return row.id; });
+  }
+  /* CatalogSageOffers picks what Sage may surface from the unified list.
+     Live buy chips still obey OfferShownInSage. Gated templates obey TemplateShownInSage.
+     A paid Member is not shown the membership buy chip again. */
+  function catalogSageOffers(list, dismissedIds, ownedIds, opts) {
+    const src = Array.isArray(list) && list.length ? list : listOffers();
+    const named = namedOfferIds(opts && opts.q, opts && opts.reply);
+    const paidMember = !!(opts && opts.paidMember);
+    const wantTemplates = !!(opts && opts.templates) || named.some(function (id) { return id.indexOf("grok_bot_template_") === 0; });
+    const buy = [];
+    const gated = [];
+    src.forEach(function (offer) {
+      if (!offer || !offer.id) return;
+      if (named.length && named.indexOf(offer.id) < 0) return;
+      if (offer.kind === "grok_bot_template") {
+        if (offerShownAsGatedInSage(offer, dismissedIds, ownedIds)) gated.push(offer);
+        return;
+      }
+      if (paidMember && offer.id === "membership") return;
+      const chip = sageBuyOffer(offer);
+      if (chip && offerShownInSage(chip, dismissedIds, ownedIds)) buy.push(chip);
+    });
+    return { buy: buy.slice(0, 3), gated: wantTemplates || !buy.length ? gated : [] };
+  }
 
   const api = {
     STOREFRONT: STOREFRONT,
@@ -210,7 +327,14 @@
     liveScrollOffers: liveScrollOffers,
     stagedTemplates: stagedTemplates,
     offerShownInSage: offerShownInSage,
-    sageOfferState: sageOfferState
+    offerShownAsGatedInSage: offerShownAsGatedInSage,
+    sageOfferState: sageOfferState,
+    sageBuyOffer: sageBuyOffer,
+    mergeLiveOffers: mergeLiveOffers,
+    offerAsk: offerAsk,
+    templateAsk: templateAsk,
+    namedOfferIds: namedOfferIds,
+    catalogSageOffers: catalogSageOffers
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

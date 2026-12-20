@@ -170,6 +170,33 @@
     return wrap;
   }
 
+  function renderGatedCard(doc, offer, onDismiss) {
+    const wrap = doc.createElement("p");
+    wrap.className = "msg msg-buy msg-offer-card";
+    const card = doc.createElement("span");
+    card.className = "offer-card-inline";
+    const a = doc.createElement("a");
+    a.className = "offer-chip gated-chip";
+    a.href = "/offers/";
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    const name = (offer && (offer.name || offer.title)) ? String(offer.name || offer.title) : "Grok Bot archetype template";
+    a.textContent = name + " — Paid · Gated · Not open yet";
+    if (offer && offer.id) a.setAttribute("data-offer", offer.id);
+    card.appendChild(a);
+    const m = doc.createElement("button");
+    m.type = "button";
+    m.className = "offer-chip mute-chip not-interested";
+    const muteId = muteIdOf(offer);
+    if (muteId) m.setAttribute("data-mute", muteId);
+    m.textContent = BUTTON_LABEL;
+    m.setAttribute("aria-label", BUTTON_LABEL);
+    m.addEventListener("click", function () { if (typeof onDismiss === "function") onDismiss(offer, wrap); });
+    card.appendChild(m);
+    wrap.appendChild(card);
+    return wrap;
+  }
+
   function renderMoreCard(doc, offer, onTellMore, onDismiss) {
     const wrap = doc.createElement("p");
     wrap.className = "msg msg-offer msg-offer-card";
@@ -204,6 +231,7 @@
     muteIdOf: muteIdOf,
     create: create,
     renderBuyCard: renderBuyCard,
+    renderGatedCard: renderGatedCard,
     renderMoreCard: renderMoreCard,
     memoryStorage: memoryStorage
   };

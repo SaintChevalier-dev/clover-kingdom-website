@@ -67,7 +67,7 @@
     var t = e && e.target; if (!t || !t.closest) return;
     var c;
     if ((c = t.closest(".mute-chip"))) { note("offer_mute", c.getAttribute("data-mute")); return; }
-    if ((c = t.closest(".buy-chip"))) { note("offer_click", offerIdOf(c)); return; }
+    if ((c = t.closest(".buy-chip, .gated-chip"))) { note("offer_click", offerIdOf(c) || c.getAttribute("data-offer")); return; }
     if ((c = t.closest(".offer-chip[data-offer]"))) { note("offer_more_click", c.getAttribute("data-offer")); return; }
     if (t.closest("#bug-report-btn, #sage-report-btn, .sage-report-btn")) note("report_issue");
   }, true);
