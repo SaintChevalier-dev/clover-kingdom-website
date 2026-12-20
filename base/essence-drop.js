@@ -11,25 +11,22 @@
     if (count.textContent !== String(v)) count.textContent = String(v);
   }
 
-  function pull() {
-    if (window.CKW_ESSENCE && typeof window.CKW_ESSENCE.turns === "number") {
-      syncCount(window.CKW_ESSENCE.turns);
-    }
+  function pullPublic() {
+    fetch("/essence/public-ess.json", { cache: "no-cache" })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (d) {
+        var held = (d && d.supply && typeof d.supply.held === "number") ? d.supply.held : 0;
+        syncCount(held);
+      })
+      .catch(function () { /* keep prior or zero */ });
   }
 
-  // Initial sync from whatever Sage already published
-  pull();
+  // Prefer public ESS supply for the top-bar count. Local turns stay separate.
+  pullPublic();
   if (count && !count.textContent.trim()) syncCount(0);
 
-  // Keep the button on the same source Sage reads
-  window.addEventListener("ckw:essence", function (ev) {
-    var d = ev && ev.detail;
-    if (d && typeof d.turns === "number") syncCount(d.turns);
-  });
-
-  // Close the race if publishEssence already ran before this listener attached
-  setTimeout(pull, 50);
-  setTimeout(pull, 400);
+  setTimeout(pullPublic, 50);
+  setTimeout(pullPublic, 400);
 
   /* Movement speed slider (2026-12-11, Jacob): 1x / 2x / 3x / 4x, saved in this browser under "ckw-move-speed".
      walk.js reads window.CKW_MOVE_SPEED and listens for "ckw:movespeed". */
@@ -55,7 +52,6 @@
   if (speed) {
     speed.addEventListener("input", function () { applySpeed(speed.value, true); });
     speed.addEventListener("change", function () { applySpeed(speed.value, true); });
-    /* let go of focus after a drag or tap so W A S D / arrows walk again right away */
     speed.addEventListener("pointerup", function () { speed.blur(); });
     speed.addEventListener("keyup", function (e) { if (e.key === "Enter" || e.key === "Tab") speed.blur(); });
   }
@@ -85,8 +81,6 @@
   });
   drop.addEventListener("click", function (e) { e.stopPropagation(); });
 
-  /* Controls (2026-12-11, Jacob): a view-only list of the current control scheme inside Essence Tracks.
-     It only shows or hides the list written in index.html; nothing here changes or rebinds a control. */
   var controlsBtn = document.getElementById("controls-btn");
   var controlsView = document.getElementById("controls-view");
   if (controlsBtn && controlsView) {
