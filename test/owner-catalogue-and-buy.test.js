@@ -13,11 +13,11 @@ test("owner catalogue review (2026-12-13): owner-only, one-click approve/reject,
   assert.ok(!fs.readFileSync(new URL("../owner/penalties/penalties.js", import.meta.url), "utf8").includes("catalog"), "penalty panel untouched");
 });
 test("buy-for-you UI: hidden unless the auth Worker says live; guided checkout on the seller's site; fee stub; disclaimer", () => {
-  const f = rd("base/universe-find.js");
+  const f = rd("base/www-find.js");
   assert.match(f, /if \(!st \|\| st\.live !== true\) return; \/\* switched off: no button at all \*\//);
   assert.match(f, /Fee checkout isn't live yet, so nothing is charged\./);
   assert.match(f, /the Kingdom never sees them/);
   assert.match(f, /Guests can use this for items up to \$500/);
   assert.doesNotMatch(f, /address|zip code|card number/i.source ? /name = "(address|card|zip)"/ : /x/);
-  assert.match(rd("index.html"), /universe-find\.js\?v=2/);
+  assert.match(rd("index.html"), /www-find\.js\?v=3/);
 });

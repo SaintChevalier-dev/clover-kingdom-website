@@ -91,7 +91,7 @@ export function quickPortal(name) {
    Anything else (including "open the door") -> null. */
 export function portalCommand(q) {
   const s = String(q || "").trim(); if (!s || s.length > 120) return null;
-  const P = "(?:(?:the|my)\\s+)?(?:universe\\s+)?portal";
+  const P = "(?:(?:the|my)\\s+)?(?:(?:universe|www)\\s+)?portal";
   const pre = "^(?:please\\s+)?(?:(?:can|could|would) you\\s+)?(?:sage[,\\s]+)?";
   const post = "(?:\\s+(?:please|now|for me))?[.!]*$";
   if (new RegExp(pre + "(?:close|shut|exit|leave|end)\\s+" + P + post, "i").test(s)) return { kind: "close" };

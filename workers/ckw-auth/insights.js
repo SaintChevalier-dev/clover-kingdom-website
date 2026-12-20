@@ -21,7 +21,7 @@ const addDays = (day, n) => { const d = new Date(day + "T12:00:00Z"); d.setUTCDa
 export const CLIENT_EVENTS = {
   room_open: { label: "Room or page opened", detail: "room" },
   sage_chat: { label: "Chatted with Sage", detail: null },
-  universe_search: { label: "Universe screen search", detail: null },
+  universe_search: { label: "WWW screen search", detail: null },
   offer_shown: { label: "Offer shown", detail: "id" },
   offer_click: { label: "Offer clicked (Get it)", detail: "id" },
   offer_mute: { label: "Offer muted (Don't show again)", detail: "id" },
@@ -37,7 +37,7 @@ export const CLIENT_EVENTS = {
 };
 // What only the server can see (counted in index.js after a real, successful call).
 export const SERVER_EVENTS = {
-  universe_find: { label: "Universe find (Sage looked for an item)", detail: "find" },
+  universe_find: { label: "WWW find (Sage looked for an item)", detail: "find" },
   catalog_add: { label: "Catalogue item added", detail: null },
   catalog_own: { label: "Catalogue: I own this", detail: null },
   catalog_xp: { label: "Catalogue: XP intel written", detail: null },

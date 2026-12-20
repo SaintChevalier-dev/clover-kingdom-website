@@ -178,7 +178,7 @@ export async function show(log, query, opts) {
     catalog.forEach((i) => { const c = catalogCard(i); if (c) box.appendChild(c); });
   }
   if (results.length) {
-    box.appendChild(el("span", "find-head", "From the universe"));
+    box.appendChild(el("span", "find-head", "From the WWW"));
     results.forEach((x) => { const c = webCard(x, q); if (c) box.appendChild(c); });
   } else if (!catalog.length || (opts && opts.web)) {
     box.appendChild(el("span", "find-status", web.reason === "web_search_key_missing" || web.reason === "web_off"
@@ -199,7 +199,7 @@ export async function show(log, query, opts) {
   const wall = catalog.map((i) => ({ title: "Community item: " + txt(i.name, 120), url: i.url, snippet: txt(i.why, 200) || countLine(i.count) }))
     .concat(results.map((x) => ({ title: txt(x.name, 140), url: x.url, snippet: txt(x.why, 200) })));
   if (wall.length && typeof window.updateUniverseScreen === "function") {
-    try { window.updateUniverseScreen({ query: q, summary: catalog.length ? "From the Kingdom catalogue" : "From the universe", results: wall, searched_at: r.j.searched_at, actor_tier: "guest", source: "find" }, { pulse: true }); } catch (_) {}
+    try { window.updateUniverseScreen({ query: q, summary: catalog.length ? "From the Kingdom catalogue" : "From the WWW", results: wall, searched_at: r.j.searched_at, actor_tier: "guest", source: "find" }, { pulse: true }); } catch (_) {}
   }
   if (near) log.scrollTop = log.scrollHeight;
   return box;

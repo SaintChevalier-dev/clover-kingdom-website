@@ -209,7 +209,7 @@ test("3D round table click: opens the scroll from anywhere (no proximity), check
   assert.match(blk, /const rtObj = propObj\.table;/); assert.match(blk, /ray\.intersectObject\(rtObj, true\)/); assert.match(blk, /ckw:round-table-click/); assert.match(blk, /return;/);
   assert.match(blk, /!hit \|\| th\[0\]\.distance < hit\.distance/, "Sage standing in front of the table is still touched, not the table");
   assert.doesNotMatch(blk, /distance\s*<\s*[0-9.]+\s*\)|proximity|nearEnough|CKW_NEAR|walkTo|getWorldPosition\(camera/i, "no proximity gate: the click works from anywhere in the room");
-  assert.ok(i < s3.indexOf("a tap on the CLOVER KINGDOM CONTENT bookshelf") && i < s3.indexOf("a tap on THE UNIVERSE portal"), "checked ahead of the room's wall items");
+  assert.ok(i < s3.indexOf("a tap on the CLOVER KINGDOM CONTENT bookshelf") && i < s3.indexOf("a tap on THE WWW portal"), "checked ahead of the room's wall items");
 });
 
 test("room inventory lists the Round Table Scroll, and Sage's what's-in-this-room answer reads it live", async () => {
@@ -225,7 +225,7 @@ test("cache-busted tags: round-table scroll css/js, base.js v60, sage-3d.js v109
   assert.match(idx, /<link rel="stylesheet" href="\/base\/round-table-scroll\.css\?v=2">/);
   assert.match(idx, /<script type="module" src="\/base\/round-table-scroll\.js\?v=3"><\/script>/);
   assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9])/); assert.match(idx, /sage-3d\.js\?v=(11[2-9]|12[0-9])/);
-  assert.match(read("base/round-table-scroll.js"), /round-table-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5)/); assert.match(read("base/base.js"), /content-shelf-core\.js\?v=(4|5)/);
+  assert.match(read("base/round-table-scroll.js"), /round-table-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5|6)/); assert.match(read("base/base.js"), /content-shelf-core\.js\?v=(4|5|6)/);
   assert.match(idx, /script-src 'self'/);
   const css = read("base/round-table-scroll.css");
   assert.match(css, /\.rts\.rts-side \{[^}]*left: 14px[^}]*width: min\(340px, calc\(50vw - 36px\)\)/, "wide: docked on the left half; the chat keeps the right half");

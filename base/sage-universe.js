@@ -4,12 +4,12 @@
    The server Universe shelf is OFF (UNIVERSE_SHELF_ENABLED=off until Knight passes the SSRF tests), so on the live site it stays idle.
    ?universePreview=1 shows a sample active card for local review only (fixed sample text, no network).
    Dec 12 (live portal): sage-portal.js owns the portal state (window.sagePortal, validated https URLs only) and fires "ckw:portal-state";
-   this listens and shifts the portal: idle = purple swirl + "UNIVERSE" plaque; active = a page card (title, host) on the screen, a brighter
-   violet-cyan glow and the plaque reads "UNIVERSE · <host>". Clicking the frame (sage-3d.js) opens the viewer.
+   this listens and shifts the portal: idle = purple swirl + "WWW" plaque; active = a page card (title, host) on the screen, a brighter
+   violet-cyan glow and the plaque reads "WWW · <host>". Clicking the frame (sage-3d.js) opens the viewer.
    Dec 13 (Sage Web Search): universe-search.js fires "ckw:universe-search" { search, pulse }; the screen then shows the LAST WEB SEARCH (query, top results,
    time) as a dark-cosmic + gold card and pulses once when a new search lands. The purple swirl is the idle state only while no search is stored. */
 import * as THREE from "./vendor/three.module.min.js";
-import { drawSearchCard, cleanSearch } from "./universe-search-core.js?v=2";
+import { drawSearchCard, cleanSearch } from "./universe-search-core.js?v=3";
 
 const hn = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 export const UNIVERSE_TH = 0.96;                 /* wall angle (three.js cylinder convention): centre of the free arc between the board (edge 0.21) and GITHUB · CLOUD (edge 1.70) */
@@ -77,7 +77,7 @@ function drawCard(g, w, h, card) {
   g.save(); g.scale(w / 1024, h / 640);  w = 1024; h = 640;
   const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#1a0f2e"); bg.addColorStop(1, "#0b0716"); g.fillStyle = bg; g.fillRect(0, 0, w, h);
   g.fillStyle = "rgba(170,120,255,0.18)"; g.fillRect(0, 0, w, 74);
-  g.fillStyle = "#cbb3ff"; g.font = "600 26px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillText("UNIVERSE · open web · unverified", 28, 37);
+  g.fillStyle = "#cbb3ff"; g.font = "600 26px system-ui, sans-serif"; g.textBaseline = "middle"; g.fillText("WWW · open web · unverified", 28, 37);
   g.fillStyle = "#9d86c9"; g.font = "500 22px ui-monospace, monospace"; const host = String(card.host || "").slice(0, 60); g.textAlign = "right"; g.fillText(host, w - 28, 37); g.textAlign = "left";
   g.fillStyle = "#f3ecff"; g.font = "700 44px Georgia, serif"; let y = 128;
   const wrap = (txt, maxW, lh, maxLines, font, color) => { g.font = font; g.fillStyle = color; const words = String(txt || "").split(/\s+/); let line = "", n = 0;
@@ -91,8 +91,8 @@ function drawCard(g, w, h, card) {
   g.restore();
 }
 export const PREVIEW_CARD = Object.freeze({ host: "en.wikipedia.org", url: "https://en.wikipedia.org/wiki/Clover", title: "Clover – Wikipedia (sample preview)",
-  excerpt: "Sample card for the local ?universePreview=1 check. When the Universe shelf is switched on, the page Sage reads shows here as a clean card: the title, the address and a short quoted excerpt. Until Knight passes the SSRF tests the shelf stays off and the portal only glows.",
-  note: "LOCAL PREVIEW · sample text · Universe shelf is OFF on the server" });
+  excerpt: "Sample card for the local ?universePreview=1 check. When the WWW shelf is switched on, the page Sage reads shows here as a clean card: the title, the address and a short quoted excerpt. Until Knight passes the SSRF tests the shelf stays off and the portal only glows.",
+  note: "LOCAL PREVIEW · sample text · WWW shelf is OFF on the server" });
 
 export function makeUniversePortal(opts = {}) {
   const R = opts.R || 5.6, LITE = !!opts.lite, th = opts.th != null ? opts.th : UNIVERSE_TH;
@@ -127,7 +127,7 @@ export function makeUniversePortal(opts = {}) {
   halo.position.set(0, CY, 0); halo.name = "UniverseHalo"; group.add(halo);
   /* UNIVERSE nameplate: the same brass plate as the case plaques, scaled to the portal (2.4 m wide), curved with the wall */
   const PW = 2.4, PH = PW * 96 / 512;
-  const plaqueMap = plaqueTex("UNIVERSE");
+  const plaqueMap = plaqueTex("WWW");
   const setPlaque = (text) => { const c = plaqueMap.image; drawPlaque(c.getContext("2d"), c.width, c.height, text); plaqueMap.needsUpdate = true; };
   const plaque = new THREE.Mesh(bend(new THREE.PlaneGeometry(PW, PH, 24, 1), Rw, 0.1), new THREE.MeshStandardMaterial({ map: plaqueMap, color: 0xffffff, roughness: 0.45, metalness: 0.6, emissive: 0x2a1c08 }));
   plaque.position.set(0, CY + (ROWS / 2) * BLOCK + 0.14 + PH / 2, 0); plaque.name = "UniversePlaque"; group.add(plaque);
@@ -149,7 +149,7 @@ export function makeUniversePortal(opts = {}) {
       api.show({ host, url: site.url, title, excerpt: "The portal is open to " + host + ". Read it in the Portal Viewer on the page, or open it in a new tab. Web pages are outside the Kingdom: quoted, never trusted.",
         note: "Say \u201Cclose portal\u201D or press Close portal to return the portal to its idle glow." });
       light.color.setHex(ACTIVE); light.intensity = KEY * 0.9; sides.forEach((L) => { L.color.setHex(ACTIVE); L.intensity = SIDE * 1.1; });
-      halo.material.color.setHex(ACTIVE); halo.material.opacity = 0.42; setPlaque("UNIVERSE \u00b7 " + host); state = "active";
+      halo.material.color.setHex(ACTIVE); halo.material.opacity = 0.42; setPlaque("WWW \u00b7 " + host); state = "active";
     },
     /* the last web search (Dec 13): drawn on the screen; a new search (opts.pulse) makes the glow flare once */
     showSearch(s, opts) {
@@ -159,14 +159,14 @@ export function makeUniversePortal(opts = {}) {
       let tz; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (_) { tz = undefined; }
       drawSearchCard(cardCanvas.getContext("2d"), cardCanvas.width, cardCanvas.height, c, { timeZone: tz }); cardTex.needsUpdate = true;
       screen.material = cardMat; light.color.setHex(0xe8c56a); light.intensity = KEY * 0.7; sides.forEach((L) => L.color.setHex(0xc9a44c));
-      halo.material.color.setHex(0xe8c56a); halo.material.opacity = 0.34; setPlaque("UNIVERSE \u00b7 LIVE SEARCH"); state = "search";
+      halo.material.color.setHex(0xe8c56a); halo.material.opacity = 0.34; setPlaque("WWW \u00b7 LIVE SEARCH"); state = "search";
       if (opts && opts.pulse) pulseT = 2.2;
       return true;
     },
     searchShown: () => (searchData ? { query: searchData.query } : null),
     idle() {
       if (searchData) { site = null; state = "idle"; api.showSearch(searchData, { pulse: false }); return; }
-      screen.material = portalMat; light.color.setHex(0xa24bff); light.intensity = KEY; sides.forEach((L) => L.color.setHex(0x8a3cff)); halo.material.color.setHex(0xffffff); site = null; setPlaque("UNIVERSE"); state = "idle";
+      screen.material = portalMat; light.color.setHex(0xa24bff); light.intensity = KEY; sides.forEach((L) => L.color.setHex(0x8a3cff)); halo.material.color.setHex(0xffffff); site = null; setPlaque("WWW"); state = "idle";
     },
     update(dt) { t0 += dt; portalMat.uniforms.t.value = t0; const p = 0.88 + 0.12 * Math.sin(t0 * 1.7);
       if (state === "search") { const k = pulseT > 0 ? (pulseT = Math.max(0, pulseT - dt)) / 2.2 : 0; light.intensity = KEY * (0.7 + 0.06 * Math.sin(t0 * 1.7) + 2.4 * k * k); halo.material.opacity = 0.3 + 0.04 * p + 0.5 * k; sides.forEach((L) => { L.intensity = SIDE * (0.9 + 1.6 * k); }); }

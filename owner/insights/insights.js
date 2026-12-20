@@ -5,7 +5,7 @@
   var API = "https://auth.cloverkingdom.net";
   var SAGE = "https://ck-sage-live.cloverkingdom.workers.dev";
   var card = document.getElementById("card");
-  var ROOMS = { home: "The Webverse (front page)", classic: "Classic site", "classic:front": "Classic: front", "classic:join": "Classic: Join", "classic:offers": "Classic: Offers", sage: "Sage guide page", privacy: "Privacy page", calendar: "Agentic Calendar", content_shelf: "Content shelf", round_table: "Round Table", universe_portal: "Universe portal", study: "Study", outside_realm: "Outside realm" };
+  var ROOMS = { home: "The Webverse (front page)", classic: "Classic site", "classic:front": "Classic: front", "classic:join": "Classic: Join", "classic:offers": "Classic: Offers", sage: "Sage guide page", privacy: "Privacy page", calendar: "Agentic Calendar", content_shelf: "Content shelf", round_table: "Round Table", universe_portal: "WWW portal", study: "Study", outside_realm: "Outside realm" };
   var OFFERS = { roster: "Tek Tribe Roster", "done-for-you": "Tek Tribe Done-for-you", guided: "Guided Job Bot Setup", spark: "Spark: First Job Bot", "sme-pack": "SME Pack 1", book: "My AI and I Against the World", membership: "Membership" };
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -84,7 +84,7 @@
     })));
   }
   function wants(d) {
-    var s = section("Looking for something we don't have", "Item searches in the Universe finder. \"Nothing found\" means the Kingdom catalogue and the open web both came back empty. The words are kept 90 days, with emails, links and long numbers left out.");
+    var s = section("Looking for something we don't have", "Item searches in the WWW finder. \"Nothing found\" means the Kingdom catalogue and the open web both came back empty. The words are kept 90 days, with emails, links and long numbers left out.");
     var f = d.finds || {};
     function c(k, w) { return num(((f[k] || {})[w])); }
     s.appendChild(table(["Searches", "Today", "7 days", "30 days"], [
