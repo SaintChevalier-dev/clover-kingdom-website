@@ -88,8 +88,8 @@ test("Not interested button renders on inline offer cards and the UI never menti
   assert.doesNotMatch(uiBits, /24\s*hours?/i);
   assert.match(rd("base/base.js"), /renderBuyCard/);
   assert.match(rd("index.html"), /sage-offer-dismiss\.js\?v=2/);
-  assert.match(rd("index.html"), /base\.js\?v=73/);
-  assert.match(rd("index.html"), /sage-book\.css\?v=25/);
+  assert.match(rd("index.html"), /base\.js\?v=74/);
+  assert.match(rd("index.html"), /sage-book\.css\?v=26/);
 });
 
 test("24-hour suppression stores an expiry in localStorage and filters the offer until the day has passed", () => {

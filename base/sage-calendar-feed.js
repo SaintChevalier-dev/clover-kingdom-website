@@ -320,11 +320,16 @@ function replyBlock(post, who) {
   reps.forEach((r) => {
     const item = el("div", "cf-reply");
     const meta = el("p", "cf-rep-meta");
-    meta.appendChild(el("span", "cf-rep-name", r.author_name || "Member"));
+    const nameEl = el("span", "cf-rep-name", r.author_name || "Member");
+    meta.appendChild(nameEl);
     meta.appendChild(el("span", "cf-badge " + (r.author_role === "owner" ? "cf-badge-owner" : "cf-badge-member"), r.author_role === "owner" ? "Wizard King" : "Member"));
     meta.appendChild(el("span", "cf-rep-time", prettyStamp(r.created_at)));
     item.appendChild(meta);
-    item.appendChild(el("p", "cf-rep-body", r.body));
+    const bodyEl = el("p", "cf-rep-body", r.body);
+    item.appendChild(bodyEl);
+    const C = typeof window !== "undefined" ? window.CKWMemberTextColor : null;
+    const hex = C && C.publicTextColor(r.text_color);
+    if (hex) { C.applyColor(nameEl, hex); C.applyColor(bodyEl, hex); }
     box.appendChild(item);
   });
   if (who.member) {
@@ -364,10 +369,15 @@ function card(post, who, showDay) {
   if (who.owner || post.mine) meta.appendChild(btn("cf-btn cf-edit", "Edit", () => { S.editing = post.id; render(); }, "Edit " + post.title));
   a.appendChild(meta);
   a.appendChild(el("h3", "cf-post-title", post.title));
-  a.appendChild(el("p", "cf-body", post.body));
+  const bodyEl = el("p", "cf-body", post.body);
+  a.appendChild(bodyEl);
   const link = safeLink(post.link_url);
   if (link) { const l = el("a", "cf-btn cf-gold cf-link", post.link_label || "Open link"); l.href = link; l.target = "_blank"; l.rel = "noopener noreferrer"; a.appendChild(l); }
-  a.appendChild(el("p", "cf-by", "Posted by " + (post.author_name || "Clover Kingdom")));
+  const byEl = el("p", "cf-by", "Posted by " + (post.author_name || "Clover Kingdom"));
+  a.appendChild(byEl);
+  const C = typeof window !== "undefined" ? window.CKWMemberTextColor : null;
+  const hex = C && C.publicTextColor(post.text_color);
+  if (hex) { C.applyColor(bodyEl, hex); C.applyColor(byEl, hex); }
   if (post.allow_signup !== 0) a.appendChild(signupBlock(post, who));
   a.appendChild(replyBlock(post, who));
   return a;

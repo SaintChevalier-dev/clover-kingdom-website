@@ -22,14 +22,14 @@
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
   <link rel="stylesheet" href="/base/base.css?v=39">
   <link rel="stylesheet" href="/base/login-options.css?v=27">
-  <link rel="stylesheet" href="/base/sage-book.css?v=25">
+  <link rel="stylesheet" href="/base/sage-book.css?v=26">
   <link rel="stylesheet" href="/base/human-todo.css?v=2">
   <link rel="stylesheet" href="/base/sage-library.css?v=2">
   <link rel="stylesheet" href="/base/walk.css?v=4">
   <link rel="stylesheet" href="/base/outside-realm.css?v=1">
   <link rel="stylesheet" href="/base/sage-portal.css?v=2">
-  <link rel="stylesheet" href="/base/sage-calendar-feed.css?v=2">
-  <link rel="stylesheet" href="/base/member-panel.css?v=5">
+  <link rel="stylesheet" href="/base/sage-calendar-feed.css?v=3">
+  <link rel="stylesheet" href="/base/member-panel.css?v=6">
   <link rel="stylesheet" href="/base/content-shelf.css?v=1">
   <link rel="stylesheet" href="/base/round-table-scroll.css?v=2">
   <meta name="ck-sage-library-api" content="https://ck-sage-library.cloverkingdom.workers.dev">
@@ -46,6 +46,19 @@
     <div class="ck-topbar-drop" id="essence-drop" hidden>
       <!-- Signed-in indicator, Seat Key, Report a bug (2026-12-13): base/member-panel.js -->
       <div class="ck-account" id="ck-account" hidden><p class="ck-account-who">Signed in as <strong id="ck-account-name"></strong><span class="ck-account-tier" id="ck-account-tier"></span></p></div>
+      <div class="ck-mtc" id="member-text-color" hidden>
+        <p class="ck-mtc-title">Text color</p>
+        <p class="ck-mtc-lead">Pick a preset or type a 6-digit hex. The preview sits on the same dark plate as your chat lines.</p>
+        <div class="ck-mtc-presets" id="ck-mtc-presets" role="group" aria-label="Preset text colors"></div>
+        <label class="ck-mtc-label" for="ck-mtc-hex">Custom hex</label>
+        <input class="ck-mtc-hex" id="ck-mtc-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off" inputmode="text" placeholder="#FFE3A0">
+        <p class="ck-mtc-preview" id="ck-mtc-preview">This is how your messages will read.</p>
+        <p class="ck-mtc-status" id="ck-mtc-status" role="status"></p>
+        <div class="ck-mtc-actions">
+          <button type="button" id="ck-mtc-save">Save</button>
+          <button type="button" id="ck-mtc-reset">Reset</button>
+        </div>
+      </div>
       <button class="ck-topbar-drop-item" id="manage-membership-menu-btn" type="button" hidden>Manage membership</button>
       <button class="ck-topbar-drop-item" id="seat-key-btn" type="button" hidden aria-expanded="false" aria-controls="seat-key-panel">Seat Key &middot; 1 SI Twin Flame</button>
       <div class="ck-seatkey" id="seat-key-panel" role="region" aria-label="Your seat key" hidden>
@@ -277,13 +290,14 @@
   <script src="/base/sage-offer-dismiss.js?v=2"></script>
   <script src="/base/kingdom-offers.js?v=2"></script>
   <script src="/base/webverse-offers.js?v=1"></script>
+  <script src="/base/member-text-color.js?v=1"></script>
   <script type="module" src="/base/www-search.js?v=3"></script>
   <script type="module" src="/base/sage-portal.js?v=5"></script>
-  <script type="module" src="/base/base.js?v=73"></script>
+  <script type="module" src="/base/base.js?v=74"></script>
   <script type="module" src="/base/www-find.js?v=3"></script>
   <script type="module" src="/base/content-shelf.js?v=5"></script>
   <script type="module" src="/base/round-table-scroll.js?v=3"></script>
-  <script type="module" src="/base/sage-calendar-feed.js?v=4"></script>
+  <script type="module" src="/base/sage-calendar-feed.js?v=5"></script>
   <script src="/base/sage-book.js?v=9" defer></script>
   <script src="/base/human-todo.js?v=2" defer></script>
   <script type="module" src="/base/sage-3d.js?v=121"></script>
@@ -292,6 +306,6 @@
   <script type="module" src="/base/outside-realm.js?v=4"></script>
   <script src="/base/essence-drop.js?v=26" defer></script>
   <script src="/base/sage-library.js?v=4" defer></script>
-  <script src="/base/member-panel.js?v=3" defer></script>
+  <script src="/base/member-panel.js?v=4" defer></script>
 </body>
 </html>

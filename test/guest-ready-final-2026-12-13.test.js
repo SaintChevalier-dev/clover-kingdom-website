@@ -9,7 +9,7 @@ const rd = (p) => readFileSync(join(root, p), "utf8");
 test("an open dialog inside main (Report an issue, Become a member) stays visible while Sage's chat hides main", () => {
   assert.match(rd("base/sage-book.css"), /body\.sage-open main \{ visibility: hidden; \}/);
   assert.match(rd("base/member-panel.css"), /body\.sage-open main > \[role="dialog"\]:not\(\[hidden\]\) \{ visibility: visible; z-index: 60; \}/);
-  assert.match(rd("index.html"), /member-panel\.css\?v=5/);
+  assert.match(rd("index.html"), /member-panel\.css\?v=6/);
   const idx = rd("index.html"), main = idx.slice(idx.indexOf("<main"), idx.indexOf("</main>"));
   for (const id of ["bug-report", "membership-required"]) assert.match(main, new RegExp('<section[^>]*id="' + id + '"[^>]*role="dialog"'));
 });
@@ -43,5 +43,5 @@ test("Terms is final (Jacob 2026-12-13): effective line, no DRAFT banner or plac
 test("short landscape phones keep Sage's input on screen", () => {
   const c = rd("base/sage-book.css");
   assert.match(c, /@media \(max-height: 520px\) and \(orientation: landscape\)/);
-  assert.match(rd("index.html"), /sage-book\.css\?v=25/);
+  assert.match(rd("index.html"), /sage-book\.css\?v=26/);
 });

@@ -5,6 +5,28 @@
 .ck-account-who strong { color: #ffe3a3; font-weight: 600; }
 .ck-account-tier { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(201,164,76,.55); color: #e8c877; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; vertical-align: 1px; }
 .ck-account-tier.is-member { background: rgba(201,164,76,.16); color: #ffd98a; }
+/* Member text color (2026-12-22): presets, custom hex, preview on the dark message plate, Reset. */
+.ck-mtc { padding: 8px 12px 10px; border-bottom: 1px solid rgba(201,164,76,.25); margin-bottom: 4px; }
+.ck-mtc[hidden] { display: none; }
+.ck-mtc-title { margin: 0 0 4px; font-size: 13px; color: #ffd98a; letter-spacing: .03em; }
+.ck-mtc-lead, .ck-mtc-status { margin: 0 0 8px; font-size: 12px; color: #cfc8b6; line-height: 1.4; }
+.ck-mtc-status.is-error { color: #ff9b8a; }
+.ck-mtc-status.is-ok { color: #cfe3b8; }
+.ck-mtc-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.ck-mtc-swatch { width: 28px; height: 28px; border-radius: 6px; border: 1px solid rgba(232,200,119,.7); cursor: pointer; padding: 0; }
+.ck-mtc-swatch[aria-pressed="true"] { outline: 2px solid #ffd98a; outline-offset: 1px; }
+.ck-mtc-swatch-gold { background: #FFE3A0; }
+.ck-mtc-swatch-cream { background: #F6EFDC; }
+.ck-mtc-swatch-mint { background: #9EE0C0; }
+.ck-mtc-swatch-sky { background: #9EC8FF; }
+.ck-mtc-swatch-rose { background: #FFB3C1; }
+.ck-mtc-swatch-white { background: #F7F3EA; }
+.ck-mtc-label { display: block; margin: 0 0 4px; font-size: 12px; color: #e8c877; }
+.ck-mtc-hex { width: 100%; box-sizing: border-box; background: #060607; color: #eee6d3; border: 1px solid #2f2b22; border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; margin: 0 0 8px; }
+.ck-mtc-preview { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: #2b2516; color: #ffe3a0; font-size: 13px; line-height: 1.4; }
+.ck-mtc-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.ck-mtc-actions button { background: transparent; color: #ffd98a; border: 1px solid rgba(232,200,119,.8); border-radius: 6px; padding: 5px 11px; font: inherit; font-size: 12px; cursor: pointer; }
+.ck-mtc-actions button:disabled { opacity: .45; cursor: default; }
 .ck-seatkey { margin: 4px 8px 8px; padding: 10px 12px; border: 1px solid rgba(201,164,76,.45); border-radius: 8px; background: rgba(10,10,12,.92); }
 .ck-seatkey[hidden] { display: none; }
 .ck-seatkey-title { margin: 0 0 4px; font-size: 13px; color: #ffd98a; letter-spacing: .03em; }

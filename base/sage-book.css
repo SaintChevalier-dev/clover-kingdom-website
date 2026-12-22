@@ -30,6 +30,8 @@
 .sage-scroll .msg { background: transparent !important; padding: 2px 2px; max-width: 92%; color: #f6efdc; text-shadow: var(--ck-shadow); line-height: 1.45; }
 .sage-scroll .msg-sage { border-left: 2px solid rgba(232,200,119,.8); padding-left: 8px; }
 .sage-scroll .msg-you { color: #ffe3a0; text-align: right; border-right: 2px solid rgba(255,227,160,.6); padding-right: 8px; }
+/* Custom member color sits on the same dark plate the contrast guard measured (#2b2516). Sage lines stay unchanged. */
+.sage-scroll .msg-you.ckw-member-text { background: #2b2516 !important; padding: 8px 12px; border-radius: 8px; text-shadow: none; }
 .sage-scroll .msg a, .sage-scroll a { color: #ffd98a; }
 .sage-scroll .sage-form { flex: 0 0 auto; gap: 6px; align-items: flex-end; }
 .sage-scroll .sage-form input, .sage-scroll .sage-form textarea, .sage-scroll .sage-si-row input[type="text"], .sage-scroll .sage-si-row input[type="password"] {
@@ -157,6 +159,7 @@ body.sage-open #sage-scroll .scroll-rod:last-child { margin: 2px -18px -10px; }
 body.sage-open #sage-scroll .msg { color: #2b1d0e; text-shadow: none; }
 body.sage-open #sage-scroll .msg-sage { border-left-color: #8a5a1c; }
 body.sage-open #sage-scroll .msg-you { color: #5a1f12; border-right-color: rgba(122,36,20,.6); }
+body.sage-open #sage-scroll .msg-you.ckw-member-text { background: #2b2516 !important; color: inherit; }
 body.sage-open #sage-scroll a, body.sage-open #sage-scroll .msg a { color: #7a2414; }
 body.sage-open #sage-scroll .sage-form input, body.sage-open #sage-scroll .sage-form textarea, body.sage-open #sage-scroll .sage-edit-login input { color: #2b1d0e; text-shadow: none; border-bottom-color: #8a5a1c; }
 body.sage-open #sage-scroll input::placeholder, body.sage-open #sage-scroll textarea::placeholder { color: #6b5a3e; }
