@@ -314,18 +314,50 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 .door-note button:focus-visible { outline: 2px solid #c9a44c; outline-offset: 2px; }
 .door-note[hidden] { display: none; }
 
-/* v29 first-load veil (2026-11-29): while Sage's model downloads, the black room shows one centred real-text line and a thin
-   gold shimmer bar, instead of a tiny "3D draft" caption colliding with the footer. Hidden once she is in the room. */
-.ckw-yard-label.ckw-loading { left: 50%; top: 46%; bottom: auto; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; width: min(80vw, 360px); font-size: 0.72rem; animation: ckwLoadIn .6s ease-out both; }
+/* First-load veil (2026-12-22): stemless five-leaf black clover from /images/crest.svg, spinning on a warm
+   gold/crimson disc so the black emblem reads on the dark room. "Loading" with cycling dots. Hidden the
+   moment Sage is in the room, on 2D fallback, on Skip, or after the 25s safety timeout. */
+.ckw-yard-label.ckw-loading { position: fixed; z-index: 2; left: 50%; top: 46%; bottom: auto; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; width: min(80vw, 360px); font-size: 0.72rem; animation: ckwLoadIn .6s ease-out both; }
 .ckw-yard-label.ckw-loading[hidden] { display: none; }
+.ckw-load-crest {
+  display: grid; place-items: center;
+  width: 112px; height: 112px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, #fff6dc 0%, #f0d48a 36%, #c9a44c 58%, #8a1f2a 82%, #3a1014 100%);
+  box-shadow: 0 0 0 2px rgba(255, 217, 138, .78), 0 0 28px rgba(201, 164, 76, .38), 0 0 48px rgba(138, 31, 42, .22);
+}
+.ckw-load-crest img {
+  width: 82px; height: 82px; display: block;
+  animation: ckwCloverSpin 2.8s linear infinite;
+  filter: drop-shadow(0 0 1px #fff8e0) drop-shadow(0 1px 2px rgba(40, 16, 8, .45));
+}
 .ckw-load-title { color: #e8c877; letter-spacing: 0.22em; font-size: 0.78rem; }
-.ckw-load-line { color: #b9b2a0; text-transform: none; letter-spacing: 0.02em; font-size: 0.95rem; }
-.ckw-load-bar { position: relative; display: block; width: 160px; height: 2px; background: #2a2620; border-radius: 2px; overflow: hidden; }
-.ckw-load-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, #6e5a2a, #ffd98a); box-shadow: 0 0 8px #ffcf7a; animation: ckwLoadSweep 1.4s ease-in-out infinite; }
-@keyframes ckwLoadSweep { 0% { left: -30%; } 100% { left: 100%; } }
+.ckw-load-line { color: #b9b2a0; text-transform: none; letter-spacing: 0.02em; font-size: 0.95rem; min-width: 7.2em; }
+.ckw-load-dots::after { content: "..."; letter-spacing: 0.08em; animation: ckwLoadDots 1.2s steps(1, end) infinite; }
+.ckw-load-skip {
+  pointer-events: auto; margin-top: 4px; padding: 6px 14px; border-radius: 999px;
+  border: 1px solid rgba(201, 164, 76, .7); background: rgba(16, 12, 8, .72);
+  color: #f0d898; font: inherit; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+}
+.ckw-load-skip:focus-visible { outline: 2px solid #c9a44c; outline-offset: 2px; }
+@keyframes ckwCloverSpin { to { transform: rotate(360deg); } }
+@keyframes ckwLoadDots {
+  0% { content: "\00a0\00a0\00a0"; }
+  25% { content: ".\00a0\00a0"; }
+  50% { content: "..\00a0"; }
+  75%, 100% { content: "..."; }
+}
 @keyframes ckwLoadIn { from { opacity: 0; } to { opacity: 1; } }
-@media (max-width: 900px) { .ckw-yard-label.ckw-loading { left: 50%; bottom: auto; font-size: 0.66rem; } .ckw-load-line { font-size: 0.88rem; } }
-@media (prefers-reduced-motion: reduce) { .ckw-load-bar i { animation: none; left: 0; width: 100%; opacity: .5; } }
+@media (max-width: 900px) {
+  .ckw-yard-label.ckw-loading { left: 50%; bottom: auto; font-size: 0.66rem; }
+  .ckw-load-line { font-size: 0.88rem; }
+  .ckw-load-crest { width: 100px; height: 100px; }
+  .ckw-load-crest img { width: 74px; height: 74px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ckw-yard-label.ckw-loading { animation: none; }
+  .ckw-load-crest img { animation: none; }
+  .ckw-load-dots::after { animation: none; content: "..."; }
+}
 
 /* Membership required screen (2026-11-29). Shown for review with ?membership=review, or when Join is opened. */
 .membership-required {

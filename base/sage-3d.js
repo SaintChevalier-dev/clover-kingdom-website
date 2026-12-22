@@ -102,6 +102,8 @@ function failTo2D(why) {
   console.warn("CKW Sage 3D fallback:", why);
   const yard = document.getElementById("ckw-yard");
   if (yard) yard.hidden = true;
+  const label = document.getElementById("ckw-yard-label");
+  if (label) { label.hidden = true; label.setAttribute("aria-busy", "false"); }
   const still = document.getElementById("ckw-still");
   if (still) still.hidden = false; /* v06 still; the old 2D sprite is archived */
 }
@@ -895,7 +897,7 @@ async function boot() {
   const canvas = document.getElementById("ckw-yard-canvas");
   const label = document.getElementById("ckw-yard-label");
   /* Safety: if the veil is still up after 25s the model hung or the script died. Hide it and fall back. */
-  setTimeout(() => { if (label && !label.hidden) { label.hidden = true; console.warn("ckw: veil timeout, hiding"); } }, 25000);
+  setTimeout(() => { if (label && !label.hidden) { label.hidden = true; label.setAttribute("aria-busy", "false"); console.warn("ckw: veil timeout, hiding"); } }, 25000);
   if (!yard || !canvas) { failTo2D("missing courtyard markup"); return; }
   yard.hidden = false;
 
@@ -1239,9 +1241,9 @@ async function boot() {
     // so a missing file never logs a 404 console error (smoke test stays green).
     if (!canvas.hasAttribute("data-glb") && flags.glb !== "1") throw new Error("no sage.glb yet");
     const url = (LITE && canvas.getAttribute("data-glb-lite")) || canvas.getAttribute("data-glb") || GLB_URL;
-    /* First-load veil: the label is a centred "Sage is coming to the round table" line with a thin shimmer bar; it hides the moment
-       she is in the room. No byte percentage: live serves her GLB gzipped, so the browser's total is the packed size while loaded
-       counts unpacked bytes (live phone read 246%, desktop 47% at a quarter of the wait). A shimmer is the honest signal. */
+    /* First-load veil: spinning five-leaf clover and "Loading" dots; it hides the moment she is in the room.
+       No byte percentage: live serves her GLB gzipped, so the browser's total is the packed size while loaded
+       counts unpacked bytes (live phone read 246%, desktop 47% at a quarter of the wait). The clover is the honest signal. */
     const gltf = await new Promise((ok, err) => new GLTFLoader().load(url && url !== "" ? url : GLB_URL, ok, undefined, err));
     sage = prepareGLB(gltf.scene);
     usingGLB = true;
@@ -1293,12 +1295,12 @@ async function boot() {
        pass in ALIVE, so both hands always match. ?fingers=clip keeps the clip keys for comparison. */
     const FINGER_TRACK = /Hand(Thumb|Index|Middle|Ring|Pinky)\d/;
     (gltf.animations || []).forEach((c) => { if (flags.fingers !== "clip") c.tracks = c.tracks.filter((t) => !FINGER_TRACK.test(t.name)); clips[c.name] = c; });
-    if (label) label.hidden = true;
+    if (label) { label.hidden = true; label.setAttribute("aria-busy", "false"); }
   } catch (e) {
     if (usingGLB === false && sage) sage = null;
     sage = buildStandIn();
     usingGLB = false;
-    if (label) label.hidden = true;
+    if (label) { label.hidden = true; label.setAttribute("aria-busy", "false"); }
   }
   scene.add(sage);
   const parts = sage.userData.parts || {};

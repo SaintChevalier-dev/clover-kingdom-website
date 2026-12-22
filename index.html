@@ -20,7 +20,7 @@
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
   <link rel="modulepreload" href="/base/vendor/three.module.min.js">
   <link rel="modulepreload" href="/base/vendor/GLTFLoader.js">
-  <link rel="stylesheet" href="/base/base.css?v=39">
+  <link rel="stylesheet" href="/base/base.css?v=40">
   <link rel="stylesheet" href="/base/login-options.css?v=27">
   <link rel="stylesheet" href="/base/sage-book.css?v=25">
   <link rel="stylesheet" href="/base/human-todo.css?v=2">
@@ -123,8 +123,8 @@
   <div id="ckw-still" class="ckw-still" hidden><img src="/base/assets/ref/sage-v06-front-noaura.jpg" alt="Sage, v06 look: pearl-white plate with gold trim, white wings, halo, small gold horns, floating white-and-gold grimoire" width="720" height="720"></div>
   <div id="ckw-yard" class="ckw-yard" aria-hidden="true" hidden>
     <canvas id="ckw-yard-canvas" data-glb="/base/assets/sage/sage_rigged.glb?v=16" data-glb-lite="/base/assets/sage/sage_rigged_lite.glb?v=16"></canvas>
-    <div class="ckw-yard-label ckw-loading" id="ckw-yard-label"><span class="ckw-load-title">The Clover Kingdom Library</span><span class="ckw-load-line">Sage is coming to the round table&hellip;</span><span class="ckw-load-bar"><i id="ckw-load-fill"></i></span></div>
   </div>
+  <div class="ckw-yard-label ckw-loading" id="ckw-yard-label" role="status" aria-live="polite" aria-busy="true"><span class="ckw-load-crest" aria-hidden="true"><img src="/images/crest.svg" alt="" width="88" height="88"></span><span class="ckw-load-title">The Clover Kingdom Library</span><span class="ckw-load-line">Loading<span class="ckw-load-dots" aria-hidden="true"></span></span><i id="ckw-load-fill" hidden></i><button type="button" class="ckw-load-skip" id="ckw-load-skip">Skip</button></div>
   <main class="base">
     <section class="login" id="login" aria-label="Login" hidden>
       <p class="login-status" id="login-status">Login is optional. You can talk to Sage as a Guest.</p>
@@ -286,7 +286,8 @@
   <script type="module" src="/base/sage-calendar-feed.js?v=4"></script>
   <script src="/base/sage-book.js?v=9" defer></script>
   <script src="/base/human-todo.js?v=2" defer></script>
-  <script type="module" src="/base/sage-3d.js?v=121"></script>
+  <script src="/base/ckw-load.js?v=1" defer></script>
+  <script type="module" src="/base/sage-3d.js?v=122"></script>
   <!-- local-move.js retired 2026-12-03 (camera hijack left a gray screen); walk.js replaces it and drives the camera through a hook inside sage-3d.js -->
   <script type="module" src="/base/walk.js?v=10"></script>
   <script type="module" src="/base/outside-realm.js?v=4"></script>
