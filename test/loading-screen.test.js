@@ -1,6 +1,6 @@
 "use strict";
-/* Front-door loading screen (2026-12-22): reuse the settled stemless five-leaf crest, spin it,
-   show Loading dots, freeze motion when requested, and hide as soon as the scene is ready. */
+/* Front-door loading screen (2026-12-22): reuse the settled crimson five-heart-leaf seal, spin it
+   inside a red energy aura, show Loading dots, freeze motion when requested, and hide when ready. */
 const { readFileSync, existsSync } = require("node:fs");
 const { join } = require("node:path");
 const { test } = require("node:test");
@@ -9,17 +9,17 @@ const assert = require("node:assert/strict");
 const root = join(__dirname, "..");
 const read = (p) => readFileSync(join(root, p), "utf8");
 
-test("loading veil reuses the settled crest.svg and keeps the hide hooks", () => {
+test("loading veil reuses the settled crimson seal and keeps the hide hooks", () => {
   const idx = read("index.html");
-  const crest = read("images/crest.svg");
-  assert.equal(existsSync(join(root, "images/crest.svg")), true);
-  assert.match(crest, /Five heart-leaves, stemless/);
-  assert.match(crest, /Matches Archive 5heartleafblackclover master/);
+  assert.equal(existsSync(join(root, "images/logo-crimson-seal.svg")), true);
+  assert.equal(existsSync(join(root, "images/logo-crimson-seal.png")), true);
+  assert.match(read("images/logo-crimson-seal.svg"), /aria-label="Clover Kingdom"/);
   assert.match(idx, /id="ckw-yard-label"/);
   assert.match(idx, /id="ckw-load-fill"/);
   assert.match(idx, /class="ckw-yard-label ckw-loading"/);
   assert.match(idx, /id="ckw-yard"[\s\S]*?<\/div>\s*<div class="ckw-yard-label ckw-loading" id="ckw-yard-label"/);
-  assert.match(idx, /<img src="\/images\/crest\.svg" alt="" width="88" height="88">/);
+  assert.match(idx, /<img src="\/images\/logo-crimson-seal\.svg" alt="" width="208" height="208">/);
+  assert.doesNotMatch(idx, /ckw-load-crest[\s\S]*crest\.svg/);
   assert.match(idx, /Loading<span class="ckw-load-dots"/);
   assert.match(idx, /id="ckw-load-skip"/);
   assert.doesNotMatch(idx, /Sage is coming to the round table/);
@@ -29,19 +29,22 @@ test("loading veil reuses the settled crest.svg and keeps the hide hooks", () =>
   assert.match(idx, /script-src 'self'/);
   assert.match(idx, /img-src 'self'/);
   assert.doesNotMatch(idx, /unsafe-inline|unsafe-eval/);
-  assert.match(idx, /\/base\/base\.css\?v=40/);
+  assert.match(idx, /\/base\/base\.css\?v=41/);
   assert.match(idx, /\/base\/ckw-load\.js\?v=1/);
   assert.match(idx, /\/base\/sage-3d\.js\?v=122/);
 });
 
-test("loading CSS spins the crest, cycles Loading dots, and freezes under reduced motion", () => {
+test("loading CSS spins the seal, pulses a red aura, cycles Loading dots, and freezes under reduced motion", () => {
   const css = read("base/base.css");
   assert.match(css, /\.ckw-load-crest img \{[^}]*animation: ckwCloverSpin 2\.8s linear infinite/);
   assert.match(css, /@keyframes ckwCloverSpin \{ to \{ transform: rotate\(360deg\); \} \}/);
+  assert.match(css, /@keyframes ckwAuraPulse/);
+  assert.match(css, /\.ckw-load-crest::before \{[^}]*animation: ckwAuraPulse 2\.2s ease-in-out infinite/);
   assert.match(css, /@keyframes ckwLoadDots/);
   assert.match(css, /\.ckw-load-dots::after \{ content: "\.\.\.";/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.ckw-yard-label\.ckw-loading \{ animation: none; \}\s*\.ckw-load-crest img \{ animation: none; \}\s*\.ckw-load-dots::after \{ animation: none; content: "\.\.\."; \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.ckw-yard-label\.ckw-loading \{ animation: none; \}\s*\.ckw-load-crest img \{ animation: none; \}\s*\.ckw-load-crest::before, \.ckw-load-crest::after \{ animation: none; opacity: \.88; transform: none; \}\s*\.ckw-load-dots::after \{ animation: none; content: "\.\.\."; \}/);
   assert.doesNotMatch(css, /ckwLoadSweep/);
+  assert.doesNotMatch(css, /#fff6dc 0%, #f0d48a 36%/);
 });
 
 test("veil still hides as soon as Sage is ready, on fallback, skip, and the 25s safety timeout", () => {
