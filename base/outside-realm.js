@@ -233,7 +233,14 @@ function boot() {
     fade.classList.add("on");
     setTimeout(() => { try { fn(); } finally { setTimeout(() => { fade.classList.remove("on"); busy = false; }, 120); } }, 360);
   }
+  /* Guests stay in the hall (2026-12-22): only a visitor whose rooms are open (window.CKW_MEMBER, set by base.js) can step
+     outside. Both ways out, walking into the door and clicking it, come through here. */
+  let guestNoteAt = 0;
   function goOutside() {
+    if (window.CKW_MEMBER !== true) {
+      if (realm === REALM_HALL) { const now = Date.now(); if (now - guestNoteAt > 3500) { guestNoteAt = now; say("Log in to step outside."); } }
+      return;
+    }
     if (realm === REALM_OUTSIDE || busy || api.walkBlocked()) return;
     swap(() => {
       saved = { bg: scene.background, fog: scene.fog, far: camera.far };

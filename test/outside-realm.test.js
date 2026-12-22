@@ -103,3 +103,26 @@ test("plot layout and click panel: every plot gets a spot off the avenue; the pa
   /* no red warning boxes: the realm stylesheet has no red */
   assert.doesNotMatch(read("base/outside-realm.css"), /#(f00|ff0000|c00|d33|e53|dc2626|ef4444)\b|\bred\b/i);
 });
+
+test("guest containment 2026-12-22: goOutside keeps a guest in the hall, says 'Log in to step outside.' (throttled), members unaffected", () => {
+  const fn = realmJs.slice(realmJs.indexOf("function goOutside()"), realmJs.indexOf("function goInside()"));
+  /* the guard is the first thing goOutside does, before any realm switch */
+  assert.match(fn, /function goOutside\(\) \{\s*if \(window\.CKW_MEMBER !== true\) \{/);
+  assert.ok(fn.indexOf("window.CKW_MEMBER !== true") < fn.indexOf("swap(() => {"));
+  assert.match(fn, /say\("Log in to step outside\."\);/);
+  /* throttled: not re-shown on every 150 ms door tick */
+  assert.match(fn, /now - guestNoteAt > 3500/);
+  assert.match(fn, /guestNoteAt = now;/);
+  /* both paths (walk into the door, click the door) go through goOutside */
+  assert.match(realmJs, /else if \(armed && s\.moved && !api\.walkBlocked\(\)\) goOutside\(\);/);
+  assert.match(realmJs, /if \(h\) \{ e\.stopImmediatePropagation\(\); goOutside\(\); \}/);
+  /* members: the old checks and the trip outside are unchanged, and coming back is untouched */
+  assert.match(fn, /if \(realm === REALM_OUTSIDE \|\| busy \|\| api\.walkBlocked\(\)\) return;/);
+  assert.match(fn, /walk\.setRealm\(REALM_OUTSIDE, \{ solid: solidOut, groundY: O\.y, home: OUT_HOME \}, OUT_HOME\)/);
+  const back = realmJs.slice(realmJs.indexOf("function goInside()"), realmJs.indexOf('back.addEventListener("click", goInside)'));
+  assert.doesNotMatch(back, /CKW_MEMBER/);
+  /* the member flag comes from base.js roomsOpen() */
+  assert.match(read("base/base.js"), /window\.CKW_MEMBER = roomsOpen\(\);/);
+  /* cache-bust so browsers load the guarded file */
+  assert.match(idx, /outside-realm\.js\?v=5/);
+});
