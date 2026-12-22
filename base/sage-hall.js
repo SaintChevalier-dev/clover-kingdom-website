@@ -405,23 +405,276 @@ function makeMoonBeam(R, reduce) {
   return g;
 }
 
-function makePassage(R, LITE, Mat, glow, sTex, PASS_A, PASS_W, PASS_H, reduce) {
-  const th = Math.PI + PASS_A;
-  const g = new THREE.Group();
-  /* door: dark wood, iron hinges, ring pull. Closed by default. */
-  const doorGeo = new THREE.PlaneGeometry(PASS_W * 0.92, PASS_H * 0.95);
-  const doorMat = new Mat({ color: LITE ? 0x1a1410 : 0x2a2018, map: sTex });
-  const door = new THREE.Mesh(doorGeo, doorMat);
-  door.position.set(0, PASS_H * 0.48, 0.02);
-  g.add(door);
-  /* frame */
-  const frameMat = new Mat({ color: LITE ? 0x3a352e : 0x6e665b });
-  const left = new THREE.Mesh(new THREE.BoxGeometry(0.08, PASS_H, 0.1), frameMat); left.position.set(-PASS_W / 2, PASS_H / 2, 0); g.add(left);
-  const right = new THREE.Mesh(new THREE.BoxGeometry(0.08, PASS_H, 0.1), frameMat); right.position.set(PASS_W / 2, PASS_H / 2, 0); g.add(right);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(PASS_W + 0.16, 0.12, 0.1), frameMat); top.position.set(0, PASS_H, 0); g.add(top);
-  onWall(g, R - 0.05, th, 0);
-  g.userData.door = door;
+/* Restored 2026-12-22 (local only): the study helpers, makeStudy and the full passage + study from before 03d0584 (Dec 9, 2026), which dropped them. */
+function doorTex(w, h) {
+  return canvasTex(w, h, (g) => {
+    const n = 6, pw = w / n;
+    for (let k = 0; k < n; k++) {
+      const s = 58 + Math.floor(hn(k * 4.1) * 18);
+      g.fillStyle = `rgb(${s + 14},${s},${s - 16})`; g.fillRect(k * pw, 0, pw, h);
+      g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(k * pw, 0, Math.max(1, w / 256), h);
+      for (let j = 0; j < 14; j++) { g.fillStyle = `rgba(0,0,0,${0.05 + hn(k * 9 + j) * 0.08})`; g.fillRect(k * pw + hn(j * 3 + k) * pw, 0, 1, h); }
+    }
+    [0.18, 0.5, 0.8].forEach((y) => {
+      g.fillStyle = "#1c1916"; g.fillRect(0, h * (1 - y) - h * 0.018, w, h * 0.036);
+      for (let k = 0; k < n; k++) { g.beginPath(); g.arc((k + 0.5) * pw, h * (1 - y), w * 0.018, 0, Math.PI * 2); g.fillStyle = "#3a352e"; g.fill(); }
+    });
+  });
+}
+
+/* Parchment note: blank paper (no writing; the real words are HTML over it), soft edges and a fold shadow. */
+function noteTex() {
+  return canvasTex(64, 48, (g, w, h) => {
+    g.fillStyle = "#e4d3ab"; g.fillRect(0, 0, w, h);
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const k = (hn(i * 0.37) - 0.5) * 14; d[i] += k; d[i + 1] += k; d[i + 2] += k * 0.8; }
+    g.putImageData(img, 0, 0);
+    const vg = g.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, w * 0.62);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(90,60,20,0.45)");
+    g.fillStyle = vg; g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgba(80,55,25,0.12)"; g.fillRect(w * 0.5, 0, 1, h);
+  });
+}
+function corkTex() {
+  return canvasTex(64, 64, (g, w, h) => {
+    g.fillStyle = "#6a4a2c"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 700; i++) { g.fillStyle = hn(i) > 0.5 ? "rgba(40,24,12,0.35)" : "rgba(150,110,70,0.3)"; g.fillRect(hn(i * 3.1) * w, hn(i * 7.7) * h, 1 + hn(i * 1.3) * 1.5, 1); }
+  });
+}
+
+/* Fold a group's small unlit parts into one mesh per material (positions only; these use flat MeshBasic colours), so a
+   handful of desk props costs a few draw calls instead of dozens on phones. Direct children only. */
+function mergeFlat(g) {
+  const by = new Map();
+  g.children.slice().forEach((m) => {
+    if (!m.isMesh || m.material.map) return;
+    m.updateMatrix();
+    const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix);
+    const mt = m.material, key = mt.color.getHex() + "|" + mt.transparent + "|" + mt.opacity + "|" + mt.side;
+    if (!by.has(key)) by.set(key, { mt, parts: [] });
+    by.get(key).parts.push(geo.getAttribute("position").array);
+    g.remove(m);
+  });
+  by.forEach(({ mt, parts }) => {
+    const n = parts.reduce((a, b) => a + b.length, 0), arr = new Float32Array(n); let o = 0;
+    parts.forEach((a) => { arr.set(a, o); o += a.length; });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+    g.add(new THREE.Mesh(geo, mt));
+  });
   return g;
+}
+
+/* The member's study (desire 7, first layer): warm, unlit (baked colours plus additive glow cards, no new lights).
+   A desk under a pinboard of parchment notes (one per saved step), and an essence vessel whose gold fill and glow grow
+   with the member's essence. The words for both are real HTML laid over these objects by base.js; nothing is written
+   into a texture. A small crest banner and a lantern keep the Clover Kingdom look; a further dark arch says the webverse goes on. */
+
+/* The member's study (desire 7, first layer): warm, unlit (baked colours plus additive glow cards, no new lights).
+   A desk under a pinboard of parchment notes (one per saved step), and an essence vessel whose gold fill and glow grow
+   with the member's essence. The words for both are real HTML laid over these objects by base.js; nothing is written
+   into a texture. A small crest banner and a lantern keep the Clover Kingdom look; a further dark arch says the webverse goes on. */
+function makeStudy(room, o) {
+  const { RW, RD, RH, z0, ZB, LITE, stone, glow, reduce } = o;
+  const B = (c) => new THREE.MeshBasicMaterial({ color: c });
+  const plane = (w, h, col, rep) => { const t = stone.clone(); t.needsUpdate = true; t.repeat.set(rep[0], rep[1]); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, color: col })); };
+  const floor = plane(RW, RD, 0x3c2e22, [RW / 1.2, RD / 1.2]); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.003, z0 - RD / 2); room.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(RW, RD), B(0x120d09)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, RH, z0 - RD / 2); room.add(ceil);
+  const left = plane(RD, RH, 0x5a4634, [RD / 3, RH / 3]); left.rotation.y = Math.PI / 2; left.position.set(-RW / 2, RH / 2, z0 - RD / 2); room.add(left);
+  const right = plane(RD, RH, 0x52402f, [RD / 3, RH / 3]); right.rotation.y = -Math.PI / 2; right.position.set(RW / 2, RH / 2, z0 - RD / 2); room.add(right);
+  const back = plane(RW, RH, 0x6a5440, [1, 1]); back.position.set(0, RH / 2, ZB); room.add(back);
+  /* rug */
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(0.95, LITE ? 20 : 40), new THREE.MeshBasicMaterial({ map: rugTex(LITE ? 128 : 256), color: 0xb09a88 }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.006, ZB + 1.7); room.add(rug);
+  /* a further dark arch in the right wall: the webverse goes on */
+  const far = new THREE.Mesh(boxUV(new THREE.ShapeGeometry(lancet(0.85, 2.0), LITE ? 3 : 8)), B(0x070605));
+  far.rotation.y = -Math.PI / 2; far.position.set(RW / 2 - 0.01, 0, ZB + 1.3); room.add(far);
+  /* ...but it stays closed for now: a bronze gate of bars and two rails across it (base.js labels it "future rooms") */
+  const gateM = B(0x221a12), gate = new THREE.Group(); gate.position.set(RW / 2 - 0.05, 0, ZB + 1.3); room.add(gate);
+  for (let k = -3; k <= 3; k++) { const hgt = 1.55 + 0.42 * Math.cos((k / 3.6) * Math.PI / 2); const bar = new THREE.Mesh(new THREE.BoxGeometry(0.016, hgt, 0.016), gateM); bar.position.set(0, hgt / 2, k * 0.115); gate.add(bar); }
+  [0.35, 1.25].forEach((y) => { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.78), gateM); rail.position.y = y; gate.add(rail); });
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.08, 0.06), B(0x4a3a20)); lock.position.set(-0.02, 1.0, 0); gate.add(lock);
+  mergeFlat(gate);
+  /* desk */
+  const wood = B(0x4a2c18), woodDark = B(0x2e1a0e);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.05, 0.6), wood); top.position.set(-0.15, 0.76, ZB + 0.36); room.add(top);
+  [[-0.82, 0.1], [0.52, 0.1], [-0.82, 0.62], [0.52, 0.62]].forEach(([x, dz]) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.74, 0.06), woodDark); l.position.set(x, 0.37, ZB + dz); room.add(l); });
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.12, 0.02), woodDark); apron.position.set(-0.15, 0.68, ZB + 0.66); room.add(apron);
+  /* a closed book and a candle on the desk */
+  const bk = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.2), B(0x5a1418)); bk.position.set(-0.55, 0.81, ZB + 0.4); bk.rotation.y = 0.25; room.add(bk);
+  const bk2 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.18), B(0x1e2430)); bk2.position.set(-0.53, 0.855, ZB + 0.4); bk2.rotation.y = 0.1; room.add(bk2);
+  const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 8), B(0xe8dcc0)); candle.position.set(-0.78, 0.845, ZB + 0.25); room.add(candle);
+  const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffc070, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  flame.scale.set(0.08, 0.14, 1); flame.position.set(-0.78, 0.94, ZB + 0.25); room.add(flame);
+  /* pinboard of parchment notes on the back wall, one note per saved step (up to 6) */
+  const BX = -0.25, BY = 1.62, BW = 1.4, BH = 0.86;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.08, BH + 0.08, 0.03), woodDark); frame.position.set(BX, BY, ZB + 0.016); room.add(frame);
+  const cork = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: corkTex(), color: 0xd8c0a0 })); cork.position.set(BX, BY, ZB + 0.033); room.add(cork);
+  const nMat = new THREE.MeshBasicMaterial({ map: noteTex(), color: 0xfff4e0 }), pinMat = B(0x9a1a1e), nGeo = new THREE.PlaneGeometry(0.4, 0.3), pGeo = new THREE.SphereGeometry(0.016, 6, 4);
+  const notes = [];
+  for (let k = 0; k < 6; k++) {
+    const c = k % 3, r = Math.floor(k / 3);
+    const g = new THREE.Group(); g.position.set(BX - 0.45 + c * 0.45, BY + 0.19 - r * 0.38, ZB + 0.04); g.rotation.z = (hn(k * 5.3) - 0.5) * 0.09;
+    const n = new THREE.Mesh(nGeo, nMat); g.add(n);
+    const pin = new THREE.Mesh(pGeo, pinMat); pin.position.set(0, 0.12, 0.012); g.add(pin);
+    g.visible = false; room.add(g); notes.push(g);
+  }
+  /* a small crest banner (the official emblem) and a lantern */
+  const ban = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.0), new THREE.MeshBasicMaterial({ map: bannerTex(LITE ? 128 : 256, LITE ? 256 : 512), transparent: true, alphaTest: 0.5, color: 0xd8c8c0 }));
+  ban.position.set(0.95, 1.75, ZB + 0.02); room.add(ban);
+  const iron = B(0x141210);
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 1.3, 8), iron); stand.position.set(1.05, 0.65, ZB + 1.0); room.add(stand);
+  /* lantern: a dark iron cage (four posts, cap and base) around a warm core, so it reads as a lantern, not a lit box */
+  const cage = new THREE.Group(); cage.position.set(1.05, 1.41, ZB + 1.0); room.add(cage);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 8), B(0xffb24a)); cage.add(core);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, c]) => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.2, 0.012), iron); post.position.set(a * 0.065, 0, c * 0.065); cage.add(post); });
+  [0.11, -0.11].forEach((y) => { const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.16), iron); cap.position.y = y; cage.add(cap); });
+  const lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffb35a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.0 }));
+  lampGlow.scale.set(1.6, 1.6, 1); lampGlow.position.set(1.05, 1.42, ZB + 1.05); room.add(lampGlow);
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 2.6), new THREE.MeshBasicMaterial({ map: glow, color: 0xff9a40, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  wash.position.set(0.1, 1.35, ZB + 0.05); room.add(wash);
+  /* essence vessel: a glass flask on a gold foot, gold essence inside, a glow that grows with the member's essence */
+  const VX = 0.32, VY = 0.785, VZ = ZB + 0.38;
+  const prof = [[0, 0], [0.06, 0], [0.07, 0.02], [0.105, 0.09], [0.11, 0.15], [0.09, 0.22], [0.04, 0.27], [0.035, 0.32], [0.045, 0.34]].map(([x, y]) => new THREE.Vector2(x, y));
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.03, 16), B(0x9a7a34)); foot.position.set(VX, VY + 0.015, VZ); room.add(foot);
+  /* the essence: a tapered gold column from the flask's floor; its height scales with the fill */
+  const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.066, 0.17, LITE ? 12 : 20), new THREE.MeshBasicMaterial({ color: 0xf0b048 }));
+  const lq = new THREE.Group(); lq.position.set(VX, VY + 0.035, VZ); liquid.position.y = 0.085; lq.add(liquid); room.add(lq);
+  const glass = new THREE.Mesh(new THREE.LatheGeometry(prof, LITE ? 14 : 28), new THREE.MeshBasicMaterial({ color: 0xcfe4dc, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+  glass.position.set(VX, VY + 0.03, VZ); room.add(glass);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffc860, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.2 }));
+  halo.scale.set(0.7, 0.7, 1); halo.position.set(VX, VY + 0.16, VZ + 0.02); room.add(halo);
+  /* objects for Sage's offered next steps the member took (shown only once taken): a brass key, a winged figurine,
+     a sealed letter and an hourglass. Their names, dates and what they mean are HTML from base.js. */
+  const brass = B(0xb08a3a), objs = {};
+  const obj = (id, x, z, build) => { const g = new THREE.Group(); g.position.set(x, 0.785, ZB + z); build(g); mergeFlat(g); g.visible = false; room.add(g); objs[id] = g; };
+  obj("study", -0.17, 0.55, (g) => {
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.009, 6, 14), brass); bow.rotation.x = -Math.PI / 2; bow.position.set(-0.075, 0.009, 0); g.add(bow);
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.012, 0.014), brass); shaft.position.set(0.01, 0.009, 0); g.add(shaft);
+    [0.045, 0.065].forEach((x) => { const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.03), brass); tooth.position.set(x, 0.009, 0.018); g.add(tooth); });
+    g.rotation.y = 0.5;
+  });
+  obj("archetypes", 0.1, 0.3, (g) => {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.02, 10), B(0x2e1a0e)); base.position.y = 0.01; g.add(base);
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.12, 10), B(0xe8e0d0)); body.position.y = 0.08; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), B(0xe8e0d0)); head.position.y = 0.152; g.add(head);
+    const wingG = new THREE.ConeGeometry(0.022, 0.11, 4); wingG.scale(1, 1, 0.3);
+    [-1, 1].forEach((sg) => { const wg = new THREE.Mesh(wingG, B(0xf4efe4)); wg.position.set(sg * 0.035, 0.12, -0.01); wg.rotation.z = -sg * 0.5; g.add(wg); });
+    const hal = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.0025, 4, 14), brass); hal.rotation.x = Math.PI / 2; hal.position.y = 0.175; g.add(hal);
+  });
+  obj("join", -0.5, 0.57, (g) => {
+    const env = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.006, 0.11), B(0xe2d2a8)); env.position.y = 0.003; g.add(env);
+    const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.006, 12), B(0x9a1a1e)); seal.position.y = 0.008; g.add(seal);
+    g.rotation.y = -0.2;
+  });
+  obj("return", 0.5, 0.22, (g) => {
+    [0.006, 0.154].forEach((y) => { const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 10), B(0x4a2c18)); plate.position.y = y; g.add(plate); });
+    const cg = new THREE.MeshBasicMaterial({ color: 0xd8e8e0, transparent: true, opacity: 0.35, depthWrite: false });
+    const up = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.07, 10, 1, true), cg); up.position.y = 0.115; up.rotation.x = Math.PI; g.add(up);
+    const dn = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.07, 10, 1, true), cg); dn.position.y = 0.045; g.add(dn);
+    const sand = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.03, 10), B(0xd8b060)); sand.position.y = 0.027; g.add(sand);
+    [[-1, -1], [1, 1], [-1, 1], [1, -1]].forEach(([a, c]) => { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.15, 4), B(0x4a2c18)); post.position.set(a * 0.028, 0.08, c * 0.028); g.add(post); });
+  });
+  let fill = 0.05, nSteps = 0, taken = [];
+  const setFill = () => {
+    const f = Math.max(0.05, Math.min(1, fill));
+    lq.scale.set(1, f, 1); /* the column keeps its base on the flask floor; scaling y fills it upward */
+    liquid.visible = f > 0.051;
+    halo.material.opacity = 0.18 + 0.55 * f;
+  };
+  setFill();
+  const applyEssence = (d) => {
+    d = d || {};
+    const turns = Math.max(0, +d.turns || 0);
+    fill = turns > 0 ? 0.15 + 0.85 * (1 - Math.exp(-turns / 25)) : 0.05;
+    nSteps = Math.max(0, Math.min(notes.length, +d.steps || 0));
+    notes.forEach((n, k) => { n.visible = k < nSteps; });
+    taken = Array.isArray(d.objects) ? d.objects.filter((id) => objs[id]) : [];
+    Object.keys(objs).forEach((id) => { objs[id].visible = taken.includes(id); });
+    setFill();
+  };
+  window.addEventListener("ckw:essence", (ev) => applyEssence(ev && ev.detail));
+  applyEssence(window.CKW_ESSENCE); /* the page may have published before this room was built */
+  if (!reduce) {
+    const t0 = performance.now();
+    halo.onBeforeRender = () => {
+      const t = (performance.now() - t0) / 1000;
+      const f = Math.max(0.05, Math.min(1, fill));
+      halo.material.opacity = (0.18 + 0.55 * f) * (0.88 + 0.12 * Math.sin(t * 1.3));
+      flame.scale.set(0.08, 0.14 * (1 + 0.08 * Math.sin(t * 11) + 0.05 * Math.sin(t * 23)), 1);
+    };
+  }
+  return {
+    lampGlow, wash,
+    anchors: () => [{ key: "vessel", p: new THREE.Vector3(VX, VY + 0.42, VZ) }, { key: "arch", p: new THREE.Vector3(RW / 2 - 0.08, 1.15, ZB + 1.3) }]
+      .concat(notes.filter((n) => n.visible).map((n, k) => ({ key: "note" + k, p: n.position.clone() })))
+      .concat(taken.map((id) => ({ key: "obj:" + id, p: objs[id].position.clone().add(new THREE.Vector3(0, -0.05, 0.06)) }))),
+    state: () => ({ fill: +fill.toFixed(3), steps: nSteps, objects: taken.slice() })
+  };
+}
+
+/* The passage beyond the round table: a lancet doorway in the right recess with a stone reveal, an oak door that swings
+   into the next room, and the next room itself, sketched dim (stone walls, a lantern on a stand, an empty plinth, a further
+   dark arch). Everything is unlit (baked) so it costs little; light spills onto the hall floor only while the door is open. */
+function makePassage(R, LITE, Mat, glow, sTex, A, W, Hh, reduce) {
+  const grp = new THREE.Group();
+  grp.name = "Passage";
+  const th = Math.PI + A;
+  onWall(grp, R, th, 0);
+  /* local frame: +z points into the hall, -z into the next room, x across, y up */
+  const stone = sTex.clone(); stone.needsUpdate = true; stone.wrapS = stone.wrapT = THREE.RepeatWrapping; stone.repeat.set(1, 1);
+  const room = new THREE.Group(); room.name = "Study"; grp.add(room);
+  const RW = 3.0, RD = 4.2, RH = 3.0, z0 = -0.3, ZB = z0 - RD;
+  const study = makeStudy(room, { RW, RD, RH, z0, ZB, LITE, stone, glow, reduce });
+  const lampGlow = study.lampGlow, wash = study.wash;
+  /* stone reveal (the wall's thickness) and a carved surround */
+  const jambMat = new Mat({ color: LITE ? 0x2e2924 : 0x6a6156 });
+  [-1, 1].forEach((sgn) => { const j = new THREE.Mesh(new THREE.BoxGeometry(0.16, Hh * 0.82, 0.6), jambMat); j.position.set(sgn * (W / 2 + 0.08), Hh * 0.41, 0); grp.add(j); });
+  const ringShape = lancet(W + 0.34, Hh + 0.17);
+  const inner = lancet(W, Hh); ringShape.holes.push(new THREE.Path(inner.getPoints(LITE ? 6 : 16)));
+  const surround = new THREE.Mesh(new THREE.ShapeGeometry(ringShape, LITE ? 3 : 8), new Mat({ color: LITE ? 0x3a352e : 0x8a8174 }));
+  surround.position.set(0, 0, 0.03); /* a carved stone surround proud of the wall around the opening */
+  grp.add(surround);
+  /* the door: hinged on the left jamb, swings into the next room */
+  const pivot = new THREE.Group(); pivot.position.set(-W / 2 + 0.01, 0, -0.05); grp.add(pivot);
+  const door = new THREE.Mesh(boxUV(new THREE.ShapeGeometry(lancet(W - 0.03, Hh - 0.02), LITE ? 3 : 8)), new Mat({ map: doorTex(LITE ? 128 : 256, LITE ? 256 : 512), side: THREE.DoubleSide, color: LITE ? 0x5a5550 : 0xffffff }));
+  door.position.set(W / 2 - 0.02, 0, 0); pivot.add(door);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 16), new THREE.MeshBasicMaterial({ color: 0x2a2520 })); ring.position.set(W - 0.2, 1.05, 0.03); pivot.add(ring);
+  /* warm spill on the hall floor while open */
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.6), new THREE.MeshBasicMaterial({ map: glow, color: 0xff9a45, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  spill.rotation.x = -Math.PI / 2; spill.position.set(0, 0.01, 0.9); grp.add(spill);
+
+  /* time-based (not per-frame) so a slow or throttled render loop still finishes the swing in ~1.6 s */
+  let target = window.CKW_PASSAGE_OPEN ? 1 : 0, cur = target, from = cur, t0 = 0;
+  const apply = () => {
+    const e = cur * cur * (3 - 2 * cur);
+    pivot.rotation.y = 1.75 * e;
+    lampGlow.material.opacity = 0.75 * e; wash.material.opacity = 0.32 * e; spill.material.opacity = 0.28 * e;
+    room.visible = cur > 0.001;
+  };
+  apply();
+  const setTarget = (open) => { const t = open ? 1 : 0; if (t === target) return; target = t; from = cur; t0 = performance.now(); if (reduce) { cur = target; apply(); } };
+  door.onBeforeRender = () => {
+    if (cur === target) return;
+    const k = Math.min(1, (performance.now() - t0) / 1600);
+    cur = k >= 1 ? target : from + (target - from) * k;
+    apply();
+  };
+  window.addEventListener("ckw:passage", (ev) => setTarget(!!(ev && ev.detail && ev.detail.open)));
+  grp.userData.passage = () => ({ target, cur });
+  grp.userData.hitMeshes = [door, surround];
+  /* study camera poses and overlay anchors, in world space (sage-3d.js drives the camera, base.js draws the text) */
+  const _v = (x, y, z) => grp.localToWorld(new THREE.Vector3(x, y, z));
+  grp.userData.study = {
+    poses: (portrait) => ({
+      door: { eye: _v(0, 1.5, 1.5), look: _v(0, 1.35, -3) },
+      in: portrait ? { eye: _v(-0.08, 1.46, -1.55), look: _v(-0.14, 1.36, ZB) } : { eye: _v(0.05, 1.48, -1.2), look: _v(-0.02, 1.3, ZB) },
+      fov: portrait ? 72 : 50
+    }),
+    doorAnchor: () => _v(0, Hh * 0.62, 0.1),
+    anchors: () => study.anchors().map((a) => ({ key: a.key, p: room.localToWorld(a.p.clone()) })),
+    state: () => study.state()
+  };
+  return grp;
 }
 
 function makeFurniture(R, LITE, Mat, glow) {
