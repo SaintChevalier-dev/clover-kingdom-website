@@ -52,7 +52,7 @@ test("drawSearchCard: header, quoted query, the top 4 results (domain badge + he
   const { drawSearchCard, MAX_SHOWN } = await core();
   const g = fakeCtx(); assert.equal(drawSearchCard(g, 2048, 1280, SEARCH, { locale: "en-US", timeZone: "America/Chicago" }), true);
   const t = g.texts.join("\n");
-  assert.match(t, /UNIVERSE \u00b7 LIVE WEB SEARCH/); assert.match(t, /\u201cBlack Clover five leaf grimoire\u201d/);
+  assert.match(t, /WWW \u00b7 LIVE WEB SEARCH/); assert.match(t, /\u201cBlack Clover five leaf grimoire\u201d/);
   assert.equal(MAX_SHOWN, 4);
   assert.match(t, /Asta \(Black Clover\)/); assert.match(t, /en\.wikipedia\.org/); assert.match(t, /protagonist of the manga/); assert.match(t, /List of Black Clover characters/);
   assert.doesNotMatch(t, /Fifth result/);
@@ -60,9 +60,9 @@ test("drawSearchCard: header, quoted query, the top 4 results (domain badge + he
   const none = fakeCtx(); assert.equal(drawSearchCard(none, 1024, 640, null), false); assert.match(none.texts.join(" "), /LIVE WEB SEARCH/);
 });
 
-test("sageSearchLine + SEARCH_ERRORS: grounded answer that mentions the UNIVERSE screen; plain error lines", async () => {
+test("sageSearchLine + SEARCH_ERRORS: grounded answer that mentions the WWW screen; plain error lines", async () => {
   const { sageSearchLine, SEARCH_ERRORS } = await core();
-  const l = sageSearchLine(SEARCH); assert.match(l, /I searched the web for \u201cBlack Clover five leaf grimoire\u201d/); assert.match(l, /Asta wields a five-leaf grimoire\./); assert.match(l, /UNIVERSE screen/);
+  const l = sageSearchLine(SEARCH); assert.match(l, /I searched the web for \u201cBlack Clover five leaf grimoire\u201d/); assert.match(l, /Asta wields a five-leaf grimoire\./); assert.match(l, /WWW screen/);
   assert.equal(sageSearchLine(null), "");
   for (const k of ["rate_limited", "query_not_allowed", "search_unavailable", "network", "universe_unavailable"]) assert.ok(SEARCH_ERRORS[k].length > 20, k);
 });
@@ -86,7 +86,7 @@ test("PRIVATE INSTANCE: a fresh load never fetches or hydrates /api/universe/las
     if (body.query === "boom") throw new Error("offline");
     return { ok: true, status: 200, json: async () => ({ ok: true, search: { ...SEARCH, query: body.query } }) };
   });
-  const U = await import(join(root, "base/universe-search.js") + "?private=1");
+  const U = await import(join(root, "base/www-search.js") + "?private=1");
   await new Promise((r) => setTimeout(r, 20)); /* give any page-load fetch time to happen: none should */
   assert.equal(calls.length, 0, "fresh load: no network call at all");
   assert.ok(!calls.some((c) => c.url.includes("/api/universe/last-search")), "fresh load does not hydrate the global last search");
@@ -112,7 +112,7 @@ test("PRIVATE INSTANCE: a fresh load never fetches or hydrates /api/universe/las
   /* reload = a fresh module instance with fresh page state: back to nothing searched */
   installWindow(async (url) => { calls.push({ url: String(url) }); return { ok: true, status: 200, json: async () => ({ ok: true, search: SEARCH }) }; });
   const before = calls.length;
-  const U2 = await import(join(root, "base/universe-search.js") + "?reload=1");
+  const U2 = await import(join(root, "base/www-search.js") + "?reload=1");
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(calls.length, before, "reload: no fetch"); assert.equal(U2.get(), null, "reload resets to the clean purple portal");
 });
@@ -176,7 +176,7 @@ function fakeDom() {
   const win = { addEventListener: (t, f) => { (listeners[t] = listeners[t] || []).push(f); }, dispatchEvent: (ev) => { events.push(ev); (listeners[ev.type] || []).forEach((f) => f(ev)); return true; } };
   return { doc, win, events, byId: (id) => doc.body.all().find((e) => e.id === id) || null };
 }
-test("portal modal: the LAST WEB SEARCH tops the viewer with clickable cards; the Search the Universe box calls run() and the viewer updates", async () => {
+test("portal modal: the LAST WEB SEARCH tops the viewer with clickable cards; the Search the WWW box calls run() and the viewer updates", async () => {
   const dom = fakeDom(); const runs = [];
   global.window = dom.win; global.document = dom.doc; global.location = { hostname: "cloverkingdom.net" }; global.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } };
   window.ckwUniverseSearch = { get: () => null, run: async (q, src) => { runs.push([q, src]); if (q === "limited") return { ok: false, error: "rate_limited" }; window.dispatchEvent(new CustomEvent("ckw:universe-search", { detail: { search: { ...SEARCH, query: q }, pulse: true } })); return { ok: true, search: SEARCH }; } };
@@ -184,7 +184,7 @@ test("portal modal: the LAST WEB SEARCH tops the viewer with clickable cards; th
   P.showLauncher();
   const panel = dom.byId("sage-portal").children[0]; assert.equal(panel.children[1].id, "sp-last", "the last-search section sits right under the title, above the actions");
   assert.match(dom.byId("sp-last-body").textContent, /Nothing searched yet/);
-  assert.equal(dom.byId("sp-search-input").placeholder, "Search the Universe\u2026"); assert.equal(dom.byId("sp-search-go").textContent, "Search the Universe");
+  assert.equal(dom.byId("sp-search-input").placeholder, "Search the WWW\u2026"); assert.equal(dom.byId("sp-search-go").textContent, "Search the WWW");
   window.dispatchEvent(new CustomEvent("ckw:universe-search", { detail: { search: SEARCH, pulse: false } }));
   assert.equal(dom.byId("sp-last-query").textContent, "\u201cBlack Clover five leaf grimoire\u201d"); assert.match(dom.byId("sp-last-body").textContent, /Asta wields a five-leaf grimoire/);
   const cards = dom.byId("sp-results").children; assert.equal(cards.length, 4);
@@ -195,7 +195,7 @@ test("portal modal: the LAST WEB SEARCH tops the viewer with clickable cards; th
   const input = dom.byId("sp-search-input"); input.value = "owls";
   await Promise.all(dom.byId("sp-search").fire("submit"));  /* the handler is async: let it settle */
   await new Promise((r) => setTimeout(r, 5));
-  assert.deepEqual(runs[0], ["owls", "portal"]); assert.equal(dom.byId("sp-last-query").textContent, "\u201cowls\u201d", "the modal shows the new search"); assert.match(dom.byId("sp-search-status").textContent, /UNIVERSE screen/); assert.equal(input.value, "");
+  assert.deepEqual(runs[0], ["owls", "portal"]); assert.equal(dom.byId("sp-last-query").textContent, "\u201cowls\u201d", "the modal shows the new search"); assert.match(dom.byId("sp-search-status").textContent, /WWW screen/); assert.equal(input.value, "");
   input.value = "limited"; dom.byId("sp-search").fire("submit"); await new Promise((r) => setTimeout(r, 5)); assert.match(dom.byId("sp-search-status").textContent, /a lot of searches/);
   input.value = "a"; dom.byId("sp-search").fire("submit"); assert.match(dom.byId("sp-search-status").textContent, /Type what to search for/);
   /* an invalid search event is ignored; existing portal features still work */
@@ -205,17 +205,17 @@ test("portal modal: the LAST WEB SEARCH tops the viewer with clickable cards; th
 });
 
 test("wiring: Sage's chat runs searches through window.ckwUniverseSearch, links are DOM nodes, tags are cache-busted, CSP already allows the auth Worker", () => {
-  const b = read("base/base.js"), idx = read("index.html"), us = read("base/universe-search.js"), uni = read("base/sage-universe.js"), p = read("base/sage-portal.js");
+  const b = read("base/base.js"), idx = read("index.html"), us = read("base/www-search.js"), uni = read("base/sage-universe.js"), p = read("base/sage-portal.js");
   assert.match(b, /function sayWithSources\(text, search\)/); assert.match(b, /a\.target = "_blank"; a\.rel = "noopener noreferrer"/);
   assert.match(b, /const sq = UT \? UT\.intent\(q\) : null;/); assert.match(b, /UT\.run\(sq, "sage"\)/); assert.match(b, /data-universe/);
   assert.ok(b.indexOf("const sq = UT") > b.indexOf("TIER_RE.test(q)") && b.indexOf("const sq = UT") < b.indexOf("const res = await answer(q)"), "after the local tier answer, before the live Sage call");
   const searchBlock = b.slice(b.indexOf("const sq = UT"), b.indexOf("const res = await answer(q)")); assert.doesNotMatch(searchBlock, /innerHTML/);
   assert.match(us, /window\.updateUniverseScreen = /); assert.doesNotMatch(us, /\/api\/universe\/last-search/, "private instance: no global last-search fetch"); assert.match(us, /\/api\/universe\/search/);
-  assert.match(uni, /addEventListener\("ckw:universe-search"/); assert.match(uni, /showSearch\(s, opts\)/); assert.match(uni, /setPlaque\("UNIVERSE"\)/);
+  assert.match(uni, /addEventListener\("ckw:universe-search"/); assert.match(uni, /showSearch\(s, opts\)/); assert.match(uni, /setPlaque\("WWW"\)/);
   assert.doesNotMatch(p, /innerHTML|eval\(|new Function|fetch\(/);
-  assert.match(idx, /<script type="module" src="\/base\/universe-search\.js\?v=2"><\/script>\s*<script type="module" src="\/base\/sage-portal\.js\?v=4"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=(6[2-9]|7[0-9])"><\/script>/);
+  assert.match(idx, /<script type="module" src="\/base\/www-search\.js\?v=3"><\/script>\s*<script type="module" src="\/base\/sage-portal\.js\?v=5"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=(6[2-9]|7[0-9])"><\/script>/);
   assert.match(idx, /sage-3d\.js\?v=(11[2-9]|12[0-9])/); assert.match(idx, /base\.css\?v=39/); assert.match(idx, /sage-portal\.css\?v=2/);
-  assert.match(read("base/sage-hall.js"), /sage-universe\.js\?v=4/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=32/);
+  assert.match(read("base/sage-hall.js"), /sage-universe\.js\?v=5/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=33/);
   assert.match(idx, /connect-src (?:https:\/\/cloudflareinsights\.com )?'self' https:\/\/auth\.cloverkingdom\.net/);
   assert.match(read("base/base.css"), /\.msg-source\b/); assert.match(read("base/sage-portal.css"), /\.sp-last\b/);
 });

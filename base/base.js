@@ -1077,7 +1077,7 @@ function sayWithSources(text, search) {
    content-shelf-core.js (tested); this block only reads live room state and presses the room's own buttons. Answered on the page,
    never sent to the server, and never inside a web search (the search intent runs first). */
 let roomCoreP = null;
-function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=5").catch(() => null); return roomCoreP; }
+function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.js?v=6").catch(() => null); return roomCoreP; }
 /* Round Table "Table a Topic" focus lock (2026-12-13): the pure intents and the prompt frame live in round-table-core.js (tested); the scroll
    itself is round-table-scroll.js (window.CKWRoundTable). While a topic is tabled every message stays on it; see the submit handler. */
 let tableCoreP = null;
@@ -1229,8 +1229,8 @@ function portalCommand(q) {
   if (!P || typeof P.command !== "function") return null;
   try { return P.command(q); } catch (_) { return null; }
 }
-const PORTAL_LINES = { close: "Done. The Universe portal is closed and back to its idle purple glow.", launcher: "The Universe portal is open. Pick a quick portal, or tell me a site to open.",
-  open: "Opening it in the Universe portal now.", fail: "I couldn't open the portal just now." };
+const PORTAL_LINES = { close: "Done. The WWW portal is closed and back to its idle purple glow.", launcher: "The WWW portal is open. Pick a quick portal, or tell me a site to open.",
+  open: "Opening it in the WWW portal now.", fail: "I couldn't open the portal just now." };
 async function askLive(userText, who, pageEvent, historyText) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 15000);
@@ -1640,7 +1640,7 @@ if (form) form.addEventListener("submit", async (e) => {
   if (pc) {
     const P = window.sagePortal; let r = null;
     try { r = pc.kind === "close" ? P.close() : pc.kind === "launcher" ? P.showLauncher() : P.open({ url: pc.portal.url, title: pc.portal.title }, { source: "command" }); } catch (_) { r = null; }
-    const line = r ? (pc.kind === "open" ? "Opening " + pc.portal.title + " in the Universe portal now." : PORTAL_LINES[pc.kind]) : PORTAL_LINES.fail;
+    const line = r ? (pc.kind === "open" ? "Opening " + pc.portal.title + " in the WWW portal now." : PORTAL_LINES[pc.kind]) : PORTAL_LINES.fail;
     const last = say("sage", line);
     if (last) { last.setAttribute("data-source", "action"); last.setAttribute("data-board", "skip"); last.setAttribute("data-portal", r ? (pc.kind === "close" ? "closed" : "opened") : "skip"); }
     act("nod");
@@ -1676,7 +1676,7 @@ if (form) form.addEventListener("submit", async (e) => {
   const sq = UT ? UT.intent(q) : null;
   if (sq) {
     act("think");
-    const sp = document.createElement("p"); sp.className = "msg msg-sage msg-thinking"; sp.textContent = "Sage is searching the Universe\u2026";
+    const sp = document.createElement("p"); sp.className = "msg msg-sage msg-thinking"; sp.textContent = "Sage is searching the WWW\u2026";
     if (log) { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48; log.appendChild(sp); if (near) log.scrollTop = log.scrollHeight; }
     form.setAttribute("aria-busy", "true");
     let sr = null; try { sr = await UT.run(sq, "sage"); } catch (_) { sr = null; }
@@ -1772,7 +1772,7 @@ if (form) form.addEventListener("submit", async (e) => {
       if (catalog.length) showBuyChips(catalog);
     }
   }
-  /* Universe item finder (2026-12-13): find: { query } from ck-sage-live -> base/universe-find.js asks the Kingdom catalogue first, then the
+  /* Universe item finder (2026-12-13): find: { query } from ck-sage-live -> base/www-find.js asks the Kingdom catalogue first, then the
      open web, and draws real results with the seller's own link. Only on a real turn, never while a topic is tabled. */
   if (!locked && realTurn && data_last && data_last.find && typeof data_last.find.query === "string" && window.ckwUniverseFind) { try { window.ckwUniverseFind.show(log, data_last.find.query.slice(0, 120)); } catch (_) {} }
   if (!(data_last && data_last.find) && !locked && !CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer && !(isPaidMember() && /member/i.test(res.offer.title)) ? 1 : 0) + (res.action ? 1 : 0));

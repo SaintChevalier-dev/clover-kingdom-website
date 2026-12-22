@@ -11,7 +11,7 @@ test("the hall mounts the board, and the cache versions moved together", () => {
   const hall = read("base/sage-hall.js"), s3d = read("base/sage-3d.js"), idx = read("index.html");
   assert.match(hall, /import \{ makeBoard \} from "\.\/sage-board\.js\?v=\d+"/);
   assert.match(hall, /makeBoard\(\{ lite: LITE, R \}\)/);
-  assert.match(s3d, /sage-hall\.js\?v=32/);
+  assert.match(s3d, /sage-hall\.js\?v=33/);
   assert.match(idx, /sage-3d\.js\?v=(11[2-9]|12[0-9])/);
 });
 
@@ -87,14 +87,14 @@ test("chat hook hides the board block and offers the turn-to-board note without 
   assert.doesNotMatch(b, /innerHTML/);
 });
 
-test("THE UNIVERSE portal: obsidian 16:10 frame between the board and GITHUB · CLOUD, idle purple, preview flag, no network", () => {
+test("THE WWW portal: obsidian 16:10 frame between the board and GITHUB · CLOUD, idle purple, preview flag, no network", () => {
   const u = read("base/sage-universe.js"), hall = read("base/sage-hall.js"), s3d = read("base/sage-3d.js");
-  assert.match(hall, /import \{ makeUniversePortal \} from "\.\/sage-universe\.js\?v=4"/);
+  assert.match(hall, /import \{ makeUniversePortal \} from "\.\/sage-universe\.js\?v=5"/);
   assert.match(hall, /makeUniversePortal\(\{ lite: LITE, R \}\)/);
-  assert.match(s3d, /sage-hall\.js\?v=32/);
+  assert.match(s3d, /sage-hall\.js\?v=33/);
   assert.match(u, /export const UNIVERSE_TH = 0\.96;/);
   assert.match(u, /BLOCK = 0\.36, COLS = 10, ROWS = 7/);   /* 8 x 5 opening = 2.88 x 1.80 m = 16:10; frame 3.60 x 2.52 m */
-  assert.match(u, /plaqueTex\("UNIVERSE"\)/);
+  assert.match(u, /plaqueTex\("WWW"\)/);
   assert.match(u, /universePreview=1/);
   assert.doesNotMatch(u, /fetch\(|XMLHttpRequest|<iframe|innerHTML|eval\(|new Function/);
   /* breathing room on the R = 5.6 wall: board edge 0.21 rad, GITHUB · CLOUD edge 1.70 rad, portal frame half-width 1.8 m */

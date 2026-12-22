@@ -156,11 +156,11 @@ test("base.js hands reply.portal to window.sagePortal only on a real turn, and a
 test("the 3D portal follows the page state and a click on it opens the viewer", () => {
   const u = read("base/sage-universe.js"), s3d = read("base/sage-3d.js"), hall = read("base/sage-hall.js"), idx = read("index.html");
   assert.match(u, /addEventListener\("ckw:portal-state"/);
-  assert.match(u, /activate\(s\) \{/); assert.match(u, /setPlaque\("UNIVERSE \\u00b7 " \+ host\)/); assert.match(u, /setPlaque\("UNIVERSE"\)/);
+  assert.match(u, /activate\(s\) \{/); assert.match(u, /setPlaque\("WWW \\u00b7 " \+ host\)/); assert.match(u, /setPlaque\("WWW"\)/);
   assert.match(hall, /hall\.userData\.universe = furniture\.userData\.universe/);
   assert.match(s3d, /new CustomEvent\("ckw:universe-click"/);
   assert.ok(s3d.indexOf('"ckw:universe-click"') < s3d.indexOf("if (RIG) { if (hit) { noteActive();"), "the portal is checked before the Sage tap");
-  assert.match(idx, /<script type="module" src="\/base\/sage-portal\.js\?v=4"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=(6[2-9]|7[0-9])"><\/script>/);
+  assert.match(idx, /<script type="module" src="\/base\/sage-portal\.js\?v=5"><\/script>\s*<script type="module" src="\/base\/base\.js\?v=(6[2-9]|7[0-9])"><\/script>/);
   assert.match(idx, /sage-portal\.css\?v=2/);
   const p = read("base/sage-portal.js");
   assert.doesNotMatch(p, /innerHTML|eval\(|new Function|fetch\(/);

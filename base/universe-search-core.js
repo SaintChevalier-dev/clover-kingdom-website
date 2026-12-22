@@ -62,7 +62,7 @@ export function searchIntent(text) {
     let q = m[1].replace(/\s+(?:please|now|for me|thanks|thank you)$/i, "").replace(/^(?:for|about)\s+/i, "").replace(/[\s.!?,;:]+$/, "").replace(/^["'\u201c\u2018]+|["'\u201d\u2019]+$/g, "").trim();
     /* "search your memory" / "search the chalkboard" / "search the library" are not web searches */
     if (/^(?:your|my)\s+(?:memory|notes?|history)\b|^(?:the\s+)?(?:chalk\s?board|board|library|shelves|shelf|room|hall|calendar)\b/i.test(q)) return null;
-    if (/\bin\s+the\s+(?:universe\s+)?portal$/i.test(q)) return null;
+    if (/\bin\s+the\s+(?:(?:universe|www)\s+)?portal$/i.test(q)) return null;
     if (q.length < 2) continue;
     return q.slice(0, QUERY_MAX);
   }
@@ -74,16 +74,16 @@ export function sageSearchLine(s) {
   const c = cleanSearch(s); if (!c) return "";
   const top = c.results.slice(0, MAX_SHOWN);
   const lead = c.summary ? c.summary : top[0].snippet || top[0].title;
-  return "I searched the web for \u201c" + c.query + "\u201d. " + lead + (lead.length && !/[.!?\u2026]$/.test(lead) ? "." : "") + " Sources below. It's now showing on the UNIVERSE screen behind you.";
+  return "I searched the web for \u201c" + c.query + "\u201d. " + lead + (lead.length && !/[.!?\u2026]$/.test(lead) ? "." : "") + " Sources below. It's now showing on the WWW screen behind you.";
 }
 export const SEARCH_ERRORS = Object.freeze({
-  rate_limited: "I've searched a lot for you this hour, so I need to rest the Universe for a bit. Try again in a little while.",
-  query_not_allowed: "I can't put that one on the Universe wall. Ask me for something else and I'll look it up.",
+  rate_limited: "I've searched a lot for you this hour, so I need to rest the WWW for a bit. Try again in a little while.",
+  query_not_allowed: "I can't put that one on the WWW wall. Ask me for something else and I'll look it up.",
   query_too_long: "That's a long one. Give me a shorter search and I'll look it up.",
   query_required: "Tell me what to search for, like \u201Csearch the web for five leaf clovers\u201D.",
   search_unavailable: "I couldn't find anything for that just now. Try different words.",
-  universe_unavailable: "The Universe isn't answering right now. Try again in a moment.",
-  network: "I couldn't reach the Universe just now. Try again in a moment."
+  universe_unavailable: "The WWW isn't answering right now. Try again in a moment.",
+  network: "I couldn't reach the WWW just now. Try again in a moment."
 });
 
 /* ---- the canvas card on the 3D UNIVERSE screen -------------------------------------------------------------------------------
@@ -116,7 +116,7 @@ export function drawSearchCard(g, w, h, search, opts) {
   g.textBaseline = "middle"; g.textAlign = "left";
   g.fillStyle = "rgba(232,197,106,0.14)"; g.fillRect(0, 0, w, 66);
   g.fillStyle = "#e8c56a"; g.fillRect(0, 66, w, 2);
-  g.fillStyle = "#e8c56a"; g.font = "700 25px Georgia, serif"; g.fillText("UNIVERSE \u00b7 LIVE WEB SEARCH", ML, 34);
+  g.fillStyle = "#e8c56a"; g.font = "700 25px Georgia, serif"; g.fillText("WWW \u00b7 LIVE WEB SEARCH", ML, 34);
   if (!c) { g.fillStyle = "#cbb3ff"; g.font = "600 30px Georgia, serif"; g.fillText("Ask Sage to search the web.", ML, 120); g.restore(); return false; }
   g.textAlign = "right"; g.fillStyle = "#b7a06a"; g.font = "500 18px ui-monospace, monospace";
   g.fillText(c.source ? "via " + c.source : "", MR, 34); g.textAlign = "left";

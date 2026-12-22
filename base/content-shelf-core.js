@@ -108,7 +108,7 @@ export function shelfReply(data, tab) {
 
 /* the room's stations, in the order a visitor meets them. id = what must exist live for it to be listed (checked by base.js). */
 export const ROOM_ITEMS = Object.freeze([
-  Object.freeze({ id: "universe", name: "THE UNIVERSE", how: "the obsidian portal wall: click it, or ask me to search the web, and the last live search glows on it" }),
+  Object.freeze({ id: "universe", name: "THE WWW", how: "the obsidian portal wall: click it, or ask me to search the web, and the last live search glows on it" }),
   Object.freeze({ id: "shelf", name: "CLOVER KINGDOM CONTENT bookshelf", how: "click it, or ask me about GitHub, socials, Discord recruitment or Kingdom posts" }),
   Object.freeze({ id: "roundtable", name: "the Round Table Scroll", how: "click the round table, or say \u201Ctable <a topic>\u201D and I'll lock onto that topic with you, with the scroll open beside our chat, until you say \u201Cleave the table\u201D" }),
   Object.freeze({ id: "clock", name: "the room clock", how: "ask \u201Cwhat time is it?\u201D" }),

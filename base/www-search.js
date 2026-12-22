@@ -6,7 +6,7 @@
    Hooks:  window.updateUniverseScreen(search, { pulse })  -> validates, stores, and fires window "ckw:universe-search" { search, pulse }
            window.ckwUniverseSearch = { get(), run(query, source), update(search, opts), load() }
    Listeners: sage-universe.js (the 3D wall + glow pulse), sage-portal.js (the portal modal), base.js (Sage's chat answer). */
-import { cleanSearch, SEARCH_ERRORS, searchIntent, sageSearchLine } from "./universe-search-core.js?v=2";
+import { cleanSearch, SEARCH_ERRORS, searchIntent, sageSearchLine } from "./universe-search-core.js?v=3";
 
 const AUTH = "https://auth.cloverkingdom.net";
 let last = null;

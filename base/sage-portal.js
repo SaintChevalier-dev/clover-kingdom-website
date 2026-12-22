@@ -8,8 +8,8 @@
    framed, in a sandboxed iframe; every other site gets a clean Portal Jump card with "Launch in new tab". "Open in new tab" is always shown.
    Dec 13 (Sage Web Search): the top of the viewer shows the LAST WEB SEARCH (query, summary, clickable result cards) and a "Search the Universe" box.
    The box calls window.ckwUniverseSearch.run() (universe-search.js owns the network); the viewer re-renders on window "ckw:universe-search". */
-import { cleanPortalAction, portalCommand, QUICK_PORTALS, displayHost } from "./sage-portal-core.js?v=2";
-import { cleanSearch, formatLocalTime, MAX_SHOWN } from "./universe-search-core.js?v=2";
+import { cleanPortalAction, portalCommand, QUICK_PORTALS, displayHost } from "./sage-portal-core.js?v=3";
+import { cleanSearch, formatLocalTime, MAX_SHOWN } from "./universe-search-core.js?v=3";
 
 const EMPTY = Object.freeze({ state: "idle", url: "", host: "", title: "", mode: "", viewer: false });
 let cur = { ...EMPTY };
@@ -25,8 +25,8 @@ function build() {
   const panel = el("div", "sp-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-modal", "true"); panel.setAttribute("aria-labelledby", "sp-title"); panel.setAttribute("aria-describedby", "sp-url");
   const head = el("div", "sp-head");
   const titles = el("div", "sp-titles");
-  titles.appendChild(el("p", "sp-eyebrow", "UNIVERSE PORTAL \u00b7 open web \u00b7 unverified"));
-  const title = el("h2", "sp-title", "The Universe Portal"); title.id = "sp-title"; titles.appendChild(title);
+  titles.appendChild(el("p", "sp-eyebrow", "WWW PORTAL \u00b7 open web \u00b7 unverified"));
+  const title = el("h2", "sp-title", "The WWW Portal"); title.id = "sp-title"; titles.appendChild(title);
   const url = el("p", "sp-url", ""); url.id = "sp-url"; titles.appendChild(url);
   head.appendChild(titles);
   const hideBtn = el("button", "sp-x", "\u00d7"); hideBtn.type = "button"; hideBtn.id = "sp-hide"; hideBtn.setAttribute("aria-label", "Hide the portal viewer (the portal stays open)");
@@ -37,8 +37,8 @@ function build() {
   const lastBox = el("section", "sp-last"); lastBox.id = "sp-last"; lastBox.setAttribute("aria-label", "Last web search");
   const lastBody = el("div", "sp-last-body"); lastBody.id = "sp-last-body"; lastBox.appendChild(lastBody);
   const sform = el("form", "sp-search"); sform.id = "sp-search"; sform.setAttribute("role", "search");
-  const sinput = el("input", "sp-search-input"); sinput.id = "sp-search-input"; sinput.type = "text"; sinput.maxLength = 200; sinput.placeholder = "Search the Universe\u2026"; sinput.setAttribute("aria-label", "Search the Universe"); sinput.setAttribute("autocomplete", "off");
-  const sbtn = el("button", "sp-btn sp-primary sp-search-go", "Search the Universe"); sbtn.type = "submit"; sbtn.id = "sp-search-go";
+  const sinput = el("input", "sp-search-input"); sinput.id = "sp-search-input"; sinput.type = "text"; sinput.maxLength = 200; sinput.placeholder = "Search the WWW\u2026"; sinput.setAttribute("aria-label", "Search the WWW"); sinput.setAttribute("autocomplete", "off");
+  const sbtn = el("button", "sp-btn sp-primary sp-search-go", "Search the WWW"); sbtn.type = "submit"; sbtn.id = "sp-search-go";
   const sstat = el("p", "sp-search-status", ""); sstat.id = "sp-search-status"; sstat.setAttribute("role", "status"); sstat.setAttribute("aria-live", "polite");
   sform.appendChild(sinput); sform.appendChild(sbtn); lastBox.appendChild(sform); lastBox.appendChild(sstat);
   panel.appendChild(lastBox);
@@ -102,22 +102,22 @@ async function runSearch(raw) {
   const q = String(raw || "").trim(), U = window.ckwUniverseSearch;
   if (searching) return null;
   if (q.length < 2) { setStatus("Type what to search for."); return null; }
-  if (!U || typeof U.run !== "function") { setStatus("The Universe isn't answering right now. Try again in a moment."); return null; }
-  searching = true; setStatus("Searching the Universe\u2026"); if (ui) ui.sbtn.disabled = true;
+  if (!U || typeof U.run !== "function") { setStatus("The WWW isn't answering right now. Try again in a moment."); return null; }
+  searching = true; setStatus("Searching the WWW\u2026"); if (ui) ui.sbtn.disabled = true;
   let r = null; try { r = await U.run(q, "portal"); } catch (_) { r = null; }
   searching = false; if (ui) ui.sbtn.disabled = false;
-  if (r && r.ok) { setStatus("It's on the UNIVERSE screen now."); if (ui) ui.sinput.value = ""; }
-  else setStatus(!r ? "The Universe isn't answering right now. Try again in a moment." : r.error === "rate_limited" ? "That's a lot of searches this hour. Try again in a little while." : r.error === "query_not_allowed" ? "I can't put that one on the Universe wall." : "I couldn't find anything for that. Try different words.");
+  if (r && r.ok) { setStatus("It's on the WWW screen now."); if (ui) ui.sinput.value = ""; }
+  else setStatus(!r ? "The WWW isn't answering right now. Try again in a moment." : r.error === "rate_limited" ? "That's a lot of searches this hour. Try again in a little while." : r.error === "query_not_allowed" ? "I can't put that one on the WWW wall." : "I couldn't find anything for that. Try different words.");
   return r;
 }
 
 function renderStage() {
   const u = build(); u.stage.textContent = "";
   if (cur.state !== "active") {
-    u.title.textContent = "The Universe Portal"; u.url.textContent = "Choose a portal below, or ask Sage to open a site.";
+    u.title.textContent = "The WWW Portal"; u.url.textContent = "Choose a portal below, or ask Sage to open a site.";
     u.newTab.hidden = true; u.newTab.removeAttribute("href"); u.closeBtn.hidden = true;
     const idle = el("div", "sp-idle"); idle.id = "sp-idle";
-    idle.appendChild(el("p", "sp-idle-line", lastSearch ? "The UNIVERSE is showing the last web search." : "The portal glows purple: it is idle."));
+    idle.appendChild(el("p", "sp-idle-line", lastSearch ? "The WWW is showing the last web search." : "The portal glows purple: it is idle."));
     idle.appendChild(el("p", "sp-idle-sub", "Pick a quick portal, or tell Sage: \u201Copen Wikipedia in the portal\u201D."));
     u.stage.appendChild(idle); u.stage.setAttribute("data-mode", "idle");
     return;
