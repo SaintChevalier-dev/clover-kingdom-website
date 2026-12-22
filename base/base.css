@@ -316,7 +316,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 
 /* First-load veil (2026-12-22): settled crimson seal /images/logo-crimson-seal.svg, spinning inside a
    layered red energy aura. "Loading" with cycling dots. Hidden the moment Sage is in the room, on 2D
-   fallback, on Skip, or after the 25s safety timeout. */
+   fallback, or after the 25s safety timeout. */
 .ckw-yard-label.ckw-loading { position: fixed; z-index: 2; left: 50%; top: 46%; bottom: auto; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; width: min(92vw, 420px); font-size: 0.72rem; animation: ckwLoadIn .6s ease-out both; }
 .ckw-yard-label.ckw-loading[hidden] { display: none; }
 .ckw-load-crest {
@@ -347,12 +347,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 .ckw-load-title { color: #e8c877; letter-spacing: 0.22em; font-size: 0.78rem; }
 .ckw-load-line { color: #b9b2a0; text-transform: none; letter-spacing: 0.02em; font-size: 0.95rem; min-width: 7.2em; }
 .ckw-load-dots::after { content: "..."; letter-spacing: 0.08em; animation: ckwLoadDots 1.2s steps(1, end) infinite; }
-.ckw-load-skip {
-  pointer-events: auto; margin-top: 4px; padding: 6px 14px; border-radius: 999px;
-  border: 1px solid rgba(201, 164, 76, .7); background: rgba(16, 12, 8, .72);
-  color: #f0d898; font: inherit; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
-}
-.ckw-load-skip:focus-visible { outline: 2px solid #c9a44c; outline-offset: 2px; }
 @keyframes ckwCloverSpin { to { transform: rotate(360deg); } }
 @keyframes ckwAuraPulse {
   0%, 100% { opacity: .72; transform: scale(.96); }
