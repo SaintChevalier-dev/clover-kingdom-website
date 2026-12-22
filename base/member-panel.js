@@ -30,6 +30,79 @@
     renderSeatStatus();
     renderOwnerLink(signed && me.isOwner === true);
     var contact = $("bug-contact-row"); if (contact) contact.hidden = signed; /* logged in: the report is tied to the login server-side */
+    renderTextColor();
+  }
+
+  /* Member text color: paid Members and the owner. Guests never see the control and cannot save. */
+  var draftHex = "";
+  function membered() { return !!(me && me.signedIn && paid(me)); }
+  function colorApi() { return window.CKWMemberTextColor || null; }
+  function renderTextColor() {
+    var box = $("member-text-color");
+    if (box) box.hidden = !membered();
+    if (!membered()) return;
+    var C = colorApi();
+    var saved = C ? C.publicTextColor(me && me.textColor) : null;
+    if (!draftHex) draftHex = saved || "";
+    paintColorDraft(draftHex, saved);
+  }
+  function paintColorDraft(hex, saved) {
+    var C = colorApi(), preview = $("ck-mtc-preview"), status = $("ck-mtc-status"), input = $("ck-mtc-hex"), save = $("ck-mtc-save");
+    var checked = C && hex ? C.validateColorInput(hex) : { ok: false, error: hex ? "bad_hex" : "empty" };
+    if (input && document.activeElement !== input) input.value = hex || "";
+    if (preview) {
+      preview.classList.add("ckw-member-text");
+      if (checked.ok) { preview.style.color = checked.hex; }
+      else { preview.style.color = "#ffe3a0"; }
+    }
+    var sw = typeof document.querySelectorAll === "function" ? document.querySelectorAll(".ck-mtc-swatch") : [];
+    for (var i = 0; i < sw.length; i++) sw[i].setAttribute("aria-pressed", C && checked.ok && sw[i].getAttribute("data-hex") === checked.hex ? "true" : "false");
+    if (status) {
+      status.classList.remove("is-error", "is-ok");
+      if (!hex) status.textContent = saved ? "Saved color " + saved + "." : "Default member text color.";
+      else if (!checked.ok && checked.error === "bad_hex") { status.textContent = "Use a 6-digit hex like #FFE3A0."; status.classList.add("is-error"); }
+      else if (!checked.ok) { status.textContent = "That color is too hard to read on the dark message plate (needs contrast 4.5:1)."; status.classList.add("is-error"); }
+      else { status.textContent = "Contrast " + checked.ratio.toFixed(2) + ":1 on the dark message plate."; status.classList.add("is-ok"); }
+    }
+    if (save) save.disabled = !checked.ok;
+  }
+  function buildPresets() {
+    var box = $("ck-mtc-presets"), C = colorApi();
+    if (!box || !C || box.childNodes.length) return;
+    C.PRESETS.forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "ck-mtc-swatch ck-mtc-swatch-" + p.id;
+      b.setAttribute("data-hex", p.hex); b.setAttribute("aria-label", p.label + " " + p.hex); b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", function (e) { e.stopPropagation(); draftHex = p.hex; paintColorDraft(draftHex, C.publicTextColor(me && me.textColor)); });
+      box.appendChild(b);
+    });
+  }
+  function saveTextColor(reset) {
+    var C = colorApi(), status = $("ck-mtc-status");
+    if (!membered() || !C) return;
+    var body = reset ? { reset: true } : null;
+    if (!reset) {
+      var checked = C.validateColorInput(draftHex);
+      if (!checked.ok) { paintColorDraft(draftHex, C.publicTextColor(me && me.textColor)); return; }
+      body = { color: checked.hex };
+    }
+    if (status) { status.textContent = reset ? "Resetting\u2026" : "Saving\u2026"; status.classList.remove("is-error", "is-ok"); }
+    fetch(AUTH + "/api/member/text-color", { method: "POST", credentials: "include", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { r: r, j: j }; }); })
+      .then(function (o) {
+        if (o.r.ok && o.j && o.j.ok) {
+          me.textColor = o.j.textColor || null;
+          draftHex = me.textColor || "";
+          try { window.CKW_ME = me; } catch (_) {}
+          C.paintOwnMessages(C.publicTextColor(me.textColor));
+          paintColorDraft(draftHex, me.textColor);
+          if (status) { status.textContent = reset ? "Default member text color restored." : "Text color saved."; status.classList.add("is-ok"); }
+        } else if (status) {
+          status.textContent = o.r.status === 401 ? "Log in as a Member to save a text color." : (o.j && o.j.error === "contrast_too_low" ? "That color is too hard to read on the dark message plate." : "The color didn't save. Please try again.");
+          status.classList.add("is-error");
+        }
+      })
+      .catch(function () { if (status) { status.textContent = "The login service couldn't be reached."; status.classList.add("is-error"); } });
   }
 
   /* Owner-only door to the penalty panel (Level 1 Guest lock / Level 2 Block). The link does not exist in the page for anyone else:
@@ -183,8 +256,15 @@
     /* the key is cleared from memory whenever the menu closes */
     var drop = $("essence-drop");
     if (drop && window.MutationObserver) new MutationObserver(function () { if (drop.hidden) closeSeatPanel(); }).observe(drop, { attributes: true, attributeFilter: ["hidden"] });
-    window.addEventListener("ckw:me", function (ev) { me = ev && ev.detail; renderAccount(); });
+    window.addEventListener("ckw:me", function (ev) { me = ev && ev.detail; draftHex = ""; renderAccount(); });
     if (window.CKW_ME) me = window.CKW_ME;
+    buildPresets();
+    var hex = $("ck-mtc-hex");
+    if (hex) hex.addEventListener("input", function () { draftHex = hex.value; paintColorDraft(draftHex, colorApi() && colorApi().publicTextColor(me && me.textColor)); });
+    if (hex) hex.addEventListener("click", function (e) { e.stopPropagation(); });
+    var save = $("ck-mtc-save"); if (save) save.addEventListener("click", function (e) { e.stopPropagation(); saveTextColor(false); });
+    var reset = $("ck-mtc-reset"); if (reset) reset.addEventListener("click", function (e) { e.stopPropagation(); draftHex = ""; saveTextColor(true); });
+    var panel = $("member-text-color"); if (panel) panel.addEventListener("click", function (e) { e.stopPropagation(); });
     renderAccount();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire); else wire();

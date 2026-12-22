@@ -261,6 +261,7 @@ function setMemberLinks(on) {
 function showSignedOut(msg) {
   session = null;
   ownedOfferIds = [];
+  try { if (window.CKWMemberTextColor) window.CKWMemberTextColor.paintOwnMessages(null); } catch (_) {}
   publishMe({ signedIn: false });
   window.CKW_MEMBER = false;
   setPassage(false);
@@ -760,6 +761,7 @@ function showSignedIn(me) {
   logoutBtn.dataset.signedin = "1";
   setGuestChrome();
   setMembershipChrome(me);
+  try { if (window.CKWMemberTextColor) window.CKWMemberTextColor.paintOwnMessages(window.CKWMemberTextColor.publicTextColor(me && me.textColor)); } catch (_) {}
 }
 function checkLogin() {
   fetch(CKW_AUTH + "/api/me?quiet=1", { credentials: "include" })
@@ -1043,6 +1045,12 @@ function say(who, text, link) {
   const p = document.createElement("p");
   p.className = "msg msg-" + who;
   if (who === "sage") linkifyInto(p, text); else p.textContent = text;
+  /* Member text color paints only the visitor's own lines. Sage system lines stay on stylesheet colors. Guests stay default. */
+  if (who === "you") {
+    const C = window.CKWMemberTextColor;
+    const hex = C && session && session.signedIn ? C.publicTextColor(session.textColor) : null;
+    if (hex) C.applyColor(p, hex);
+  }
   if (link) {
     p.appendChild(document.createTextNode(" "));
     const a = document.createElement("a");

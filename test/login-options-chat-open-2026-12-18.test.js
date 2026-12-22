@@ -30,7 +30,7 @@ test("an open login options panel stays visible above the chat scroll while Sage
 
 test("a closed login panel stays hidden, and the cache version moved", () => {
   assert.match(read("base/login-options.css"), /\.login-options\[hidden\] \{ display: none; \}/);
-  assert.match(read("index.html"), /member-panel\.css\?v=5/);
+  assert.match(read("index.html"), /member-panel\.css\?v=6/);
 });
 
 test("the login choices still point at the three existing auth doors", () => {

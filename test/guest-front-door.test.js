@@ -81,7 +81,7 @@ test("the front door says Guests and Members, never 'public' or 'membered', in w
 });
 
 test("cache-busts moved with the changes", () => {
-  assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9])/); assert.match(idx, /member-panel\.js\?v=3/); assert.match(idx, /login-options\.css\?v=27/);
+  assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9])/); assert.match(idx, /member-panel\.js\?v=4/); assert.match(idx, /login-options\.css\?v=27/);
   assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=5/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=(2[89]|[3-9]\d)/);
   assert.match(base, /content-shelf-core\.js\?v=(4|5|6)/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5|6)/);
 });

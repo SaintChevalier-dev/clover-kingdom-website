@@ -7,6 +7,9 @@
 // (the day an activity sits on), allow_signup and calendar_signups (Sign Up / Leave: an RSVP roster, never likes, views or counters
 // of attention). Paid Members schedule member-only activities (5 a day) and edit or archive their own; the owner does everything.
 // member_id / author_key never leave the worker; names that look like an email show as "Member".
+// 2026-12-22: a reply or member post may carry text_color (#RRGGBB) looked up from member_profile.
+// The member key used for that lookup stays inside the worker.
+import { colorsForMembers, readMemberTextColor } from "./member-text-color.js";
 
 // Dec 13 (migration 0012, t4290u): activities, main quests and milestones; the Dec 12 kinds stay valid for old posts.
 export const POST_KINDS = Object.freeze(["activity", "quest", "milestone", "update", "announcement", "event", "drop"]);
@@ -122,7 +125,22 @@ export function publicPost(r) {
 }
 /* replies never expose member_key */
 export function publicReply(r) {
-  return { id: r.id, post_id: r.post_id, author_name: r.author_name, author_role: r.author_role === "owner" ? "owner" : "member", body: r.body, created_at: r.created_at };
+  const o = { id: r.id, post_id: r.post_id, author_name: r.author_name, author_role: r.author_role === "owner" ? "owner" : "member", body: r.body, created_at: r.created_at };
+  if (r.text_color) o.text_color = r.text_color;
+  return o;
+}
+async function paintPostColors(env, posts, rawPosts) {
+  const keys = [];
+  for (const r of rawPosts || []) if (r && r.author_key) keys.push(r.author_key);
+  const colors = await colorsForMembers(env, keys);
+  return posts.map((p, i) => {
+    const hex = rawPosts[i] && rawPosts[i].author_key ? colors.get(rawPosts[i].author_key) : null;
+    return hex ? { ...p, text_color: hex } : p;
+  });
+}
+async function paintReplyColors(env, rawReplies) {
+  const colors = await colorsForMembers(env, (rawReplies || []).map((r) => r.member_key));
+  return (rawReplies || []).map((r) => publicReply({ ...r, text_color: r.member_key ? colors.get(r.member_key) || null : null }));
 }
 /* sign-ups never expose member_id. Guests see names only; Members and the owner also see the note and when. */
 function signupOut(r, member) {
@@ -144,14 +162,16 @@ export async function listPosts(env, { month, date, viewer } = {}) {
   const res = await env.DB.prepare(sql).bind(...binds).all();
   const rows = (res && res.results) || [];
   if (!rows.length) return [];
-  const posts = rows.map((r) => ({ ...publicPost(r), mine: !!(v.memberKey && r.author_key && r.author_key === v.memberKey) }));
+  let posts = rows.map((r) => ({ ...publicPost(r), mine: !!(v.memberKey && r.author_key && r.author_key === v.memberKey) }));
+  posts = await paintPostColors(env, posts, rows);
   const ids = posts.map((p) => p.id);
   const byPost = new Map(ids.map((id) => [id, []]));
   const ups = new Map(ids.map((id) => [id, []]));
   for (let i = 0; i < ids.length; i += 90) {
     const chunk = ids.slice(i, i + 90), q = chunk.map(() => "?").join(", ");
-    const rr = await env.DB.prepare("SELECT id, post_id, author_name, author_role, body, created_at FROM calendar_replies WHERE post_id IN (" + q + ") ORDER BY created_at ASC, id ASC").bind(...chunk).all();
-    for (const r of (rr && rr.results) || []) { const a = byPost.get(r.post_id); if (a) a.push(publicReply(r)); }
+    const rr = await env.DB.prepare("SELECT id, post_id, member_key, author_name, author_role, body, created_at FROM calendar_replies WHERE post_id IN (" + q + ") ORDER BY created_at ASC, id ASC").bind(...chunk).all();
+    const painted = await paintReplyColors(env, (rr && rr.results) || []);
+    for (const r of painted) { const a = byPost.get(r.post_id); if (a) a.push(r); }
     const sr = await env.DB.prepare("SELECT post_id, member_id, display_name, note, created_at FROM calendar_signups WHERE post_id IN (" + q + ") ORDER BY created_at ASC, id ASC").bind(...chunk).all();
     for (const r of (sr && sr.results) || []) { const a = ups.get(r.post_id); if (a) a.push(r); }
   }
@@ -170,8 +190,8 @@ export async function getPost(env, id) {
   return r ? publicPost(r) : null;
 }
 async function repliesFor(env, id) {
-  const rr = await env.DB.prepare("SELECT id, post_id, author_name, author_role, body, created_at FROM calendar_replies WHERE post_id = ? ORDER BY created_at ASC, id ASC").bind(id).all();
-  return ((rr && rr.results) || []).map(publicReply);
+  const rr = await env.DB.prepare("SELECT id, post_id, member_key, author_name, author_role, body, created_at FROM calendar_replies WHERE post_id = ? ORDER BY created_at ASC, id ASC").bind(id).all();
+  return paintReplyColors(env, (rr && rr.results) || []);
 }
 async function signupsFor(env, id) {
   const sr = await env.DB.prepare("SELECT post_id, member_id, display_name, note, created_at FROM calendar_signups WHERE post_id = ? ORDER BY created_at ASC, id ASC").bind(id).all();
@@ -179,7 +199,8 @@ async function signupsFor(env, id) {
 }
 async function fullPost(env, id, who) {
   const row = await getRow(env, id);
-  const post = publicPost(row);
+  const painted = await paintPostColors(env, [publicPost(row)], [row]);
+  const post = painted[0];
   const s = await signupsFor(env, id);
   return { ...post, mine: !!(who && who.memberKey && row.author_key === who.memberKey), replies: await repliesFor(env, id), signup_count: s.length,
     signups: s.map((r) => signupOut(r, true)), signed_up_by_me: !!(who && who.memberKey && s.some((r) => r.member_id === who.memberKey)) };
@@ -251,7 +272,8 @@ export async function createReply(env, postId, who, input, nowIso) {
   const reply = { id: "rep_" + rand(10), post_id: postId, member_key: who.memberKey, author_name: who.role === "owner" ? (cleanText(who.name, 64) || "Wizard King") : safeName(who.name), author_role: who.role === "owner" ? "owner" : "member", body, created_at: nowIso };
   await env.DB.prepare("INSERT INTO calendar_replies (id, post_id, member_key, author_name, author_role, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(reply.id, reply.post_id, reply.member_key, reply.author_name, reply.author_role, reply.body, reply.created_at).run();
-  return { status: 201, reply: publicReply(reply) };
+  const hex = await readMemberTextColor(env, who.memberKey);
+  return { status: 201, reply: publicReply({ ...reply, text_color: hex }) };
 }
 
 /* Sign Up (idempotent: a second call only updates the note). who: { memberKey, name, owner } — caller checked paid Member or owner. */

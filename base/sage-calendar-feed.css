@@ -59,6 +59,7 @@
 .cf-badge-owner { background: rgba(227, 194, 122, 0.2); color: #f0d78f; }
 .cf-badge-member { background: rgba(52, 211, 160, 0.16); color: #7ff0c8; }
 .cf-rep-body { margin: 0; font: 400 14px/1.5 system-ui, sans-serif; color: #f3ead2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cf-reply.ckw-member-text, .cf-rep-name.ckw-member-text, .cf-rep-body.ckw-member-text, .cf-by.ckw-member-text, .cf-body.ckw-member-text { color: inherit; }
 .cf-reply-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
 .cf-in { width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 7px; border: 1px solid #5c4a22; background: #0b0f0d; color: #f3ead2; font: 400 14px/1.4 system-ui, sans-serif; }
 .cf-in:focus { outline: none; border-color: #34d3a0; box-shadow: 0 0 0 2px rgba(52, 211, 160, 0.35); }

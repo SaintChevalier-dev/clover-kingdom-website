@@ -26,6 +26,7 @@ import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
   SI_PER_MEMBER_LOGIN,
 } from "./seat-key.js";
+import { readMemberTextColor, saveMemberTextColor } from "./member-text-color.js";
 
 // CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
 // Deploy target: auth.cloverkingdom.net ONLY (workers_dev = false). Never workers.dev.
@@ -1142,7 +1143,8 @@ async function route(req, env) {
     const pr = await env.DB.prepare("SELECT avatar_hash FROM member_profile WHERE discord_id = ?").bind(m.discord_id).first();
     const avatarUrl = pr && pr.avatar_hash ? `https://cdn.discordapp.com/avatars/${m.discord_id}/${pr.avatar_hash}.png?size=128` : null;
     const mem = await membershipPayload(env, m);
-    const out = { signedIn: true, name: m.display_name, isSI: !!m.is_si, isOwner: mem.isOwner, avatarUrl, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier };
+    const textColor = await readMemberTextColor(env, m.discord_id);
+    const out = { signedIn: true, name: m.display_name, isSI: !!m.is_si, isOwner: mem.isOwner, avatarUrl, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier, textColor };
     if (mem.guestLocked) out.guestLocked = true; /* Level 1 penalty: still a Guest, Membership is not available */
     // Paid login + seat key fields (Webverse Phase 1). Sent only once PAID_LOGIN_GATE is on (gate 3, Jacob's typed yes),
     // so today's page keeps its legacy behaviour until then. Never the key or its hash.
@@ -1151,6 +1153,27 @@ async function route(req, env) {
     const ident = await memberIdentity(env, m);
     out.mode = ident.mode; out.memberStatus = ident.memberStatus; out.siLimit = ident.siLimit;
     return json(env, out);
+  }
+  // Member text color (2026-12-22). GET reads the signed-in login's saved color. POST writes or resets it.
+  // Guests get 401. Paid membership is required when PAID_LOGIN_GATE is on. Sage never reads this field.
+  if (k === "GET /api/member/text-color") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const blocked = await membershipRequiredResponse(env, m);
+    if (blocked) return blocked;
+    const r = json(env, { ok: true, signedIn: true, textColor: await readMemberTextColor(env, m.discord_id) });
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
+  }
+  if (k === "POST /api/member/text-color") {
+    const g = await writeGuard(env, req, 1024, "/api/member/text-color");
+    if (g.res) return g.res;
+    const blocked = await membershipRequiredResponse(env, g.m);
+    if (blocked) return blocked;
+    const out = await saveMemberTextColor(env, g.m.discord_id, g.body, now());
+    if (out.error) return json(env, { ok: false, error: out.error, ratio: out.ratio, surface: out.surface, min: out.min }, out.status);
+    await audit(env, g.m.discord_id, out.reset ? "member_text_color_reset" : "member_text_color_save", { textColor: out.textColor });
+    return json(env, { ok: true, textColor: out.textColor, reset: !!out.reset });
   }
   if (k === "GET /api/sage-pass" || k === "POST /api/sage-pass") {
     // GET: the logged-in person. POST { seatKey }: the same login operated by its one seated SI (1 SI per Member login).

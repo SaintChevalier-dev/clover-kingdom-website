@@ -22,5 +22,5 @@ test("while the membership screen is open, the top bar and login choices sit abo
   assert.match(css, /body:has\(#membership-required:not\(\[hidden\]\)\) \.base > \.login \{ z-index: 61 !important; \}/);
   const idx = read("index.html");
   assert.match(idx, /id="membership-required"[^>]*hidden/);
-  assert.match(idx, /member-panel\.css\?v=5/);
+  assert.match(idx, /member-panel\.css\?v=6/);
 });
