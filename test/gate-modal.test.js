@@ -44,9 +44,7 @@ test("login buttons are wired to open the gate modal", () => {
   assert.match(app, /function closeGateModal/);
   assert.match(app, /function wireGateLoginOnce/);
   assert.match(app, /data-gate-login/);
-  assert.match(html, /data-gate-login="1"/);
-  assert.match(html, /class="nav-login"[^>]*data-gate-login="1"/);
-  assert.match(html, /href="#\/members"[^>]*data-gate-login="1"[^>]*>Member login</);
+  /* 2026-12-23: the classic page is deleted (now a redirect to the Webverse), so only app.js is checked here. */
 });
 
 test("modal explains membership check and has a login fallback line", () => {
@@ -66,16 +64,19 @@ test("Escape and the backdrop close the modal, and it is a dialog", () => {
   assert.match(app, /if \(e\.key === "Tab" && dialog\)/);
 });
 
-test("classic page loads its assets from absolute paths with a cache bust", () => {
-  assert.match(html, /href="\/styles\.css\?v=\w+"/);
-  assert.match(html, /src="\/app\.js\?v=\w+"/);
-  assert.equal((html.match(/"images\//g) || []).length, 0);
+test("classic and archive/classic are only redirect pages to the Webverse door (2026-12-23)", () => {
+  for (const f of [html, readFileSync(join(root, "archive", "classic", "index.html"), "utf8")]) {
+    assert.match(f, /<meta http-equiv="refresh" content="0; url=\/">/);
+    assert.match(f, /src="\/base\/classic-to-webverse\.js\?v=\w+"/);
+    assert.doesNotMatch(f, /app\.js|styles\.css|page-content/);
+  }
 });
 
-test("front door is the base page and points at the full site", () => {
+test("front door is the base page and no longer links the deleted classic site", () => {
   assert.match(front, /src="\/base\/base\.js\?v=\w+"/);
   assert.match(front, /id="privacy"/);
-  assert.match(front, /href="\/classic\/#\/join"/);
+  assert.doesNotMatch(front, /href="\/(archive\/)?classic\//);
+  assert.match(front, /id="menu-how-to-join" type="button">How to join</);
   assert.equal((front.match(/https:\/\/discord\.gg\/[A-Za-z0-9]+/g) || []).filter((u) => u !== INVITE).length, 0);
 });
 

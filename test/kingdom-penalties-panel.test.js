@@ -64,7 +64,7 @@ test("the Guest door: a closed network sees one calm message; an open one, a slo
 test("the Guest door stores nothing and is on the front page and the classic page", () => {
   const src = read("base/kingdom-gate.js");
   assert.doesNotMatch(src, /localStorage|sessionStorage|document\.cookie|innerHTML/);
-  for (const f of ["index.html", "classic/index.html"]) assert.match(read(f), /<script src="\/base\/kingdom-gate\.js\?v=1" defer><\/script>/);
+  for (const f of ["index.html"]) /* 2026-12-23: classic deleted */ assert.match(read(f), /<script src="\/base\/kingdom-gate\.js\?v=1" defer><\/script>/);
   assert.doesNotMatch(src + read("base/kingdom-gate.css"), /\bpublic\b/i);
 });
 

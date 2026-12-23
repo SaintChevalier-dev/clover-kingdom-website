@@ -122,7 +122,7 @@ test("beacon source and wiring: stores nothing in the browser, no markup injecti
   const src = read("base/insights.js");
   assert.doesNotMatch(src, /localStorage|sessionStorage|document\.cookie|innerHTML|eval\(|XMLHttpRequest|sendBeacon/);
   assert.doesNotMatch(src, /\bpublic\b/i);
-  for (const f of ["index.html", "classic/index.html", "sage/index.html"]) assert.match(read(f), /<script src="\/base\/insights\.js\?v=2" defer><\/script>/, f);
+  for (const f of ["index.html", "sage/index.html"]) /* 2026-12-23: classic deleted */ assert.match(read(f), /<script src="\/base\/insights\.js\?v=2" defer><\/script>/, f);
   const p = read("privacy/index.html");
   assert.match(p, /Counting what is used/); assert.match(p, /no IP address, no cookie or other id/); assert.match(p, /Do Not Track or Global Privacy Control/); assert.match(p, /kept for 90 days/); assert.match(p, /Last edited Dec 13, 2026/);
 });

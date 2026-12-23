@@ -60,9 +60,9 @@ test("a Guest who presses Join gets the login choices in front of them, with a l
   assert.match(read("base/login-options.css"), /\.login-why\[hidden\] \{ display: none; \}/);
 });
 
-test("report path: a Report an issue chip in Sage's chat, a Teach Sage chip, and a plain bug / issue default (no feedback framing)", () => {
-  assert.match(idx, /data-q="I'd like to teach you something\.">Teach Sage something<\/button>/);
-  assert.match(idx, /<button type="button" id="sage-report-btn" aria-haspopup="dialog" aria-controls="bug-report">Report an issue<\/button>/);
+test("report path: Report an issue stays in the Essence Tracks menu, and a plain bug / issue default (no feedback framing)", () => {
+  assert.doesNotMatch(idx, /data-q=/, "no starter suggestion buttons (owner 2026-12-23: no more suggestions)");
+  assert.doesNotMatch(idx, /id="sage-report-btn"/, "no Report an issue button under the chat (owner 2026-12-23: no more suggestion buttons)");
   assert.match(idx, /<h2 id="bug-title">Report an issue or bug<\/h2>/);
   assert.match(idx, /aria-controls="bug-report">Report an issue or bug<\/button>/);
   assert.match(idx, /<option value="Other" selected>Bug \/ issue \(general\)<\/option>/);
