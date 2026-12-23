@@ -1,3 +1,4 @@
+import { handlePost as paragonCapacityPost, handleGet as paragonCapacityGet } from "./paragon-capacity.js";
 import {
   chargesAllowed,
   createCheckout,
@@ -1117,6 +1118,13 @@ async function calendarWriter(env, m) {
 async function route(req, env) {
   const url = new URL(req.url);
   const k = req.method + " " + url.pathname;
+  /* Paragon bookshelf disk readings (draft 2026-12-22): secret-guarded write from Paragon, read by the hall page. */
+  if (req.method !== "OPTIONS" && (url.pathname === "/internal/paragon-capacity" || url.pathname === "/api/paragon-capacity")) {
+    const deps = { json, sessionMember, libraryAccess, isOwnerKey };
+    if (req.method === "POST" && url.pathname === "/internal/paragon-capacity") return paragonCapacityPost(req, env, deps);
+    if (req.method === "GET" && url.pathname === "/api/paragon-capacity") return paragonCapacityGet(req, env, deps);
+    return json(env, { ok: false, error: "method_not_allowed" }, 405);
+  }
   if (req.method === "OPTIONS") {
     const r = cors(env, new Response(null, { status: 204 }));
     r.headers.set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");

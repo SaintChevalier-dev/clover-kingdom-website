@@ -8,6 +8,7 @@
    Procedural only: canvas textures and primitive boxes, no image files. */
 import * as THREE from "./vendor/three.module.min.js";
 import { roomSet, roomTex, PBR_OFF } from "./room-tex.js?v=1";
+import { FEED_URL, unavailableCapacity, capacityFrom, combinedCD, tagLabel, tagColors } from "./disk-capacity.js?v=1";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
@@ -49,25 +50,26 @@ function glowTex() {
   }, false);
 }
 
-/* Brass plaque: an engraved line of capitals on a worn brass plate. `text` is fixed by the code (never user text). */
-function plaqueTex(text, cw) {
-  return canvasTex(cw || 512, 96, (g, w, h) => {
+/* Brass plaque: an engraved line of capitals on a worn brass plate. `text` is fixed by the code (never user text).
+   `tint` (optional, draft 2026-12-22): disk-usage colours { top, mid, bottom, edge, text } from disk-capacity.js; null keeps brass. */
+function drawPlaque(g, w, h, text, tint) {
     const gr = g.createLinearGradient(0, 0, 0, h);
-    gr.addColorStop(0, "#d9b867"); gr.addColorStop(0.5, "#b8923f"); gr.addColorStop(1, "#8c6a2a");
+    gr.addColorStop(0, tint ? tint.top : "#d9b867"); gr.addColorStop(0.5, tint ? tint.mid : "#b8923f"); gr.addColorStop(1, tint ? tint.bottom : "#8c6a2a");
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "#f0d78f"; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10);
+    g.strokeStyle = tint ? tint.edge : "#f0d78f"; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10);
     g.strokeStyle = "rgba(60,40,10,0.7)"; g.lineWidth = 1.5; g.strokeRect(10, 10, w - 20, h - 20);
     let fs = 46; g.font = "700 " + fs + "px Georgia, 'Times New Roman', serif";
     while (fs > 20 && g.measureText(text).width > w - 40) { fs -= 2; g.font = "700 " + fs + "px Georgia, 'Times New Roman', serif"; } /* long names (CLOVER KINGDOM CONTENT) shrink to fit the plate */
     g.textAlign = "center"; g.textBaseline = "middle";
     g.fillStyle = "rgba(255,240,190,0.55)"; g.fillText(text, w / 2 + 1.5, h / 2 + 2.5);
-    g.fillStyle = "#2c1d08"; g.fillText(text, w / 2, h / 2 + 1);
+    g.fillStyle = tint ? tint.text : "#2c1d08"; g.fillText(text, w / 2, h / 2 + 1);
     const img = g.getImageData(0, 0, w, h), d = img.data;
     for (let i = 0; i < d.length; i += 4) { const k = (hn(i * 0.29) - 0.5) * 16; d[i] += k; d[i + 1] += k; d[i + 2] += k; }
     g.putImageData(img, 0, 0);
-  });
 }
-
+function plaqueTex(text, cw) {
+  return canvasTex(cw || 512, 96, (g, w, h) => drawPlaque(g, w, h, text, null));
+}
 /* merge boxes into one geometry: position, normal, uv (scaled by size so the wood grain keeps its scale) */
 function mergeBoxes(list) {
   const P = [], N = [], U = [], I = [];
@@ -105,9 +107,16 @@ const PARAGON_FAMS = [
   { h: [0.58, 0.66],  s: [0.25, 0.45], l: [0.30, 0.48] },  /* later disks: slate blue */
   { h: [0.08, 0.12],  s: [0.45, 0.65], l: [0.26, 0.42] }   /* later disks: amber */
 ];
+/* C drive option (draft 2026-12-22, OFF by default): ?cdisk=1 adds a third Paragon shelf for C after E, toward the window.
+   D and E keep their places and their case ids "d" and "e", which Sage's shelving code looks up; the new case id is "c".
+   To make it the default later, set PARAGON_SHOW_C = true. */
+export const PARAGON_SHOW_C = false;
+/* Dec 23 2026: the third C shelf never ships. ?cdisk=1 no longer turns it on; C is shown combined with D on the left shelf. */
+const SHOW_C = false;
+const PARAGON_LAYOUT = SHOW_C ? [...PARAGON_DISKS, "C"] : PARAGON_DISKS;
 /* The source cases. th = angle on the wall circle (three.js cylinder convention); the left wall is +a, the right wall is -a. */
 const DEFS = [
-  ...PARAGON_DISKS.map((disk, i) => ({ id: disk.toLowerCase(), side: "left", a: PARAGON_A0 - i * PARAGON_STEP, W: PARAGON_W, label: disk, tag: true, paragon: true, fam: PARAGON_FAMS[i % PARAGON_FAMS.length] })),
+  ...PARAGON_LAYOUT.map((disk, i) => ({ id: disk.toLowerCase(), side: "left", a: PARAGON_A0 - i * PARAGON_STEP, W: PARAGON_W, label: disk, tag: true, paragon: true, fam: PARAGON_FAMS[i % PARAGON_FAMS.length] })),
   /* Dec 13: the old GITHUB · CLOUD case is now CLOVER KINGDOM CONTENT, the Kingdom's own clickable shelf (content-shelf.js). The id stays "github" so the Library's source-shelf code keeps working. */
   { id: "github", side: "right", a: -1.2,  W: 2.5,  label: "CLOVER KINGDOM CONTENT", plaqueW: 2.0, content: true, fam: { h: [0.56, 0.64],  s: [0.12, 0.35], l: [0.48, 0.74] } }
 ];
@@ -129,6 +138,8 @@ export function makeShelves(opts = {}) {
   const glow = glowTex();
   const bookGeo = new THREE.BoxGeometry(1, 1, 1);
   const cases = {};
+  const tagSlots = {}; /* draft 2026-12-22: Paragon disk tags by letter */
+  const TAG_PCT_W = 0.74; /* tag width while it shows a percent (the letter-only tag stays 0.36) */
 
   /* one soft warm shelf light, moved to whichever case she is working at (0 when nobody is) */
   const work = new THREE.PointLight(0xffc98a, 0, 5.5, 1.5);
@@ -159,10 +170,17 @@ export function makeShelves(opts = {}) {
     /* plaque on the crown */
     const plW = def.tag ? 0.36 : def.plaqueW ? Math.min(def.plaqueW, W * 0.9) : Math.min(1.25, W * 0.8); /* a Paragon disk tag is small */
     const plPx = def.tag ? 192 : plW > 1.25 ? Math.round(plW * 410) : 512; /* canvas width keeps the plate's aspect (96 px tall) */
-    const pm = new THREE.MeshStandardMaterial({ map: plaqueTex(def.label, plPx), emissiveMap: null, color: 0xffffff, roughness: 0.5, metalness: 0.55, emissive: 0x2a1c08 });
+    /* draft 2026-12-22: a Paragon disk tag keeps its own canvas so it can be repainted as "D 57.9%" in the usage colour */
+    const tagCanvas = def.tag ? document.createElement("canvas") : null;
+    let tagTex;
+    if (tagCanvas) { tagCanvas.width = plPx; tagCanvas.height = 96; drawPlaque(tagCanvas.getContext("2d"), plPx, 96, def.id === "d" ? "C&D" : def.label, null); tagTex = new THREE.CanvasTexture(tagCanvas); tagTex.colorSpace = THREE.SRGBColorSpace; }
+    /* draft 2026-12-22: a Paragon disk tag uses its own texture as a faint emissive map, so its letter and percent stay readable in shadow
+       (the C shelf of the optional third shelf sits in the dark corner by the window). */
+    const pm = new THREE.MeshStandardMaterial({ map: tagCanvas ? tagTex : plaqueTex(def.label, plPx), emissiveMap: tagCanvas ? tagTex : null, color: 0xffffff, roughness: 0.5, metalness: 0.55, emissive: tagCanvas ? 0x6a6a6a : 0x2a1c08 });
     const plaque = new THREE.Mesh(new THREE.PlaneGeometry(plW, plW * 96 / plPx), pm);
     plaque.name = "Plaque_" + def.id;
     plaque.position.set(0, CASE_H + 0.06, CASE_D + 0.083); root.add(plaque);
+    if (tagCanvas) tagSlots[def.id === "d" ? "C&D" : def.label] = { letter: def.id === "d" ? "C&D" : def.label, canvas: tagCanvas, tex: tagTex, mesh: plaque, mat: pm, baseW: plW, shown: null };
 
     /* books: one slot per SLOT of width, every row; a few left empty so books can be moved */
     const M = Math.floor((W - 0.1) / SLOT);
@@ -296,6 +314,31 @@ export function makeShelves(opts = {}) {
       tip.material.opacity = tipV; 
     },
     caseGlow(id, v) { const c = cases[id]; if (!c) return; c.glowT = v; },
+    /* draft 2026-12-22: paint each Paragon disk tag from live readings. A disk with no fresh live reading goes back to its plain letter tag. */
+    setCapacity(payload, now) {
+      const view = capacityFrom(payload, now);
+      for (const letter of Object.keys(tagSlots)) {
+        const slot = tagSlots[letter];
+        /* left shelf "C&D": C and D combined by capacity; right shelf "E": E alone */
+        const reading = letter === "C&D" ? combinedCD(view) : view.disks[letter];
+        const text = tagLabel(letter, reading), tint = tagColors(reading);
+        if (slot.shown === text + (tint ? tint.mid : "")) continue;
+        slot.shown = text + (tint ? tint.mid : "");
+        const on = !!tint;
+        const cw = on ? Math.round(192 * TAG_PCT_W / slot.baseW) : 192; /* canvas width keeps the plate's aspect */
+        if (slot.canvas.width !== cw) slot.canvas.width = cw; /* resets the context; aspect stays 96 tall */
+        drawPlaque(slot.canvas.getContext("2d"), slot.canvas.width, 96, text, tint);
+        slot.tex.needsUpdate = true;
+        const w = on ? TAG_PCT_W : slot.baseW;
+        slot.mesh.scale.x = w / slot.baseW;
+        slot.reading = reading || null; slot.text = text;
+      }
+      api._capacity = view;
+      return view;
+    },
+    capacity() { return api._capacity || unavailableCapacity(); },
+    /* what each tag shows now (review/test) */
+    tagState() { const o = {}; for (const k in tagSlots) o[k] = { text: tagSlots[k].text || k, level: tagSlots[k].reading && tagSlots[k].reading.available ? tagColors(tagSlots[k].reading).level : null }; return o; },
     /* the work light follows her: v is 0..1 */
     work(id, v) { lightState.target = v; if (id && cases[id]) { lightState.at = cases[id]; } },
     update(dt) {
@@ -307,6 +350,14 @@ export function makeShelves(opts = {}) {
     }
   };
   api.group.userData.api = api;
+  /* draft 2026-12-22: read the same-origin feed, if one exists, now and every 60 s while the page is open.
+     An empty, refused, failed or stale (older than 30 minutes) feed leaves the plain D / E tags. ?capacity=off skips it (review). */
+  if (typeof fetch === "function" && !/[?&]capacity=off\b/.test(location.search)) {
+    /* credentials: the session cookie goes along, so a Members-only or owner-only visibility setting can recognise the viewer */
+    const load = () => fetch(FEED_URL, { cache: "no-store", credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((j) => api.setCapacity(j)).catch(() => api.setCapacity(null));
+    load();
+    setInterval(load, 60000);
+  }
   return api;
 }
 
