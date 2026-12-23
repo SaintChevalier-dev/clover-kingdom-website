@@ -227,27 +227,20 @@ if (loginOptions) {
 const LOGIN_WHY = { failed: "Login did not finish. Please try again.", not_member: "You need to be in the Clover Kingdom Discord to log in.", email_sent: "Check your email (and your Junk folder) for a login link. Open it in this browser. It works once and expires in 15 minutes.", ok: "" };
 let hashWhy = null;
 const isMe = (h) => /^#\/me(\?|$)/.test(h);
-if (location.pathname === "/" && location.hash.startsWith("#/")) {
-  if (isMe(location.hash)) {
-    const q = location.hash.split("?")[1] || "";
-    hashWhy = new URLSearchParams(q).get("login");
-    let back = null;
-    try {
-      const r = JSON.parse(localStorage.getItem(RETURN_KEY) || "null");
-      localStorage.removeItem(RETURN_KEY);
-      if (r && Date.now() - r.t < 15 * 60 * 1000) back = r.path;
-    } catch (_) {}
-    if (back === "/classic/") location.replace("/classic/#/me" + (q ? "?" + q : ""));
-    else if (back === "/base/") location.replace("/base/" + (hashWhy ? "?login=" + encodeURIComponent(hashWhy) : ""));
-    else history.replaceState(null, "", "/");
-  } else {
-    location.replace("/classic/" + location.hash);
-  }
-}
-if (location.pathname === "/") {
-  window.addEventListener("hashchange", () => {
-    if (location.hash.startsWith("#/") && !isMe(location.hash)) location.replace("/classic/" + location.hash);
-  });
+/* 2026-12-23 (owner): the old classic website is deleted; the Webverse is the only site. Old /#/... links now stay on the
+   Webverse door instead of forwarding to /classic/. A login that returns at /#/me stays on / (a /classic/ return marker is
+   treated like no marker). */
+if (location.pathname === "/" && location.hash.startsWith("#/") && isMe(location.hash)) {
+  const q = location.hash.split("?")[1] || "";
+  hashWhy = new URLSearchParams(q).get("login");
+  let back = null;
+  try {
+    const r = JSON.parse(localStorage.getItem(RETURN_KEY) || "null");
+    localStorage.removeItem(RETURN_KEY);
+    if (r && Date.now() - r.t < 15 * 60 * 1000) back = r.path;
+  } catch (_) {}
+  if (back === "/base/") location.replace("/base/" + (hashWhy ? "?login=" + encodeURIComponent(hashWhy) : ""));
+  else history.replaceState(null, "", "/");
 }
 const why = new URLSearchParams(location.search).get("login") || hashWhy;
 if (why) history.replaceState(null, "", location.pathname + location.hash);
@@ -402,7 +395,7 @@ const STEPS = {
   join: { todo: "Read how to join", offer: "read how to join the Kingdom. Open “How to join” in the links at the bottom of the page.", title: "Read how to join", object: "Sealed letter", unlocked: "The sealed letter on your desk." },
   return: { todo: "Come back another day", offer: "come back on another day. I'll remember where you left off.", title: "Came back another day", object: "Hourglass", unlocked: "The hourglass on your desk." }
 };
-const STEP_LINKS = { join: "/classic/#/join" };
+const STEP_LINKS = { join: "/?membership=review" }; /* 2026-12-23: How to join opens the Webverse membership screen */
 let essenceMeta = { joinedAt: null, lastSavedAt: null };
 function dayKey(d) { return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
 function nowIso() { return new Date().toISOString(); }
@@ -1427,7 +1420,7 @@ function showOfferChip(offer) {
    goto: the view glides to that place (sage-3d.js) and Sage gestures; on a phone the chat is a small globe, so a chip lets the
    visitor close it and go. link: a chip opens a real published page (payment only ever happens there, never in the chat). */
 const GOTO_PLACES = { table: "the round table", research: "the Research shelf", web: "the Web shelf", intel: "the Kingdom Intel shelf", door: "the door to the study", study: "your study" };
-const LINK_PLACES = { offers: "/offers/", join: "/classic/#/join", privacy: "/privacy/" };
+const LINK_PLACES = { offers: "/offers/", join: "/?membership=review", privacy: "/privacy/" };
 const NAV_HINT = /\b(take me|bring me|show me|walk me|lead me|guide me|go (to|back to|over to)|head (to|over)|let'?s go|can (we|i|you) (go|see|visit))\b/i;
 function actionOf(d) {
   const a = d && d.action;
@@ -1437,7 +1430,7 @@ function actionOf(d) {
     if (a.place === "study" && !roomsOpen()) return null; /* the server already checked membership; a signed-out page can't open it anyway */
     return { type: "goto", place: a.place, label: label || GOTO_PLACES[a.place] };
   }
-  if (a.type === "link" && Object.prototype.hasOwnProperty.call(LINK_PLACES, a.place) && (a.href === LINK_PLACES[a.place] || (a.place === "offers" && a.href === "/classic/#/offers"))) return { type: "link", place: a.place, href: LINK_PLACES[a.place], label: label || a.place };
+  if (a.type === "link" && Object.prototype.hasOwnProperty.call(LINK_PLACES, a.place) && (a.href === LINK_PLACES[a.place] || (a.place === "offers" && a.href === "/classic/#/offers") || (a.place === "join" && a.href === "/classic/#/join"))) return { type: "link", place: a.place, href: LINK_PLACES[a.place], label: label || a.place };
   return null;
 }
 /* A Member's first visit to an area (once per area, ever) earns a little essence; the server checks the area and remembers it. */
@@ -1515,14 +1508,14 @@ const STEP_CHIPS = {
   offers: { label: "Explore the offers", href: "/offers/", re: /offer|price|cost|how much|pack|\$\d|paid|buy/i },
   essence: { label: "See Essence Tracks", act: "essence", re: /essence|\bess\b|earn|points|vessel/i },
   report: { label: "Report an issue", act: "report", re: /report an issue|\bbugs?\b|broken|not working/i },
-  kingdom: { label: "Explore the Kingdom", href: "/classic/", re: /webverse|own (?:part|room|study|space)|create|build|explore|kingdom|library|school/i }
+  kingdom: { label: "Explore the Kingdom", href: "/", re: /webverse|own (?:part|room|study|space)|create|build|explore|kingdom|library|school/i }
 };
 const STEP_ORDER = ["report", "membership", "offers", "essence", "kingdom"];
 function pickSteps(q, reply, forced, room) {
   const paid = isPaidMember(); /* a Member is never shown "See membership" again */
   if (forced) return forced.filter((k) => !(paid && k === "membership")).slice(0, room);
   const hay = String(q || "") + " " + String(reply || "");
-  const hits = STEP_ORDER.filter((k) => STEP_CHIPS[k].re.test(hay) && !(paid && k === "membership"));
+  const hits = STEP_ORDER.filter((k) => STEP_CHIPS[k].re.test(hay) && !(paid && k === "membership") && !(k === "offers" && !paid)); /* 2026-12-23: the Offers chip leaves the room, so not for Guests */
   /* "kingdom" matches almost any answer; it only fills in when nothing more specific matched */
   const specific = hits.filter((k) => k !== "kingdom");
   return (specific.length ? specific : hits).slice(0, room);
@@ -1778,7 +1771,7 @@ if (form) form.addEventListener("submit", async (e) => {
   if (!locked && realTurn && data_last && data_last.find && typeof data_last.find.query === "string" && window.ckwUniverseFind) { try { window.ckwUniverseFind.show(log, data_last.find.query.slice(0, 120)); } catch (_) {} }
   if (!(data_last && data_last.find) && !locked && !CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer && !(isPaidMember() && /member/i.test(res.offer.title)) ? 1 : 0) + (res.action ? 1 : 0));
   if (res.action && !locked) {
-    showPlaceChip(res.action);
+    if (!(res.action.type === "link" && !isPaidMember() && res.action.place !== "join")) showPlaceChip(res.action); /* 2026-12-23: a Guest gets no chip that opens another page */
     /* wide screens see the room beside the chat, so Sage takes them there at once; a phone's chat is a small globe, so the chip does it */
     const wide = window.matchMedia && window.matchMedia("(min-width: 900px)").matches;
     if (res.action.type === "goto" && (wide || res.action.place === "study")) setTimeout(() => goPlace(res.action), 350);
@@ -1935,6 +1928,8 @@ window.CKWSage = {
   }
 };
 
+/* 2026-12-23: handles the Guest-stay code at the end of this file uses (the page code runs inside one closure). */
+try { window.CKWIsPaidMember = isPaidMember; window.CKWOpenMembershipScreen = openMembershipScreen; window.CKWSetMembershipNote = setMembershipNote; } catch (_) {}
 })();
 
 /* Email connect: prompt for the address, POST to the link endpoint, show the sent note. */
@@ -1973,4 +1968,42 @@ document.addEventListener("click", (e) => {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !box.hidden) close(); });
   const book = document.getElementById("sage-book"); if (book) book.addEventListener("click", close); /* talking to Sage puts the hint away */
   setTimeout(() => { box.hidden = false; }, 1200);
+})();
+
+/* 2026-12-23 (owner): a Guest never leaves the first Webverse room. Links that lead to another page of the site (menu links, Sage
+   chips, links inside Sage's replies) are closed for Guests. A paid Member keeps them, and Members reach other rooms by asking Sage.
+   Login (auth.cloverkingdom.net) and membership checkout (Stripe) are not links on this page, so they keep working.
+   The Terms link on the membership screen opens in a new tab, so the room itself stays open behind it. */
+(function guestStaysInFirstRoom() {
+  if (location.pathname !== "/" && location.pathname !== "/index.html") return;
+  const memberHere = () => typeof window.CKWIsPaidMember === "function" && window.CKWIsPaidMember();
+  function syncGuestExits() {
+    const m = memberHere();
+    document.querySelectorAll("[data-guest-exit]").forEach((a) => { a.hidden = !m; });
+  }
+  function sameSitePage(href) {
+    let u; try { u = new URL(href, location.href); } catch (_) { return false; }
+    if (u.origin !== location.origin) return false;
+    return !(u.pathname === "/" && (!u.search || /^\?membership=review/.test(u.search)) && (!u.hash || u.hash === "#sage-book"));
+  }
+  document.addEventListener("click", (e) => {
+    if (memberHere()) return;
+    const a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a) return;
+    const href = a.getAttribute("href") || "";
+    if (href.startsWith("#") && href !== "#/") return; /* in-page anchors stay */
+    if (sameSitePage(href) || href.startsWith("#/")) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  window.addEventListener("ckw:me", syncGuestExits);
+  const joinMenu = document.getElementById("menu-how-to-join");
+  if (joinMenu) joinMenu.addEventListener("click", () => {
+    const drop = document.getElementById("essence-drop"); if (drop) drop.hidden = true;
+    const btn = document.getElementById("essence-tracks-btn"); if (btn) btn.setAttribute("aria-expanded", "false");
+    if (memberHere()) return; /* a Member is never shown the join screen again */
+    if (window.CKWSetMembershipNote) window.CKWSetMembershipNote("");
+    if (window.CKWOpenMembershipScreen) window.CKWOpenMembershipScreen();
+  });
+  const terms = document.querySelector(".membership-terms a");
+  if (terms) { terms.target = "_blank"; terms.rel = "noopener noreferrer"; }
+  syncGuestExits();
 })();
