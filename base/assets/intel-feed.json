@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-86cb109d5053",
-      "target": "github",
-      "title": "Sage gestures (Jacob next steps 1-4): WWW…",
-      "ts": "2026-12-13T15:27:48-06:00"
-    },
-    {
       "id": "commit-56133ecf5c32",
       "target": "github",
       "title": "Guest-side cleanup pass (SC, 2026-12-13): Report an…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Remove Meet the archetypes and the archetypes pages…",
       "ts": "2026-12-23T00:49:37-06:00"
+    },
+    {
+      "id": "commit-39c0470d12a0",
+      "target": "github",
+      "title": "Paragon bookshelves: show disk percentages, left shelf…",
+      "ts": "2026-12-23T03:01:30-06:00"
     }
   ]
 }
