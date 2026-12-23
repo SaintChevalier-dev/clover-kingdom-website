@@ -46,9 +46,9 @@ test("C&D stays plain when C or D is missing or stale; E is independent", async 
 test("shelves: left tag reads C&D, right tag E, two Paragon shelves, third C shelf cannot be turned on", () => {
   const sh = readFileSync(join(__dirname, "../base/sage-shelves.js"), "utf8");
   assert.match(sh, /export const PARAGON_DISKS = \["D", "E"\];/);
-  assert.match(sh, /tagSlots\[def\.id === "d" \? "C&D" : def\.label]/);
+  assert.match(sh, /placardText\(def\.id, def\.label\)/); /* Dec 23 3:06 AM CT: placards carry letters only ("C & D") */
   assert.match(sh, /const SHOW_C = false;/);
   assert.doesNotMatch(sh, /cdisk=1\\\\b\/\.test/);
-  assert.match(sh, /combinedCD\(view\)/);
-  assert.match(sh, /disk-capacity\.js\?v=1/);
+  assert.match(sh, /barsFor\(caseId, view\)/); /* Dec 23 3:06 AM CT: percents moved to bars, C and D separate */
+  assert.match(sh, /disk-capacity\.js\?v=2/);
 });

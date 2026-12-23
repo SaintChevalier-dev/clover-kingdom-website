@@ -1,4 +1,4 @@
-import { handlePost as paragonCapacityPost, handleGet as paragonCapacityGet } from "./paragon-capacity.js";
+import { handlePost as paragonCapacityPost, handleGet as paragonCapacityGet, handleOwnerRefresh as paragonCapacityOwnerRefresh } from "./paragon-capacity.js";
 import {
   chargesAllowed,
   createCheckout,
@@ -1278,6 +1278,10 @@ async function route(req, env) {
     if (out.error) return json(env, { error: out.error }, out.status || 400);
     try { await audit(env, g.m.discord_id, "offer_delivery_upsert", { offerId: out.offerId }); } catch (_) {}
     return json(env, out);
+  }
+  /* Owner-only: re-read the latest Paragon disk reading for the bookshelf bars (Dec 23 2026). */
+  if (k === "POST /api/owner/paragon-capacity/refresh") {
+    return paragonCapacityOwnerRefresh(req, env, { json, writeGuard, isOwnerKey });
   }
   if (k === "POST /api/owner/membership/revoke" || k === "POST /api/owner/membership/unrevoke") {
     const g = await writeGuard(env, req);

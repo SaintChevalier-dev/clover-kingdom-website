@@ -8,7 +8,7 @@
    Procedural only: canvas textures and primitive boxes, no image files. */
 import * as THREE from "./vendor/three.module.min.js";
 import { roomSet, roomTex, PBR_OFF } from "./room-tex.js?v=1";
-import { FEED_URL, unavailableCapacity, capacityFrom, combinedCD, tagLabel, tagColors } from "./disk-capacity.js?v=1";
+import { FEED_URL, unavailableCapacity, capacityFrom, barsFor, placardText } from "./disk-capacity.js?v=2";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
@@ -150,6 +150,31 @@ export function makeShelves(opts = {}) {
   const wm = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
+  const barSlots = {}; /* Dec 23 2026: percent bars on the Paragon shelves, by case id */
+  const BAR_H = 0.15, BAR_Y = 0.1, BAR_Z = CASE_D + 0.056; /* on the front of the plinth (base) of the shelf; kept there (owner 3:13 AM CT: "on the bottom? that's tight. love it") */
+  function barTexture(text, color, fill) {
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 112;
+    const g = cv.getContext("2d"), w = cv.width, h = cv.height;
+    g.fillStyle = "#120c06"; g.fillRect(0, 0, w, h);
+    g.fillStyle = color; g.fillRect(6, 6, Math.max(0, (w - 12) * fill), h - 12);
+    g.strokeStyle = "#c9a24e"; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+    g.font = "700 64px Georgia, 'Times New Roman', serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineWidth = 10; g.strokeStyle = "rgba(0,0,0,0.85)"; g.strokeText(text, w / 2, h / 2 + 3);
+    g.fillStyle = "#fff6dc"; g.fillText(text, w / 2, h / 2 + 3);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  /* left shelf ("d"): two bars side by side, C then D. right shelf ("e"): one bar, E. Hidden until a fresh reading arrives. */
+  function makeBars(root, W, caseId) {
+    const n = caseId === "d" ? 2 : 1, gap = 0.06, bw = (W - 0.04 - gap * (n - 1)) / n;
+    const meshes = [];
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(bw, BAR_H), new THREE.MeshBasicMaterial({ transparent: false }));
+      m.name = "DiskBar_" + caseId + "_" + i;
+      m.position.set(-W / 2 + 0.02 + bw / 2 + i * (bw + gap), BAR_Y, BAR_Z);
+      m.visible = false; root.add(m); meshes.push(m);
+    }
+    return { meshes, shown: null, bars: [] };
+  }
   DEFS.forEach((def, ci) => {
     const W = def.W, th = Math.PI + def.a;
     const root = new THREE.Group(); root.name = "Case_" + def.id;
@@ -173,14 +198,15 @@ export function makeShelves(opts = {}) {
     /* draft 2026-12-22: a Paragon disk tag keeps its own canvas so it can be repainted as "D 57.9%" in the usage colour */
     const tagCanvas = def.tag ? document.createElement("canvas") : null;
     let tagTex;
-    if (tagCanvas) { tagCanvas.width = plPx; tagCanvas.height = 96; drawPlaque(tagCanvas.getContext("2d"), plPx, 96, def.id === "d" ? "C&D" : def.label, null); tagTex = new THREE.CanvasTexture(tagCanvas); tagTex.colorSpace = THREE.SRGBColorSpace; }
+    if (tagCanvas) { tagCanvas.width = plPx; tagCanvas.height = 96; drawPlaque(tagCanvas.getContext("2d"), plPx, 96, placardText(def.id, def.label), null); /* letters only: percents live on the bars */ tagTex = new THREE.CanvasTexture(tagCanvas); tagTex.colorSpace = THREE.SRGBColorSpace; }
     /* draft 2026-12-22: a Paragon disk tag uses its own texture as a faint emissive map, so its letter and percent stay readable in shadow
        (the C shelf of the optional third shelf sits in the dark corner by the window). */
     const pm = new THREE.MeshStandardMaterial({ map: tagCanvas ? tagTex : plaqueTex(def.label, plPx), emissiveMap: tagCanvas ? tagTex : null, color: 0xffffff, roughness: 0.5, metalness: 0.55, emissive: tagCanvas ? 0x6a6a6a : 0x2a1c08 });
     const plaque = new THREE.Mesh(new THREE.PlaneGeometry(plW, plW * 96 / plPx), pm);
     plaque.name = "Plaque_" + def.id;
     plaque.position.set(0, CASE_H + 0.06, CASE_D + 0.083); root.add(plaque);
-    if (tagCanvas) tagSlots[def.id === "d" ? "C&D" : def.label] = { letter: def.id === "d" ? "C&D" : def.label, canvas: tagCanvas, tex: tagTex, mesh: plaque, mat: pm, baseW: plW, shown: null };
+    if (tagCanvas) tagSlots[def.id] = { caseId: def.id, text: placardText(def.id, def.label) };
+    if (def.paragon && (def.id === "d" || def.id === "e")) barSlots[def.id] = makeBars(root, def.W, def.id);
 
     /* books: one slot per SLOT of width, every row; a few left empty so books can be moved */
     const M = Math.floor((W - 0.1) / SLOT);
@@ -314,31 +340,39 @@ export function makeShelves(opts = {}) {
       tip.material.opacity = tipV; 
     },
     caseGlow(id, v) { const c = cases[id]; if (!c) return; c.glowT = v; },
-    /* draft 2026-12-22: paint each Paragon disk tag from live readings. A disk with no fresh live reading goes back to its plain letter tag. */
+    /* Dec 23 2026 3:06 AM CT: placards keep letters only ("C & D", "E"). The percents are bars on the shelf base:
+       left shelf C and D separately, right shelf E. A disk with no fresh live reading (older than 30 minutes, missing,
+       refused or failed) hides its bar. */
     setCapacity(payload, now) {
       const view = capacityFrom(payload, now);
-      for (const letter of Object.keys(tagSlots)) {
-        const slot = tagSlots[letter];
-        /* left shelf "C&D": C and D combined by capacity; right shelf "E": E alone */
-        const reading = letter === "C&D" ? combinedCD(view) : view.disks[letter];
-        const text = tagLabel(letter, reading), tint = tagColors(reading);
-        if (slot.shown === text + (tint ? tint.mid : "")) continue;
-        slot.shown = text + (tint ? tint.mid : "");
-        const on = !!tint;
-        const cw = on ? Math.round(192 * TAG_PCT_W / slot.baseW) : 192; /* canvas width keeps the plate's aspect */
-        if (slot.canvas.width !== cw) slot.canvas.width = cw; /* resets the context; aspect stays 96 tall */
-        drawPlaque(slot.canvas.getContext("2d"), slot.canvas.width, 96, text, tint);
-        slot.tex.needsUpdate = true;
-        const w = on ? TAG_PCT_W : slot.baseW;
-        slot.mesh.scale.x = w / slot.baseW;
-        slot.reading = reading || null; slot.text = text;
+      for (const caseId of Object.keys(barSlots)) {
+        const slot = barSlots[caseId], bars = barsFor(caseId, view);
+        const key = JSON.stringify(bars.map((b) => b.text));
+        if (slot.shown === key) continue;
+        slot.shown = key; slot.bars = bars;
+        slot.meshes.forEach((m, i) => {
+          const b = bars[i];
+          if (!b) { m.visible = false; return; }
+          if (m.material.map) m.material.map.dispose();
+          m.material.map = barTexture(b.text, b.color, b.fill); m.material.needsUpdate = true;
+          m.visible = true;
+        });
       }
       api._capacity = view;
+      api._readAt = payload && payload.readAt ? payload.readAt : null;
       return view;
+    },
+    readAt() { return api._readAt || null; },
+    /* re-read the latest posted reading now (owner update control) */
+    async refresh() {
+      try { const r = await fetch(FEED_URL, { cache: "no-store", credentials: "include" }); return api.setCapacity(r.ok ? await r.json() : null); }
+      catch (_) { return api.setCapacity(null); }
     },
     capacity() { return api._capacity || unavailableCapacity(); },
     /* what each tag shows now (review/test) */
-    tagState() { const o = {}; for (const k in tagSlots) o[k] = { text: tagSlots[k].text || k, level: tagSlots[k].reading && tagSlots[k].reading.available ? tagColors(tagSlots[k].reading).level : null }; return o; },
+    tagState() { const o = {}; for (const k in tagSlots) o[k] = { text: tagSlots[k].text }; return o; },
+    /* what each shelf's bars show now (review/test) */
+    barState() { const o = {}; for (const k in barSlots) o[k] = barSlots[k].bars.map((b) => ({ disk: b.disk, text: b.text, percent: b.percent, color: b.color })); return o; },
     /* the work light follows her: v is 0..1 */
     work(id, v) { lightState.target = v; if (id && cases[id]) { lightState.at = cases[id]; } },
     update(dt) {
@@ -350,8 +384,9 @@ export function makeShelves(opts = {}) {
     }
   };
   api.group.userData.api = api;
+  try { if (typeof window !== "undefined") window.__CKW_SHELVES = api; } catch (_) {}
   /* draft 2026-12-22: read the same-origin feed, if one exists, now and every 60 s while the page is open.
-     An empty, refused, failed or stale (older than 30 minutes) feed leaves the plain D / E tags. ?capacity=off skips it (review). */
+     An empty, refused, failed or stale (older than 30 minutes) feed hides the bars; the placards keep their letters. ?capacity=off skips it (review). */
   if (typeof fetch === "function" && !/[?&]capacity=off\b/.test(location.search)) {
     /* credentials: the session cookie goes along, so a Members-only or owner-only visibility setting can recognise the viewer */
     const load = () => fetch(FEED_URL, { cache: "no-store", credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((j) => api.setCapacity(j)).catch(() => api.setCapacity(null));

@@ -93,3 +93,24 @@ export async function handleGet(req, env, deps) {
   if (!s) return res({ readAt: null, volumes: [] });
   return res({ readAt: s.readAt, receivedAt: s.receivedAt, volumes: s.volumes.map((v) => ({ disk: v.disk, source: "paragon-volume", totalBytes: v.totalBytes, usedBytes: v.usedBytes })) });
 }
+
+// POST /api/owner/paragon-capacity/refresh (Dec 23 2026 3:06 AM CT): owner-only. Returns the latest reading Paragon posted,
+// ignoring visibility, plus its age and whether it is stale (older than 30 minutes). It never reads a disk itself and never
+// stores anything: typed-in percentages in the body are ignored. A newer reading only exists once Paragon posts one.
+export const STALE_MS = 30 * 60 * 1000;
+export async function handleOwnerRefresh(req, env, deps) {
+  const g = await deps.writeGuard(env, req);
+  if (g.res) return g.res;
+  if (!deps.isOwnerKey(g.m.discord_id)) return deps.json(env, { ok: false, error: "forbidden" }, 403);
+  const s = await readStored(env);
+  const now = Date.now();
+  const res = (body) => { const r = deps.json(env, body); r.headers.set("Cache-Control", "no-store"); return r; };
+  if (!s) return res({ ok: true, readAt: null, receivedAt: null, volumes: [], ageMs: null, stale: true, source: "latest_posted_reading", diskReadTriggered: false });
+  const age = now - Date.parse(s.readAt);
+  return res({
+    ok: true, readAt: s.readAt, receivedAt: s.receivedAt,
+    volumes: s.volumes.map((v) => ({ disk: v.disk, source: "paragon-volume", totalBytes: v.totalBytes, usedBytes: v.usedBytes })),
+    ageMs: age, stale: !(age <= STALE_MS && age >= -5 * 60 * 1000),
+    source: "latest_posted_reading", diskReadTriggered: false
+  });
+}

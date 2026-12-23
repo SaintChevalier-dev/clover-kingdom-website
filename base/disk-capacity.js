@@ -115,3 +115,36 @@ export function tagColors(reading) {
     text: "#140d04"
   };
 }
+
+/* Dec 23 2026 3:06 AM CT: the percentages leave the placards and move to bars on the shelves. The left (combined C and D)
+   bookshelf tracks C and D separately: one bar for C, one for D. The right shelf has one bar for E. No combined percent.
+   Fill length = percent used. Lower is better: hue 125 (green) at 0% slides evenly to 0 (red) at 100% (full). */
+export const BAR_DISKS = Object.freeze({ d: ["C", "D"], e: ["E"] });
+export function barHue(percent) {
+  const p = Math.max(0, Math.min(100, percent));
+  return 125 * (1 - p / 100);
+}
+export function barColor(percent) {
+  return "hsl(" + barHue(percent).toFixed(1) + ", 78%, 46%)";
+}
+/* "C 70.5%" for one disk; null when that disk has no fresh live reading (the bar is hidden). */
+export function barText(letter, reading) {
+  if (!reading || reading.available !== true || typeof reading.percent !== "number" || !Number.isFinite(reading.percent)) return null;
+  return String(letter) + " " + percentText(reading.percent) + "%";
+}
+/* Bars for one Paragon case id ("d" or "e"): [{ disk, text, percent, color, fill }] */
+export function barsFor(caseId, view) {
+  const disks = BAR_DISKS[caseId] || [];
+  const out = [];
+  for (const disk of disks) {
+    const reading = view && view.disks ? view.disks[disk] : null;
+    const text = barText(disk, reading);
+    if (text === null) continue;
+    out.push({ disk, text, percent: reading.percent, color: barColor(reading.percent), fill: Math.max(0, Math.min(1, reading.percent / 100)) });
+  }
+  return out;
+}
+/* Placard text: letters only, never a percent. */
+export function placardText(caseId, label) {
+  return caseId === "d" ? "C & D" : String(label);
+}

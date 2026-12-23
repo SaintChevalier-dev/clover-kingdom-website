@@ -51,7 +51,7 @@ test("shelves keep the live D / E layout and one PARAGON plaque, and wire the ca
   const sh = readFileSync(join(__dirname, "../base/sage-shelves.js"), "utf8");
   assert.match(sh, /export const PARAGON_DISKS = \["D", "E"\];/);
   assert.match(sh, /plaqueTex\("PARAGON", 820\)/);
-  assert.match(sh, /disk-capacity\.js\?v=1/);
+  assert.match(sh, /disk-capacity\.js\?v=2/);
   assert.match(sh, /setCapacity\(payload, now\)/);
   assert.doesNotMatch(sh, /HOMEROOM_SHELVES/);
 });
