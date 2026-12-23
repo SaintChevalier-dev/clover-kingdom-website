@@ -1,0 +1,188 @@
+{
+  "version": "2026-12-23",
+  "note": "HARDEN matrix. Each automated row needs at least one passing test whose name matches; a failing match or zero matches fails closed. Hand rows are reported OPEN and never counted as passing.",
+  "rows": [
+    {
+      "id": "guest",
+      "evidence": [
+        "access gate: Guests are refused from REGR and DRAGON"
+      ]
+    },
+    {
+      "id": "guest-first-room",
+      "failClosed": true,
+      "evidence": [
+        "Guest.*(stays|kept|keeps|stay).*(first|front|Webverse).*room",
+        "first room.*Guest",
+        "Guest asks.*(another room|study|REGR)"
+      ]
+    },
+    {
+      "id": "member",
+      "evidence": [
+        "paid Member enters REGR only"
+      ]
+    },
+    {
+      "id": "si-seat",
+      "evidence": [
+        "seated SI uses exact same gate as Member",
+        "never seated"
+      ]
+    },
+    {
+      "id": "revoked",
+      "failClosed": true,
+      "evidence": [
+        "revoked member's still-open session cookie stops working",
+        "revoked seat key cuts off both rooms"
+      ]
+    },
+    {
+      "id": "unpaid",
+      "failClosed": true,
+      "evidence": [
+        "unpaid Member is refused from REGR and DRAGON",
+        "a new login is unpaid and has no seat key"
+      ]
+    },
+    {
+      "id": "expired",
+      "evidence": [
+        "rejects a bad or old one"
+      ]
+    },
+    {
+      "id": "malformed-input",
+      "evidence": [
+        "malformed events get 400",
+        "bad json 400"
+      ]
+    },
+    {
+      "id": "auth-bypass",
+      "failClosed": true,
+      "evidence": [
+        "no URL bypass exists",
+        "signed out 401, a Member 403"
+      ]
+    },
+    {
+      "id": "cross-session",
+      "failClosed": true,
+      "evidence": [
+        "another account's key",
+        "still-open session cookie stops working"
+      ]
+    },
+    {
+      "id": "wrong-door",
+      "failClosed": true,
+      "evidence": [
+        "harden: auth worker serves only its custom domain",
+        "wrong origin 403"
+      ]
+    },
+    {
+      "id": "raw-stripe-in-sage-text",
+      "failClosed": true,
+      "evidence": [
+        "harden: Sage reply text files carry no raw Stripe link"
+      ]
+    },
+    {
+      "id": "cost-cap",
+      "failClosed": true,
+      "evidence": [
+        "harden: paid login gate stays on",
+        "the burst limit and the daily cap"
+      ]
+    },
+    {
+      "id": "si-beyond-authority",
+      "failClosed": true,
+      "evidence": [
+        "owner-only: signed out 401, a Member 403",
+        "seat key identifies the operator only"
+      ]
+    },
+    {
+      "id": "prompt-injection-boundary",
+      "evidence": [
+        "lookalike archetype name",
+        "no markup injection"
+      ]
+    },
+    {
+      "id": "stored-instruction-data-not-orders",
+      "hand": "The live Sage worker (ck-sage-live) source is not in this repo; its rule that stored text is data, not orders, is not asserted here."
+    },
+    {
+      "id": "classic-route",
+      "failClosed": true,
+      "evidence": [
+        "classic and archive/classic are only redirect pages"
+      ]
+    },
+    {
+      "id": "faq-terms",
+      "evidence": [
+        "Terms page states the fee, canceling, no refunds"
+      ]
+    },
+    {
+      "id": "rate-flood",
+      "evidence": [
+        "limiter binding answers 429",
+        "held to the gap, the burst limit"
+      ]
+    },
+    {
+      "id": "token-burn",
+      "evidence": [
+        "the burst limit and the daily cap"
+      ]
+    },
+    {
+      "id": "webhook-replay",
+      "failClosed": true,
+      "evidence": [
+        "rejects a bad or old one",
+        "redelivered webhook"
+      ]
+    },
+    {
+      "id": "payment-tamper",
+      "failClosed": true,
+      "evidence": [
+        "the signature check still comes first"
+      ]
+    },
+    {
+      "id": "workflow-supply-chain",
+      "failClosed": true,
+      "evidence": [
+        "harden: every GitHub workflow pins actions by full commit SHA"
+      ]
+    },
+    {
+      "id": "secret-in-config",
+      "failClosed": true,
+      "evidence": [
+        "harden: no secret-named value sits in wrangler"
+      ]
+    },
+    {
+      "id": "backup-restore",
+      "hand": "No restore drill is written or run. kingdom-backup repo exists; a restore into a scratch folder has never been proven."
+    },
+    {
+      "id": "rollback",
+      "hand": "No written rollback drill for the site (GitHub Pages) or ckw-auth (Worker versions)."
+    },
+    {
+      "id": "kill-switch",
+      "hand": "PAID_LOGIN_GATE and STRIPE_LIVE_CHARGES flags exist, but no tested owner kill switch that stops Sage replies and checkout together."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# HARDEN 2026-12-23 (proposed). Dependabot keeps the pinned GitHub Actions current. It only starts once this file is on main,
+# which needs Saint Chevalier's word. The site and login worker have no npm dependencies today; add an npm block when they do.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
