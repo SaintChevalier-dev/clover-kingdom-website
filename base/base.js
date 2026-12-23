@@ -37,7 +37,7 @@ const SAGE_FAQ = [
   { re: /\b(what is this|what is the clover kingdom|what is clover kingdom)\b/, a: "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. It has a Discord community, a house of archetypes, librarians who serve the Kingdom and its people, and written intelligence the House keeps." },
   { re: /\b(robot buddy|robot)\b/, a: "A robot buddy of your own. It is by ask: tell Sage, or the Wizard King, what you would want it to do. There is no price yet, and nothing is promised." },
   { re: /\b(delete|deleted|deleting)\b/, a: "Send a direct message to the Wizard King on the Clover Kingdom Discord. You can do this at any time." },
-  { re: /\b(report|reporting|bugs?)\b/, a: "Press Report an issue (the chip under the chat, or Essence Tracks, then Report an issue or bug). It goes straight to the Wizard King, and Guests can send one too. If someone is being unkind, pressuring you or asking for private details, you can also message the Wizard King directly on the Clover Kingdom Discord." },
+  { re: /\b(report|reporting|bugs?)\b/, a: "Press Report an issue or bug in the Essence Tracks menu. It goes straight to the Wizard King, and Guests can send one too. If someone is being unkind, pressuring you or asking for private details, you can also message the Wizard King directly on the Clover Kingdom Discord." },
   { re: /\b(how (do i |to |can i )?join|join(ing)? (the )?kingdom)\b/, a: "Guests can join as Members: $33 a month. Press Become a member at the top right, log in with Email, GitHub or Discord, then join. You can explore and talk with me as a Guest first." },
 ];
 
@@ -1456,6 +1456,50 @@ function goPlace(a) {
   exploreArea(a.place);
   act("emphasis");
 }
+/* Typed room requests (owner, 2026-12-23 1:24 AM CT): a Guest never leaves the first Webverse room (Sage's hall). A Member can
+   ask Sage, by typing, to go to another room, and Sage takes them there. The rooms that exist on this site: Sage's hall, the
+   Member's study behind the passage, and the Outside Realm. Nothing here builds or names a room that doesn't exist, and no
+   button or chip is added: movement comes from typing only. This is decided on the page, before and regardless of the live reply. */
+const ROOM_MOVE_RE = /\b(take|bring|lead|guide|walk|carry|send|move|teleport|transport)\s+(me|us)\b|\b(go|head|travel|step|walk|move)\s+(to|into|in|back|over|through|outside|out)\b|\blet'?s\s+(go|head|step)\b|\b(can|could|may)\s+(i|we|you)\s+(go|see|visit|enter|step|head)\b|\b(show|open)\s+(me\s+)?(the\s+|my\s+)?(study|outside|next room|another room|other room)\b|^(please\s+)?(back|return)\s+(to\s+)?(the\s+)?(hall|first room)\b|\benter\s+(the\s+|my\s+)?(study|next room|another room|outside)/i;
+const ROOM_BUILD_RE = /\b(build|make|create|add|design)\b[^.?!]*\b(rooms?|study|space)\b/i;
+function roomRequestOf(q) {
+  const s = String(q || "").toLowerCase().replace(/[\u2019]/g, "'").trim();
+  if (!s || s.split(/\s+/).length > 24 || ROOM_BUILD_RE.test(s) || !ROOM_MOVE_RE.test(s)) return null;
+  if (/\boutside( realm| world| grounds)?\b|\bdomain (land )?plots\b/.test(s)) return "outside";
+  if (/\b(back|return)\b[^.?!]*\b(hall|inside|first room)\b|\b(hall|first room)\b/.test(s) && !/\bstudy\b/.test(s)) return "hall";
+  if (/\bstudy\b/.test(s)) return "study";
+  if (/\b(another|next|other|different|second|new)\s+(room|place|area)\b|\bother rooms\b|\bthrough (the|that) (door|passage|arch|archway)\b/.test(s)) return "next";
+  return null;
+}
+function guestHeld() { return !roomsOpen(); }
+const GUEST_HELD_PLACES = new Set(["door", "study", "outside"]);
+const GUEST_ROOMS_LINE = "You're in my hall, the first room, and this is where Guests stay. The other rooms open once you become a Member. Membership is $33 a month, from Become a member at the top right.";
+const inStudyNow = () => document.body.classList.contains("ckw-in-study");
+const outsideNow = () => window.CKW_REALM === "outside";
+function leaveStudy() { if (inStudyNow()) { try { window.dispatchEvent(new CustomEvent("ckw:study", { detail: { enter: false } })); } catch (_) {} } }
+function roomRequestReply(want) {
+  if (guestHeld()) return { line: GUEST_ROOMS_LINE, moved: null };
+  const here = outsideNow() ? "outside" : inStudyNow() ? "study" : "hall";
+  if (want === "next" && here === "study") return { line: "You're in your study, the next room after my hall. No further room is open beyond it yet. Say \"back to the hall\" to return.", moved: "study" };
+  const target = want === "next" ? "study" : want;
+  if (target === "study") {
+    if (here === "study") return { line: "You're already in your study.", moved: "study" };
+    if (here === "outside" && window.__CKW_OUTSIDE) window.__CKW_OUTSIDE.goInside();
+    setTimeout(() => goPlace({ type: "goto", place: "study" }), here === "outside" ? 900 : 0);
+    return { line: want === "next" ? "Taking you to your study, the next room through the passage behind me." : "Taking you to your study.", moved: "study" };
+  }
+  if (target === "outside") {
+    if (here === "outside") return { line: "You're already in the Outside Realm.", moved: "outside" };
+    if (!window.__CKW_OUTSIDE) return { line: "The Outside Realm isn't open on this device right now.", moved: null };
+    leaveStudy();
+    setTimeout(() => { try { window.__CKW_OUTSIDE.goOutside(); } catch (_) {} }, here === "study" ? 2900 : 0);
+    return { line: "Taking you to the Outside Realm. Say \"back to the hall\" whenever you want to come back.", moved: "outside" };
+  }
+  if (here === "hall") return { line: "You're in my hall, the first room.", moved: "hall" };
+  if (here === "outside" && window.__CKW_OUTSIDE) window.__CKW_OUTSIDE.goInside();
+  leaveStudy();
+  return { line: "Taking you back to my hall.", moved: "hall" };
+}
 function clearPlaceChips() { if (log) log.querySelectorAll(".msg-place").forEach((n) => n.remove()); }
 function showPlaceChip(a) {
   if (!log || !a) return null;
@@ -1684,6 +1728,17 @@ if (form) form.addEventListener("submit", async (e) => {
     busy = false;
     return;
   }
+  /* Typed room requests (owner, 2026-12-23 1:24 AM CT): answered and performed here, before the live Sage reply. */
+  const roomWant = !locked && !who && !CRISIS_RE.test(q) ? roomRequestOf(q) : null;
+  if (roomWant) {
+    const rr = roomRequestReply(roomWant);
+    const last = say("sage", rr.line);
+    if (last) { last.setAttribute("data-source", "room-request"); last.setAttribute("data-room-request", roomWant); last.setAttribute("data-room-moved", rr.moved || "none"); last.setAttribute("data-board", "skip"); }
+    act("nod");
+    silentWrite(q, rr.line);
+    busy = false;
+    return;
+  }
   /* Room items (2026-12-13): "show me your GitHub repos" / "what time is it?" / "open the calendar" / "how much essence do I have?" / "report a bug" /
      "what's in this room?" are answered on the page from the live room, and the matching station opens. */
   if (!locked && !CRISIS_RE.test(q)) {
@@ -1704,7 +1759,6 @@ if (form) form.addEventListener("submit", async (e) => {
     const last = say("sage", line);
     publishEssence();
     if (nextAwarded) countTurn(q, "ask");
-    showNextSteps(q, line, 0, ["membership"]);
     if (session && window.CKW_PASSAGE_OPEN && window.matchMedia && window.matchMedia("(min-width: 900px)").matches) setTimeout(() => goPlace({ type: "goto", place: "door" }), 350);
     if (last) { last.setAttribute("data-source", "next"); last.setAttribute("data-board", "skip"); }
     act("nod");
@@ -1754,27 +1808,17 @@ if (form) form.addEventListener("submit", async (e) => {
   if (last) last.setAttribute("data-board", locked || !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");
   if (!CRISIS_RE.test(q) && realTurn) countTurn(q, TEACH_RE.test(q || "") ? "teach" : "ask", data_last && data_last.essence); /* a turn is counted when Sage has really answered it */
   if (locked) RT.logTurn(q, a); /* the tabled exchange builds on the open Round Table Scroll */
-  if (res.offer && !locked) showOfferChip(res.offer);
-  if (!locked && !CRISIS_RE.test(q) && !refused) {
-    const templateAsk = !!(kingdomOffersApi && kingdomOffersApi.templateAsk(q, a));
-    if (templateAsk) {
-      const catalog = catalogChipsForSage(q, a);
-      if (catalog.length) showBuyChips(catalog);
-    } else if (res.offers && res.offers.length) showBuyChips(res.offers);
-    else {
-      const catalog = catalogChipsForSage(q, a);
-      if (catalog.length) showBuyChips(catalog);
-    }
-  }
+  /* No suggestions (owner, 2026-12-23 1:25 AM CT): no "Tell me more" offer chip and no buy / checkout chips under Sage's reply. */
   /* Universe item finder (2026-12-13): find: { query } from ck-sage-live -> base/www-find.js asks the Kingdom catalogue first, then the
      open web, and draws real results with the seller's own link. Only on a real turn, never while a topic is tabled. */
   if (!locked && realTurn && data_last && data_last.find && typeof data_last.find.query === "string" && window.ckwUniverseFind) { try { window.ckwUniverseFind.show(log, data_last.find.query.slice(0, 120)); } catch (_) {} }
-  if (!(data_last && data_last.find) && !locked && !CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer && !(isPaidMember() && /member/i.test(res.offer.title)) ? 1 : 0) + (res.action ? 1 : 0));
+  /* No suggestions (owner, 2026-12-23 1:25 AM CT): no next-step chips ("Become a member", "Explore the offers", "See Essence Tracks",
+     "Report an issue", "Explore the Kingdom") and no place chips under Sage's reply. A goto still moves the view, on every screen size,
+     so asking Sage to go somewhere still works without a button. */
   if (res.action && !locked) {
-    if (!(res.action.type === "link" && !isPaidMember() && res.action.place !== "join")) showPlaceChip(res.action); /* 2026-12-23: a Guest gets no chip that opens another page */
-    /* wide screens see the room beside the chat, so Sage takes them there at once; a phone's chat is a small globe, so the chip does it */
-    const wide = window.matchMedia && window.matchMedia("(min-width: 900px)").matches;
-    if (res.action.type === "goto" && (wide || res.action.place === "study")) setTimeout(() => goPlace(res.action), 350);
+    /* No chips (owner, 2026-12-23 1:25 AM CT). A live goto still moves the view, on every screen size, but a Guest is never
+       carried toward the door, the study or the Outside Realm by a server action (owner, 2026-12-23 1:24 AM CT). */
+    if (res.action.type === "goto" && !(guestHeld() && GUEST_HELD_PLACES.has(res.action.place))) setTimeout(() => goPlace(res.action), 350);
   }
   /* Who Sage answered: the server's label. The verified badge appears only when the server confirmed a seat key. */
   if (who && mine) {
@@ -1792,20 +1836,7 @@ if (form) form.addEventListener("submit", async (e) => {
   busy = false;
 });
 
-/* Suggested questions fill the box. The visitor still presses Send. */
-(function setupHints() {
-  const hints = document.getElementById("sage-hints");
-  if (!hints || !input) return;
-  hints.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-q]");
-    if (!btn) return;
-    input.value = btn.getAttribute("data-q") || "";
-    growSageInput();
-    /* a tap on a suggested question asks it right away (one tap, not two) */
-    if (!busy && form) { if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event("submit", { cancelable: true })); }
-    else input.focus();
-  });
-})();
+/* No suggestions (owner, 2026-12-23 1:25 AM CT): the starter hint buttons are gone. There is typing and there are answers. */
 
 /* Microphone button: press once to start dictation, press again to stop.
    Transcript lands in the input field. User reviews and presses Send.

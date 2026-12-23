@@ -39,7 +39,7 @@ test("refusals and errors earn no essence, no next-step chips and no board note"
   assert.match(base, /const realTurn = res\.live && !refused;/);
   assert.match(base, /if \(!CRISIS_RE\.test\(q\) && realTurn\) countTurn\(q, TEACH_RE\.test\(q \|\| ""\) \? "teach" : "ask", data_last && data_last\.essence\);/);
   assert.match(base, /!realTurn \|\| CRISIS_RE\.test\(q\)[^;]*"skip"/);
-  assert.match(base, /!who && !refused\) showNextSteps/);
+  assert.doesNotMatch(base, /showNextSteps\(q, [al]/, "no next-step suggestion chips under Sage's reply (owner 2026-12-23)");
   /* the canned "what's next" and body-move lines never write the board either */
   assert.match(base, /"data-source", "next"\); last\.setAttribute\("data-board", "skip"\)/);
   assert.match(base, /"data-source", "action"\); last\.setAttribute\("data-board", "skip"\)/);

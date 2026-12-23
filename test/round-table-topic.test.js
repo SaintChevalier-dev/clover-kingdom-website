@@ -175,7 +175,7 @@ test("base.js wiring: table and leave are answered first, a locked topic frames 
     "const UT = !locked && !CRISIS_RE.test(q) ? universeSearchTool() : null;", "if (!locked && !CRISIS_RE.test(q)) {\n    let rr = null;", "if (!locked && !who && !CRISIS_RE.test(q) && NEXT_RE.test(q)", "const memberAsk = !locked && !cmd"]
     .forEach((s) => assert.ok(b.includes(s), s));
   assert.match(b, /if \(locked && data_last\) data_last = Object\.assign\(\{\}, data_last, \{ board: null, portal: null, calendar: null \}\);/);
-  assert.match(b, /if \(locked\) RT\.logTurn\(q, a\);/); assert.match(b, /if \(res\.offer && !locked\) showOfferChip/); assert.match(b, /if \(res\.action && !locked\) \{/);
+  assert.match(b, /if \(locked\) RT\.logTurn\(q, a\);/); assert.doesNotMatch(b, /showOfferChip\(res\.offer\)/, "no offer suggestion chip (owner 2026-12-23)"); assert.match(b, /if \(res\.action && !locked\) \{/);
   assert.match(b, /const RTL = window\.CKWRoundTable, framed = !CRISIS_RE\.test\(q\) && RTL && RTL\.isLocked\(\) \? RTL\.frame\(q\) : null;/);
   assert.match(b, /askLive\(framed \|\| q, who, pageEvent, q\)/); assert.match(b, /async function askLive\(userText, who, pageEvent, historyText\)/);
   assert.match(b, /String\(historyText != null \? historyText : userText\)\.slice\(0, 600\)/); assert.match(b, /message: String\(userText\)\.slice\(0, 500\)/);
