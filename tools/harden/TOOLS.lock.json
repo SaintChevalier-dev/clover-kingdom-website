@@ -1,0 +1,59 @@
+{
+  "written": "2026-12-23 CT",
+  "purpose": "HARDEN pinned tool stack. Bump only after a recorded review (monthly, or at once on a critical advisory).",
+  "tools": [
+    {
+      "lane": "secrets",
+      "name": "gitleaks",
+      "version": "8.30.1",
+      "released": "2026-03-21",
+      "license": "MIT",
+      "maintainer": "gitleaks project (Zachary Rice)",
+      "source": "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1",
+      "sha256": {
+        "gitleaks_8.30.1_windows_x64.zip": "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e",
+        "gitleaks.exe": "17157e2ee8b76fc8b1d8bee607a250e34b8a8023c8bc81822d4b5ee4d78fcb7c",
+        "gitleaks_8.30.1_linux_x64.tar.gz": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+      },
+      "verify": "sha256 vs release checksums.txt",
+      "telemetry": "none",
+      "dataLeaves": "no"
+    },
+    {
+      "lane": "dependencies",
+      "name": "osv-scanner",
+      "version": "2.8.1",
+      "released": "2026-12-22",
+      "license": "Apache-2.0",
+      "maintainer": "Google",
+      "source": "https://github.com/google/osv-scanner/releases/tag/v2.8.1",
+      "sha256": {
+        "osv-scanner_windows_amd64.exe": "aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af",
+        "osv-scanner_linux_amd64": "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f"
+      },
+      "verify": "sha256 vs release osv-scanner_SHA256SUMS; SLSA provenance (multiple.intoto.jsonl) published, not yet verified",
+      "telemetry": "none",
+      "dataLeaves": "no in offline mode (databases are downloaded; online mode would send package names and versions to api.osv.dev)"
+    },
+    {
+      "lane": "static analysis",
+      "name": "semgrep (Community Edition)",
+      "version": "1.190.0",
+      "released": "2026-12-17",
+      "license": "LGPL-2.1",
+      "maintainer": "Semgrep, Inc.",
+      "source": "https://pypi.org/project/semgrep/1.190.0/",
+      "sha256": {
+        "semgrep-1.190.0-...-none-win_amd64.whl": "bf6f2f39523476944e15e40942123b0f172e404ef0e2f9bb28a16adf0c3ff762"
+      },
+      "verify": "wheel sha256 matches PyPI; its 67 dependencies are version-recorded in semgrep-1.190.0-venv-freeze.txt, not hash-pinned",
+      "telemetry": "metrics on by default when using registry rules; run with --metrics=off and SEMGREP_SEND_METRICS=off",
+      "dataLeaves": "no code; rules are downloaded from semgrep.dev"
+    }
+  ],
+  "alreadyCovered": {
+    "sbom": "npm sbom (npm 10, already installed) when a package lock exists",
+    "provenance": "gh attestation verify (gh already installed)",
+    "tests": "node --test (site and login worker suites)"
+  }
+}
