@@ -170,37 +170,6 @@ const OFFERS = [
     detail: "Tek intelligence the House has compiled for the Kingdom family. It is for members only, so none of it is shown on this site. Family is earned through logged reciprocity, not by joining or paying." },
 ];
 
-/* The House: the archetype lineup. One object per card AND per page (#/archetype/<slug>).
-   To hide one, delete its line. The slug is made from the name.
-   name = card title, job = short role, line = one sentence on the card,
-   does = what it does for members (shown on its own page).
-   The Wizard King chooses which are public (Saint Chevalier guessed the first list from the Kingdom notes). */
-const ARCHETYPES = [
-  { name: "Wizard King", job: "Thinks it through", line: "Thinks an idea all the way through before anything is done.",
-    does: "Takes an idea and thinks it all the way through before anything is done." },
-  { name: "Saint Chevalier", job: "Keeps it coherent", line: "Checks that plans fit together and do not contradict each other.",
-    does: "Checks that plans fit together so the pieces do not contradict each other. To ask for your application to be deleted, send a direct message to the Wizard King on the Clover Kingdom Discord." },
-  { name: "Sage", job: "Teaches", line: "Writes how-to guides and checks a card is safe to share.",
-    does: "Teaches. Writes how-to guides in plain words and checks a card is safe to share before it goes out. Sage answers Guests' short questions on the front page of this site, and your own Sage is summoned after you apply." },
-  { name: "Val", job: "Roadmaps", line: "Plans the roadmap and prepares the next steps.",
-    does: "Builds roadmaps and prepares the next steps on them, so a goal turns into a path you can follow." },
-  { name: "TEK", job: "Tek scout", line: "A Saint Chevalier Holy Knight in phoenix form: synthesizes overlapping technology and ideas, and sees through the noise who is trying to do what and who is actually going to win. Grades tools, never people, and says what each costs and whether you own it.",
-    does: "Grades apps, tools, games and survival gear: what each one really does, what it costs, who holds the keys, and whether you own your setup or rent it. Owning your own setup scores highest. TEK grades tools, never people, takes no money for a pick, and says Unknown when something has not been graded yet.", formerSlugs: ["argus"] },
-  { name: "HEALER", job: "Guard", line: "Checks for invented facts and for private information leaking out.",
-    does: "Checks for invented facts and for private information leaking out, and adds guards before a card is sealed and shared." },
-  { name: "Painter", job: "Looks and art", line: "Makes the look of things, such as avatars and art.",
-    does: "Makes the look of things: avatars, art and cards. Painter drew the campfire picture for Tek Tribe." },
-  { name: "Knight", job: "Security", line: "Watches security and helps with hardware parts.",
-    does: "Watches security and helps with hardware parts." },
-  { name: "DRAGON", job: "Highest leverage", line: "Finds your highest-leverage move right now, sends you to do it, and levels up the conversation with what you bring back.",
-    does: "Finds the highest-leverage real-life move you can make right now. You talk with DRAGON about what you want to do and what you can do today. Then you go do it and come back with the results. Each time you come back, the conversation grows and the next move gets bigger. Money matters here because it unlocks the ability to act right away and widens what is possible." },
-  { name: "Roster", job: "Party builder", line: "Builds your party: shows who's proven where across your people and your archetypes, so you pick the right team.",
-    does: "Builds your party. Put your people and your archetypes in and it shows who has proven themselves where, who covers what, and where the gaps are, using real work and not guesses, so you pick the right team for the job." },
-  { name: "Tek Tribe", job: "Find your group", line: "Shares real tech setups and helps you find your group.",
-    does: "Tell it the tools you run for a project. It grades how sovereign the stack is, gives an honest take against the alternatives, and makes a shareable card so people on the same stack can find you." },
-];
-ARCHETYPES.forEach((a) => { a.slug = a.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); });
-
 /* FAQ: honest answers drawn from the site and the Kingdom notes. Edit or delete a line freely. */
 const FAQ = [
   { q: "What is this?", a: "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. It has a Discord community, a house of archetypes, librarians who serve the Kingdom and its people, and written intelligence the House keeps." },
@@ -232,15 +201,9 @@ function escHtml(t) {
   return String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-function archetypeCardsHtml() {
-  return ARCHETYPES.map((a) =>
-    `<a class="arch-card" href="#/archetype/${a.slug}"><span class="arch-name">${escHtml(a.name)}</span><span class="arch-job">${escHtml(a.job)}</span><span class="arch-line">${escHtml(a.line)}</span><span class="arch-more">Meet ${escHtml(a.name)} \u2192</span></a>`).join("");
-}
-
 function buildFrontSections() {
   const offers = OFFERS.map((o) =>
     `<div class="offer-card"><div class="offer-name">${escHtml(o.name)}</div><div class="offer-text">${escHtml(o.text)}</div>${offerBuyHtml(o)}</div>`).join("");
-  const cards = archetypeCardsHtml();
   return `
     <section class="front-section" id="offers" aria-labelledby="offers-title">
       <div class="container">
@@ -248,15 +211,6 @@ function buildFrontSections() {
         <h2 class="section-title" id="offers-title">What the Kingdom offers</h2>
         <p class="section-lead">Step up. Here is what the Kingdom carries. To ask about any of it, <a href="#/join">apply on the Join page</a> or ask in the Discord. <a href="#/offers">See each offer in full</a>.</p>
         <div class="offer-grid">${offers}</div>
-      </div>
-    </section>
-
-    <section class="front-section" id="house" aria-labelledby="house-title">
-      <div class="container">
-        <div class="section-eyebrow">The House</div>
-        <h2 class="section-title" id="house-title">The archetypes</h2>
-        <p class="section-lead">Each archetype has its own lane, part of one house of librarians that serves the Kingdom and its people. Not every one is open to talk yet. Pick a card to meet one.</p>
-        <div class="arch-grid">${cards}</div>
       </div>
     </section>
 
@@ -759,7 +713,7 @@ function buildTek() {
        <div class="offer-row"><h3 class="offer-name">What it does</h3><p class="offer-text">Tell Tek Tribe the tools you run for one project. It grades how sovereign the stack is, which means whether you own your setup or rent it. It gives an honest take against the alternatives, and it makes a shareable card so people on the same stack can find you.</p></div>
        <div class="offer-row"><h3 class="offer-name">Find your people</h3><p class="offer-text">People who run the same tools can compare notes, swap fixes and see what others chose instead. The Kingdom loves good technology that helps people and works well.</p></div>
        <div class="offer-row"><h3 class="offer-name">Where to find it</h3><p class="offer-text">Tek Tribe has its own account on X. You can find it on the <a href="#/links">Links page</a>. Ask in the Discord how to get your stack on a card.</p></div>
-       <div class="offer-row"><h3 class="offer-name">Meet the archetype</h3><p class="offer-text"><a href="#/archetype/tek-tribe">Tek Tribe</a> is one of the archetypes. <a href="#/archetype/tek">TEK</a> is the tek scout that grades tools.</p></div>
+       <div class="offer-row"><h3 class="offer-name">Meet the archetype</h3><p class="offer-text">Tek Tribe is one of the archetypes. TEK is the tek scout that grades tools.</p></div>
      </div>
      <div class="cta-row cta-left">${DISCORD_BUTTON()}</div>`);
   return wrap;
@@ -1181,16 +1135,6 @@ function buildFaq() {
   return wrap;
 }
 
-function buildArchetypes() {
-  return pageShell("The House", "The archetypes",
-    "Each archetype has its own lane, part of one house of librarians that serves the Kingdom and its people. Not every one is open to talk yet.",
-    `<div class="arch-grid">${archetypeCardsHtml()}</div>`);
-}
-
-/* ------------------------------------------------
-   Merchants Guild page (#/merchants-guild). Public version trimmed 2026-10-24.
-   Full Guild copy (v4 sealed) is held off this public repo for the future members-only page.
-   ------------------------------------------------ */
 function buildGuilds() {
   const wrap = document.createElement("div");
   wrap.innerHTML = `
@@ -1242,7 +1186,7 @@ function buildTekTribePage() {
     "Tek Tribe, one of the Kingdom's archetypes.",
     `<div id="tek-tribe-box">
       <div class="offer-rows">
-        <div class="offer-row"><h3 class="offer-name">The archetype</h3><p class="offer-text"><a href="#/archetype/tek-tribe">Tek Tribe</a> is one of the Kingdom's archetypes. It shares real tech setups and helps you find your group.</p></div>
+        <div class="offer-row"><h3 class="offer-name">The archetype</h3><p class="offer-text">Tek Tribe is one of the Kingdom's archetypes. It shares real tech setups and helps you find your group.</p></div>
         <div class="offer-row"><h3 class="offer-name">Tek stacks</h3><p class="offer-text">The <a href="#/tek">Tek page</a> explains tek stacks and how people find others on the same one.</p></div>
         <div class="offer-row"><h3 class="offer-name">On X</h3><p class="offer-text">Tek Tribe has its own account: <a href="https://x.com/Tekk_Tribe" target="_blank" rel="noopener noreferrer">@Tekk_Tribe</a>.</p></div>
         <div class="offer-row"><h3 class="offer-name">The game</h3><p class="offer-text">Members can also play the <a href="#/tek-tribe-game">Tek Tribe game</a>. Login (optional) is how the game tracks each player.</p></div>
@@ -1263,29 +1207,6 @@ function buildCkc() {
         </div>
       </div>
     </div>`);
-  return wrap;
-}
-
-function buildArchetype(slug) {
-  const a = ARCHETYPES.find((x) => x.slug === slug);
-  if (!a) return null;
-  const wrap = document.createElement("div");
-  wrap.innerHTML = `
-    <div class="container">
-      <a class="back-link" href="#/archetypes">\u2190 All archetypes</a>
-      <div class="section">
-        <div class="section-eyebrow">Archetype</div>
-        <h2 class="section-title">${escHtml(a.name)}</h2>
-        <p class="section-lead arch-role">${escHtml(a.job)}</p>
-        <div class="offer-rows">
-          <div class="offer-row"><h3 class="offer-name">What it does for members</h3><p class="offer-text">${escHtml(a.does)}</p></div>
-          <div class="offer-row"><h3 class="offer-name">How to talk to it</h3><p class="offer-text">Join the Discord and ask. Not every archetype is open to talk yet, so ask there which ones are.</p></div>
-        </div>
-        <div class="cta-row cta-left">${DISCORD_BUTTON()}</div>
-        <p class="muted" style="margin-top:20px"><a href="#/">Back to the gate</a></p>
-      </div>
-    </div>
-  `;
   return wrap;
 }
 
@@ -2690,7 +2611,6 @@ const SUBPAGES = {
   "#/account": () => buildAccount(),
   "#/my-quests": () => buildMyQuests(),
   "#/faq": () => buildFaq(),
-  "#/archetypes": () => buildArchetypes(),
 };
 
 /* One title per route (the Gate keeps the page's original title). */
@@ -2717,18 +2637,13 @@ const TITLES = {
   "#/account": "Account | CLOVER KINGDOM",
   "#/my-quests": "My Quests | CLOVER KINGDOM",
   "#/faq": "FAQ | CLOVER KINGDOM",
-  "#/archetypes": "The archetypes | CLOVER KINGDOM",
 };
 const NOT_FOUND_TITLE = "Page not found | CLOVER KINGDOM";
 
 /* Turn the address into { view, title, navHref } or null (not found). */
 function resolveRoute(page) {
   if (SUBPAGES[page]) return { build: SUBPAGES[page], title: TITLES[page], navHref: page };
-  const m = /^#\/archetype\/([a-z0-9-]+)$/.exec(page);
-  if (m) {
-    const a = ARCHETYPES.find((x) => x.slug === m[1] || (x.formerSlugs || []).includes(m[1]));
-    if (a) return { build: () => buildArchetype(a.slug), title: a.name + " (archetype) | CLOVER KINGDOM", navHref: "#/archetypes" };
-  }
+  /* 2026-12-23 (owner): the archetypes page and the individual archetype pages are removed for good; old addresses show "Page not found". */
   return null;
 }
 

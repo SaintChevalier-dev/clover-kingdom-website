@@ -12,6 +12,6 @@ test("offer dismiss: each inline Sage offer gets a 'Not interested' control and 
   assert.match(base, /body\.mutedOffers = hidden/);
   assert.match(base, /offerStore\.createQueue\(offers\)/);
   assert.match(rd("base/sage-book.css"), /\.mute-chip/);
-  assert.match(rd("index.html"), /base\.js\?v=73/);
+  assert.match(rd("index.html"), /base\.js\?v=74/);
   assert.match(rd("index.html"), /sage-offer-dismiss\.js\?v=2/);
 });

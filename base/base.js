@@ -393,14 +393,16 @@ const NEXT_MEMBER = "Next in the webverse: the passage behind me leads to the ne
 const NEXT_GUEST = "The next room is through that door behind me, and it opens once you log in. As a Guest, everything here works for this visit only, and your essence resets when you refresh or close the page. Members keep theirs and step through. The round table is open to everyone, so we can keep learning right here.";
 /* Sage's next steps, offered one at a time in this order once the passage is open. Each one the member takes adds a real
    object to their study. Only ids and dates are stored on the account (the login worker accepts these ids only). */
+/* 2026-12-23 (owner): the "Meet the archetypes" step and the page it pointed to are removed for good. The id "archetypes" stays accepted in
+   saved progress (the login worker accepts these ids only) but is never offered or shown again. */
 const STEP_IDS = ["study", "archetypes", "join", "return"];
+const OFFERED_STEP_IDS = STEP_IDS.filter((k) => k !== "archetypes");
 const STEPS = {
   study: { todo: "Step into your study", offer: "tap the door behind me to step into your study.", title: "Stepped into your study", object: "Brass key", unlocked: "Your own study, and the brass key on your desk." },
-  archetypes: { todo: "Meet the archetypes", offer: "meet the other archetypes. Open “The archetypes” in the links at the bottom of the page.", title: "Met the archetypes", object: "Winged figurine", unlocked: "The winged figurine on your desk." },
   join: { todo: "Read how to join", offer: "read how to join the Kingdom. Open “How to join” in the links at the bottom of the page.", title: "Read how to join", object: "Sealed letter", unlocked: "The sealed letter on your desk." },
   return: { todo: "Come back another day", offer: "come back on another day. I'll remember where you left off.", title: "Came back another day", object: "Hourglass", unlocked: "The hourglass on your desk." }
 };
-const STEP_LINKS = { archetypes: "/classic/#/archetypes", join: "/classic/#/join" };
+const STEP_LINKS = { join: "/classic/#/join" };
 let essenceMeta = { joinedAt: null, lastSavedAt: null };
 function dayKey(d) { return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
 function nowIso() { return new Date().toISOString(); }
@@ -428,8 +430,8 @@ function nextReply(q) {
     saveProgress(p); setPassage(true); pushEssence(p); publishEssence();
     return NEXT_MEMBER;
   }
-  const id = STEP_IDS.find((k) => !((p.steps || {})[k] || {}).takenAt);
-  if (!id) { saveProgress(p); publishEssence(); return "You've taken every step I have for now: your key, the figurine, the letter and the hourglass are all on your desk. The gated arch in your study is where the next rooms will open as the webverse grows, and the round table is always here."; }
+  const id = OFFERED_STEP_IDS.find((k) => !((p.steps || {})[k] || {}).takenAt);
+  if (!id) { saveProgress(p); publishEssence(); return "You've taken every step I have for now: your key, the letter and the hourglass are all on your desk. The gated arch in your study is where the next rooms will open as the webverse grows, and the round table is always here."; }
   const st = stepOf(p, id), again = !!st.offeredAt; st.offeredAt = st.offeredAt || nowIso();
   saveProgress(p); pushEssence(p); publishEssence();
   return (again ? "Your next step is still waiting: " : "Your next step: ") + STEPS[id].offer.charAt(0).toUpperCase() + STEPS[id].offer.slice(1) + " When you do, " + STEPS[id].object.toLowerCase().replace(/^/, "the ") + " appears in your study.";
@@ -499,13 +501,13 @@ function studySteps(p) {
   if ((+p.turns || 0) > 0) out.push({ key: "talk", title: "First talk with Sage", when: p.firstTalkAt, unlocked: "Your essence vessel started filling: you earn essence for real questions, for teaching Sage, and for exploring." });
   if (p.askedNextAt) out.push({ key: "asked", title: "Asked Sage what's next", when: p.askedNextAt, unlocked: "Sage began offering you next steps in the webverse." });
   if (p.passage) out.push({ key: "passage", title: "Opened the passage", when: p.passageAt, unlocked: "The door behind the round table, and this study." });
-  const next = p.passage ? STEP_IDS.find((k) => { const st = (p.steps || {})[k] || {}; return st.offeredAt && !st.takenAt; }) : null;
+  const next = p.passage ? OFFERED_STEP_IDS.find((k) => { const st = (p.steps || {})[k] || {}; return st.offeredAt && !st.takenAt; }) : null;
   if (next) out.push({ key: "next", title: "Next from Sage: " + STEPS[next].todo, when: p.steps[next].offeredAt, whenLabel: "Offered", unlocked: "Not taken yet. Sage said: “" + STEPS[next].offer.charAt(0).toUpperCase() + STEPS[next].offer.slice(1) + "” Taking it adds the " + STEPS[next].object.toLowerCase() + " to your study." });
   return out;
 }
 function studyObjects(p) {
   if (!session || !p.passage) return [];
-  return STEP_IDS.filter((k) => ((p.steps || {})[k] || {}).takenAt);
+  return OFFERED_STEP_IDS.filter((k) => ((p.steps || {})[k] || {}).takenAt);
 }
 /* Nov 29: the closed door explains itself. A tap on it shows one short note by the door: a guest learns it opens after
    logging in and asking Sage what's next (with a Log in button); a signed-in visitor is told to ask Sage. Text only, it fades after a few seconds. */
@@ -709,7 +711,7 @@ function greetReturning(server, lastSavedAt) {
   const objs = studyObjects(p).filter((id) => !(justBack && id === "return")).map((id) => "the " + STEPS[id].object.toLowerCase());
   if (objs.length) bits.push("your desk holds " + (objs.length > 1 ? objs.slice(0, -1).join(", ") + " and " + objs[objs.length - 1] : objs[0]));
   else if (p.passage) bits.push("the passage to your study is open");
-  const next = p.passage ? STEP_IDS.find((k) => { const st = (p.steps || {})[k] || {}; return st.offeredAt && !st.takenAt; }) : null;
+  const next = p.passage ? OFFERED_STEP_IDS.find((k) => { const st = (p.steps || {})[k] || {}; return st.offeredAt && !st.takenAt; }) : null;
   let line = "Welcome back" + (name ? ", " + name : "") + ". " + (bits.length ? "Since your last visit I've kept your place: " + bits.join(", and ") + ". " : "Your place is kept on your account. ");
   if (justBack) line += "You came back another day, so there's an hourglass on your desk now too. ";
   if (next) line += "Your next step is still waiting: " + STEPS[next].offer;
@@ -1510,13 +1512,12 @@ const MEMBERSHIP_INVITE = "Membership is open: $33 a month. Press Become a membe
    server's own place chips use); "Essence Tracks" opens the top-bar list. Never shown on a crisis message or to an SI visitor. */
 const STEP_CHIPS = {
   membership: { label: "Become a member", act: "join", re: /member|join|become|invit|sign ?up/i },
-  archetypes: { label: "Meet the archetypes", href: "/classic/#/archetypes", re: /archetype|\bsis?\b|teacher|knight|painter|healer|seat/i },
   offers: { label: "Explore the offers", href: "/offers/", re: /offer|price|cost|how much|pack|\$\d|paid|buy/i },
   essence: { label: "See Essence Tracks", act: "essence", re: /essence|\bess\b|earn|points|vessel/i },
   report: { label: "Report an issue", act: "report", re: /report an issue|\bbugs?\b|broken|not working/i },
   kingdom: { label: "Explore the Kingdom", href: "/classic/", re: /webverse|own (?:part|room|study|space)|create|build|explore|kingdom|library|school/i }
 };
-const STEP_ORDER = ["report", "membership", "archetypes", "offers", "essence", "kingdom"];
+const STEP_ORDER = ["report", "membership", "offers", "essence", "kingdom"];
 function pickSteps(q, reply, forced, room) {
   const paid = isPaidMember(); /* a Member is never shown "See membership" again */
   if (forced) return forced.filter((k) => !(paid && k === "membership")).slice(0, room);
@@ -1710,7 +1711,7 @@ if (form) form.addEventListener("submit", async (e) => {
     const last = say("sage", line);
     publishEssence();
     if (nextAwarded) countTurn(q, "ask");
-    showNextSteps(q, line, 0, ["membership", "archetypes"]);
+    showNextSteps(q, line, 0, ["membership"]);
     if (session && window.CKW_PASSAGE_OPEN && window.matchMedia && window.matchMedia("(min-width: 900px)").matches) setTimeout(() => goPlace({ type: "goto", place: "door" }), 350);
     if (last) { last.setAttribute("data-source", "next"); last.setAttribute("data-board", "skip"); }
     act("nod");

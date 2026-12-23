@@ -108,12 +108,7 @@
         "Kingdom cards are kept privately by the Kingdom. Only the Guest part of Sage's card is shown here; the other three seats' cards are not on file yet.",
         "More seats join as each archetype's look and intel are ready."
       ],
-      "links": [
-        {
-          "label": "All the archetypes",
-          "href": "/classic/#/archetypes"
-        }
-      ],
+      "links": [],
       "list": "ul"
     }
   ]

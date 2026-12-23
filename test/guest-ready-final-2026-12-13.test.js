@@ -16,7 +16,7 @@ test("an open dialog inside main (Report an issue, Become a member) stays visibl
 test("classic Guest copy never says 'public' for the Guest side", () => {
   const app = rd("app.js");
   for (const s of ["A public Sage answers", "the public site today", "not bought on a public page", "The public <a href=\"#/tek\">", "This public mouth"]) assert.ok(!app.includes(s), s);
-  assert.match(rd("classic/index.html"), /app\.js\?v=20261213c/);
+  assert.match(rd("classic/index.html"), /app\.js\?v=20261223a/);
 });
 test("a Member question is sent to the server only with Sage's ticket, and a tabled frame signs the visitor's own words", () => {
   const base = rd("base/base.js");
