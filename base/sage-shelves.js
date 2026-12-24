@@ -8,7 +8,7 @@
    Procedural only: canvas textures and primitive boxes, no image files. */
 import * as THREE from "./vendor/three.module.min.js";
 import { roomSet, roomTex, PBR_OFF } from "./room-tex.js?v=1";
-import { FEED_URL, unavailableCapacity, capacityFrom, barsFor, placardText } from "./disk-capacity.js?v=2";
+import { FEED_URL, unavailableCapacity, capacityFrom, mergeLastReading, barsFor, placardText } from "./disk-capacity.js?v=3";
 
 function hn(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
@@ -163,7 +163,7 @@ export function makeShelves(opts = {}) {
     g.fillStyle = "#fff6dc"; g.fillText(text, w / 2, h / 2 + 3);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
-  /* left shelf ("d"): two bars side by side, C then D. right shelf ("e"): one bar, E. Hidden until a fresh reading arrives. */
+  /* left shelf ("d"): two bars side by side, C then D. right shelf ("e"): one bar, E. Hidden only until the first valid reading arrives; after that it stays (Dec 24 2026). */
   function makeBars(root, W, caseId) {
     const n = caseId === "d" ? 2 : 1, gap = 0.06, bw = (W - 0.04 - gap * (n - 1)) / n;
     const meshes = [];
@@ -341,10 +341,11 @@ export function makeShelves(opts = {}) {
     },
     caseGlow(id, v) { const c = cases[id]; if (!c) return; c.glowT = v; },
     /* Dec 23 2026 3:06 AM CT: placards keep letters only ("C & D", "E"). The percents are bars on the shelf base:
-       left shelf C and D separately, right shelf E. A disk with no fresh live reading (older than 30 minutes, missing,
-       refused or failed) hides its bar. */
+       left shelf C and D separately, right shelf E.
+       Dec 24 2026 3:03-3:04 AM CT: no 30-minute rule. The bars stay at the last valid Paragon reading, however old, and
+       change only when a newer valid reading arrives. A failed, empty, refused or partial re-read never clears a bar. */
     setCapacity(payload, now) {
-      const view = capacityFrom(payload, now);
+      const view = mergeLastReading(api._capacity, capacityFrom(payload, now));
       for (const caseId of Object.keys(barSlots)) {
         const slot = barSlots[caseId], bars = barsFor(caseId, view);
         const key = JSON.stringify(bars.map((b) => b.text));
@@ -359,14 +360,14 @@ export function makeShelves(opts = {}) {
         });
       }
       api._capacity = view;
-      api._readAt = payload && payload.readAt ? payload.readAt : null;
+      if (payload && payload.readAt && view.source) api._readAt = payload.readAt;
       return view;
     },
     readAt() { return api._readAt || null; },
-    /* re-read the latest posted reading now (owner update control) */
+    /* re-read the latest posted reading now (owner update ability, kept on the server; no panel is drawn) */
     async refresh() {
       try { const r = await fetch(FEED_URL, { cache: "no-store", credentials: "include" }); return api.setCapacity(r.ok ? await r.json() : null); }
-      catch (_) { return api.setCapacity(null); }
+      catch (_) { return api.capacity(); } /* a failed re-read leaves the bars as they are */
     },
     capacity() { return api._capacity || unavailableCapacity(); },
     /* what each tag shows now (review/test) */
@@ -386,10 +387,11 @@ export function makeShelves(opts = {}) {
   api.group.userData.api = api;
   try { if (typeof window !== "undefined") window.__CKW_SHELVES = api; } catch (_) {}
   /* draft 2026-12-22: read the same-origin feed, if one exists, now and every 60 s while the page is open.
-     An empty, refused, failed or stale (older than 30 minutes) feed hides the bars; the placards keep their letters. ?capacity=off skips it (review). */
+     The bars show the last valid Paragon reading whatever its age, and change only for a newer valid reading. An empty, refused
+     or failed re-read leaves the bars as they are; the placards keep their letters. ?capacity=off skips it (review). */
   if (typeof fetch === "function" && !/[?&]capacity=off\b/.test(location.search)) {
     /* credentials: the session cookie goes along, so a Members-only or owner-only visibility setting can recognise the viewer */
-    const load = () => fetch(FEED_URL, { cache: "no-store", credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((j) => api.setCapacity(j)).catch(() => api.setCapacity(null));
+    const load = () => fetch(FEED_URL, { cache: "no-store", credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) api.setCapacity(j); }).catch(() => {}); /* failed or refused: keep the bars showing */
     load();
     setInterval(load, 60000);
   }

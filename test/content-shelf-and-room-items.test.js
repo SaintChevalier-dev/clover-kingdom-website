@@ -57,7 +57,7 @@ test("the bookshelf plaque reads CLOVER KINGDOM CONTENT (not GITHUB - CLOUD) and
   const blk = s3.slice(i, s3.indexOf("if (RIG) { if (hit)", i));
   assert.match(blk, /ray\.intersectObject\(csRoot, true\)/); assert.match(blk, /ckw:content-click/); assert.match(blk, /return;/);
   assert.doesNotMatch(blk, /distance\s*<\s*[0-9.]+\s*\)|proximity|nearEnough|CKW_NEAR|walkTo|getWorldPosition\(camera/i, "no proximity gate: the click works from anywhere in the room");
-  assert.match(s3, /import \{ makeHall \} from "\.\/sage-hall\.js\?v=(3[3-6])"/); assert.match(read("base/sage-hall.js"), /sage-shelves\.js\?v=(5|6|7)/);
+  assert.match(s3, /import \{ makeHall \} from "\.\/sage-hall\.js\?v=(3[3-7])"/); assert.match(read("base/sage-hall.js"), /sage-shelves\.js\?v=(5|6|7|8)/);
   assert.match(read("docs/sage-library-shelving.md"), /CLOVER KINGDOM CONTENT/);
 });
 

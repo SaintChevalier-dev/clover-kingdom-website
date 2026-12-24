@@ -93,15 +93,15 @@ test("POST validates: bad json, bad disk, bad sizes, missing or future readAt; a
   assert.equal((await call(env, "POST", "/internal/paragon-capacity", { body: report(new Date(now - 600e3).toISOString()), key: KEY })).status, 409);
 });
 
-test("a reading older than 30 minutes reaches the page but the page treats it as no reading (plain letters)", async () => {
+test("Dec 24 2026: a reading older than 30 minutes reaches the page and the page shows it (last reading stays)", async () => {
   const { env } = makeEnv();
   await call(env, "POST", "/internal/paragon-capacity", { body: report(new Date(Date.now() - 31 * 60e3).toISOString()), key: KEY });
   const g = await (await call(env, "GET", "/api/paragon-capacity")).json();
   assert.equal(g.volumes.length, 3);
   const { capacityFrom, tagLabel } = await import("../../../base/disk-capacity.js");
   const view = capacityFrom(g);
-  assert.equal(view.disks.D.available, false);
-  assert.equal(tagLabel("D", view.disks.D), "D");
+  assert.equal(view.disks.D.available, true);
+  assert.match(tagLabel("D", view.disks.D), /^D \d+(\.\d)?%$/);
 });
 
 test("visibility switch: default everyone; members = paid Members and owner; owner = owner keys only", async () => {
