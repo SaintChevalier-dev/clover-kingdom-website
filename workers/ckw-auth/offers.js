@@ -41,7 +41,7 @@ export const KINGDOM_OFFERS = Object.freeze([
   }),
   Object.freeze({
     id: "spark", name: "Spark: First Job Bot",
-    summary: "A ready-made AI bot template for one job, with a plain setup guide. $27, one-time.",
+    summary: "A ready-made SI archetype template for one job, with a plain setup guide. $27, one-time.",
     kind: "scroll", billing: "payment_link", interval: "one_time",
     priceCents: 2700, priceLabel: "$27",
     buyUrl: "https://buy.stripe.com/14A14n0r835S3p86Rgbsc07",
@@ -49,7 +49,7 @@ export const KINGDOM_OFFERS = Object.freeze([
   }),
   Object.freeze({
     id: "guided", name: "Guided Job Bot Setup",
-    summary: "An AI bot template for one job, with a setup coach built in. $97, one-time.",
+    summary: "An SI archetype template for one job, with a setup coach built in. $97, one-time.",
     kind: "scroll", billing: "payment_link", interval: "one_time",
     priceCents: 9700, priceLabel: "$97",
     buyUrl: "https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08",
