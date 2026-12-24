@@ -945,6 +945,31 @@ export async function mayIssueSession(env, memberKey) {
   return { ok: true, reason: paidLoginGateOn(env) ? "login_for_checkout" : "gate_off" };
 }
 
+/* Logged-in unpaid tier (Jacob 2026-12-24 3:09 and 3:10 AM CT): logging in, even without paid membership, is what keeps what a person is
+   doing. So the essence kept on the account is open to any signed-in login, paid or not. A Level 1 Guest lock still keeps the person a
+   Guest (402). Member rooms (round table, feed, quests) keep the paid membership gate. */
+export async function essenceKeepResponse(env, m) {
+  if (!paidLoginGateOn(env) || !m) return null;
+  const acc = await libraryAccess(env, m.discord_id, isOwnerKey(m.discord_id));
+  if (acc.guestLocked) return json(env, { signedIn: true, error: "guest_locked", membershipPaid: false, webverse: false, libraryTier: acc.libraryTier }, 402);
+  return null;
+}
+const GUEST_VISIT_CARRY_MAX_CENTI = 2000; /* at most 20 Essence carried from the Guest visit that led to this login, once per account */
+export async function carryGuestVisit(env, m, visit) {
+  const turns = visit && Number.isInteger(visit.turns) ? visit.turns : 0;
+  let centi = visit && Number.isInteger(visit.ec) ? visit.ec : turns * 100;
+  centi = Math.max(0, Math.min(centi, GUEST_VISIT_CARRY_MAX_CENTI));
+  for (let i = 0; i < ESSENCE_TRIES; i++) {
+    const cur = await essenceRow(env, m.discord_id);
+    const p = Object.assign({}, cur ? cur.progress : {});
+    if (p.carriedAt || Number(p.turns) || Number(p.ec)) return; /* once only, and never on top of essence already kept */
+    if (centi <= 0) return;
+    p.ec = centi; p.turns = Math.floor(centi / 100); p.carriedAt = now();
+    const w = await essenceCas(env, m.discord_id, cur ? cur.raw : null, p);
+    if (w.ok) { try { await audit(env, m.discord_id, "essence_guest_visit_carried", { centi }); } catch (_) {} return; }
+  }
+}
+
 export async function membershipRequiredResponse(env, m) {
   if (!paidLoginGateOn(env) || !m) return null;
   const acc = await libraryAccess(env, m.discord_id, isOwnerKey(m.discord_id));
@@ -1303,22 +1328,23 @@ async function route(req, env) {
   if (k === "GET /api/essence") {
     const m = await sessionMember(env, req);
     if (!m) return json(env, { signedIn: false }, 401);
-    const blocked = await membershipRequiredResponse(env, m);
+    const blocked = await essenceKeepResponse(env, m);
     if (blocked) return blocked;
     return getEssence(env, m);
   }
   if (k === "POST /api/essence/turn" || k === "POST /api/essence/carry") {
     const g = await writeGuard(env, req, 4096, "/api/essence/turn");
     if (g.res) return g.res;
-    const blocked = await membershipRequiredResponse(env, g.m);
+    const blocked = await essenceKeepResponse(env, g.m);
     if (blocked) return blocked;
     return k === "POST /api/essence/turn" ? awardTurn(env, g.m, g.body) : carryGuestEssence(env, g.m);
   }
   if (k === "POST /api/essence") {
     const g = await writeGuard(env, req);
     if (g.res) return g.res;
-    const blocked = await membershipRequiredResponse(env, g.m);
+    const blocked = await essenceKeepResponse(env, g.m);
     if (blocked) return blocked;
+    if (g.body && g.body.guestVisit && typeof g.body.guestVisit === "object") await carryGuestVisit(env, g.m, g.body.guestVisit);
     return saveEssence(env, g.m, g.body);
   }
   if (k === "GET /api/roundtable" || k === "GET /api/feed" || k === "GET /api/quests") {

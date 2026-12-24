@@ -16,7 +16,7 @@
   function tierLabel(m) {
     if (!m || !m.signedIn) return "";
     if (m.isOwner) return "Wizard King";
-    return paid(m) ? "Member" : "Signed in";
+    return paid(m) ? "Member" : "Logged in"; /* 2026-12-24: signed in, not a paid Member */
   }
   function renderAccount() {
     var box = $("ck-account"), nm = $("ck-account-name"), tier = $("ck-account-tier");

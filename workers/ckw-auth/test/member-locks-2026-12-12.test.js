@@ -103,14 +103,15 @@ test("lock 2: server-awarded turns are rate limited and the guest carry is close
   assert.deepEqual([c1.carried, c1.disabled, c1.progress.turns], [0, true, 1]);
 });
 
-test("lock 2: public, unpaid (gate on), revoked and banned logins keep nothing on the account", async () => {
+test("lock 2: Guests, revoked and banned logins keep nothing on the account; an unpaid login keeps its own essence (Jacob 2026-12-24 3:10 AM CT)", async () => {
   const env = newEnv({ PAID_LOGIN_GATE: "on" });
   // guest: no cookie
   assert.equal((await worker.fetch(new Request("https://auth.cloverkingdom.net/api/essence/turn", { method: "POST", headers: { Origin: SITE, "Content-Type": "application/json" }, body: "{}" }), env)).status, 401);
   freeLogin(env, "gh:3103");
   const free = await session(env, "gh:3103", "t-free");
-  assert.equal((await post(env, free, "/api/essence/turn", {})).status, 402);
-  assert.equal((await get(env, free, "/api/essence")).status, 402);
+  // 2026-12-24: a logged-in unpaid person is logged in, not a Guest, so the account keeps their essence
+  assert.equal((await post(env, free, "/api/essence/turn", {})).status, 200);
+  assert.equal((await get(env, free, "/api/essence")).status, 200);
   await paidMember(env, "gh:3104", { seat_key_revoked_at: "2026-12-12T01:00:00Z" });
   assert.equal((await post(env, await session(env, "gh:3104", "t-rev"), "/api/essence/turn", {})).status, 401);
   await paidMember(env, "gh:3105");
