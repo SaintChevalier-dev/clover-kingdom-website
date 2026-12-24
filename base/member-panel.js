@@ -24,7 +24,9 @@
     if (box) box.hidden = !signed;
     if (nm) nm.textContent = signed ? String(me.name || me.email || "your account").slice(0, 60) : "";
     if (tier) { tier.textContent = tierLabel(me); tier.className = "ck-account-tier" + (paid(me) ? " is-member" : ""); }
-    var mm = $("manage-membership-menu-btn"); if (mm) mm.hidden = !(signed && paid(me));
+    /* Manage membership (Jacob 2026-12-24): same rule as the top-right button. Shown for a Guest and a logged-in non-Member;
+       hidden for the owner and for Members. */
+    var mm = $("manage-membership-menu-btn"); if (mm) mm.hidden = !!(signed && (me.isOwner || paid(me)));
     var sk = $("seat-key-btn"); if (sk) sk.hidden = !(signed && paid(me));
     if (!(signed && paid(me))) closeSeatPanel();
     renderSeatStatus();
@@ -171,7 +173,7 @@
     var rv = $("seat-key-reveal"); if (rv) rv.addEventListener("click", function (e) { e.stopPropagation(); reveal(); });
     var cp = $("seat-key-copy"); if (cp) cp.addEventListener("click", function (e) { e.stopPropagation(); copy(); });
     var rt = $("seat-key-rotate"); if (rt) rt.addEventListener("click", function (e) { e.stopPropagation(); rotate(); });
-    var mm = $("manage-membership-menu-btn"); if (mm) mm.addEventListener("click", function (e) { e.stopPropagation(); if (window.CKWStartPortal) window.CKWStartPortal(); else { var x = $("manage-membership-btn"); if (x) x.click(); } });
+    var mm = $("manage-membership-menu-btn"); if (mm) mm.addEventListener("click", function (e) { e.stopPropagation(); if (!(me && me.signedIn)) { var st = $("login-status"); if (st) st.textContent = "You must log in before you are allowed to become a member."; return; } if (window.CKWStartPortal) window.CKWStartPortal(); else { var x = $("manage-membership-btn"); if (x) x.click(); } });
     var bb = $("bug-report-btn"); if (bb) bb.addEventListener("click", openBug);
     var fb = $("sage-report-btn"); if (fb) fb.addEventListener("click", openBug); /* the chat's own Report an issue button */
     var bm = $("bug-report");

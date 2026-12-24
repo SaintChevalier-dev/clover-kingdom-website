@@ -822,15 +822,20 @@ function closeMembershipScreen() {
   if (!membershipPanel) return;
   membershipPanel.hidden = true;
 }
+const GUEST_MANAGE_MSG = "You must log in before you are allowed to become a member.";
 function setMembershipChrome(me) {
   const signed = !!(me && me.signedIn);
   const paid = hasWebverse(me);
   if (joinBtn) joinBtn.hidden = paid;
-  if (manageBtn) manageBtn.hidden = !(signed && paid);
+  /* Manage membership (Jacob 2026-12-24 ~10:55 AM CT): shown for a Guest and for a logged-in account that is not a Member;
+     hidden for the owner account and for anyone who is a Member. */
+  const showManage = !(me && me.signedIn && (me.isOwner || paid));
+  if (manageBtn) manageBtn.hidden = !showManage;
   /* an active Member never sees "Join for $33/month" again (2026-12-13): the modal shows Close (and Manage membership) only */
   if (membershipJoinBtn) membershipJoinBtn.hidden = signed && paid;
   const mm = document.getElementById("membership-manage-btn");
-  if (mm) mm.hidden = !(signed && paid);
+  /* The pop-up's Manage membership follows the same rule (Jacob 2026-12-24: hidden entirely for the owner and for Members). */
+  if (mm) mm.hidden = !(signed && paid) || !showManage;
   if (membershipPanel) membershipPanel.classList.toggle("is-active-member", signed && paid);
   const title = document.getElementById("membership-title");
   if (title) title.textContent = signed && paid ? "You're a Clover Kingdom Member" : "Become a Clover Kingdom member";
@@ -913,7 +918,14 @@ async function rehydrateMe() {
 try { window.CKWRehydrateMe = rehydrateMe; } catch (_) {}
 if (joinBtn) joinBtn.addEventListener("click", () => { setMembershipNote(""); openMembershipScreen(); });
 if (membershipJoinBtn) membershipJoinBtn.addEventListener("click", startCheckout);
-if (manageBtn) manageBtn.addEventListener("click", startPortal);
+if (manageBtn) manageBtn.addEventListener("click", () => {
+  if (!session || !session.signedIn) {
+    /* A Guest pressing Manage membership is told to log in first; no checkout or portal is started. */
+    if (statusEl) statusEl.textContent = GUEST_MANAGE_MSG;
+    return;
+  }
+  startPortal();
+});
 { const mm = document.getElementById("membership-manage-btn"); if (mm) mm.addEventListener("click", startPortal); }
 try { window.CKWStartPortal = startPortal; } catch (_) {}
 if (membershipPanel) {

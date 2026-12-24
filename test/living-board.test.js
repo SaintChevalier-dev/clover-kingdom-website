@@ -129,7 +129,7 @@ test("index.html: a quiet Reset board button, fresh date, cache versions moved t
   const idx = read("index.html");
   assert.match(idx, /<button type="button" id="sage-board-reset" hidden[^>]*>Reset board<\/button>/);
   assert.doesNotMatch(idx, /Last edited/);   /* Jacob 2026-12-12 (t4279u): the bottom-left "Last edited" line is gone */
-  assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9])/);
+  assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9]|80)/);
   assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=(5|6)/);
 });
 

@@ -269,7 +269,7 @@ test("no side door on the page: no URL, query flag or hash opens a room; the stu
 
 test("front door loads seat-key.js before base.js", () => {
   const a = front.indexOf('<script src="/base/seat-key.js?v=2"><\/script>');
-  const b = front.search(/<script type="module" src="\/base\/base\.js\?v=(6[2-9]|7[0-9])"><\/script>/);
+  const b = front.search(/<script type="module" src="\/base\/base\.js\?v=(6[2-9]|7[0-9]|80)"><\/script>/);
   assert.ok(a > 0 && b > a);
 });
 
