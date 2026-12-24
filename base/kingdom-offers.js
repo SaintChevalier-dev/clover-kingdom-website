@@ -41,7 +41,7 @@
     {
       id: "spark",
       name: "Spark: First Job Bot",
-      summary: "A ready-made AI bot template for one job, with a plain setup guide. $27, one-time.",
+      summary: "A ready-made SI archetype template for one job, with a plain setup guide. $27, one-time.",
       kind: "scroll",
       billing: "payment_link",
       interval: "one_time",
@@ -54,7 +54,7 @@
     {
       id: "guided",
       name: "Guided Job Bot Setup",
-      summary: "An AI bot template for one job, with a setup coach built in. $97, one-time.",
+      summary: "An SI archetype template for one job, with a setup coach built in. $97, one-time.",
       kind: "scroll",
       billing: "payment_link",
       interval: "one_time",
@@ -194,9 +194,9 @@
     if (!offer || typeof offer !== "object") return false;
     const id = typeof offer.id === "string" ? offer.id : "";
     const known = id ? offerById(id) : null;
-    const state = (offer.state || (known && known.state) || "live");
+    if (!id) return false;
+    const state = (offer.state || (known && known.state) || "");
     if (state !== "live") return false;
-    if (!id) return true;
     const dismissed = idSet(dismissedIds);
     const owned = idSet(ownedIds);
     return !dismissed[id] && !owned[id];
@@ -206,7 +206,7 @@
     if (offer.state === "live" || offer.state === "staged") return offer.state;
     const known = offer.id ? offerById(offer.id) : null;
     if (known) return known.state;
-    return "live";
+    return "staged";
   }
   function priceDigits(offer) {
     if (!offer || offer.priceLabel == null) return "";
@@ -315,7 +315,7 @@
       const chip = sageBuyOffer(offer);
       if (chip && offerShownInSage(chip, dismissedIds, ownedIds)) buy.push(chip);
     });
-    return { buy: buy.slice(0, 3), gated: wantTemplates || !buy.length ? gated : [] };
+    return { buy: buy.slice(0, 1), gated: wantTemplates || !buy.length ? gated : [] };
   }
 
   const api = {
