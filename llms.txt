@@ -40,6 +40,7 @@ The front door (https://cloverkingdom.net/) is a small page: optional Discord lo
 - https://cloverkingdom.net/seats/ - The four day-one seats: Painter, XTT (Tek Tribe on X), Knight, Sage
 - https://cloverkingdom.net/tek-tribe/party-painting/ - Tek Tribe party painting: paint your top three Grok Bots as a party, upgrade only on real receipts
 - https://cloverkingdom.net/privacy/ - Privacy
+- https://cloverkingdom.net/catalogue/ - Kingdom community catalogue: approved items and kits for a room or area
 - https://cloverkingdom.net/classic/ - Gate (the full site's front page, Apply form, Sage box)
 - https://cloverkingdom.net/classic/#/join - How to join
 - https://cloverkingdom.net/classic/#/login - Login (new here, or sign in)

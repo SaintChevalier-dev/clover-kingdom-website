@@ -6,12 +6,16 @@
 // - POST /api/catalog/own     { id, visit }  +1 contact (one per visit per item; a Member counts once per item; per-IP cap per item per day).
 // - POST /api/catalog/note    { id, visit, note }  -> pending note (mod-reviewed before it shows) and +1 contact (same dedupe as own).
 // - GET  /api/catalog/queue  (owner)   POST /api/catalog/review { kind: "item"|"note", id, action: "approve"|"reject", note? } (owner)
+// - GET  /api/catalog/items   approved community items (public). GET /api/catalog/kits  approved kits with their approved items (public).
+// - GET  /api/catalog/kit?slug=  one approved kit (public). GET /api/catalog/kits/queue (owner) every kit, any status.
+// - POST /api/catalog/kit  { id?, slug?, title, room_type, ability?, status? } (owner) create or update a kit.
+// - POST /api/catalog/kit/delete { id } (owner)   POST /api/catalog/kit/item { action: "attach"|"detach", kit, item, quantity?, note?, sort_order? } (owner)
 // Community items never get a Kingdom buy link: they link out to the seller. Buying, delivery, shipping and returns are between the person
 // and the seller's site; the Kingdom is not part of that order. Guests keep nothing: no cookie or storage is written for them; a Guest's
 // count tap and note are recorded anonymously (salted hashes only, never the IP or the visit id itself).
 import { clean, safeResultUrl, unsafeReason, PROVIDERS } from "./universe-search.js";
 
-export const CATALOG_VERSION = "catalog-v1-2026-12-13";
+export const CATALOG_VERSION = "catalog-v2-2026-12-19";
 export const FIND_GUEST_PER_HOUR = 12, FIND_MEMBER_PER_HOUR = 60;
 export const SUBMIT_PER_DAY = 10, NOTES_PER_DAY = 10, CONTACTS_PER_IP_ITEM_DAY = 2;
 export const WEB_SHOWN = 3, CATALOG_SHOWN = 3;
@@ -241,4 +245,160 @@ export async function reviewCatalog(env, { reviewer, body, now }) {
   const changed = Number((r && r.meta && r.meta.changes) || 0);
   if (!changed) return { error: "not_found", status: 404 };
   return { ok: true, id: b.id, status: st };
+}
+
+// ---- kits and room-conversion packs (migration 0022) -------------------------------------------------------------------------
+const slugOk = (v) => typeof v === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v) && v.length >= 2 && v.length <= 60;
+export function slugFromTitle(title) {
+  return String(title || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+}
+const noLink = (s) => !s || !/https?:\/\/|www\./i.test(s);
+export function validateKit(body) {
+  const b = body && typeof body === "object" && !Array.isArray(body) ? body : null;
+  if (!b) return { error: "bad_body", status: 400 };
+  const title = clean(b.title, 120);
+  if (title.length < 2 || title.length > 80) return { error: "title_required", status: 400 };
+  if (unsafeReason(title) || !noLink(title)) return { error: "not_allowed", status: 400 };
+  let slug = typeof b.slug === "string" ? clean(b.slug, 80).toLowerCase() : "";
+  if (!slug) slug = slugFromTitle(title);
+  if (!slugOk(slug)) return { error: "bad_slug", status: 400 };
+  const room_type = clean(b.room_type, 60);
+  if (room_type.length < 2 || room_type.length > 40) return { error: "room_type_required", status: 400 };
+  if (unsafeReason(room_type) || !noLink(room_type)) return { error: "not_allowed", status: 400 };
+  const ability = clean(b.ability, 400).slice(0, 280);
+  if (ability && (unsafeReason(ability) || !noLink(ability))) return { error: "not_allowed", status: 400 };
+  const status = b.status == null || b.status === "" ? null : String(b.status);
+  if (status && !STATUSES.includes(status)) return { error: "bad_status", status: 400 };
+  const id = b.id == null || b.id === "" ? null : b.id;
+  if (id && !idOk(id)) return { error: "bad_id", status: 400 };
+  return { ok: true, id, slug, title, room_type, ability, status };
+}
+export function validateKitItem(body) {
+  const b = body && typeof body === "object" && !Array.isArray(body) ? body : null;
+  if (!b) return { error: "bad_body", status: 400 };
+  if (!["attach", "detach"].includes(b.action)) return { error: "bad_action", status: 400 };
+  const kit = typeof b.kit === "string" ? b.kit : "";
+  if (!idOk(kit) && !slugOk(kit)) return { error: "bad_id", status: 400 };
+  if (!idOk(b.item)) return { error: "bad_id", status: 400 };
+  if (b.action === "detach") return { ok: true, action: "detach", kit, item: b.item };
+  let quantity = null;
+  if (b.quantity != null && b.quantity !== "") {
+    const n = Number(b.quantity);
+    if (!Number.isInteger(n) || n < 1 || n > 99) return { error: "bad_quantity", status: 400 };
+    quantity = n;
+  }
+  const note = clean(b.note, 240).slice(0, 200);
+  if (note && (unsafeReason(note) || !noLink(note))) return { error: "not_allowed", status: 400 };
+  let sort_order = null;
+  if (b.sort_order != null && b.sort_order !== "") {
+    const n = Number(b.sort_order);
+    if (!Number.isInteger(n) || n < 0 || n > 999) return { error: "bad_sort", status: 400 };
+    sort_order = n;
+  }
+  return { ok: true, action: "attach", kit, item: b.item, quantity, note, sort_order };
+}
+function publicKit(row, items) {
+  return { id: row.id, slug: row.slug, title: row.title, room_type: row.room_type, ability: row.ability || "", items: items || [] };
+}
+function ownerKit(row, items) {
+  return { ...publicKit(row, items), status: row.status, created_at: row.created_at, updated_at: row.updated_at };
+}
+async function kitRow(env, key) {
+  if (idOk(key)) return env.DB.prepare("SELECT id, slug, title, room_type, ability, status, created_at, updated_at FROM catalog_kits WHERE id = ?").bind(key).first();
+  if (slugOk(key)) return env.DB.prepare("SELECT id, slug, title, room_type, ability, status, created_at, updated_at FROM catalog_kits WHERE slug = ?").bind(key).first();
+  return null;
+}
+async function kitItems(env, kitId, { owner } = {}) {
+  const sql = owner
+    ? "SELECT i.item_id, i.sort_order, i.quantity, i.note, s.name, s.url, s.domain, s.why, s.status FROM catalog_kit_items i LEFT JOIN catalog_submissions s ON s.id = i.item_id WHERE i.kit_id = ? ORDER BY i.sort_order ASC, i.item_id ASC"
+    : "SELECT i.item_id, i.sort_order, i.quantity, i.note, s.name, s.url, s.domain, s.why FROM catalog_kit_items i JOIN catalog_submissions s ON s.id = i.item_id WHERE i.kit_id = ? AND s.status = 'approved' ORDER BY i.sort_order ASC, i.item_id ASC";
+  const r = await env.DB.prepare(sql).bind(kitId).all();
+  return (r.results || []).filter((row) => row.name).map((row) => {
+    const item = { id: row.item_id, name: row.name, url: row.url, domain: row.domain, why: row.why || "", community: true, buy: "Buy direct at " + row.domain, quantity: row.quantity == null ? null : Number(row.quantity), note: row.note || "", sort_order: Number(row.sort_order) || 0 };
+    if (owner) item.status = row.status;
+    return item;
+  });
+}
+export async function listApprovedItems(env, limit) {
+  const r = await env.DB.prepare("SELECT id, name, url, domain, why, query FROM catalog_submissions WHERE status = 'approved' ORDER BY reviewed_at DESC LIMIT ?").bind(limit || 200).all();
+  const out = [];
+  for (const row of r.results || []) out.push(publicItem(row, await countFor(env, row.id), await notesFor(env, row.id, 3)));
+  return out;
+}
+export async function listKits(env, { owner, status } = {}) {
+  const st = owner && STATUSES.includes(status) ? status : null;
+  const sql = owner
+    ? (st ? "SELECT id, slug, title, room_type, ability, status, created_at, updated_at FROM catalog_kits WHERE status = ? ORDER BY updated_at DESC LIMIT 100" : "SELECT id, slug, title, room_type, ability, status, created_at, updated_at FROM catalog_kits ORDER BY updated_at DESC LIMIT 100")
+    : "SELECT id, slug, title, room_type, ability, status, created_at, updated_at FROM catalog_kits WHERE status = 'approved' ORDER BY updated_at DESC LIMIT 100";
+  const r = st ? await env.DB.prepare(sql).bind(st).all() : await env.DB.prepare(sql).all();
+  const kits = [];
+  for (const row of r.results || []) {
+    const items = await kitItems(env, row.id, { owner: !!owner });
+    kits.push(owner ? ownerKit(row, items) : publicKit(row, items));
+  }
+  return { kits };
+}
+export async function readKit(env, { slug, id, owner } = {}) {
+  const key = idOk(id) ? id : slug;
+  const row = await kitRow(env, key);
+  if (!row) return { error: "not_found", status: 404 };
+  if (!owner && row.status !== "approved") return { error: "not_found", status: 404 };
+  const items = await kitItems(env, row.id, { owner: !!owner });
+  return { ok: true, kit: owner ? ownerKit(row, items) : publicKit(row, items) };
+}
+export async function saveKit(env, { reviewer, body, now }) {
+  const v = validateKit(body);
+  if (v.error) return v;
+  const at = now || new Date().toISOString();
+  if (v.id) {
+    const cur = await kitRow(env, v.id);
+    if (!cur) return { error: "not_found", status: 404 };
+    const clash = await env.DB.prepare("SELECT id FROM catalog_kits WHERE slug = ? AND id != ?").bind(v.slug, v.id).first();
+    if (clash) return { error: "slug_taken", status: 409 };
+    const st = v.status || cur.status;
+    await env.DB.prepare("UPDATE catalog_kits SET slug = ?, title = ?, room_type = ?, ability = ?, status = ?, updated_at = ? WHERE id = ?")
+      .bind(v.slug, v.title, v.room_type, v.ability || "", st, at, v.id).run();
+    return { ok: true, id: v.id, slug: v.slug, kit_status: st, created: false };
+  }
+  const clash = await env.DB.prepare("SELECT id FROM catalog_kits WHERE slug = ?").bind(v.slug).first();
+  if (clash) return { error: "slug_taken", status: 409 };
+  const id = rid();
+  const st = v.status || "pending";
+  await env.DB.prepare("INSERT INTO catalog_kits (id, slug, title, room_type, ability, status, created_at, updated_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(id, v.slug, v.title, v.room_type, v.ability || "", st, at, at, String(reviewer || "owner").slice(0, 40)).run();
+  return { ok: true, id, slug: v.slug, kit_status: st, created: true };
+}
+export async function deleteKit(env, { body }) {
+  const b = body || {};
+  const key = idOk(b.id) ? b.id : (slugOk(b.slug) ? b.slug : null);
+  if (!key) return { error: "bad_id", status: 400 };
+  const row = await kitRow(env, key);
+  if (!row) return { error: "not_found", status: 404 };
+  await env.DB.prepare("DELETE FROM catalog_kit_items WHERE kit_id = ?").bind(row.id).run();
+  await env.DB.prepare("DELETE FROM catalog_kits WHERE id = ?").bind(row.id).run();
+  return { ok: true, id: row.id, deleted: true };
+}
+export async function kitItemChange(env, { body }) {
+  const v = validateKitItem(body);
+  if (v.error) return v;
+  const kit = await kitRow(env, v.kit);
+  if (!kit) return { error: "not_found", status: 404 };
+  if (v.action === "detach") {
+    const r = await env.DB.prepare("DELETE FROM catalog_kit_items WHERE kit_id = ? AND item_id = ?").bind(kit.id, v.item).run();
+    if (!Number((r && r.meta && r.meta.changes) || 0)) return { error: "not_found", status: 404 };
+    return { ok: true, kit: kit.id, item: v.item, detached: true };
+  }
+  if (!(await approvedItem(env, v.item))) return { error: "not_found", status: 404 };
+  const existing = await env.DB.prepare("SELECT sort_order FROM catalog_kit_items WHERE kit_id = ? AND item_id = ?").bind(kit.id, v.item).first();
+  let sort = v.sort_order;
+  if (sort == null) {
+    if (existing) sort = Number(existing.sort_order) || 0;
+    else {
+      const m = await env.DB.prepare("SELECT MAX(sort_order) AS n FROM catalog_kit_items WHERE kit_id = ?").bind(kit.id).first();
+      sort = Number((m && m.n) == null ? -1 : m.n) + 1;
+    }
+  }
+  await env.DB.prepare("INSERT INTO catalog_kit_items (kit_id, item_id, sort_order, quantity, note) VALUES (?, ?, ?, ?, ?) ON CONFLICT(kit_id, item_id) DO UPDATE SET sort_order = excluded.sort_order, quantity = excluded.quantity, note = excluded.note")
+    .bind(kit.id, v.item, sort, v.quantity, v.note || null).run();
+  return { ok: true, kit: kit.id, item: v.item, attached: true, sort_order: sort };
 }

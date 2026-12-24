@@ -10,10 +10,17 @@ h2 { font-size: 16px; margin: 18px 0 8px; }
 .tabs button[aria-pressed="true"] { background: #8a6a1f; color: #fff6dc; }
 .item { border: 1px solid #3f3522; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
 .item strong { display: block; }
-.item a { color: #e8c877; word-break: break-all; }
+.item a, .card a { color: #e8c877; word-break: break-all; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
 .row button.approve { border-color: #5aa06a; }
 .row button.reject { border-color: #a0574a; }
-.row input { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid #5a4a2a; background: #0f0d09; color: #f2e6c9; min-width: 200px; }
+.row input, .row select, .kit-form input, .kit-form textarea, .kit-form select { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid #5a4a2a; background: #0f0d09; color: #f2e6c9; min-width: 200px; }
+.kit-form { margin: 12px 0 8px; }
+.field { display: block; margin: 8px 0; }
+.field span { display: block; font-size: 13px; color: #b9ab88; margin-bottom: 4px; }
+.field input, .field textarea, .field select { width: 100%; box-sizing: border-box; min-width: 0; }
+.kit-item { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.kit-item button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 999px; border: 1px solid #a0574a; background: transparent; color: #f2e6c9; cursor: pointer; }
+.attach select { min-width: 180px; }
 #status { min-height: 1.2em; font-size: 13px; }
 #status.ok { color: #9fd3a8; } #status.err { color: #f0a090; }
