@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-8196d75004dd",
-      "target": "github",
-      "title": "Sage chat: no next-step chips (e.g. 'Explore the…",
-      "ts": "2026-12-13T16:38:04-06:00"
-    },
-    {
       "id": "commit-930e841ca175",
       "target": "github",
       "title": "Fix the find-turn next-steps guard so the refusal…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Point Sage pages at base.js v 78 so the dictation fix…",
       "ts": "2026-12-24T09:44:44-06:00"
+    },
+    {
+      "id": "commit-3e637bdc74aa",
+      "target": "github",
+      "title": "Keep Sage dictation listening through pauses until the…",
+      "ts": "2026-12-24T10:52:57-06:00"
     }
   ]
 }
