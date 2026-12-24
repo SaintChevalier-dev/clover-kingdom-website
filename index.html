@@ -100,13 +100,11 @@
         </dl>
         <p class="ck-controls-note">Movement speed: the 1x&ndash;4x slider above.</p>
       </div>
-      <a class="ck-topbar-drop-item" href="/classic/#/join">How to join</a>
-      <a class="ck-topbar-drop-item" href="/seats/">Day-one seats</a>
-      <a class="ck-topbar-drop-item" href="/tek-tribe/party-painting/">Party painting</a>
-      <a class="ck-topbar-drop-item" href="/classic/#/faq">FAQ</a>
-      <a class="ck-topbar-drop-item" href="/classic/">Full site</a>
-      <a class="ck-topbar-drop-item" href="/privacy/">Privacy</a>
-      <a class="ck-topbar-drop-item" href="/terms/">Terms</a>
+      <button class="ck-topbar-drop-item" id="menu-how-to-join" type="button">How to join</button>
+      <a class="ck-topbar-drop-item" data-guest-exit href="/seats/" hidden>Day-one seats</a>
+      <a class="ck-topbar-drop-item" data-guest-exit href="/tek-tribe/party-painting/" hidden>Party painting</a>
+      <a class="ck-topbar-drop-item" data-guest-exit href="/privacy/" hidden>Privacy</a>
+      <a class="ck-topbar-drop-item" data-guest-exit href="/terms/" hidden>Terms</a>
       <div class="ck-connections" id="ck-connections" hidden>
         <p class="ck-connections-title">Connections</p>
         <div class="ck-connection" data-door="email"><span class="ck-connection-light" aria-hidden="true"></span><span class="ck-connection-name">Email</span><button class="ck-connection-btn" type="button" data-connect="email" hidden>Connect</button><span class="ck-connection-ok" hidden>Connected</span></div>
@@ -251,7 +249,7 @@
   <script src="/base/webverse-offers.js?v=1"></script>
   <script type="module" src="/base/www-search.js?v=3"></script>
   <script type="module" src="/base/sage-portal.js?v=5"></script>
-  <script type="module" src="/base/base.js?v=75"></script>
+  <script type="module" src="/base/base.js?v=76"></script>
   <script type="module" src="/base/www-find.js?v=3"></script>
   <script type="module" src="/base/content-shelf.js?v=5"></script>
   <script type="module" src="/base/round-table-scroll.js?v=3"></script>

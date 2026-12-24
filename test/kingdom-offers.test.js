@@ -99,7 +99,7 @@ test("the storefront and registries stay public-safe and keep the live Stripe do
     assert.match(worker, /freeAccess: false/);
   }
   assert.match(rd("index.html"), /href="\/offers\/"/);
-  assert.match(rd("classic/index.html"), /href="\/offers\/"/);
+  /* 2026-12-23: classic/index.html is now only a redirect to the Webverse. */
   assert.match(rd("app.js"), /href="\/offers\/"/);
   assert.match(rd("base/base.js"), /href: "\/offers\/"/);
   assert.match(rd("base/base.js"), /OfferShownInSage/);
