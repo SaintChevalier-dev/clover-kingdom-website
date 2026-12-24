@@ -15,6 +15,29 @@ let session = null;
 function authMode() {
   return session ? "member" : "guest";
 }
+/* Three kinds of visitor (Jacob 2026-12-24 3:09 AM CT): Guest (not logged in), Logged in (signed in with Email, GitHub or Discord, not a
+   paid Member), and Member (logged in and paid; the owner counts here). A Level 1 Guest lock keeps a signed-in person a Guest. */
+function visitorTierOf(me) {
+  if (!me || !me.signedIn || me.guestLocked) return "guest";
+  if (me.isOwner || me.membershipPaid || me.webverse || me.mode === "member") return "member";
+  return "logged-in";
+}
+function visitorTier() { return visitorTierOf(session); }
+
+/* How long a message to Sage may be, by visitor kind (Jacob 2026-12-24 8:52 AM CT): Guest 2000 characters, logged in but not
+   a Member 8000 characters, Member and the owner no cap.
+   null means no cap. */
+const SAGE_MESSAGE_CAP = { guest: 2000, "logged-in": 8000, member: null };
+function sageMessageCap() { const c = SAGE_MESSAGE_CAP[visitorTier()]; return c == null ? null : c; }
+function cutToSageCap(text) { const c = sageMessageCap(); const t = String(text == null ? "" : text); return c == null ? t : t.slice(0, c); }
+function applySageMessageCap() {
+  if (!input) return;
+  const c = sageMessageCap();
+  if (c == null) input.removeAttribute("maxlength"); else input.setAttribute("maxlength", String(c));
+  if (c != null && input.value.length > c) input.value = input.value.slice(0, c);
+  input.setAttribute("data-message-cap", c == null ? "none" : String(c));
+}
+
 
 const SAGE_RESPONSES = [
   "A sovereign archetype is one you own, that outlives you, that operates on your terms. Not a chatbot you lease.",
@@ -736,6 +759,9 @@ function renderConnections(doors) {
 }
 function publishMe(me) {   /* Dec 12: the Calendar Feed panel (sage-calendar-feed.js) reads who is here: owner, paid Member or guest */
   try { window.CKW_ME = me; window.dispatchEvent(new CustomEvent("ckw:me", { detail: me })); } catch (_) {}
+  /* 2026-12-24: record the visitor kind so a logged-in unpaid person is known as logged in, not folded into Guest. */
+  try { const tier = visitorTierOf(me); window.CKW_VISITOR_TIER = tier; document.documentElement.setAttribute("data-visitor", tier); } catch (_) {}
+  try { applySageMessageCap(); } catch (_) {}
 }
 function showSignedIn(me) {
   session = me;
@@ -1230,11 +1256,11 @@ async function askLive(userText, who, pageEvent, historyText) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 15000);
   try {
-    const body = { message: String(userText).slice(0, 500), history: liveHistory.slice(-6), session: PAGE_SESSION, page: location.pathname.indexOf("/sage") === 0 ? "sage" : "base" };
+    const body = { message: cutToSageCap(userText), history: liveHistory.slice(-6), session: PAGE_SESSION, page: location.pathname.indexOf("/sage") === 0 ? "sage" : "base" };
     if (who) body.visitor = who;
     if (pageEvent) body.pageEvent = pageEvent;
     /* When a tabled topic frames the prompt, Sage signs the Essence ticket for the visitor's own words (she checks they are inside the message). */
-    if (historyText != null && String(historyText) !== String(userText)) body.essenceText = String(historyText).slice(0, 500);
+    if (historyText != null && String(historyText) !== String(userText)) body.essenceText = cutToSageCap(historyText);
     try { const hidden = mutedOfferList(); if (hidden.length) body.mutedOffers = hidden; } catch (_) {}
     try { if (window.CKWSageLease) window.CKWSageLease.attach(body); } catch (_) {}
     const headers = { "Content-Type": "application/json" };
@@ -1851,10 +1877,18 @@ if (form) form.addEventListener("submit", async (e) => {
     return;
   }
   const rec = new SpeechRecognition();
-  rec.continuous = false;
+  /* Dictation lasts as long as the button is on (Jacob 2026-12-24 8:47 AM CT): continuous, and if the browser ends
+     recognition while the visitor still wants it on (silence, browser limit), it restarts and keeps the transcript so far.
+     Pressing the button again stops for real. Permission errors stop and never restart. */
+  rec.continuous = true;
   rec.interimResults = true;
   rec.lang = "en-US";
   let listening = false;
+  let wanted = false;      /* true from the start press until the stop press (or a permission error) */
+  let running = false;     /* true between a successful rec.start() and rec.onend */
+  let restartTimer = null;
+  let quickEnds = 0;       /* consecutive ends that came almost at once with no words, to avoid a hot loop */
+  let startedAt = 0;
   let finalText = "";
 
   function setListening(on) {
@@ -1864,21 +1898,61 @@ if (form) form.addEventListener("submit", async (e) => {
     mic.title = on ? "Stop dictation" : "Dictate";
   }
 
+  function startRec() {
+    try {
+      rec.start();
+      running = true;
+      startedAt = Date.now();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function scheduleRestart() {
+    if (restartTimer) return;
+    const wait = quickEnds >= 3 ? Math.min(250 * quickEnds, 2000) : 150;
+    restartTimer = setTimeout(() => {
+      restartTimer = null;
+      if (!wanted || running) return;
+      if (!startRec()) scheduleRestart();
+    }, wait);
+  }
+
+  function stopForReal() {
+    wanted = false;
+    if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+    if (running) { try { rec.stop(); } catch (_) {} }
+    setListening(false);
+  }
+
   mic.addEventListener("click", () => {
-    if (listening) {
-      try { rec.stop(); } catch (_) {}
+    if (wanted) {
+      stopForReal();
       return;
     }
     finalText = input.value || "";
-    try {
-      rec.start();
-      setListening(true);
-    } catch (_) {
-      setListening(false);
-    }
+    quickEnds = 0;
+    wanted = true;
+    if (running) { setListening(true); return; } /* previous session still winding down; its onend restarts it */
+    if (startRec()) setListening(true);
+    else { wanted = false; setListening(false); }
   });
 
+  /* A limited tier (Guest 2000, logged in not a Member 8000) that reaches its cap: keep the text up to the cap, show it in the
+     input, and stop dictation for real. Members and the owner have no cap. */
+  function enforceCap() {
+    const c = sageMessageCap();
+    if (c == null) return false;
+    const over = finalText.length > c || input.value.length > c;
+    if (finalText.length > c) finalText = finalText.slice(0, c);
+    if (input.value.length > c) { input.value = input.value.slice(0, c); growSageInput(); }
+    if (over && wanted) stopForReal();
+    return over;
+  }
+
   rec.onresult = (e) => {
+    quickEnds = 0;
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const t = e.results[i][0].transcript;
@@ -1887,10 +1961,26 @@ if (form) form.addEventListener("submit", async (e) => {
     }
     input.value = (finalText + (interim ? " " + interim : "")).trim();
     growSageInput();
+    enforceCap();
   };
 
-  rec.onend = () => { setListening(false); growSageInput(); input.focus(); };
-  rec.onerror = () => setListening(false);
+  rec.onend = () => {
+    running = false;
+    if (wanted) {
+      quickEnds = (Date.now() - startedAt < 400) ? quickEnds + 1 : 0;
+      setListening(true);
+      scheduleRestart();
+      return;
+    }
+    setListening(false);
+    growSageInput();
+    input.focus();
+  };
+  rec.onerror = (e) => {
+    const err = e && e.error;
+    if (err === "not-allowed" || err === "service-not-allowed") { stopForReal(); return; }
+    /* no-speech, aborted and other passing errors: onend follows and restarts while still wanted. */
+  };
 })();
 
 /* Plus and paste: the file or picture appears in the log. Sage cannot look at it yet, and says so.
