@@ -1876,20 +1876,21 @@ if (form) form.addEventListener("submit", async (e) => {
     mic.setAttribute("aria-hidden", "true");
     return;
   }
-  const rec = new SpeechRecognition();
-  /* Dictation lasts as long as the button is on (Jacob 2026-12-24 8:47 AM CT): continuous, and if the browser ends
-     recognition while the visitor still wants it on (silence, browser limit), it restarts and keeps the transcript so far.
+  /* Dictation lasts as long as the button is on (Jacob 2026-12-24 8:47 AM CT, and again 10:42 AM CT):
+     continuous, and if the browser ends recognition while the visitor still wants it on (a pause, silence,
+     or the browser's own limit), a fresh recognizer starts and keeps the transcript so far.
+     A watchdog also restarts it if the browser stops without saying so.
      Pressing the button again stops for real. Permission errors stop and never restart. */
-  rec.continuous = true;
-  rec.interimResults = true;
-  rec.lang = "en-US";
+  let rec = null;
   let listening = false;
   let wanted = false;      /* true from the start press until the stop press (or a permission error) */
-  let running = false;     /* true between a successful rec.start() and rec.onend */
+  let running = false;     /* true between a successful start and onend */
   let restartTimer = null;
+  let watchdog = null;
   let quickEnds = 0;       /* consecutive ends that came almost at once with no words, to avoid a hot loop */
   let startedAt = 0;
   let finalText = "";
+  let heardInterim = "";
 
   function setListening(on) {
     listening = on;
@@ -1898,15 +1899,84 @@ if (form) form.addEventListener("submit", async (e) => {
     mic.title = on ? "Stop dictation" : "Dictate";
   }
 
+  function detach(r) {
+    if (!r) return;
+    r.onresult = null;
+    r.onend = null;
+    r.onerror = null;
+    r.onstart = null;
+    try { r.abort(); } catch (_) {}
+  }
+
+  function makeRec() {
+    const r = new SpeechRecognition();
+    r.continuous = true;
+    r.interimResults = true;
+    r.lang = "en-US";
+    r.onstart = () => { if (r === rec) running = true; };
+    r.onresult = (e) => {
+      if (r !== rec) return;
+      quickEnds = 0;
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const piece = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finalText += (finalText && !finalText.endsWith(" ") ? " " : "") + piece;
+        else interim += piece;
+      }
+      heardInterim = interim;
+      input.value = (finalText + (interim ? " " + interim : "")).trim();
+      growSageInput();
+      enforceCap();
+    };
+    r.onend = () => {
+      if (r !== rec) return;
+      running = false;
+      if (heardInterim) {
+        finalText = (finalText + (finalText && !finalText.endsWith(" ") ? " " : "") + heardInterim).trim();
+        heardInterim = "";
+        input.value = finalText;
+      }
+      if (wanted) {
+        quickEnds = (Date.now() - startedAt < 400) ? quickEnds + 1 : 0;
+        setListening(true);
+        scheduleRestart();
+        return;
+      }
+      setListening(false);
+      growSageInput();
+      input.focus();
+    };
+    r.onerror = (e) => {
+      if (r !== rec) return;
+      const err = e && e.error;
+      if (err === "not-allowed" || err === "service-not-allowed") { stopForReal(); return; }
+      /* no-speech, aborted, network, audio-capture: onend follows and restarts while still wanted. */
+    };
+    return r;
+  }
+
   function startRec() {
     try {
       rec.start();
       running = true;
       startedAt = Date.now();
       return true;
-    } catch (_) {
+    } catch (err) {
+      const msg = String(err && err.message || err || "");
+      if (/already started/i.test(msg)) { running = true; return true; }
       return false;
     }
+  }
+
+  function restartFresh() {
+    if (!wanted) return;
+    const old = rec;
+    rec = null;
+    detach(old);
+    running = false;
+    rec = makeRec();
+    if (!startRec()) scheduleRestart();
+    else setListening(true);
   }
 
   function scheduleRestart() {
@@ -1915,16 +1985,40 @@ if (form) form.addEventListener("submit", async (e) => {
     restartTimer = setTimeout(() => {
       restartTimer = null;
       if (!wanted || running) return;
-      if (!startRec()) scheduleRestart();
+      restartFresh();
     }, wait);
+  }
+
+  function armWatchdog() {
+    if (watchdog) return;
+    watchdog = setInterval(() => {
+      if (!wanted) return;
+      if (restartTimer) return;
+      if (!running) { restartFresh(); return; }
+      /* The browser can stop listening without firing onend. Starting again throws if it is still listening,
+         and succeeds if it had quietly stopped, so this does not interrupt a live session. */
+      try {
+        rec.start();
+        running = true;
+        startedAt = Date.now();
+        setListening(true);
+      } catch (err) {
+        const msg = String(err && err.message || err || "");
+        if (/already started/i.test(msg)) { running = true; return; }
+        restartFresh();
+      }
+    }, 800);
   }
 
   function stopForReal() {
     wanted = false;
     if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+    if (watchdog) { clearInterval(watchdog); watchdog = null; }
     if (running) { try { rec.stop(); } catch (_) {} }
     setListening(false);
   }
+
+  rec = makeRec();
 
   mic.addEventListener("click", () => {
     if (wanted) {
@@ -1932,11 +2026,13 @@ if (form) form.addEventListener("submit", async (e) => {
       return;
     }
     finalText = input.value || "";
+    heardInterim = "";
     quickEnds = 0;
     wanted = true;
+    armWatchdog();
     if (running) { setListening(true); return; } /* previous session still winding down; its onend restarts it */
     if (startRec()) setListening(true);
-    else { wanted = false; setListening(false); }
+    else { wanted = false; if (watchdog) { clearInterval(watchdog); watchdog = null; } setListening(false); }
   });
 
   /* A limited tier (Guest 2000, logged in not a Member 8000) that reaches its cap: keep the text up to the cap, show it in the
@@ -1951,36 +2047,6 @@ if (form) form.addEventListener("submit", async (e) => {
     return over;
   }
 
-  rec.onresult = (e) => {
-    quickEnds = 0;
-    let interim = "";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const t = e.results[i][0].transcript;
-      if (e.results[i].isFinal) finalText += (finalText && !finalText.endsWith(" ") ? " " : "") + t;
-      else interim += t;
-    }
-    input.value = (finalText + (interim ? " " + interim : "")).trim();
-    growSageInput();
-    enforceCap();
-  };
-
-  rec.onend = () => {
-    running = false;
-    if (wanted) {
-      quickEnds = (Date.now() - startedAt < 400) ? quickEnds + 1 : 0;
-      setListening(true);
-      scheduleRestart();
-      return;
-    }
-    setListening(false);
-    growSageInput();
-    input.focus();
-  };
-  rec.onerror = (e) => {
-    const err = e && e.error;
-    if (err === "not-allowed" || err === "service-not-allowed") { stopForReal(); return; }
-    /* no-speech, aborted and other passing errors: onend follows and restarts while still wanted. */
-  };
 })();
 
 /* Plus and paste: the file or picture appears in the log. Sage cannot look at it yet, and says so.
