@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-be12c54d5095",
-      "target": "github",
-      "title": "Add page: ESS supply (0 until first outside sale),…",
-      "ts": "2026-12-13T16:33:36-06:00"
-    },
-    {
       "id": "commit-70fd8fee0e93",
       "target": "github",
       "title": "WWW item finder + Kingdom community catalogue…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "STAGED DRAFT: keep shelf bars visible at the last…",
       "ts": "2026-12-24T03:07:15-06:00"
+    },
+    {
+      "id": "commit-c87bf1218c0a",
+      "target": "github",
+      "title": "Keep Sage dictation on until the mic is pressed again",
+      "ts": "2026-12-24T09:42:26-06:00"
     }
   ]
 }
