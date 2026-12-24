@@ -402,14 +402,8 @@ function hookChat(api) {
   const addNote = (p, log, said) => {
     const wrap = document.createElement("p"); wrap.className = "msg msg-board-note"; wrap.style.paddingLeft = "10px";
     const note = document.createElement("span"); note.textContent = said || "Sage has written on the board behind you. "; note.style.fontStyle = "italic";
-    const btn = document.createElement("button"); btn.type = "button"; btn.className = "offer-chip place-chip"; btn.textContent = "Turn to the board";
-    const sync = () => { btn.textContent = api.state().atBoard ? "Turn back" : "Turn to the board"; };
-    btn.addEventListener("click", () => {
-      const close = document.getElementById("sage-scroll-close"), compact = !(window.matchMedia && window.matchMedia("(min-width: 900px)").matches);
-      const go = () => { api.toggle(); setTimeout(sync, 1200); setTimeout(sync, 2800); };
-      if (compact && close && document.body.classList.contains("sage-open")) { close.click(); setTimeout(go, 560); } else go();
-    });
-    wrap.appendChild(note); wrap.appendChild(btn);
+    /* No suggestions (owner, 2026-12-23 1:25 AM CT): the "Turn to the board" / "Turn back" button under the note is gone; the note stays as text. */
+    wrap.appendChild(note);
     log.querySelectorAll(".msg-board-note").forEach((n) => n.remove());      /* only the newest note stays */
     const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     p.insertAdjacentElement("afterend", wrap);

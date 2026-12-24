@@ -60,9 +60,9 @@ test("a Guest who presses Join gets the login choices in front of them, with a l
   assert.match(read("base/login-options.css"), /\.login-why\[hidden\] \{ display: none; \}/);
 });
 
-test("report path: a Report an issue chip in Sage's chat, a Teach Sage chip, and a plain bug / issue default (no feedback framing)", () => {
-  assert.match(idx, /data-q="I'd like to teach you something\.">Teach Sage something<\/button>/);
-  assert.match(idx, /<button type="button" id="sage-report-btn" aria-haspopup="dialog" aria-controls="bug-report">Report an issue<\/button>/);
+test("report path: Report an issue stays in the Essence Tracks menu, and a plain bug / issue default (no feedback framing)", () => {
+  assert.doesNotMatch(idx, /data-q=/, "no starter suggestion buttons (owner 2026-12-23: no more suggestions)");
+  assert.doesNotMatch(idx, /id="sage-report-btn"/, "no Report an issue button under the chat (owner 2026-12-23: no more suggestion buttons)");
   assert.match(idx, /<h2 id="bug-title">Report an issue or bug<\/h2>/);
   assert.match(idx, /aria-controls="bug-report">Report an issue or bug<\/button>/);
   assert.match(idx, /<option value="Other" selected>Bug \/ issue \(general\)<\/option>/);
@@ -82,6 +82,6 @@ test("the front door says Guests and Members, never 'public' or 'membered', in w
 
 test("cache-busts moved with the changes", () => {
   assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9])/); assert.match(idx, /member-panel\.js\?v=3/); assert.match(idx, /login-options\.css\?v=27/);
-  assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=5/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=(2[89]|[3-9]\d)/);
+  assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=(5|6)/); assert.match(read("base/sage-3d.js"), /sage-hall\.js\?v=(2[89]|[3-9]\d)/);
   assert.match(base, /content-shelf-core\.js\?v=(4|5|6)/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5|6)/);
 });

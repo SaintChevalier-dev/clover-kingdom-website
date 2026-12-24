@@ -37,7 +37,7 @@ const SAGE_FAQ = [
   { re: /\b(what is this|what is the clover kingdom|what is clover kingdom)\b/, a: "The Clover Kingdom is a place with a standard and a gate, for people who want to build their own archetype and level up their life. It has a Discord community, a house of archetypes, librarians who serve the Kingdom and its people, and written intelligence the House keeps." },
   { re: /\b(robot buddy|robot)\b/, a: "A robot buddy of your own. It is by ask: tell Sage, or the Wizard King, what you would want it to do. There is no price yet, and nothing is promised." },
   { re: /\b(delete|deleted|deleting)\b/, a: "Send a direct message to the Wizard King on the Clover Kingdom Discord. You can do this at any time." },
-  { re: /\b(report|reporting|bugs?)\b/, a: "Press Report an issue (the chip under the chat, or Essence Tracks, then Report an issue or bug). It goes straight to the Wizard King, and Guests can send one too. If someone is being unkind, pressuring you or asking for private details, you can also message the Wizard King directly on the Clover Kingdom Discord." },
+  { re: /\b(report|reporting|bugs?)\b/, a: "Press Report an issue or bug in the Essence Tracks menu. It goes straight to the Wizard King, and Guests can send one too. If someone is being unkind, pressuring you or asking for private details, you can also message the Wizard King directly on the Clover Kingdom Discord." },
   { re: /\b(how (do i |to |can i )?join|join(ing)? (the )?kingdom)\b/, a: "Guests can join as Members: $33 a month. Press Become a member at the top right, log in with Email, GitHub or Discord, then join. You can explore and talk with me as a Guest first." },
 ];
 
@@ -1711,7 +1711,6 @@ if (form) form.addEventListener("submit", async (e) => {
     const last = say("sage", line);
     publishEssence();
     if (nextAwarded) countTurn(q, "ask");
-    showNextSteps(q, line, 0, ["membership"]);
     if (session && window.CKW_PASSAGE_OPEN && window.matchMedia && window.matchMedia("(min-width: 900px)").matches) setTimeout(() => goPlace({ type: "goto", place: "door" }), 350);
     if (last) { last.setAttribute("data-source", "next"); last.setAttribute("data-board", "skip"); }
     act("nod");
@@ -1761,27 +1760,15 @@ if (form) form.addEventListener("submit", async (e) => {
   if (last) last.setAttribute("data-board", locked || !realTurn || CRISIS_RE.test(q) || (data_last && data_last.board && !boardDone) || (boardDone && boardDone.custom === false) ? "skip" : boardDone ? "applied" : "auto");
   if (!CRISIS_RE.test(q) && realTurn) countTurn(q, TEACH_RE.test(q || "") ? "teach" : "ask", data_last && data_last.essence); /* a turn is counted when Sage has really answered it */
   if (locked) RT.logTurn(q, a); /* the tabled exchange builds on the open Round Table Scroll */
-  if (res.offer && !locked) showOfferChip(res.offer);
-  if (!locked && !CRISIS_RE.test(q) && !refused) {
-    const templateAsk = !!(kingdomOffersApi && kingdomOffersApi.templateAsk(q, a));
-    if (templateAsk) {
-      const catalog = catalogChipsForSage(q, a);
-      if (catalog.length) showBuyChips(catalog);
-    } else if (res.offers && res.offers.length) showBuyChips(res.offers);
-    else {
-      const catalog = catalogChipsForSage(q, a);
-      if (catalog.length) showBuyChips(catalog);
-    }
-  }
+  /* No suggestions (owner, 2026-12-23 1:25 AM CT): no "Tell me more" offer chip and no buy / checkout chips under Sage's reply. */
   /* Universe item finder (2026-12-13): find: { query } from ck-sage-live -> base/www-find.js asks the Kingdom catalogue first, then the
      open web, and draws real results with the seller's own link. Only on a real turn, never while a topic is tabled. */
   if (!locked && realTurn && data_last && data_last.find && typeof data_last.find.query === "string" && window.ckwUniverseFind) { try { window.ckwUniverseFind.show(log, data_last.find.query.slice(0, 120)); } catch (_) {} }
-  if (!(data_last && data_last.find) && !locked && !CRISIS_RE.test(q) && !who && !refused) showNextSteps(q, a, (res.offer && !(isPaidMember() && /member/i.test(res.offer.title)) ? 1 : 0) + (res.action ? 1 : 0));
+  /* No suggestions (owner, 2026-12-23 1:25 AM CT): no next-step chips ("Become a member", "Explore the offers", "See Essence Tracks",
+     "Report an issue", "Explore the Kingdom") and no place chips under Sage's reply. A goto still moves the view, on every screen size,
+     so asking Sage to go somewhere still works without a button. */
   if (res.action && !locked) {
-    showPlaceChip(res.action);
-    /* wide screens see the room beside the chat, so Sage takes them there at once; a phone's chat is a small globe, so the chip does it */
-    const wide = window.matchMedia && window.matchMedia("(min-width: 900px)").matches;
-    if (res.action.type === "goto" && (wide || res.action.place === "study")) setTimeout(() => goPlace(res.action), 350);
+    if (res.action.type === "goto") setTimeout(() => goPlace(res.action), 350);
   }
   /* Who Sage answered: the server's label. The verified badge appears only when the server confirmed a seat key. */
   if (who && mine) {
@@ -1799,20 +1786,7 @@ if (form) form.addEventListener("submit", async (e) => {
   busy = false;
 });
 
-/* Suggested questions fill the box. The visitor still presses Send. */
-(function setupHints() {
-  const hints = document.getElementById("sage-hints");
-  if (!hints || !input) return;
-  hints.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-q]");
-    if (!btn) return;
-    input.value = btn.getAttribute("data-q") || "";
-    growSageInput();
-    /* a tap on a suggested question asks it right away (one tap, not two) */
-    if (!busy && form) { if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event("submit", { cancelable: true })); }
-    else input.focus();
-  });
-})();
+/* No suggestions (owner, 2026-12-23 1:25 AM CT): the starter hint buttons are gone. There is typing and there are answers. */
 
 /* Microphone button: press once to start dictation, press again to stop.
    Transcript lands in the input field. User reviews and presses Send.

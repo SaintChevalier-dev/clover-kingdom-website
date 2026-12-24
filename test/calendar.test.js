@@ -11,7 +11,7 @@ test("AGENTIC CALENDAR: mounted in the hall, evenly spaced between the board and
   const c = read("base/sage-calendar.js"), hall = read("base/sage-hall.js"), s3d = read("base/sage-3d.js"), idx = read("index.html");
   assert.match(hall, /import \{ makeAgenticCalendar \} from "\.\/sage-calendar\.js\?v=7"/);
   assert.match(hall, /makeAgenticCalendar\(\{ lite: LITE, R \}\)/);
-  assert.match(s3d, /sage-hall\.js\?v=(3[3-5])/);
+  assert.match(s3d, /sage-hall\.js\?v=(3[3-6])/);
   assert.match(idx, /sage-3d\.js\?v=(11[2-9]|12[0-9])/);
   assert.match(c, /export const CALENDAR_TH = -0\.694;/);
   assert.match(c, /OW = 3\.6, OH = 2\.52, B = 0\.36/);              /* 3.60 x 2.52 m frame, 2.88 x 1.80 m (16:10) screen */

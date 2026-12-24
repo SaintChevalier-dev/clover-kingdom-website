@@ -39,7 +39,7 @@ test("refusals and errors earn no essence, no next-step chips and no board note"
   assert.match(base, /const realTurn = res\.live && !refused;/);
   assert.match(base, /if \(!CRISIS_RE\.test\(q\) && realTurn\) countTurn\(q, TEACH_RE\.test\(q \|\| ""\) \? "teach" : "ask", data_last && data_last\.essence\);/);
   assert.match(base, /!realTurn \|\| CRISIS_RE\.test\(q\)[^;]*"skip"/);
-  assert.match(base, /!who && !refused\) showNextSteps/);
+  assert.doesNotMatch(base, /showNextSteps\(q, [al]/, "no next-step suggestion chips under Sage's reply (owner 2026-12-23)");
   /* the canned "what's next" and body-move lines never write the board either */
   assert.match(base, /"data-source", "next"\); last\.setAttribute\("data-board", "skip"\)/);
   assert.match(base, /"data-source", "action"\); last\.setAttribute\("data-board", "skip"\)/);
@@ -130,7 +130,7 @@ test("index.html: a quiet Reset board button, fresh date, cache versions moved t
   assert.match(idx, /<button type="button" id="sage-board-reset" hidden[^>]*>Reset board<\/button>/);
   assert.doesNotMatch(idx, /Last edited/);   /* Jacob 2026-12-12 (t4279u): the bottom-left "Last edited" line is gone */
   assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9])/);
-  assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=5/);
+  assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=(5|6)/);
 });
 
 test("shared/knight.js (Library matcher) lives in GCKI, not in this repo", () => {
