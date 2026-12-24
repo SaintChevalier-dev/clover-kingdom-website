@@ -32,11 +32,12 @@ test("the Dec 22 10:12 AM CT Paragon snapshot reads C 69.8%, D 57.9%, E 33.8% an
   assert.equal(tagLabel("E", v.disks.E), "E 33.8%");
 });
 
-test("a stale reading (older than 30 minutes) or one with no timestamp is not shown", async () => {
+test("Dec 24 2026: a reading older than 30 minutes, or one with no timestamp, is still the last reading and is shown", async () => {
   const { capacityFrom } = await cap();
-  assert.equal(capacityFrom(snap("2026-12-22T15:00:00Z"), NOW).disks.D.available, false);
+  assert.equal(capacityFrom(snap("2026-12-22T15:00:00Z"), NOW).disks.D.available, true);
+  assert.equal(capacityFrom(snap("2026-12-22T15:00:00Z"), NOW).disks.D.percent, 57.9);
   const noTs = snap(); delete noTs.readAt;
-  assert.equal(capacityFrom(noTs, NOW).disks.D.available, false);
+  assert.equal(capacityFrom(noTs, NOW).disks.D.available, true);
 });
 
 test("colour: lower is better; green low, yellow/amber mid, red from 80% (warning level)", async () => {
@@ -51,7 +52,7 @@ test("shelves keep the live D / E layout and one PARAGON plaque, and wire the ca
   const sh = readFileSync(join(__dirname, "../base/sage-shelves.js"), "utf8");
   assert.match(sh, /export const PARAGON_DISKS = \["D", "E"\];/);
   assert.match(sh, /plaqueTex\("PARAGON", 820\)/);
-  assert.match(sh, /disk-capacity\.js\?v=2/);
+  assert.match(sh, /disk-capacity\.js\?v=(2|3)/);
   assert.match(sh, /setCapacity\(payload, now\)/);
   assert.doesNotMatch(sh, /HOMEROOM_SHELVES/);
 });

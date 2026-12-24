@@ -3,8 +3,9 @@
    a percentage is accepted only from a live Paragon volume reading, i.e. source "paragon-volume" plus totalBytes and usedBytes.
    This module never reads a local filesystem. A sandbox df, a bare percent, or no source at all is not a reading.
    Dec 18 (GCKI delta/TEK_TRIBE_LOCAL_FIRST_FILE_MEMORY_SWARM_AND_COMPARISON_2026-12-18.md): live autodetect, no static values,
-   no operator-supplied numbers. So the page only shows a percent that arrived in a feed file, and a reading older than
-   MAX_AGE_MS counts as no reading.
+   no operator-supplied numbers. So the page only shows a percent that arrived in a feed file.
+   Jacob 2026-12-24 3:03-3:04 AM CT: the shelf bars never hide and there is no 30-minute rule. Like a gas station sign, the bars
+   stay at the last valid Paragon reading, however old, and change only when a newer valid reading arrives.
    Jacob 2026-12-22 10:10 AM CT: "the lower the better. and the higher it gets its bad". Colour runs green (low) through
    yellow and amber to red (near full); 80% used is the warning level (delta/E_DISK_CAPACITY_STATUS_2026-12-22.md) and is red. */
 
@@ -14,7 +15,6 @@ export const LIVE_SOURCE = "paragon-volume";
 /* The live feed: the auth Worker route that serves what Paragon last posted (draft 2026-12-22). It replaces the earlier
    draft's same-origin file /base/assets/paragon-disk-capacity.json, which is dropped. */
 export const FEED_URL = "https://auth.cloverkingdom.net/api/paragon-capacity";
-export const MAX_AGE_MS = 30 * 60 * 1000; /* a reading older than 30 minutes is not shown */
 export const WARN_PERCENT = 80;
 
 export function unavailableDisk(letter) {
@@ -27,13 +27,13 @@ export function unavailableCapacity() {
   return { source: null, disks };
 }
 
-/* Age check: the row's own readAt, else the payload's readAt. No timestamp, or an unreadable one, is not fresh. */
-export function isFresh(row, payload, now) {
+/* Reading time of a row or payload, in ms, or null when there is none or it cannot be read. Age never decides whether a
+   reading is shown (Dec 24 2026); the time is only used so an older reading cannot overwrite a newer one already showing. */
+export function readingTime(row, payload) {
   const stamp = (row && row.readAt) || (payload && payload.readAt);
-  const t = typeof stamp === "number" ? stamp : Date.parse(String(stamp || ""));
-  if (!Number.isFinite(t)) return false;
-  const age = now - t;
-  return age <= MAX_AGE_MS && age >= -5 * 60 * 1000; /* allow 5 minutes of clock skew into the future */
+  if (stamp === undefined || stamp === null || stamp === "") return null;
+  const t = typeof stamp === "number" ? stamp : Date.parse(String(stamp));
+  return Number.isFinite(t) ? t : null;
 }
 
 /* -> a reading, or null when the row is not a live C, D, or E volume. */
@@ -50,13 +50,36 @@ export function acceptVolume(raw) {
   return { disk, available: true, reason: null, percent, usedBytes: used, totalBytes: total, source: LIVE_SOURCE };
 }
 
-/* Missing payload, or any volume that is not a fresh live Paragon reading, stays unavailable. Percent is computed here. */
+/* Missing payload, or any volume that is not a live Paragon reading (source paragon-volume, valid bytes), stays unavailable.
+   A reading's age does not matter: an old reading is still the last reading. Percent is computed here.
+   Each accepted disk carries readAtMs (its reading time, or null). now is kept for callers and is not used. */
 export function capacityFrom(payload, now = Date.now()) {
   const view = unavailableCapacity();
   const list = payload && Array.isArray(payload.volumes) ? payload.volumes : [];
   for (const row of list) {
     const ok = acceptVolume(row);
-    if (ok && isFresh(row, payload, now)) view.disks[ok.disk] = ok;
+    if (ok) { ok.readAtMs = readingTime(row, payload); view.disks[ok.disk] = ok; }
+  }
+  view.source = DISK_LETTERS.some((d) => view.disks[d].available) ? LIVE_SOURCE : null;
+  return view;
+}
+
+/* Gas station sign rule (Jacob 2026-12-24 3:04 AM CT): keep what is showing unless a newer valid reading arrives.
+   For each disk: a valid incoming reading replaces the shown one, unless both carry times and the incoming one is older.
+   A disk missing from the incoming payload (failed, empty, refused or partial re-read) keeps the reading already showing. */
+export function mergeLastReading(prev, next) {
+  const view = unavailableCapacity();
+  for (const letter of DISK_LETTERS) {
+    const p = prev && prev.disks ? prev.disks[letter] : null;
+    const n = next && next.disks ? next.disks[letter] : null;
+    const pOk = !!(p && p.available === true), nOk = !!(n && n.available === true);
+    let pick = null;
+    if (nOk && pOk) {
+      const pt = typeof p.readAtMs === "number" ? p.readAtMs : null, nt = typeof n.readAtMs === "number" ? n.readAtMs : null;
+      pick = pt !== null && nt !== null && nt < pt ? p : n;
+    } else if (nOk) pick = n;
+    else if (pOk) pick = p;
+    if (pick) view.disks[letter] = pick;
   }
   view.source = DISK_LETTERS.some((d) => view.disks[d].available) ? LIVE_SOURCE : null;
   return view;
@@ -69,7 +92,7 @@ export function percentText(percent) {
 }
 
 /* Dec 23 2026 2:49 AM CT: the LEFT Paragon shelf stands for C and D combined ("C&D"), the RIGHT shelf is E on its own.
-   Combined by capacity: (usedC + usedD) / (totalC + totalD). Shown only when both C and D have a fresh live reading;
+   Combined by capacity: (usedC + usedD) / (totalC + totalD). Shown only when both C and D have a live reading;
    otherwise the left tag stays the plain "C&D". The individual C, D and E readings stay in view.disks. */
 export const CD_LABEL = "C&D";
 export function combinedCD(view) {
@@ -127,7 +150,7 @@ export function barHue(percent) {
 export function barColor(percent) {
   return "hsl(" + barHue(percent).toFixed(1) + ", 78%, 46%)";
 }
-/* "C 70.5%" for one disk; null when that disk has no fresh live reading (the bar is hidden). */
+/* "C 70.5%" for one disk; null when that disk has no valid live reading yet (its bar has nothing to show). */
 export function barText(letter, reading) {
   if (!reading || reading.available !== true || typeof reading.percent !== "number" || !Number.isFinite(reading.percent)) return null;
   return String(letter) + " " + percentText(reading.percent) + "%";

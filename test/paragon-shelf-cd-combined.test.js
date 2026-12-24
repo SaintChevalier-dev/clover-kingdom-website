@@ -34,13 +34,14 @@ test("C&D is not an average of percents (a small C does not weigh the same as a 
   assert.equal(combinedCD(v).percent, 18);
 });
 
-test("C&D stays plain when C or D is missing or stale; E is independent", async () => {
+test("C&D stays plain when C or D is missing; an old reading still counts (Dec 24 2026); E is independent", async () => {
   const { capacityFrom, combinedCD, tagLabel } = await cap();
   const noC = snap(); noC.volumes = noC.volumes.filter((x) => x.disk !== "C");
   assert.equal(tagLabel("C&D", combinedCD(capacityFrom(noC, NOW))), "C&D");
   assert.equal(tagLabel("C&D", combinedCD(capacityFrom(null, NOW))), "C&D");
-  const stale = capacityFrom(snap("2026-12-22T15:00:00Z"), NOW);
-  assert.equal(tagLabel("C&D", combinedCD(stale)), "C&D");
+  const old = capacityFrom(snap("2026-12-22T15:00:00Z"), NOW);
+  assert.equal(combinedCD(old).available, true);
+  assert.equal(old.disks.E.available, true);
 });
 
 test("shelves: left tag reads C&D, right tag E, two Paragon shelves, third C shelf cannot be turned on", () => {
@@ -50,5 +51,5 @@ test("shelves: left tag reads C&D, right tag E, two Paragon shelves, third C she
   assert.match(sh, /const SHOW_C = false;/);
   assert.doesNotMatch(sh, /cdisk=1\\\\b\/\.test/);
   assert.match(sh, /barsFor\(caseId, view\)/); /* Dec 23 3:06 AM CT: percents moved to bars, C and D separate */
-  assert.match(sh, /disk-capacity\.js\?v=2/);
+  assert.match(sh, /disk-capacity\.js\?v=(2|3)/);
 });
