@@ -1,5 +1,6 @@
 /* 2026-12-23 (owner): a Guest never leaves the first Webverse room. On every other page of the site, a visitor who is not a paid
-   Member is sent back to the Webverse door at /. A paid Member (or the owner) stays. If the login service cannot be reached, the
+   Member is sent back to the Webverse door at /. A paid Member (or the owner) stays. A person who is logged in but not a paid Member
+   (Jacob 2026-12-24 3:09 AM CT) is logged in, not a Guest, and is held in the first room by this same lock. If the login service cannot be reached, the
    visitor is treated as a Guest. The query string is kept only for a billing return. */
 (function () {
   var AUTH = "https://auth.cloverkingdom.net";
