@@ -149,7 +149,7 @@ export async function applyPenalty(env, owner, body, deps) {
   if (level !== 1 && level !== 2) return err("bad_level", 400);
   const reason = cleanText(body.reason, REASON_MAX);
   if (reason.length < REASON_MIN) return err("reason_required", 400);
-  if (!owner || !isOwnerKey(owner.discord_id)) return err("forbidden", 403);
+  if (!owner || !(isOwnerKey(owner.discord_id) || (deps && deps.staffAuthorized === true))) return err("forbidden", 403); /* staff: Moderator / Admin route checked the rank first (ranks.js) */
 
   // Who is the target? An account key, an email address (becomes the email-door key), a network, or a bug report (its filer).
   let memberKey = typeof body.memberKey === "string" ? body.memberKey.trim().slice(0, 200) : "";
@@ -233,7 +233,7 @@ export async function applyPenalty(env, owner, body, deps) {
 }
 
 export async function liftPenalty(env, owner, body, deps) {
-  if (!owner || !isOwnerKey(owner.discord_id)) return err("forbidden", 403);
+  if (!owner || !(isOwnerKey(owner.discord_id) || (deps && deps.staffAuthorized === true))) return err("forbidden", 403); /* staff: Admin route checked the rank first (ranks.js) */
   const id = Number(body && body.id);
   if (!Number.isInteger(id) || id < 1) return err("bad_id", 400);
   const note = cleanText(body.reason, REASON_MAX) || null;

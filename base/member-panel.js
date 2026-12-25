@@ -15,8 +15,10 @@
   function paid(m) { return !!(m && m.signedIn && (m.isOwner || m.membershipPaid || m.webverse || m.mode === "member")); }
   function tierLabel(m) {
     if (!m || !m.signedIn) return "";
+    if (m.tier === "admin") return m.isOwner ? "Wizard King (Admin)" : "Admin";
+    if (m.tier === "moderator") return "Moderator";
     if (m.isOwner) return "Wizard King";
-    return paid(m) ? "Member" : "Signed in";
+    return paid(m) ? "Member" : "Logged in"; /* 2026-12-24: signed in, not a paid Member */
   }
   function renderAccount() {
     var box = $("ck-account"), nm = $("ck-account-name"), tier = $("ck-account-tier");

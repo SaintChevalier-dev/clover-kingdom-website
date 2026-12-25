@@ -2,18 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-6d9068d6d11f",
-      "target": "github",
-      "title": "Calendar lanes: Val - Valhalla (Roadmap Generator),…",
-      "ts": "2026-12-13T16:42:20-06:00"
-    },
-    {
-      "id": "commit-3c4d06227a1d",
-      "target": "github",
-      "title": "Owner catalogue review at (owner-only, one-click…",
-      "ts": "2026-12-13T16:57:17-06:00"
-    },
-    {
       "id": "commit-3cb3d8594cd4",
       "target": "github",
       "title": "Penalty ladder follow-ups, auth Worker: Cloudflare…",
@@ -300,6 +288,18 @@
       "target": "github",
       "title": "LOCAL ONLY: ess_events migration 0027, Stripe…",
       "ts": "2026-12-25T04:41:17-06:00"
+    },
+    {
+      "id": "commit-73b095edf2dd",
+      "target": "github",
+      "title": "STAGED DRAFT: logged-in unpaid tier stays in the first…",
+      "ts": "2026-12-24T03:17:09-06:00"
+    },
+    {
+      "id": "commit-8453829c5731",
+      "target": "github",
+      "title": "Five-tier ranks, transparent admin codes, SI archetype…",
+      "ts": "2026-12-25T06:32:00-06:00"
     }
   ]
 }

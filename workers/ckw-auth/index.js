@@ -13,6 +13,7 @@ import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { safeName, listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
+import { TIERS, STAFF_CODES, staffRankOf, siAccountFor, tierFromMe, logStaff, publicStaffLog, fullStaffLog, listRanks, listSiAccounts, grantRank, revokeRank, checkSiLogin, rankLevel } from "./ranks.js";
 import { submitBugReport, listBugReports } from "./bug-reports.js";
 import { applyPenalty, liftPenalty, listPenalties, searchMembers, guestLockStatus, recordIpSeen, ipIsBlocked, edgeInfo, BLOCK_MESSAGE } from "./penalties.js";
 import { submitUniverseSearch } from "./universe-search.js";
@@ -948,10 +949,40 @@ export async function mayIssueSession(env, memberKey) {
   return { ok: true, reason: paidLoginGateOn(env) ? "login_for_checkout" : "gate_off" };
 }
 
+/* Logged-in unpaid tier (Jacob 2026-12-24 3:09 and 3:10 AM CT): logging in, even without paid membership, is what keeps what a person is
+   doing. So the essence kept on the account is open to any signed-in login, paid or not. A Level 1 Guest lock still keeps the person a
+   Guest (402). Member rooms (round table, feed, quests) keep the paid membership gate. */
+export async function essenceKeepResponse(env, m) {
+  if (!paidLoginGateOn(env) || !m) return null;
+  const acc = await libraryAccess(env, m.discord_id, isOwnerKey(m.discord_id));
+  if (acc.guestLocked) return json(env, { signedIn: true, error: "guest_locked", membershipPaid: false, webverse: false, libraryTier: acc.libraryTier }, 402);
+  return null;
+}
+const GUEST_VISIT_CARRY_MAX_CENTI = 2000; /* at most 20 Essence carried from the Guest visit that led to this login, once per account */
+export async function carryGuestVisit(env, m, visit) {
+  const turns = visit && Number.isInteger(visit.turns) ? visit.turns : 0;
+  let centi = visit && Number.isInteger(visit.ec) ? visit.ec : turns * 100;
+  centi = Math.max(0, Math.min(centi, GUEST_VISIT_CARRY_MAX_CENTI));
+  for (let i = 0; i < ESSENCE_TRIES; i++) {
+    const cur = await essenceRow(env, m.discord_id);
+    const p = Object.assign({}, cur ? cur.progress : {});
+    if (p.carriedAt || Number(p.turns) || Number(p.ec)) return; /* once only, and never on top of essence already kept */
+    if (centi <= 0) return;
+    p.ec = centi; p.turns = Math.floor(centi / 100); p.carriedAt = now();
+    const w = await essenceCas(env, m.discord_id, cur ? cur.raw : null, p);
+    if (w.ok) { try { await audit(env, m.discord_id, "essence_guest_visit_carried", { centi }); } catch (_) {} return; }
+  }
+}
+
+/* Staff (Moderator tier 3, Admin tier 4, and every SI archetype Admin) get Member rooms and keep their Essence without paying.
+   A ban, revocation or Guest lock still wins, because libraryAccess already answers those. */
+async function staffOf(env, m) { try { return m ? await staffRankOf(env, m.discord_id) : null; } catch (_) { return null; } }
+
 export async function membershipRequiredResponse(env, m) {
   if (!paidLoginGateOn(env) || !m) return null;
   const acc = await libraryAccess(env, m.discord_id, isOwnerKey(m.discord_id));
   if (acc.libraryTier === "members") return null;
+  if (!acc.revoked && !acc.blocked && !acc.guestLocked && await staffOf(env, m)) return null;
   return json(env, { signedIn: true, error: "membership_required", membershipPaid: false, webverse: false, libraryTier: acc.libraryTier }, 402);
 }
 
@@ -1058,6 +1089,25 @@ export async function sagePassHolder(env, mid) {
 }
 
 
+/* Five-tier answer on /api/me (ranks.js). Staff get Member rooms without paying: webverse, mode and capabilities.memberRooms. */
+async function addTier(env, m, out) {
+  let staff = null, si = null;
+  try { staff = await staffRankOf(env, m.discord_id); si = await siAccountFor(env, m.discord_id); } catch (_) { staff = null; }
+  if (staff && (out.guestLocked || out.banned)) staff = isOwnerKey(m.discord_id) ? staff : null;
+  if (staff) {
+    out.webverse = true;
+    out.mode = "member";
+    out.memberStatus = out.memberStatus || "Member";
+    out.staff = staff;
+    out.freeMembership = !out.membershipPaid;
+    if (out.capabilities && typeof out.capabilities === "object") out.capabilities = { ...out.capabilities, memberRooms: true, privateCalendar: true };
+    else out.capabilities = { publicWall: true, memberRooms: true, privateCalendar: true, adaptiveBrainUpdates: true, seatedSiOperation: false };
+  }
+  if (si) { out.isSI = true; out.siSlug = si.slug; }
+  const t = tierFromMe(true, out, staff);
+  out.tier = t.tier; out.tierLevel = t.level; out.tierName = t.name;
+}
+
 async function membershipPayload(env, m) {
   const isOwner = isOwnerKey(m.discord_id);
   // F4: the membership status shown to the member follows links too (billing under a linked key counts).
@@ -1145,11 +1195,108 @@ async function route(req, env) {
     return emailVerify(env, req);
   }
   if (k === "POST /auth/logout") return logout(env, req);
+  // Five tiers, transparent admin codes, public staff audit trail, staff actions and SI Admin login (ranks.js, schema update 0028).
+  if (k === "GET /api/ranks") {
+    const r = json(env, { ok: true, tiers: TIERS, adminCodes: STAFF_CODES, audit: "https://auth.cloverkingdom.net/api/ranks/audit", rule: "The moment there's a loophole for the top, it stops being a standard and becomes a suggestion." });
+    r.headers.set("Cache-Control", "no-store"); return r;
+  }
+  if (k === "GET /api/ranks/audit") {
+    let entries = [];
+    try { entries = await publicStaffLog(env, url.searchParams.get("limit")); } catch (_) { return json(env, { ok: false, error: "audit_unavailable" }, 503); }
+    const r = json(env, { ok: true, entries }); r.headers.set("Cache-Control", "no-store"); return r;
+  }
+  if (k === "POST /api/si/login") {
+    if (await limited(env, req, "/api/si/login")) return json(env, { ok: false, error: "rate_limited" }, 429);
+    const origin = req.headers.get("Origin");
+    if (origin && origin !== env.SITE_ORIGIN && origin !== env.AUTH_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
+    let body = null;
+    try { const raw = await req.text(); if (raw.length > 1024) return json(env, { ok: false, error: "too_large" }, 413); body = JSON.parse(raw); } catch (_) { return json(env, { ok: false, error: "bad_json" }, 400); }
+    let si = null;
+    try { si = await checkSiLogin(env, body); } catch (_) { return json(env, { ok: false, error: "login_unavailable" }, 503); }
+    if (!si) { try { await audit(env, null, "si_login_failed", { slug: String((body && body.slug) || "").slice(0, 64) }); } catch (_) {} return json(env, { ok: false, error: "bad_login" }, 401); }
+    const t = now();
+    await env.DB.prepare("INSERT INTO members (discord_id, display_name, is_si, owner_discord_id, blocked, session_epoch, last_verified_at, created_at, updated_at) VALUES (?, ?, 1, NULL, 0, 0, ?, ?, ?) " +
+      "ON CONFLICT(discord_id) DO UPDATE SET is_si = 1, last_verified_at = excluded.last_verified_at, updated_at = excluded.updated_at")
+      .bind(si.member_key, si.display_name, t, t, t).run();
+    const row = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(si.member_key).first();
+    if (!row || row.blocked) return json(env, { ok: false, error: "blocked" }, 403);
+    const tok = rand(32);
+    const exp = new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString();
+    await env.DB.prepare("INSERT INTO sessions (id_hash, discord_id, session_epoch, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(tok), si.member_key, row.session_epoch, t, exp).run();
+    const rank = await staffRankOf(env, si.member_key);
+    await logStaff(env, { code: "SI-ADMIN-LOGIN", actor: si.member_key, actorName: si.display_name, actorRank: rank || "none", target: si.slug, outcome: "done" });
+    const r = json(env, { ok: true, si: si.slug, name: si.display_name, rank: rank || null });
+    r.headers.append("Set-Cookie", setCookie(COOKIE, tok, SESSION_HOURS * 3600));
+    r.headers.set("Cache-Control", "no-store");
+    return r;
+  }
+  if (url.pathname.startsWith("/api/staff/")) {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    const rank = await staffOf(env, m);
+    const lvl = rankLevel(rank);
+    const deny = async (code) => { await logStaff(env, { code, actor: m.discord_id, actorName: m.display_name, actorRank: rank || "none", outcome: "refused" }); return json(env, { error: "forbidden" }, 403); };
+    const need = (min) => lvl >= (min === "admin" ? 4 : 3);
+    const actorRank = isOwnerKey(m.discord_id) ? "owner" : (rank || "none");
+    if (req.method === "GET") {
+      if (k === "GET /api/staff/bug-reports") { if (!need("moderator")) return deny("MOD-BUG-REPORTS-READ"); return json(env, { ok: true, reports: await listBugReports(env, { limit: url.searchParams.get("limit") }) }); }
+      if (k === "GET /api/staff/catalog/queue") { if (!need("moderator")) return deny("MOD-CATALOG-QUEUE-READ"); return json(env, { ok: true, ...(await catalogQueue(env, { status: url.searchParams.get("status") })) }); }
+      if (k === "GET /api/staff/penalties") { if (!need("moderator")) return deny("MOD-PENALTY-LIST"); return json(env, { ok: true, penalties: await listPenalties(env, { limit: url.searchParams.get("limit") }) }); }
+      if (k === "GET /api/staff/log") { if (!need("moderator")) return deny("ADM-STAFF-LOG-READ"); return json(env, { ok: true, entries: await fullStaffLog(env, url.searchParams.get("limit")) }); }
+      if (k === "GET /api/staff/ranks") { if (!need("admin")) return deny("ADM-RANK-LIST"); return json(env, { ok: true, ranks: await listRanks(env) }); }
+      if (k === "GET /api/staff/si-accounts") { if (!need("admin")) return deny("ADM-SI-ROSTER-READ"); return json(env, { ok: true, accounts: await listSiAccounts(env) }); }
+      return json(env, { error: "not_found" }, 404);
+    }
+    if (req.method !== "POST") return json(env, { error: "method_not_allowed" }, 405);
+    const g = await writeGuard(env, req, 8192, "/api/staff");
+    if (g.res) return g.res;
+    const body = g.body || {};
+    const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : "";
+    if (k === "POST /api/staff/catalog/review") {
+      if (!need("moderator")) return deny("MOD-CATALOG-REVIEW");
+      const out = await reviewCatalog(env, { reviewer: (rank || "staff") + ":" + String(m.display_name || "").slice(0, 30), body });
+      await logStaff(env, { code: "MOD-CATALOG-REVIEW", actor: m.discord_id, actorName: m.display_name, actorRank, target: String(body.kind || "") + ":" + String(body.id || ""), reason: String(body.action || ""), outcome: out.error ? "failed:" + out.error : "done" });
+      return json(env, out.error ? { ok: false, error: out.error } : out, out.error ? (out.status || 400) : 200);
+    }
+    if (k === "POST /api/staff/penalties/apply" || k === "POST /api/staff/penalties/lift") {
+      const apply = k.endsWith("/apply");
+      let level = Number(body.level);
+      if (!apply) {
+        const row = await env.DB.prepare("SELECT level FROM kingdom_penalties WHERE id = ?").bind(Number(body.id)).first().catch(() => null);
+        level = row ? Number(row.level) : 0;
+      }
+      const code = apply ? (level === 2 ? "ADM-BLOCK-APPLY" : "MOD-GUEST-LOCK-APPLY") : (level === 2 ? "ADM-BLOCK-LIFT" : "MOD-GUEST-LOCK-LIFT");
+      if (!need("moderator")) return deny(code);
+      if (level === 2 && !need("admin")) return deny(code);
+      if (reason.length < 3) return json(env, { ok: false, error: "reason_required" }, 400);
+      if (apply && typeof body.memberKey === "string") {
+        if (body.memberKey === m.discord_id) return json(env, { ok: false, error: "cannot_penalize_yourself" }, 409);
+        const tr = await staffRankOf(env, body.memberKey);
+        if (tr === "admin" && !isOwnerKey(m.discord_id)) return json(env, { ok: false, error: "cannot_penalize_admin" }, 409);
+      }
+      const deps = { checkBanAllowed, callerIp: req.headers.get("CF-Connecting-IP") || "", staffAuthorized: true };
+      const out = apply ? await applyPenalty(env, m, body, deps) : await liftPenalty(env, m, body, deps);
+      await logStaff(env, { code, actor: m.discord_id, actorName: m.display_name, actorRank, target: apply ? String(body.memberKey || body.email || body.bugReportId || body.ip ? "given" : "") : "penalty #" + String(body.id || ""), reason, outcome: out.error ? "failed:" + out.error : "done" });
+      if (out.error) return json(env, { ok: false, error: out.error, id: out.id || undefined }, out.status || 400);
+      const { audit: _a, ...pub } = out;
+      return json(env, pub);
+    }
+    if (k === "POST /api/staff/ranks/grant" || k === "POST /api/staff/ranks/revoke") {
+      const grant = k.endsWith("/grant");
+      const code = grant ? "ADM-RANK-GRANT" : "ADM-RANK-REVOKE";
+      if (!need("admin")) return deny(code);
+      const out = grant ? await grantRank(env, m, body) : await revokeRank(env, m, body);
+      await logStaff(env, { code, actor: m.discord_id, actorName: m.display_name, actorRank, target: out.target || String(body.memberKey || body.email || body.si || ""), reason: out.reason || reason, outcome: out.error ? "failed:" + out.error : "done" });
+      if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
+      return json(env, { ok: true, rank: out.rank || null });
+    }
+    return json(env, { error: "not_found" }, 404);
+  }
   if (k === "GET /api/me") {
     const m = await sessionMember(env, req);
     /* ?quiet=1 (the Webverse page, 2026-12-13): a Guest is a normal answer, not an error, so the browser console stays clean.
        Without it the old 401 stays for every other caller. Either way no member data is sent. */
-    if (!m) { const r = json(env, { signedIn: false, guest: true }, url.searchParams.get("quiet") === "1" ? 200 : 401); r.headers.set("Cache-Control", "private, no-store"); return r; }
+    if (!m) { const r = json(env, { signedIn: false, guest: true, tier: "guest", tierLevel: 0, tierName: "Guest" }, url.searchParams.get("quiet") === "1" ? 200 : 401); r.headers.set("Cache-Control", "private, no-store"); return r; }
     const pr = await env.DB.prepare("SELECT avatar_hash FROM member_profile WHERE discord_id = ?").bind(m.discord_id).first();
     const avatarUrl = pr && pr.avatar_hash ? `https://cdn.discordapp.com/avatars/${m.discord_id}/${pr.avatar_hash}.png?size=128` : null;
     const mem = await membershipPayload(env, m);
@@ -1161,6 +1308,7 @@ async function route(req, env) {
     // Member recognition (additive 2026-12-12): "Member" on the website, 1 SI per Member login.
     const ident = await memberIdentity(env, m);
     out.mode = ident.mode; out.memberStatus = ident.memberStatus; out.siLimit = ident.siLimit;
+    await addTier(env, m, out);
     return json(env, out);
   }
   if (k === "GET /api/sage-pass" || k === "POST /api/sage-pass") {
@@ -1306,22 +1454,23 @@ async function route(req, env) {
   if (k === "GET /api/essence") {
     const m = await sessionMember(env, req);
     if (!m) return json(env, { signedIn: false }, 401);
-    const blocked = await membershipRequiredResponse(env, m);
+    const blocked = await essenceKeepResponse(env, m);
     if (blocked) return blocked;
     return getEssence(env, m);
   }
   if (k === "POST /api/essence/turn" || k === "POST /api/essence/carry") {
     const g = await writeGuard(env, req, 4096, "/api/essence/turn");
     if (g.res) return g.res;
-    const blocked = await membershipRequiredResponse(env, g.m);
+    const blocked = await essenceKeepResponse(env, g.m);
     if (blocked) return blocked;
     return k === "POST /api/essence/turn" ? awardTurn(env, g.m, g.body) : carryGuestEssence(env, g.m);
   }
   if (k === "POST /api/essence") {
     const g = await writeGuard(env, req);
     if (g.res) return g.res;
-    const blocked = await membershipRequiredResponse(env, g.m);
+    const blocked = await essenceKeepResponse(env, g.m);
     if (blocked) return blocked;
+    if (g.body && g.body.guestVisit && typeof g.body.guestVisit === "object") await carryGuestVisit(env, g.m, g.body.guestVisit);
     return saveEssence(env, g.m, g.body);
   }
   if (k === "GET /api/roundtable" || k === "GET /api/feed" || k === "GET /api/quests") {

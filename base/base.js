@@ -18,7 +18,10 @@ function authMode() {
 /* Three kinds of visitor (Jacob 2026-12-24 3:09 AM CT): Guest (not logged in), Logged in (signed in with Email, GitHub or Discord, not a
    paid Member), and Member (logged in and paid; the owner counts here). A Level 1 Guest lock keeps a signed-in person a Guest. */
 function visitorTierOf(me) {
-  if (!me || !me.signedIn || me.guestLocked) return "guest";
+  if (!me || !me.signedIn) return "guest";
+  /* Five tiers (2026-12-25): the auth Worker names the tier. Moderator (3) and Admin (4) are staff; the owner is Admin. */
+  if (me.tier === "admin" || me.tier === "moderator") return me.tier;
+  if (me.guestLocked) return "guest";
   if (me.isOwner || me.membershipPaid || me.webverse || me.mode === "member") return "member";
   return "logged-in";
 }
@@ -230,6 +233,9 @@ function closeLoginOptions() {
   if (loginBtn) loginBtn.setAttribute("aria-expanded", "false");
 }
 let loginWhyOn = false; /* true only while the join screen sends a Guest to log in: the login choices then say why */
+for (const id of ["login-github", "login-discord"]) { const a = document.getElementById(id); if (a) a.addEventListener("click", holdGuestVisitForLogin); }
+const loginEmailForm = document.getElementById("login-email-form");
+if (loginEmailForm) loginEmailForm.addEventListener("submit", holdGuestVisitForLogin);
 if (loginBtn) loginBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   const whyEl = document.getElementById("login-why"); if (whyEl) whyEl.hidden = !loginWhyOn;
@@ -307,6 +313,29 @@ function memberProgressKey() {
 }
 /* Guests (Jacob 2026-12-13): no rewards or persistent credit. A Guest's essence lives in this page's memory only, so a refresh or closing the page resets it. */
 let guestProgress = {};
+/* Logging in is the feature that keeps what you are doing (Jacob 2026-12-24 3:10 AM CT). A Guest visit lives in page memory, and login
+   leaves the page for Email, GitHub or Discord, so the visit (progress and the essence Sage judged) is held in this tab's sessionStorage
+   just before login starts. When the person comes back logged in, it moves onto the logged-in session. If they come back not logged in,
+   it is dropped, so the Guest reset on leaving stays on purpose. */
+const GUEST_VISIT_KEY = "ckw-guest-visit-before-login";
+function holdGuestVisitForLogin() {
+  if (session) return;
+  try {
+    const talk = [];
+    document.querySelectorAll("#sage-log .msg").forEach((n) => {
+      const t = (n.textContent || "").trim(); if (!t) return;
+      talk.push({ who: n.classList.contains("msg-sage") ? "sage" : "you", text: t.slice(0, 600) });
+    });
+    sessionStorage.setItem(GUEST_VISIT_KEY, JSON.stringify({ t: Date.now(), progress: guestProgress || {}, essence: guestEssence || {}, talk: talk.slice(-12), history: liveHistory.slice(-6) }));
+  } catch (_) {}
+}
+function takeHeldGuestVisit() {
+  let v = null;
+  try { v = JSON.parse(sessionStorage.getItem(GUEST_VISIT_KEY) || "null"); } catch (_) { v = null; }
+  if (!session) return null; /* still a Guest (for example waiting on the email link): keep holding it in this tab */
+  try { sessionStorage.removeItem(GUEST_VISIT_KEY); } catch (_) {}
+  return v && typeof v === "object" && Date.now() - (+v.t || 0) < 30 * 60 * 1000 ? v : null;
+}
 function loadProgress() {
   const k = memberProgressKey();
   if (!k) return guestProgress;
@@ -338,11 +367,13 @@ const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 function firstIso(...xs) { return xs.filter((x) => typeof x === "string" && ISO_RE.test(x)).sort()[0]; }
 /* Saves steps and the passage on the account. It NEVER sends a count: the server decides every Essence a Member earns (login worker,
    essence-rules.js). The account's total comes back from the server and this browser only shows it. */
+let pendingGuestVisit = null; /* essence from the Guest visit that led to this login, sent once with the next save */
 function pushEssence(p) {
   if (!session) return Promise.resolve(null);
+  const carry = pendingGuestVisit; pendingGuestVisit = null;
   const prog = Object.assign(mergeProgress(p, {}), { passage: !!p.passage });
   delete prog.turns;
-  return fetch(CKW_AUTH + "/api/essence", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ progress: prog }) })
+  return fetch(CKW_AUTH + "/api/essence", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(carry ? { progress: prog, guestVisit: carry } : { progress: prog }) })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null);
 }
 /* The same rules file the server runs, loaded only to PREVIEW what a Guest would earn (Guests keep nothing, so it is display only). */
@@ -385,7 +416,14 @@ function syncEssence() {
       if (ret && ret.offeredAt && !ret.takenAt && dayKey(new Date()) !== dayKey(new Date(ret.offeredAt)) && Date.now() > Date.parse(ret.offeredAt)) ret.takenAt = new Date().toISOString();
       saveProgress(merged);
       guestProgress = {};
-      if (JSON.stringify(mergeProgress(d.progress, {})) !== JSON.stringify(merged)) pushEssence(merged);
+      if (pendingGuestVisit || JSON.stringify(mergeProgress(d.progress, {})) !== JSON.stringify(merged)) {
+        pushEssence(merged).then((saved) => {
+          /* the carried Guest visit is now on the account: show the server's count */
+          if (saved && saved.progress && session === me && Number.isInteger(saved.progress.turns) && saved.progress.turns !== (+loadProgress().turns || 0)) {
+            const p = loadProgress(); p.turns = saved.progress.turns; if (!p.turns) delete p.turns; saveProgress(p); publishEssence();
+          }
+        });
+      }
       setPassage(!!merged.passage);
       publishEssence();
       greetReturning(d.progress, essenceMeta.lastSavedAt);
@@ -765,6 +803,23 @@ function publishMe(me) {   /* Dec 12: the Calendar Feed panel (sage-calendar-fee
 }
 function showSignedIn(me) {
   session = me;
+  const held = takeHeldGuestVisit(); /* the Guest visit this tab held while login was under way */
+  if (held && visitorTierOf(me) !== "guest") {
+    guestProgress = mergeProgress(guestProgress, held.progress);
+    if (held.essence && typeof held.essence === "object" && (+held.essence.turns || 0) > (+guestEssence.turns || 0)) guestEssence = held.essence;
+    if (guestEssence && (+guestEssence.ec || +guestEssence.turns)) pendingGuestVisit = { turns: Math.max(0, Math.floor(+guestEssence.turns || 0)), ec: Math.max(0, Math.floor(+guestEssence.ec || (+guestEssence.turns || 0) * 100)) };
+    if (Array.isArray(held.history)) for (const h of held.history) if (h && (h.role === "user" || h.role === "assistant")) liveHistory.push({ role: h.role, content: String(h.content || "").slice(0, 600) });
+    while (liveHistory.length > 6) liveHistory.shift();
+    /* what they were talking about during the Guest visit comes back into the scroll, marked as carried */
+    if (Array.isArray(held.talk) && held.talk.length && log) {
+      for (const t of held.talk) {
+        if (!t || typeof t.text !== "string") continue;
+        const p = document.createElement("p"); p.className = "msg msg-" + (t.who === "sage" ? "sage" : "you") + " msg-carried";
+        p.setAttribute("data-carried", "guest-visit"); p.textContent = t.text; log.appendChild(p);
+      }
+      log.scrollTop = log.scrollHeight;
+    }
+  }
   refreshOwnedOffers();
   publishMe(me);
   window.CKW_MEMBER = roomsOpen();
@@ -1511,12 +1566,13 @@ function roomRequestOf(q) {
 }
 function guestHeld() { return !roomsOpen(); }
 const GUEST_HELD_PLACES = new Set(["door", "study", "outside"]);
+const LOGGED_IN_ROOMS_LINE = "You're logged in, and you're in my hall, the first room. You can use everything in this first room, and what you do here is kept on your login. The other rooms open once you become a Member.";
 const GUEST_ROOMS_LINE = "You're in my hall, the first room, and this is where Guests stay. The other rooms open once you become a Member. Membership is $33 a month, from Become a member at the top right.";
 const inStudyNow = () => document.body.classList.contains("ckw-in-study");
 const outsideNow = () => window.CKW_REALM === "outside";
 function leaveStudy() { if (inStudyNow()) { try { window.dispatchEvent(new CustomEvent("ckw:study", { detail: { enter: false } })); } catch (_) {} } }
 function roomRequestReply(want) {
-  if (guestHeld()) return { line: GUEST_ROOMS_LINE, moved: null };
+  if (guestHeld()) return { line: visitorTier() === "logged-in" ? LOGGED_IN_ROOMS_LINE : GUEST_ROOMS_LINE, moved: null };
   const here = outsideNow() ? "outside" : inStudyNow() ? "study" : "hall";
   if (want === "next" && here === "study") return { line: "You're in your study, the next room after my hall. No further room is open beyond it yet. Say \"back to the hall\" to return.", moved: "study" };
   const target = want === "next" ? "study" : want;
