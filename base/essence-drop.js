@@ -5,28 +5,76 @@
   var count = document.getElementById("essence-count");
   if (!btn || !drop) return;
 
+  /* Top-bar Essence count (2026-12-25, Jacob): chat turns are never mixed with real ESS.
+     - Signed-out Guest: ephemeral session Essence (this visit's chat-turn Essence, window.CKW_ESSENCE.turns from base.js).
+       It builds during the visit and is gone when the page is refreshed or closed, on purpose.
+     - Signed-in user or Member: their real tracked ESS balance from GET /api/ess/me (held_ess), honestly 0 until
+       earned or issued. Chat turns / session activity stay separate (study vessel, Sage's essence lines).
+     Until the login check answers, the count stays 0 so a signed-in person never flashes Guest turns. */
+  var AUTH = "https://auth.cloverkingdom.net";
+  var state = "unknown"; /* unknown | guest | signed */
+  var guestTurns = 0;
+  var realEss = 0;
+  var essSeq = 0;
+
+  function whole(v) { return (typeof v === "number" && isFinite(v)) ? Math.max(0, Math.floor(v)) : 0; }
+
   function syncCount(n) {
     if (!count) return;
-    var v = (typeof n === "number" && isFinite(n)) ? Math.max(0, Math.floor(n)) : 0;
+    var v = whole(n);
     if (count.textContent !== String(v)) count.textContent = String(v);
   }
 
-  function pullPublic() {
-    fetch("/essence/public-ess.json", { cache: "no-cache" })
-      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
-      .then(function (d) {
-        var held = (d && d.supply && typeof d.supply.held === "number") ? d.supply.held : 0;
-        syncCount(held);
-      })
-      .catch(function () { /* keep prior or zero */ });
+  function render() {
+    if (state === "guest") {
+      syncCount(guestTurns);
+      if (count) { count.dataset.essenceKind = "session"; count.title = "Session Essence for this visit only. It resets when you leave."; }
+    } else if (state === "signed") {
+      syncCount(realEss);
+      if (count) { count.dataset.essenceKind = "ess"; count.title = "Your real ESS balance."; }
+    } else {
+      syncCount(0);
+    }
   }
 
-  // Prefer public ESS supply for the top-bar count. Local turns stay separate.
-  pullPublic();
-  if (count && !count.textContent.trim()) syncCount(0);
+  function readGuestTurns() {
+    var e = window.CKW_ESSENCE;
+    guestTurns = e ? whole(e.turns) : 0;
+  }
 
-  setTimeout(pullPublic, 50);
-  setTimeout(pullPublic, 400);
+  function loadRealEss() {
+    var seq = ++essSeq;
+    realEss = 0; /* honest default until the real balance arrives */
+    render();
+    try {
+      fetch(AUTH + "/api/ess/me", { credentials: "include", cache: "no-store" })
+        .then(function (r) { if (r.status !== 200) throw new Error("status " + r.status); return r.json(); })
+        .then(function (d) { if (seq !== essSeq || state !== "signed") return; realEss = whole(d && d.held_ess); render(); })
+        .catch(function () { if (seq !== essSeq || state !== "signed") return; realEss = 0; render(); });
+    } catch (err) { realEss = 0; render(); }
+  }
+
+  window.addEventListener("ckw:essence", function (ev) {
+    var d = ev && ev.detail;
+    guestTurns = d ? whole(d.turns) : 0;
+    if (state === "guest") render(); /* signed-in: chat turns never change the real ESS count */
+  });
+
+  window.addEventListener("ckw:me", function (ev) {
+    var me = ev && ev.detail;
+    if (me && me.signedIn) {
+      state = "signed";
+      loadRealEss();
+    } else {
+      state = "guest";
+      essSeq++;
+      readGuestTurns();
+      render();
+    }
+  });
+
+  readGuestTurns();
+  render();
 
   /* Movement speed slider (2026-12-11, Jacob): 1x / 2x / 3x / 4x, saved in this browser under "ckw-move-speed".
      walk.js reads window.CKW_MOVE_SPEED and listens for "ckw:movespeed". */

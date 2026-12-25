@@ -8,6 +8,7 @@ import { aliasGroupResult, memberKeyHash, revocationStatus } from "./revoke-stat
 import { isOwnerKey } from "./owner-keys.js";
 import { guestLockStatus } from "./penalties.js";
 import { cancelDuplicateSubscription, retryPendingCancels, revokeMember } from "./revoke.js";
+import { recordPendingSale } from "./ess-pending-sale.js";
 
 export const PAID_STATUSES = new Set(["active", "trialing"]);
 export const KNOWN_STATUSES = new Set([
@@ -738,7 +739,12 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
   // Retry any Stripe cancel that failed earlier (best effort; never changes this event's outcome).
   try { await retryPendingCancels(env, request); } catch (_) { /* ignore */ }
   // WH11: only record the event id after the work succeeds, so Stripe can retry a 5xx.
-  if (await stripeEventSeen(env, event.id)) return { ok: true, duplicate: true, type: event.type };
+  if (await stripeEventSeen(env, event.id)) {
+    // Essence pending-sale hook (ess-pending-sale.js, migration 0027): idempotent, so a redelivery can fill a row
+    // that failed to write the first time. Never changes the duplicate answer. Never throws.
+    try { await recordPendingSale(env, event); } catch (_) { /* fail-safe */ }
+    return { ok: true, duplicate: true, type: event.type };
+  }
   const obj = event.data && event.data.object;
   const livemode = event.livemode;
   let result = { skipped: "unhandled", type: event.type };
@@ -784,6 +790,11 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
   }
   if (isRetryable(result)) {
     return { ok: false, status: result.status || 500, error: result.error, type: event.type, result };
+  }
+  // Essence pending-sale hook: after the billing work succeeded. Records paid door / Membership checkouts into
+  // ess_events as pending_seal with ess_delta 0. Fail-safe: any error is swallowed so billing never breaks.
+  if (!isRetryable(result)) {
+    try { await recordPendingSale(env, event); } catch (_) { /* fail-safe */ }
   }
   const recorded = await recordStripeEvent(env, event.id, event.type || "");
   // WH8: a permanent rejection (unknown member, customer owned by another member) is a 400 so Stripe stops
