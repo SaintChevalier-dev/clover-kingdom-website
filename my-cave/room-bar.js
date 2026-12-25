@@ -26,6 +26,7 @@
   bar.appendChild(link("/my-cave/", "My Cave", "ckw-room-mycave"));
   bar.appendChild(link("/visit-a-cave/", "Visit-a-cave", "ckw-room-visit"));
   bar.appendChild(link("/grand-exchange/", "Grand Exchange", "ckw-room-exchange"));
+  bar.appendChild(link("/valhalla/", "Valhalla", "ckw-room-valhalla"));
   var session = el("span", "ckw-room-session", "Checking your session...");
   session.id = "ckw-room-session";
   bar.appendChild(session);

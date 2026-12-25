@@ -55,8 +55,9 @@ Visitors can walk the Library room. Code: `base/walk.js` (module, same-origin) a
 ## Room 1 (Active Build): Sage Hall & Agentic Calendar (2026-12-12)
 - Active build live on `https://cloverkingdom.net/`: Sage's Hall with the chalkboard, bookshelves, Universe Portal, and the live 3D Agentic Calendar (public vs. member visibility, clickable per-day Activities screen, and activity sign-ups/scheduling).
 
-## Room 2: Valhalla Room (Member-Only — Ordered, Not Yet Built) (2026-12-13)
+## Room 2: Valhalla Room (Member-Only — Ordered 2026-12-13, built 2026-12-25)
 - **Status:** Ordered, not yet built. Room 1 (Sage Hall with the Agentic Calendar) remains the active build.
+- **Build (2026-12-25, branch `feat/valhalla-roadmap-room`):** built at `/valhalla/`. Member, Moderator and Admin enter; a Guest or a logged-in unpaid account is sent back to `/` with a notice. The roadmap generator station has Sage, Valhalla and Saint Chevalier present, writes roadmaps in the Book of Humanity format (`boh.roadmap.v1`) as one path with in-step routes, DRAGON / ESS lock badges, CKAKRT = Round Table gates, and an overhead map view. Every desire passes the Zero-Loophole Desire Guardrail first, for every rank. Generation is a local structured generator in this browser; live conversation with Valhalla is not wired yet. Checks: `node --test test/valhalla-room.test.js`.
 - **Access:** Member-only room for logged-in members who have access to the Valhalla archetype.
 - **Aesthetic & Environment:** Halo-like theme inspired by the Halo game universe and era (big scale, sci-fi/forerunner monumentality—not a halo light). Uses the already-generated Valhalla stock image as its visual anchor, featuring a big window and a big star map on the wall.
 - **Core Station — Roadmap Generator:** Displays parties, resources, and tools, generated live by talking to Valhalla and/or Saint Chevalier inside the room.

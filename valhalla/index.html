@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" data-valhalla-gate="pending">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; connect-src https://cloudflareinsights.com 'self' https://auth.cloverkingdom.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Valhalla's Roadmap Room - Clover Kingdom</title>
+  <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
+  <link rel="stylesheet" href="/my-cave/room-bar.css">
+  <link rel="stylesheet" href="/valhalla/valhalla.css">
+  <script src="/valhalla/gate.js"></script>
+</head>
+<body data-ckw-room="valhalla">
+  <noscript><p class="vh-noscript">Valhalla's roadmap room needs JavaScript to check your Member session. <a href="/">Back to the Webverse hall</a></p></noscript>
+  <main class="vh-room" id="vh-room" hidden>
+    <header class="vh-vista" aria-label="Valhalla room">
+      <div class="vh-window" aria-hidden="true"><span class="vh-planet"></span></div>
+      <div class="vh-starmap" aria-hidden="true"></div>
+      <div class="vh-title">
+        <p class="vh-kicker">Room 2 &middot; Members only</p>
+        <h1>Valhalla's Roadmap Room</h1>
+        <p class="vh-sub">The roadmap generator station. Tell Valhalla your ultimate desire, and the path is laid out in front of you, one step at a time, anchored in reality.</p>
+        <p class="vh-back"><a href="/" id="vh-back-hall">Back to the Webverse hall</a></p>
+      </div>
+    </header>
+
+    <section class="vh-present" aria-label="Who is here">
+      <article class="vh-archetype" data-archetype="sage">
+        <h2>Sage</h2>
+        <p class="vh-role">Always teaches.</p>
+        <p class="vh-line" id="vh-sage-line">Start from where you really are. A roadmap is only as true as its first step.</p>
+      </article>
+      <article class="vh-archetype" data-archetype="valhalla">
+        <h2>Valhalla</h2>
+        <p class="vh-role">Generates and updates the roadmap: parties, resources and tools.</p>
+        <p class="vh-line" id="vh-valhalla-line">Name your ultimate desire. I will lay the path out in front of you.</p>
+      </article>
+      <article class="vh-archetype" data-archetype="saint-chevalier">
+        <h2>Saint Chevalier</h2>
+        <p class="vh-role">Sets standards: highest intelligence, building in truth, simple-truth one-liners.</p>
+        <p class="vh-line" id="vh-sc-line">The moment there's a loophole for the top, it stops being a standard and becomes a suggestion.</p>
+      </article>
+    </section>
+
+    <section class="vh-station" aria-labelledby="vh-station-title">
+      <h2 id="vh-station-title">Roadmap generator station</h2>
+      <form id="vh-form" autocomplete="off">
+        <div class="vh-fields">
+          <label>Your character name <input type="text" id="vh-character" maxlength="40" placeholder="Optional"></label>
+          <label>Seed world
+            <select id="vh-world">
+              <option value="forerunner-hall">Forerunner Hall</option>
+              <option value="obsidian-keep">Obsidian Keep</option>
+              <option value="solar-observatory">Solar Observatory</option>
+              <option value="iron-forge">Iron Forge</option>
+              <option value="emerald-library">Emerald Library</option>
+              <option value="astral-spire">Astral Spire</option>
+            </select>
+          </label>
+        </div>
+        <label class="vh-desire-label" for="vh-desire">Your ultimate desire</label>
+        <textarea id="vh-desire" rows="3" maxlength="400" placeholder="Example: write and publish my first short story collection"></textarea>
+        <div class="vh-actions">
+          <button type="submit" id="vh-generate">Generate roadmap</button>
+          <button type="button" id="vh-clear">Clear</button>
+        </div>
+      </form>
+      <p class="vh-guard-note">Every desire is screened by the Zero-Loophole Desire Guardrail before any roadmap is made. Illegal, violent, dangerous or weapons desires are refused for every rank, with no Admin or owner bypass. Regulated medical, legal and financial goals get lawful compliance checkpoints on the path.</p>
+      <p class="vh-notice" id="vh-notice" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="vh-output" id="vh-output" aria-labelledby="vh-output-title" hidden>
+      <div class="vh-output-head">
+        <h2 id="vh-output-title">Your roadmap</h2>
+        <div class="vh-view-toggle" role="group" aria-label="View">
+          <button type="button" id="vh-view-corridor" aria-pressed="true">Corridor view</button>
+          <button type="button" id="vh-view-map" aria-pressed="false">Overhead map</button>
+        </div>
+      </div>
+      <p class="vh-meta" id="vh-meta"></p>
+      <div id="vh-corridor" class="vh-corridor"></div>
+      <div id="vh-map" class="vh-map" hidden></div>
+      <details class="vh-json">
+        <summary>Roadmap data (Book of Humanity format, boh.roadmap.v1)</summary>
+        <pre id="vh-json"></pre>
+        <button type="button" id="vh-copy">Copy roadmap data</button>
+      </details>
+    </section>
+  </main>
+  <script src="/valhalla/guardrails.js"></script>
+  <script src="/valhalla/roadmap.js"></script>
+  <script src="/valhalla/room.js"></script>
+  <script src="/my-cave/room-bar.js"></script>
+</body>
+</html>
