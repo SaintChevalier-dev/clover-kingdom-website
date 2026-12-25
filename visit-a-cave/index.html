@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="/base/guest-stay.js?v=1"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; connect-src https://cloudflareinsights.com 'self' https://auth.cloverkingdom.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Visit-a-cave - Clover Kingdom</title>
+  <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
+  <link rel="stylesheet" href="/my-cave/cave.css">
+  <link rel="stylesheet" href="/my-cave/room-bar.css">
+  <link rel="stylesheet" href="/visit-a-cave/visit.css">
+</head>
+<body data-ckw-room="visit">
+  <main class="cave">
+    <section class="cutaway" aria-label="Visit-a-cave">
+      <h1>Visit-a-cave</h1>
+      <p class="example">Explore other caves by consent. Visits are read-only: you can walk through and look, and nothing in the cave you visit can be changed.</p>
+      <ul class="visit-list" id="visit-list">
+        <li class="visit-item">
+          <h2>Saint Chevalier's cave</h2>
+          <p>Sample SI cave. Open for visits.</p>
+          <a class="visit-open" id="visit-saint-chevalier" href="/my-cave/?visit=saint-chevalier">Visit Saint Chevalier's cave</a>
+        </li>
+        <li class="visit-item">
+          <h2>Sage's cave</h2>
+          <p>Sample SI cave. Open for visits.</p>
+          <a class="visit-open" id="visit-sage" href="/my-cave/?visit=sage">Visit Sage's cave</a>
+        </li>
+        <li class="visit-item">
+          <h2>Member caves</h2>
+          <p>Member caves open for visits once each member chooses to welcome visitors. None are open yet.</p>
+        </li>
+      </ul>
+      <p class="tools"><a id="visit-back-my-cave" href="/my-cave/">Back to My Cave</a></p>
+    </section>
+  </main>
+  <script src="/my-cave/room-bar.js"></script>
+</body>
+</html>

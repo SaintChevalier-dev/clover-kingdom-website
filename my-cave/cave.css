@@ -1,0 +1,101 @@
+:root {
+  color: #f4efe4;
+  background: #140e0a;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+.cave {
+  min-height: 100vh;
+  padding: 28px 24px 40px;
+  background:
+    radial-gradient(120% 80% at 50% 100%, rgba(255, 176, 84, 0.16), transparent 46%),
+    linear-gradient(180deg, #2a2118 0%, #120d0a 42%, #0b0806 100%);
+}
+.cutaway {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 28px 28px 32px;
+  border: 3px solid #6a5340;
+  border-radius: 180px 180px 28px 28px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent 18%),
+    linear-gradient(180deg, #3a2c22, #1a130f 70%);
+  box-shadow: inset 0 0 0 8px #2a1d16, 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+h1 { margin: 0 0 8px; font-size: 40px; letter-spacing: 0.04em; }
+.example, .count, .carrying, .tick, .compound, .place, .pace { margin: 0 0 10px; color: #d7c3a4; }
+.tools { margin: 0 0 16px; }
+.reset, #theatre, #resume, #outside, #home {
+  border: 1px solid #8a6a45;
+  border-radius: 8px;
+  background: #2a1d16;
+  color: inherit;
+  font: inherit;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.wall, .dig, .outer { display: grid; gap: 14px; }
+.wall { grid-template-columns: repeat(4, 1fr); }
+.dig { grid-template-columns: repeat(6, 1fr); margin-top: 18px; }
+.outer { grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
+.socket, .tile {
+  min-height: 72px;
+  padding: 12px;
+  border-radius: 12px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.socket.lit {
+  border: 2px solid #8a6a45;
+  background: radial-gradient(circle at 50% 30%, #f0c27a, #8a4b16 72%);
+  box-shadow: 0 0 18px rgba(240, 180, 80, 0.45);
+}
+.socket.desired { border: 2px solid #6d675e; background: #4a463f; color: #b9b3a8; }
+.socket.desired.field-notes { border: 2px dashed #c9a36a; background: #3a342c; color: #f4efe4; }
+.tile.rock { border: 2px solid #5c5148; background: #3b342c; }
+.tile.digging { border: 2px solid #c9842a; background: #8a5a22; }
+.tile.dug { border: 2px solid #6a5030; background: #6b4a2a; cursor: default; }
+.tile.ground { border: 2px solid #3d4a32; background: #243028; cursor: default; }
+.tile.node { border: 2px solid #8a6a45; background: #3d4a32; }
+.tile.taken { border: 2px solid #4a463f; background: #2a2622; color: #b9b3a8; cursor: default; }
+.tile.wildlife { border: 2px solid #5a6a48; background: #2a3324; }
+.tile.wildlife.seen { border: 2px solid #7a8a62; background: #3a4630; }
+.theatre-bar { margin: 0 0 16px; }
+#scrub { width: 100%; }
+.pair { position: relative; height: 72px; margin: 0 0 12px; }
+.player { position: absolute; left: 8px; bottom: 8px; width: 22px; height: 32px; border-radius: 8px 8px 4px 4px; background: #d7c3a4; }
+.ghost {
+  position: absolute; left: 40px; bottom: 22px; width: 28px; height: 34px;
+  border-radius: 16px 16px 12px 12px; background: rgba(220, 236, 255, 0.85);
+  box-shadow: 0 0 12px rgba(180, 210, 255, 0.8);
+  animation: float 1.6s ease-in-out infinite;
+}
+.ghost:before, .ghost:after { content: ""; position: absolute; top: 12px; width: 6px; height: 6px; border-radius: 50%; background: #1c1510; }
+.ghost:before { left: 6px; }
+.ghost:after { right: 6px; }
+.bubble { position: absolute; left: 78px; top: 0; margin: 0; max-width: 420px; color: #f4efe4; }
+.ask { margin: 0 0 12px; }
+.ask input { font: inherit; padding: 6px; }
+@keyframes float { 50% { transform: translateY(-8px); } }
+.socket-mark { display: block; font-size: 15px; line-height: 1.35; }
+.card, .journal {
+  max-width: 880px;
+  margin: 18px auto 0;
+  padding: 16px 18px;
+  border: 1px solid #6a5340;
+  background: #1c1510;
+}
+.journal { margin: 18px 0 0; }
+.journal h2, .card h2 { margin: 0 0 6px; font-size: 22px; }
+.journal ul { margin: 0; padding-left: 18px; }
+.journal li { margin: 0 0 4px; }
+.card p, .journal p { margin: 0 0 8px; line-height: 1.45; }
+@media (max-width: 720px) {
+  .wall { grid-template-columns: repeat(2, 1fr); }
+  .dig { grid-template-columns: repeat(3, 1fr); }
+  .outer { grid-template-columns: repeat(2, 1fr); }
+}

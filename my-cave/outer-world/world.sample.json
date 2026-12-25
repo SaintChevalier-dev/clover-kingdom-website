@@ -1,0 +1,42 @@
+{
+  "label": "EXAMPLE DATA. Not a live map. Not a sealed camera.",
+  "width": 16,
+  "height": 12,
+  "entrance": { "x": 2, "y": 2 },
+  "water": [
+    { "x": 6, "y": 2 },
+    { "x": 6, "y": 1 },
+    { "x": 6, "y": 3 }
+  ],
+  "rock": [
+    { "x": 1, "y": 4 }
+  ],
+  "items": [
+    {
+      "id": "n1",
+      "x": 5,
+      "y": 2,
+      "name": "Example Trail Mark",
+      "kind": "plugin",
+      "unlocks": "Wakes a mark back to the cave mouth. EXAMPLE DATA. No live call."
+    },
+    {
+      "id": "n3",
+      "x": 8,
+      "y": 4,
+      "name": "Example Buried Compass",
+      "kind": "plugin",
+      "unlocks": "Wakes a direction on the outer grid. EXAMPLE DATA. No live call."
+    }
+  ],
+  "wildlife": [
+    {
+      "id": "w1",
+      "x": 5,
+      "y": 3,
+      "name": "Example Scout",
+      "species": "Troodon",
+      "note": "Seen beside the trail. Combat rules are not written."
+    }
+  ]
+}

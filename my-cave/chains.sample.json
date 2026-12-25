@@ -1,0 +1,10 @@
+{
+  "label": "EXAMPLE DATA. Not a live service. Not a real tool call.",
+  "chains": [
+    {
+      "needs": ["Example Weather Node", "Example Farming Node"],
+      "name": "Example Automated Food",
+      "wakes": "Weather reading feeds the food plot. EXAMPLE DATA. No live call."
+    }
+  ]
+}
