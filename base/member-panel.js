@@ -32,6 +32,29 @@
     renderSeatStatus();
     renderOwnerLink(signed && me.isOwner === true);
     var contact = $("bug-contact-row"); if (contact) contact.hidden = signed; /* logged in: the report is tied to the login server-side */
+    renderMyEssence(signed && paid(me));
+  }
+
+  /* Your Essence (2026-12-22 draft, build order 2026-12-19 step 5). Shown only to a signed-in Member (or the owner).
+     GET /api/ess/me returns the session's own row: held_ess and seat_essence / tier, kept apart and never added.
+     Anything but a 200 (guest 401, unpaid 402, not deployed yet) hides the block. Read-only; text only (textContent). */
+  var essSeq = 0;
+  function whole(v) { return (typeof v === "number" && isFinite(v)) ? Math.floor(v) : 0; }
+  function renderMyEssence(show) {
+    var box = $("my-essence"); if (!box) return;
+    var seq = ++essSeq;
+    if (!show) { box.hidden = true; return; }
+    fetch(AUTH + "/api/ess/me", { credentials: "include", cache: "no-store" })
+      .then(function (r) { if (r.status !== 200) throw new Error("status " + r.status); return r.json(); })
+      .then(function (d) {
+        if (seq !== essSeq) return;
+        var h = $("my-essence-held"), se = $("my-essence-seat"), t = $("my-essence-tier");
+        if (h) h.textContent = String(whole(d && d.held_ess));
+        if (se) se.textContent = String(whole(d && d.seat_essence));
+        if (t) t.textContent = (d && typeof d.tier === "string" && d.tier) ? d.tier.slice(0, 20) : "Seed";
+        box.hidden = false;
+      })
+      .catch(function () { if (seq === essSeq) box.hidden = true; });
   }
 
   /* Owner-only door to the penalty panel (Level 1 Guest lock / Level 2 Block). The link does not exist in the page for anyone else:

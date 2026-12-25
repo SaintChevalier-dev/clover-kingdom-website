@@ -59,3 +59,11 @@ body.sage-open #login-options:not([hidden]) * { visibility: visible; }
    Sage's chat is open at the same time. */
 body:has(#membership-required:not([hidden])) .ck-topbar { z-index: 61; }
 body:has(#membership-required:not([hidden])) .base > .login { z-index: 61 !important; }
+/* Your Essence (2026-12-22 draft, step 5): same card as the seat key panel. */
+.ck-myess[hidden] { display: none; }
+.ck-myess-list { margin: 0 0 8px; }
+.ck-myess-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 3px 0; border-bottom: 1px solid rgba(201,164,76,.15); }
+.ck-myess-list dt { font-size: 12px; color: #cfc8b6; white-space: nowrap; }
+.ck-myess-list dd { margin: 0; font-size: 14px; color: #ffe9b8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ck-myess-sub { color: #9e978a; font-size: 11px; }
+.ck-myess-tier { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 999px; border: 1px solid rgba(201,164,76,.55); color: #e8c877; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
