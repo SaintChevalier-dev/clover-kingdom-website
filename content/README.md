@@ -9,7 +9,7 @@ If the JSON can't load, the page's static text stays.
 - Text fields: `title`, `intro`, `sections.N.heading`, `sections.N.kicker`, `sections.N.paragraphs.M`,
   `sections.N.items.M` (or its `title` / `text`), `sections.N.links.M.label`, `sections.N.links.M.href`.
 - Add: a paragraph, item or link to a section, or a new section (caps: 12 sections, 8 paragraphs, 16 items, 6 links).
-- Remove: Jacob's admin session only.
+- Remove: Saint Chevalier's admin session only.
 - Never: HTML, scripts, CSS, CSP, the Worker, auth, the privacy page, the SI door files, `id` / `list` / layout keys,
   or a seat's name on the seats page (admin only).
 
@@ -22,6 +22,6 @@ If the JSON can't load, the page's static text stays.
    phone numbers, private Kingdom names), invented acronyms or name meanings, prices or claims not in the notes,
    impersonation, size limits. Blocked proposals are logged with the reason.
 4. Preview in the book with Approve / Discard.
-5. Approve: when the kill switch is live, the Worker opens a pull request from a `sage-edits-<id>` branch and Jacob's
+5. Approve: when the kill switch is live, the Worker opens a pull request from a `sage-edits-<id>` branch and Saint Chevalier's
    session can merge it. The switch stays in dry run until he says otherwise: Approve shows the GitHub steps and sends nothing.
 6. Every step is in the Worker's audit log (who, when, diff, Knight verdict, PR link). Kill switch: `SAGE_EDITS`.

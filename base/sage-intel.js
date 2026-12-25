@@ -3,7 +3,7 @@
    1) base/assets/intel-feed.json (same origin): seats append entries { id, target: "d" | "e" | "github", title, ts }. Paragon entries come in this way.
    2) New commits on main are added to that same feed by the GitHub Actions workflow (.github/workflows/intel-feed.yml) with target "github".
       The browser never calls GitHub itself (no third-party CSP change, no rate-limit errors).
-   The idle "research" loop is OFF by default: she only shelves on real feed entries (Jacob's no-aimless-motion rule). ?research=1 opts in.
+   The idle "research" loop is OFF by default: she only shelves on real feed entries (Saint Chevalier's no-aimless-motion rule). ?research=1 opts in.
    Everything that reaches the room goes through sanitize(): no private paths, no names or e-mails, no links, no long tokens. Debug: window.__CKW_SHELVE("d" | "e" | "github", "title") and ?shelve=1 (or ?shelve=e) shelve one book at load. */
 
 const FEED_URL = "/base/assets/intel-feed.json";

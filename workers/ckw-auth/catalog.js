@@ -1,4 +1,4 @@
-// Kingdom community catalogue + universe item finder (Jacob 2026-12-13 4:23 PM CT). Migration 0017_catalog.sql. No imports beyond universe-search.js.
+// Kingdom community catalogue + universe item finder (Saint Chevalier 2026-12-13 4:23 PM CT). Migration 0017_catalog.sql. No imports beyond universe-search.js.
 // Every step is optional for the person: search only, buy direct at the seller, add the item to the Kingdom catalogue, tap "I own this",
 // write a short XP intel note, or stop anywhere. Sage never pitches.
 // - POST /api/universe/find   { query, web? }  approved community items first, then the open web (product results with the seller's own link).

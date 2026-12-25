@@ -184,7 +184,7 @@ test("append-only and supply locks: UPDATE/DELETE refused; pending or activity r
   assert.throws(() => db.exec("DELETE FROM ess_events WHERE id = 'a'"), /append-only/);
   assert.throws(() => db.exec("INSERT INTO ess_events (id, recorded_at, source, event_kind, status, unit, livemode, ess_delta) VALUES ('b', 't', 'stripe_webhook', 'sale_observed', 'pending_seal', 'ESS', 1, 1)"), /no supply/);
   assert.throws(() => db.exec("INSERT INTO ess_events (id, recorded_at, source, event_kind, status, unit, ess_delta) VALUES ('c', 't', 'activity', 'quest_completion', 'logged', 'CKE', 1)"), /ESS supply/);
-  assert.throws(() => db.exec("INSERT INTO ess_events (id, recorded_at, source, event_kind, status, unit, ess_delta) VALUES ('d', 't', 'stripe_webhook', 'sale_observed', 'sealed', 'ESS', 1)"), /Jacob-sealed/);
+  assert.throws(() => db.exec("INSERT INTO ess_events (id, recorded_at, source, event_kind, status, unit, ess_delta) VALUES ('d', 't', 'stripe_webhook', 'sale_observed', 'sealed', 'ESS', 1)"), /Saint Chevalier-sealed/);
   db.exec("INSERT INTO ess_events (id, recorded_at, source, event_kind, status, unit, mk, cke_delta) VALUES ('e', 't', 'activity', 'playtest', 'logged', 'CKE', 'MK#001', 5)");
   db.exec("INSERT INTO ess_events (id, recorded_at, source, event_kind, status, unit, refers_to, ledger_event_id, ess_delta) VALUES ('f', 't', 'ledger', 'seal_recorded', 'sealed', 'ESS', 'a', 'ledger-1', 1)");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ess_events").get().n, 3);

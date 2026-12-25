@@ -1,4 +1,4 @@
-// AGENTIC CALENDAR FEED (Jacob 2026-12-12: "our own webverse into our social media ... posts exist in the calendar ... forever,
+// AGENTIC CALENDAR FEED (Saint Chevalier 2026-12-12: "our own webverse into our social media ... posts exist in the calendar ... forever,
 // we can even go back and fix posts" and "we gotta add a way for others to [interact]"). Additive: tables from migration 0011 only.
 // Public read (no metrics: no likes, no views, no counts beyond the post list itself). Owner creates and edits (revision += 1).
 // Paid Members and the owner reply (plain text, clamped, rendered with textContent on the site). Nothing here deletes a row:

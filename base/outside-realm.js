@@ -1,4 +1,4 @@
-/* The Outside Realm (2026-12-13, Jacob green-lit). Step out of the Kingdom hall onto the open Clover Kingdom grounds.
+/* The Outside Realm (2026-12-13, Saint Chevalier green-lit). Step out of the Kingdom hall onto the open Clover Kingdom grounds.
    - The way out: a dark iron-bound door on the hall's left wall (beside the Agentic Calendar), lintel "THE OUTSIDE REALM".
      Click / tap it, or walk into it. Outside, the keep's own door (behind you as you arrive) takes you back in, and so does the
      "Back to the hall" button.

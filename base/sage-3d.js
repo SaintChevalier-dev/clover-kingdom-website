@@ -45,7 +45,7 @@ const flags = {};
 let DT_MAX = 0.05; /* ?dtmax= (review captures on slow software GL only) */
 try { new URLSearchParams(location.search).forEach((v, k) => { flags[k] = v; }); } catch (e) {}
 if (+flags.dtmax > 0) DT_MAX = Math.min(0.25, +flags.dtmax);
-/* Floating pose (Jacob 2026-12-13: "no more walking. an actual floating pose when wishing to move"). Whenever Sage travels across the room she
+/* Floating pose (Saint Chevalier 2026-12-13: "no more walking. an actual floating pose when wishing to move"). Whenever Sage travels across the room she
    lifts off the floor into a calm Holy Knight levitation (no stride, no knee pumping): body up 0.20 m (+/- 0.025 slow bob, so 0.175-0.225 off the tile), a small lean along
    her travel, ARMS CROSSED over the waist, LEGS TOGETHER (thighs adducted, shins trailing a little, toes pointed), wings swept back. FLOAT.w eases
    0..1 in and out (smoothstep) so she never pops between standing / seated and gliding. ?walk=1 restores the old procedural walk for comparison;
@@ -54,13 +54,13 @@ const FLOAT_ON = flags.walk !== "1";
 const FLOAT = { w: 0, p: 0, want: 0, speed: 0, lift: 0, lastX: 0, lastZ: 0, init: false, hold: flags.float === "hold" };
 const FLOAT_POSE = { thighIn: 0.16, thighBack: 0.06, shinIn: 0.10, shinBackL: 0.30, shinBackR: 0.42, upperOut: 0.0, upperFwd: 0.42, foreAcross: 1.0, foreUp: -0.14, foreFwd: 0.12 };
 const FLOAT_LIFT = 0.20, FLOAT_BOB = 0.025; /* 2026-12-13: a low, regal glide: 0.175-0.225 m off the stone (was 0.45 +/- 0.05) */
-/* Arms lowered (Jacob 2026-12-13 1:49 PM): idle floating keeps her ARMS CROSSED exactly as before. While she answers a prompt or speaks in chat,
+/* Arms lowered (Saint Chevalier 2026-12-13 1:49 PM): idle floating keeps her ARMS CROSSED exactly as before. While she answers a prompt or speaks in chat,
    and while she moves to or uses an item in the room (a shelf visit), she lets her arms down, relaxed at her sides, with a natural ease, and folds
    them again when she is done. ?arms=crossed keeps the old always-crossed arms for comparison. */
 const ARMS_DOWN_ON = flags.arms !== "crossed";
 const ARMS = { p: 0, w: 0, want: 0, speak: 0, item: 0 };
 const ARMS_DOWN = { upperOut: 0.13, upperFwd: 0.05, foreOut: 0.05, foreFwd: 0.24 };
-/* Essence gestures (Jacob 2026-12-13 1:53 PM, next steps 1-2). Everything Sage works in the room she works by essence, like magic:
+/* Essence gestures (Saint Chevalier 2026-12-13 1:53 PM, next steps 1-2). Everything Sage works in the room she works by essence, like magic:
    (1) when the UNIVERSE screen updates (a search lands or a portal opens), she turns toward it, raises an open hand, and a gold essence
        trail flows from her hand to the screen; (2) when she consults a shelf, she reaches deliberately toward it and the book's glow and
        lift play in time with the reach. ?gesture=0 turns both off for comparison. */
@@ -836,7 +836,7 @@ function layoutYard(yard, camera, renderer) {
       if (pc === "old") { px = 0.2; lx = 0.2; pz = 6.8; } else if (pc === "prev") { px = 0.6; lx = 0.8; pz = 6.8; } else if (pc && /^[-\d.]+,[-\d.]+,[-\d.]+$/.test(pc)) [px, lx, pz] = pc.split(",").map(Number);
       camera.fov = 50; camera.position.set(px, 1.5, pz); camera.lookAt(lx, 1.0, 0);
     }
-    else { camera.fov = 50; camera.position.set(0.4, 1.7, 4.8); camera.lookAt(0.4, 0.95, 0); } /* Dec 13 (Jacob 3:02 PM): wider desktop field of view, 38 -> 50 (+12 deg); phones/narrow (<= 900 px) keep 50 */
+    else { camera.fov = 50; camera.position.set(0.4, 1.7, 4.8); camera.lookAt(0.4, 0.95, 0); } /* Dec 13 (Saint Chevalier 3:02 PM): wider desktop field of view, 38 -> 50 (+12 deg); phones/narrow (<= 900 px) keep 50 */
     camera.updateProjectionMatrix();
   }
   if (renderer) {
@@ -1511,7 +1511,7 @@ async function boot() {
   const KEEP = [{ x: 0, z: 0, r: 1.34 }, { x: CHAIR_DIR.x * CHAIR_R, z: CHAIR_DIR.z * CHAIR_R, r: 1.0 }];
   const AREA = PHONE ? { x0: -0.6, x1: 1.3, z0: -0.4, z1: 2.0 } : { x0: -1.2, x1: 2.2, z0: -0.9, z1: 1.8 };
   const inKeep = (x, z, pad) => KEEP.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + (pad || 0));
-  /* Jacob 2026-11-28: no pacing, no wandering, no aimless motion. Every walk entry point is a no-op. */
+  /* Saint Chevalier 2026-11-28: no pacing, no wandering, no aimless motion. Every walk entry point is a no-op. */
   const NO_PACING = true;
   function wanderTarget() {
     if (NO_PACING) return { x: sage.position.x, z: sage.position.z };
@@ -2766,7 +2766,7 @@ async function boot() {
       R: { t: [-0.05, 0.035, 0.19], pole: [-0.8, -0.3, -0.3], fd: [0.75, -0.62, 0.05], up: [0, 0.1, -1] },
       hw: 1, err: { L: 0, R: 0 }, reach: { L: null, R: null } };
     /* Natural hang: short arms on this rig only reach the upper thigh (shoulder-to-wrist ~0.42 m). Elbows slightly bent, palms inward, fingers down. */
-    /* Nov 29 (Jacob: "holding too close to her sides"): the old targets hung the wrists straight under the shoulders (elbows 175 deg,
+    /* Nov 29 (Saint Chevalier: "holding too close to her sides"): the old targets hung the wrists straight under the shoulders (elbows 175 deg,
        hands flat on the thigh plates). Now the wrists sit ~7 cm out and ~12 cm forward of the shoulder line, so the upper arm angles
        out past the hip armour, the elbow softens to ~150 deg (pole back and a little out) and the forearm hangs slightly forward.
        Palm axis measured on this rig: up = [0,0,-1] turns the palms to face the thighs (edge-on from the front); a little +x/-x turns
@@ -2775,7 +2775,7 @@ async function boot() {
       L: { t: [0.21, -0.13, 0.06], pole: [0.85, -0.1, -0.15], fd: [0.12, -0.94, 0.32], up: [-0.55, 0.05, -0.83] },
       R: { t: [-0.20, -0.12, 0.05], pole: [-0.85, -0.1, -0.15], fd: [-0.10, -0.94, 0.30], up: [0.55, 0.05, -0.83] }
     } : P4 ? {
-      /* pass 4 (Jacob Dec 10: "the hands just stay str8 out to the side always"): the Nov 29 targets put each wrist ~9 cm outside the
+      /* pass 4 (Saint Chevalier Dec 10: "the hands just stay str8 out to the side always"): the Nov 29 targets put each wrist ~9 cm outside the
          shoulder line with the elbow at ~155 deg, which reads as an A-pose from the front. Now the wrists hang ~3 cm inside the shoulder
          line, at the side of the thigh and ~13 cm forward, the upper arms come in to the ribs (pole back, barely out) and the elbows soften
          to ~135-140 deg. The body guard still keeps the fingers off the hip armour. */
@@ -2819,10 +2819,10 @@ async function boot() {
       else { S.th -= 0.18 * e * (0.5 + 0.5 * Math.sin(g.age * 7)); S.dc -= 0.1 * e * (0.5 + 0.5 * Math.sin(g.age * 7 + 1)); }
       if (g.age > g.a + g.h + g.b) { LIFE.g = null; LIFE.next = 6 + Math.random() * 8; }
     }
-    /* Nov 29 b (Jacob 3:05 AM: "left hand curls in at the hip, right hand clips into the armour"): the wrist now continues the
+    /* Nov 29 b (Saint Chevalier 3:05 AM: "left hand curls in at the hip, right hand clips into the armour"): the wrist now continues the
        forearm line (fdFollow 0.8 of the forearm direction, so it never kinks in), palms only just turned to the thighs, hands 1 cm
        further out. Clipping anywhere in the cycle (sitting, seated, talking) is handled by the body clearance guard below. */
-    /* Nov 29 c (Jacob 3:53 AM: "the wrists are messed up while sage is looking"): the palm is NOT hand-bone +Z on this rig. Measured two ways
+    /* Nov 29 c (Saint Chevalier 3:53 AM: "the wrists are messed up while sage is looking"): the palm is NOT hand-bone +Z on this rig. Measured two ways
        (finger geometry: middle-finger line x index-minus-pinky; and the bind T-pose, palms down) the palm normal in hand-bone space is
        L (0.81,0.06,0.58) / R (-0.77,-0.05,0.64), ~40 deg off +Z. Rolling +Z "toward her" turned the real palms out and back and twisted
        each wrist ~160 deg against its forearm (the candy-wrap he saw). `up` is now where the true palm faces: the thighs, a little back. */
@@ -3054,12 +3054,12 @@ async function boot() {
     const RELAX = flags.hands === "old"
       ? { curl: { Index: 0.12, Middle: 0.15, Ring: 0.18, Pinky: 0.22 }, k2: 0.8, k3: 0.5, spread: { Index: 0, Middle: 0, Ring: 0, Pinky: 0 },
         thumb: [-0.25, 0, -0.15], thumb2: -0.08, thumb3: 0, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } }
-      /* Dec 11 (Jacob, armored gloves: "straighten out the fingers for sure they should not be curled"): with the gauntlets on, the fingers
+      /* Dec 11 (Saint Chevalier, armored gloves: "straighten out the fingers for sure they should not be curled"): with the gauntlets on, the fingers
          hang straight and relaxed, only the slightest resting bend, and the thumb lies alongside the index. ?gauntlets=0 brings back pass 4's curl. */
       : GLOVED ? { curl: { Index: 0.05, Middle: 0.06, Ring: 0.07, Pinky: 0.08 }, k2: 0.6, k3: 0.35, spread: { Index: -0.03, Middle: -0.01, Ring: 0.01, Pinky: 0.03 },
         thumb: [-0.12, 0, -0.12], thumb2: -0.05, thumb3: -0.03, dc: 0.25, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } }
       : P4 ? { thumbRz: 1.25, curl: { Index: 0.58, Middle: 0.66, Ring: 0.74, Pinky: 0.82 }, k2: 1.3, k3: 0.85, spread: { Index: -0.09, Middle: -0.03, Ring: 0.05, Pinky: 0.1 },
-        /* Dec 10 (Jacob: spider legs): a deeper curl and the fingers drawn closer together than pass 4, so the hand reads relaxed from the front */
+        /* Dec 10 (Saint Chevalier: spider legs): a deeper curl and the fingers drawn closer together than pass 4, so the hand reads relaxed from the front */
         /* pass 4: a deeper resting cascade (a relaxed hand is never flat), the fingers drawn slightly together (the pass-3 fan read as splayed), and
            the thumb folded in toward the index (thumb z: - tucks, + sticks out; measured) */
         thumb: [-0.3, 0, -0.85], thumb2: -0.25, thumb3: -0.2, phase: { Index: 0.2, Middle: 1.1, Ring: 2.0, Pinky: 2.8 } }
@@ -3084,7 +3084,7 @@ async function boot() {
         rot(by[P + "HandThumb3"], 0, 0, RELAX.thumb3 * m * k);
       }
     }
-    /* Universe gesture (Dec 13, Jacob: the raised hand read relaxed): the right hand opens, palm toward THE UNIVERSE screen. The fingers
+    /* Universe gesture (Dec 13, Saint Chevalier: the raised hand read relaxed): the right hand opens, palm toward THE UNIVERSE screen. The fingers
        un-curl from the resting cascade and fan a little, the thumb comes out, and the hand rolls so the true palm normal (PALM.R) faces
        the screen. Weighted by the gesture (eases in and out with it); nothing else in the pose changes. */
     const OPEN_FAN = { Index: 0.12, Middle: 0.04, Ring: -0.05, Pinky: -0.13 };
@@ -3507,7 +3507,7 @@ async function boot() {
         const f = FACE ? FACE.cur : null;
         const ax = f ? (-0.07 * f.think + 0.05 * f.attentive) : 0, az = f ? (0.07 * f.think + 0.035 * f.smile) : 0;
         rot(gazeBones.h, ax * T.w, 0, (tiltV + az) * T.w);
-        /* speaking emotes (Jacob 2026-12-13 1:53 PM): while she answers, slow, small nods and head tilts, never mechanical */
+        /* speaking emotes (Saint Chevalier 2026-12-13 1:53 PM): while she answers, slow, small nods and head tilts, never mechanical */
         if (FLOAT_ON && ARMS_DOWN_ON && ARMS.speak > 0.01 && !reduce.matches) {
           const e = ARMS.speak * T.w, tt = tAll;
           rot(gazeBones.h, e * (0.035 * Math.sin(tt * 2.3) + 0.015 * Math.sin(tt * 4.1 + 0.7)), e * 0.03 * Math.sin(tt * 0.9), e * 0.045 * Math.sin(tt * 0.75 + 1.3));
@@ -3956,7 +3956,7 @@ async function boot() {
 
   const clipDur = (n) => (clips[n] ? clips[n].duration / ((n === "Sit_Down" || n === "Stand_Up") ? TRANS_SPEED : 1) : 1.5);
   const playT = (n) => { playClip(n, false); if (action && currentClip === n) action.timeScale = TRANS_SPEED; };
-  /* Floating lift: Sage never stands flat-footed on the floor (Jacob 2026-12-13). She either sits in her chair (seated/sitting)
+  /* Floating lift: Sage never stands flat-footed on the floor (Saint Chevalier 2026-12-13). She either sits in her chair (seated/sitting)
      or floats continuously at 0.45 m with a slow angelic hover bob whenever out of the chair (idle, writing, shelving, or gliding). */
   function floatLift(dt) {
     if (!FLOAT_ON) return;

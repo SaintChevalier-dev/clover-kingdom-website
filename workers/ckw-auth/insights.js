@@ -1,4 +1,4 @@
-// Anonymous usage counters + the owner's insights read (2026-12-13, Jacob 4:52 PM CT: layer features on now, strip back by what people
+// Anonymous usage counters + the owner's insights read (2026-12-13, Saint Chevalier 4:52 PM CT: layer features on now, strip back by what people
 // actually use, ask about and want). Migration 0020.
 // PRIVACY: only counts are stored (day, feature, detail, Guest/Member, device size, number). No IP, cookie id, account id or user agent is
 // read into storage. The Owner's own visits are dropped, a browser that sends Do Not Track / Global Privacy Control is dropped, and the

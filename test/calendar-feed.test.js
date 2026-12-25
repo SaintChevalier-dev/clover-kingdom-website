@@ -1,4 +1,4 @@
-// Agentic Calendar Feed (Jacob 2026-12-12): the live feed on the wall calendar, the Calendar Feed panel, owner tools, Member replies,
+// Agentic Calendar Feed (Saint Chevalier 2026-12-12): the live feed on the wall calendar, the Calendar Feed panel, owner tools, Member replies,
 // Sage's calendar directive, and the pinned HUD (no "Last edited", no page scroll).
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -1,5 +1,5 @@
 "use strict";
-/* Anonymous usage counters (2026-12-13, Jacob 4:52 PM CT): the Kingdom layers features on now and strips back by what people actually use.
+/* Anonymous usage counters (2026-12-13, Saint Chevalier 4:52 PM CT): the Kingdom layers features on now and strips back by what people actually use.
    WHAT THIS DOES: counts "this feature was used / this room was opened" and sends the counts, batched, to auth.cloverkingdom.net POST /api/beacon.
    WHAT IT NEVER DOES: nothing kept in the browser, no cookie, no id of any kind, no text anyone types, no clicks' positions, no page URLs beyond the room name.
    Do Not Track and Global Privacy Control switch it off completely (nothing is queued or sent). The server adds Guest-or-Member itself and drops the Owner. */

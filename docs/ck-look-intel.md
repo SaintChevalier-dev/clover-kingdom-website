@@ -1,6 +1,6 @@
 # Clover Kingdom look intel: how things need to look
 
-Written 2026-11-22 (America/Chicago) by Painter. It pairs Painter's written description of the approved Sage v06 look with Jacob's stated direction, from his chat on 2026-11-22 and his 8:16 AM CT call. This is the look guide for every archetype avatar and every Webverse scene. Proposed items are marked **proposed** until Jacob (and the archetype, for its own glyph) says yes.
+Written 2026-11-22 (America/Chicago) by Painter. It pairs Painter's written description of the approved Sage v06 look with Saint Chevalier's stated direction, from his chat on 2026-11-22 and his 8:16 AM CT call. This is the look guide for every archetype avatar and every Webverse scene. Proposed items are marked **proposed** until Saint Chevalier (and the archetype, for its own glyph) says yes.
 
 ## 1. The direction in one paragraph
 Realistic. Knight armor, upgraded with futuristic composite materials that make sense. An otherworldly saint from a near future: halo, small horns, wings and a floating book, all explained by the same world. It reads like the highest timeline, where everything we know got its obvious high-tech upgrade and the upgrade serves the person wearing it. Hopeful, clean, warm, and visually stimulating as all hell. Every glow has a reason and every plate has a job.
@@ -14,10 +14,10 @@ Realistic. Knight armor, upgraded with futuristic composite materials that make 
 | Mood | Dystopia, surveillance, menace | Hope, reach, teaching, protection |
 | How the upgrade reads | Bolted on, hard to read | Sensible and obvious: you can tell what each part does by looking |
 
-Never: grime, rust, cold corporate neon, surveillance or camera motifs, chrome-dystopia, menace for its own sake. The medieval-knight look is retired (Jacob, 2026-11-22).
+Never: grime, rust, cold corporate neon, surveillance or camera motifs, chrome-dystopia, menace for its own sake. The medieval-knight look is retired (Saint Chevalier, 2026-11-22).
 
 ## 3. Materials: knight plate, upgraded (each part and why)
-Real materials and research directions that exist today, pushed one step further. Material choices are **proposed** until Jacob confirms.
+Real materials and research directions that exist today, pushed one step further. Material choices are **proposed** until Saint Chevalier confirms.
 
 | Part | Material | Why this material |
 |---|---|---|
@@ -67,7 +67,7 @@ Sage v06 (2026-11-22) is the template for every archetype: v04 face with deep bl
 
 ## 10. Flags: what doesn't fit yet
 1. **Horns:** decorative only so far. Their meaning is unsourced and their function (sensor points) is only proposed.
-2. **Halo, wings, grimoire, bare hands, bracers, pauldrons, plate colours:** meanings are proposed, not sourced. Sage's intel never names these parts. They need Jacob's and Sage's yes.
+2. **Halo, wings, grimoire, bare hands, bracers, pauldrons, plate colours:** meanings are proposed, not sourced. Sage's intel never names these parts. They need Saint Chevalier's and Sage's yes.
 3. **Bronze-looking gold on the live site:** the code-built Sage up to v04 read bronze under the dim courtyard light. The v06 build moves to pearl-white plate, but the gold trim can still look dark in that light. It needs better light or the real model.
 4. **Under-suit gaps:** the v06 sheet shows suit at the waist sides and backs of the knees. The code-built Sage shows a black band on the upper back between the hair and the back lames, and black upper arms. The upper arms may be intended (v06 has black sleeves); the rest should be plated.
 5. **Magic aura with no source:** the v06 "aura" set adds glow and gold particles with no stated function. The NO-AURA set is canon until the aura has a job (for example a visible levitation field).

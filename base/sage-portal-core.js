@@ -1,5 +1,5 @@
 /* THE UNIVERSE portal: pure helpers (no DOM, no three.js) shared by the viewer (sage-portal.js), the 3D portal (sage-universe.js)
-   and the tests. Jacob 2026-12-12: the portal opens sites on command. The page never trusts a reply's JSON: every URL passes
+   and the tests. Saint Chevalier 2026-12-12: the portal opens sites on command. The page never trusts a reply's JSON: every URL passes
    safeUrl() (https only, public hostname, no credentials, no private / loopback / link-local addresses) and every title is clamped.
    Contract shared with ck-sage-live: reply.portal = { action: "open", url: "https://...", title: "..." } or { action: "close" }. */
 

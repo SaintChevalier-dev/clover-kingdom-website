@@ -2,7 +2,7 @@
 // Called by billing.js handleWebhook AFTER signature, age, connected-account, livemode and duplicate checks,
 // and after the existing billing work. It only ever appends a 'pending_seal' row with ess_delta 0.
 // It never mints, never writes ess_accounts, never writes the Kingdom ledger, never changes supply (locks-v1,
-// Jacob 2026-12-08: live supply stays 0 until Jacob seals). Every failure is caught and logged; billing is never affected.
+// Saint Chevalier 2026-12-08: live supply stays 0 until Saint Chevalier seals). Every failure is caught and logged; billing is never affected.
 // No buyer name, email, card or address is read or stored.
 
 // Live payment links, read-only from Stripe on 2026-12-25 (account Scroll, livemode). See

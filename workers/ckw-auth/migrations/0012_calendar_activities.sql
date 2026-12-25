@@ -1,4 +1,4 @@
--- 0012: Agentic Calendar activities (Jacob 2026-12-13, t4290u: "each day in the calendar can be clicked on ... see all of the day's posted
+-- 0012: Agentic Calendar activities (Saint Chevalier 2026-12-13, t4290u: "each day in the calendar can be clicked on ... see all of the day's posted
 -- activities ... see who wants to schedule what and sign up for what"). Additive only: new columns with safe defaults on calendar_posts
 -- (existing rows stay intact and stay public), one new table for sign-ups (RSVP roster state, not a metric), and indexes. Run ONCE.
 -- Note: calendar_posts.kind already exists (0011, default 'announcement'); the new kinds (activity, quest, milestone, update) are

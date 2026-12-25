@@ -1,5 +1,5 @@
 -- Revocation targets and Stripe cancel retry marker. Add only, never delete.
--- Run after 0007. Apply on a preview or local D1 first. Do not apply to production until Jacob says to go live.
+-- Run after 0007. Apply on a preview or local D1 first. Do not apply to production until Saint Chevalier says to go live.
 -- target_id: an 'unrevoke' row names the one revoke row it undoes. NULL on revoke rows.
 -- stripe_cancel_pending: 1 when the Stripe subscription cancel failed or was inert; retried on the next webhook or owner call.
 ALTER TABLE member_revocations ADD COLUMN target_id INTEGER;

@@ -1,8 +1,8 @@
 /* ESSENCE RULES: every number that decides how much Essence an action is worth lives in this one file.
-   Jacob's rules (2026-12-13): everyone earns at the same rate, measured by real contribution; grinding one subject without
+   Saint Chevalier's rules (2026-12-13): everyone earns at the same rate, measured by real contribution; grinding one subject without
    building, creating, partying or automating earns less and less, while specialists who keep producing are not capped;
    no farming, scamming or cheating; Guests keep nothing; bought boosts never count toward Family rank (no boosts exist yet).
-   APPROVED: Jacob accepted these defaults on 2026-12-13 at 9:00 PM CT ("lets finish everything"). Change them here and nowhere else.
+   APPROVED: Saint Chevalier accepted these defaults on 2026-12-13 at 9:00 PM CT ("lets finish everything"). Change them here and nowhere else.
    This file is copied byte for byte to /base/essence-config.js (a test fails if the two differ), so the Guest preview on the
    page uses the very same numbers as the server. The server is the only place Essence is ever decided for a Member. */
 export const ESSENCE_CONFIG = Object.freeze({

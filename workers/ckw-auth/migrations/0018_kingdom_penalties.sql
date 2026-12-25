@@ -1,4 +1,4 @@
--- Kingdom penalty ladder (Jacob 2026-12-13 4:29 PM CT). Add only, never delete: a penalty is lifted (lifted_at), never erased.
+-- Kingdom penalty ladder (Saint Chevalier 2026-12-13 4:29 PM CT). Add only, never delete: a penalty is lifted (lifted_at), never erased.
 --   Level 1 "Guest lock": the person may still visit as a Guest but can never become or stay a Member.
 --   Level 2 "Block from the Kingdom": the account is banned (members.blocked) and the network is refused by the auth Worker.
 -- IPs are stored ONLY as salted hashes (BUG_IP_SALT, same hash as webverse_bug_reports.ip_hash) plus a masked hint for the owner's eyes.

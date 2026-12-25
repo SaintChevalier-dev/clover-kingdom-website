@@ -391,7 +391,7 @@ body.ckw-in-study .library-ui { display: none; }
 @media (max-width: 600px) { .library-ui .library-shelf { font-size: 10.5px; padding: 2px 8px; } .library-ui .library-title { font-size: 10.5px; top: 36px; } }
 /* (restored 2026-12-12: these rules were dropped by accident on Dec 5, so the label wrapper sat in the page flow and added a vertical scrollbar) */
 
-/* 2026-12-12 (Jacob, t4279u): the HUD is pinned. Dragging or scrolling the window never moves "Become a member", "Log in" or the footer.
+/* 2026-12-12 (Saint Chevalier, t4279u): the HUD is pinned. Dragging or scrolling the window never moves "Become a member", "Log in" or the footer.
    The first screen is exactly one window tall (the 28px top bar is counted), and the page does not rubber-band. */
 html, body { overscroll-behavior-y: none; }
 .base { min-height: calc(100vh - 28px); min-height: calc(100dvh - 28px); }

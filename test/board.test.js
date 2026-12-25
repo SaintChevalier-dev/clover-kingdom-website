@@ -36,7 +36,7 @@ test("exposes write, clear, say, skip, show, state on window.sageBoard", () => {
 
 test("text helpers: title + 2-3 key lines, no greeting, no prices, no links, capped", async () => {
   const { keyLines, cleanInput, MAX_LINES } = await import(join(root, "base/sage-board-text.js"));
-  const k = keyLines("Hello Jacob! You can become a member, talk with the archetypes, and shape your own part of the webverse. Membership costs $27 a month. Essence grows each time you talk, and it stays with you when you log in. Read more at https://example.com/x.", "How do I become a member?");
+  const k = keyLines("Hello Saint Chevalier! You can become a member, talk with the archetypes, and shape your own part of the webverse. Membership costs $27 a month. Essence grows each time you talk, and it stays with you when you log in. Read more at https://example.com/x.", "How do I become a member?");
   assert.equal(k.title, "Becoming a Member");
   assert.ok(k.lines.length >= 2 && k.lines.length <= 3);
   assert.ok(k.lines.every((l) => l.length <= 80 && !/Jacob|\$|https?:/.test(l)), JSON.stringify(k));

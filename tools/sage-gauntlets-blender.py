@@ -2,7 +2,7 @@
 """Holy knight armored gauntlet builder (Painter template, 2026-12-11).
 Run: blender --background --python build_gauntlets_blender.py -- <hands.npz> <out_dir> [lite]
 Input npz: P,T,JJ,WW,C (a five-finger skinned hand pair: positions glTF Y-up, joints index into jn), BW (bind world mats), jn (bone names, mixamo style).
-Design lock (Jacob 2026-12-11): fitted BLACK glove over the whole hand; sculpted white-and-gold plates ONLY on the back of the hand and the
+Design lock (Saint Chevalier 2026-12-11): fitted BLACK glove over the whole hand; sculpted white-and-gold plates ONLY on the back of the hand and the
 backs of the fingers and thumb (palm and finger undersides stay clean black glove). Plates are rigid to their bone; the glove keeps soft skin weights.
 Output: gauntlets.blend, gauntlets_template.glb (rigged standalone), gauntlets_export.npz (per-material skinned buffers in glTF space).
 """

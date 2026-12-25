@@ -1,5 +1,5 @@
--- Owner membership revoke (Jacob 2026-11-30). Add only, never delete.
--- Apply on a preview or local D1 first. Do not apply to production until Jacob says to go live.
+-- Owner membership revoke (Saint Chevalier 2026-11-30). Add only, never delete.
+-- Apply on a preview or local D1 first. Do not apply to production until Saint Chevalier says to go live.
 CREATE TABLE IF NOT EXISTS member_revocations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   member_key TEXT NOT NULL,

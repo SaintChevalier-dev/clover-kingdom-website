@@ -1,6 +1,6 @@
 # Webverse Phase 1: paid $33 login and seat key (landing notes and Ten Verification Results)
 
-Branch: `webverse-p1-paid-login-seat-key-2026-12-11`, cut from `seat-key-after-membership-build-order-2026-12-11` (794fb61). Unmerged until Jacob verifies. Nothing here is deployed, no migration is applied, and no live Stripe, auth or DNS setting was touched.
+Branch: `webverse-p1-paid-login-seat-key-2026-12-11`, cut from `seat-key-after-membership-build-order-2026-12-11` (794fb61). Unmerged until Saint Chevalier verifies. Nothing here is deployed, no migration is applied, and no live Stripe, auth or DNS setting was touched.
 
 Plan: [SEAT_KEY_AFTER_MEMBERSHIP_BUILD_ORDER.md](SEAT_KEY_AFTER_MEMBERSHIP_BUILD_ORDER.md).
 
@@ -23,7 +23,7 @@ The endpoints below are a contract (`SEAT_KEY_ROUTES`, all `mounted: false`). Th
 3. `revoke.js` `revokeMember` (the owner's revoke): call `revokeSeatKey(env, owner, { memberKey, reason }, { isOwnerKey })`, so the seat key revocation and the membership revocation are one action.
 4. `GET /api/me`: add `meSeatKeyFields(row, capabilitiesFor(row, { signedIn: true, isOwner }))`. It never includes the key or its hash.
 5. Mount `GET /api/seat-key` (`revealSeatKey`), `POST /api/seat-key/operator` (`resolveOperator`) and `POST /api/owner/seat-key/revoke` (`revokeSeatKey`).
-6. New secret `SEAT_KEY_SECRET` (at least 32 characters) through `wrangler secret put`. It needs Jacob's yes and is never written to the repo.
+6. New secret `SEAT_KEY_SECRET` (at least 32 characters) through `wrangler secret put`. It needs Saint Chevalier's yes and is never written to the repo.
 7. `createCheckout` already matches `membershipCheckoutParamsOk`: `mode: subscription`, one $33/month price, no `allow_promotion_codes`, no `payment_method_types` (Stripe's dynamic payment methods).
 
 The page keeps working against today's live worker: while `/api/me` has no seat key fields, a signed-in visitor keeps today's passage behaviour (the legacy path in `base/seat-key.js`). The paid gate turns on in the browser as soon as the worker sends the fields. The real gate is on the server. The study is drawn in the browser, so its client-side check is presentation only.
@@ -43,4 +43,4 @@ Run `node --test test/*.test.js` (44/44 pass: 28 existing tests and 16 new ones 
 | 7 | Valhalla's room, then DRAGON's private room | **PENDING-LATER-PHASE** | Phases 5 and 6 are not started. |
 | 8 | Seat-key-gated self-update in member sessions | **PENDING-LATER-PHASE** (gate in place) | `capabilitiesFor().adaptiveBrainUpdates` is true only for a paid, seated, unrevoked logged-in account (tests above). The adaptive brain itself is not built, and Sage is still script-only. |
 | 9 | Public sessions: eDisk writes and Essence only | **PENDING-LATER-PHASE** | No self-update path exists for any session yet. Public wall access stays `true` in every case, revoked included. The eDisk stub (`base/edisk.js`) is unchanged. |
-| 10 | Branch held for Jacob | **PASS** | Only `webverse-p1-paid-login-seat-key-2026-12-11` was pushed. Nothing was merged into or pushed to `main`, and these results ship in the landing commit. |
+| 10 | Branch held for Saint Chevalier | **PASS** | Only `webverse-p1-paid-login-seat-key-2026-12-11` was pushed. Nothing was merged into or pushed to `main`, and these results ship in the landing commit. |

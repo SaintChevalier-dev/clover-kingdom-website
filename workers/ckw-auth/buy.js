@@ -1,4 +1,4 @@
-// "Sage buys it for you" (Phase 2, guided checkout). SWITCHED OFF until Jacob settles the sales-tax question (Stripe Tax is off and the
+// "Sage buys it for you" (Phase 2, guided checkout). SWITCHED OFF until Saint Chevalier settles the sales-tax question (Stripe Tax is off and the
 // NY registration expired): env.BUY_FOR_YOU must be exactly "on" for any of this to act. Migration 0019_buy_assists.sql.
 // The Kingdom is an assistant service, never the seller: Sage walks the person through buying on the seller's own site with their own card.
 // The Kingdom never touches the item money, never collects a shipping address, and charges only a flat assistance fee.
@@ -8,7 +8,7 @@ import { cleanUrlForCatalog } from "./catalog.js";
 
 export const BUY_VERSION = "buy-for-you-v1-2026-12-13";
 export const BUY_CONFIG = Object.freeze({
-  FEE_USD: 3,                  // PLACEHOLDER. Jacob sets the final assistance fee. Same fee for Guests and Members (flat ranks).
+  FEE_USD: 3,                  // PLACEHOLDER. Saint Chevalier sets the final assistance fee. Same fee for Guests and Members (flat ranks).
   FEE_IS_PLACEHOLDER: true,
   GUEST_ITEM_CAP_USD: 500,     // Guests: items priced above this are refused (fraud limit). Members have no cap here.
   STARTS_PER_DAY: 5,           // per person (member hash or salted IP hash); no Turnstile on the site today, so a rate limit stands in

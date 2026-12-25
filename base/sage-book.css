@@ -60,7 +60,7 @@
 .sage-scroll .si-badge { text-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .sage-book { transition: none; } }
 /* while the scroll is open, the page behind it steps back so the scroll's text reads cleanly */
-/* Focus mode (Jacob's rule, corrected 11:49 AM CT Nov 27): while Sage's chat scroll is open, the 3D webverse
+/* Focus mode (Saint Chevalier's rule, corrected 11:49 AM CT Nov 27): while Sage's chat scroll is open, the 3D webverse
    (background, 3D Sage, the whole world) stays visible and interactive. Only the page's text/UI blocks are hidden:
    Log in, Doors, the footer links (How to join, archetypes, Day-one seats, Party painting, FAQ, Full site, Privacy)
    and the last-edited date. The top bar with Essence Tracks never goes away. X or Esc restores the text. */
@@ -139,7 +139,7 @@ body.sage-open #sage-scroll .sage-log, .sage-scroll .sage-log { margin-top: 30px
 .sage-hints button:focus-visible { outline: 2px solid #ffd98a; outline-offset: 2px; }
 body.sage-open #sage-scroll .sage-hints { flex: 0 0 auto; }
 
-/* ===== The seal's parchment scroll (Jacob, Nov 28): pressing the crest unrolls a parchment scroll that hangs from the seal;
+/* ===== The seal's parchment scroll (Saint Chevalier, Nov 28): pressing the crest unrolls a parchment scroll that hangs from the seal;
    the chat (input, dictation, Send, quick questions, Sage's Library) lives on it; closing rolls it back up into the seal. ===== */
 body.sage-open #sage-scroll {
   padding: 10px 18px; border-radius: 0; color: #2b1d0e; text-shadow: none; overflow: hidden;
@@ -200,7 +200,7 @@ body.sage-open #sage-scroll.sage-unrolling .scroll-rod:last-child, body.sage-ope
 }
 @media (prefers-reduced-motion: reduce) { body.sage-open #sage-scroll.sage-unrolling, body.sage-open #sage-scroll.sage-rolling-up { animation: none; } body.sage-open #sage-book { transition: none; } }
 
-/* ===== Snow-globe chat (Jacob, Nov 28): on a small screen the crest is replaced by a live glass orb of Sage and her room. ===== */
+/* ===== Snow-globe chat (Saint Chevalier, Nov 28): on a small screen the crest is replaced by a live glass orb of Sage and her room. ===== */
 #sage-globe { display: none; }
 #ckw-yard { clip-path: inset(0); }
 body.sage-globe #ckw-yard { clip-path: var(--sage-globe-clip, circle(62px at 50% 80px)); transition: clip-path .45s ease; }

@@ -1,5 +1,5 @@
 /* The Library shelves (Dec 9): real, lit bookcases with individual books Sage can take down and put back.
-   LEFT wall  = Paragon (Jacob's home PC): a "D" case and an "E" case, each with a small letter tag, under one shared "PARAGON" plaque.
+   LEFT wall  = Paragon (Saint Chevalier's home PC): a "D" case and an "E" case, each with a small letter tag, under one shared "PARAGON" plaque.
    RIGHT wall = GitHub, the cloud shelf every seat can read and write: one wide case with a plaque.
    Each case is one merged carcass (1 draw call) and one InstancedMesh of books (1 draw call), so four cases cost eight draws; phones keep
    the same layout with fewer books per row. Books keep a colour family per case so the room reads as organised: D: oxblood and ember,
@@ -96,7 +96,7 @@ function mergeBoxes(list) {
   return geo;
 }
 
-/* Paragon (Jacob 2026-12-13 5:3x PM CT): ONE plaque reading "PARAGON" centred above all the Paragon shelves, and each shelf carries a small
+/* Paragon (Saint Chevalier 2026-12-13 5:3x PM CT): ONE plaque reading "PARAGON" centred above all the Paragon shelves, and each shelf carries a small
    tag with just its disk letter ("D", "E"). To add a disk later, add its letter to PARAGON_DISKS: the shelves lay out from the door-side
    anchor (D stays put) one PARAGON_STEP apart toward the window, and the PARAGON plaque re-centres over the whole group and widens with it. */
 export const PARAGON_DISKS = ["D", "E"];
@@ -286,7 +286,7 @@ export function makeShelves(opts = {}) {
     cases[def.id] = c;
   });
 
-  /* the one PARAGON plaque, centred above every Paragon shelf (Jacob 2026-12-13) */
+  /* the one PARAGON plaque, centred above every Paragon shelf (Saint Chevalier 2026-12-13) */
   const par = DEFS.filter((d) => d.paragon);
   if (par.length) {
     const aMid = (par[0].a + par[par.length - 1].a) / 2, th = Math.PI + aMid;

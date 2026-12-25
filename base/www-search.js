@@ -1,4 +1,4 @@
-/* Sage Web Search -> THE UNIVERSE screen (2026-12-13). PRIVATE INSTANCE (Jacob, Dec 13 9:22 AM CT): every load/refresh starts as the
+/* Sage Web Search -> THE UNIVERSE screen (2026-12-13). PRIVATE INSTANCE (Saint Chevalier, Dec 13 9:22 AM CT): every load/refresh starts as the
    clean purple portal with nothing searched; the screen only changes when THIS visitor talks to Sage (or uses the portal search box)
    in this browser tab. Nothing is loaded from a shared global search on page load.
    Owns the page's copy of this visitor's last search, talks to the auth Worker, and tells everything else:

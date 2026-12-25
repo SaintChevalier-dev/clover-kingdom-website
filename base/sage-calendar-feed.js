@@ -1,4 +1,4 @@
-/* AGENTIC CALENDAR (Jacob 2026-12-12: "our own webverse into our social media ... posts exist in the calendar ... forever, we can
+/* AGENTIC CALENDAR (Saint Chevalier 2026-12-12: "our own webverse into our social media ... posts exist in the calendar ... forever, we can
    even go back and fix posts"; 2026-12-13 t4290u: "each day in the calendar can be clicked on and it opens up its own screen per day to see
    all of the day's posted activities ... see who wants to schedule what and sign up for what").
    Reads auth.cloverkingdom.net/api/calendar/posts (with the login cookie: guests get Public activities, paid Members and the owner also get

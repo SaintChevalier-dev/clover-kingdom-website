@@ -2,7 +2,7 @@
 """Sage real hands bake (2026-12-10, realism pass).
 
 Why: the Meshy mesh fused Sage's fingers into one low-poly paddle (~260 vertices a hand). Bone posing can't separate fused geometry,
-so the hands always read clumped and doll-like (Jacob, 2026-12-10: "the hands are still a little messed up").
+so the hands always read clumped and doll-like (Saint Chevalier, 2026-12-10: "the hands are still a little messed up").
 What this does (deterministic, re-runnable, no new bones, no re-rig):
   1. Takes the left and right hands of the MakeHuman base mesh (CC0, released Sept 2020; makehuman/data/3dobjs/base.obj, kept beside
      this script's output notes) cut 1.3 cm above the wrist (the stub tucks into her dark cuff; the part behind the wrist is slimmed 12% so no skin peeks past the cuff), with the MakeHuman joint helpers as landmarks.

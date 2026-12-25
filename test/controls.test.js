@@ -1,5 +1,5 @@
 "use strict";
-/* Controls amendment (Jacob, 2026-12-11): the WASD movement pop-up is gone; Essence Tracks gets a view-only Controls list;
+/* Controls amendment (Saint Chevalier, 2026-12-11): the WASD movement pop-up is gone; Essence Tracks gets a view-only Controls list;
    the 1x-4x movement speed slider stays. Static wiring checks. */
 const { readFileSync, readdirSync } = require("node:fs");
 const { join } = require("node:path");

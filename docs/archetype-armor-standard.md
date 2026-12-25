@@ -1,6 +1,6 @@
 # Archetype armor standard
 
-Applies to every archetype avatar (3D in code, GLB, or painted sheet). Set by Jacob on 2026-11-22; Sage in the v04 look is the first build to follow it (`base/sage-3d.js`).
+Applies to every archetype avatar (3D in code, GLB, or painted sheet). Set by Saint Chevalier on 2026-11-22; Sage in the v04 look is the first build to follow it (`base/sage-3d.js`).
 
 ## The look: cyberpunk knight with the saint twist
 - **Highest-timeline future, not the technocratic one.** Sleek, clean, hopeful, organic-elegant tech, "otherworldly saint and from a future coming near you."
@@ -26,4 +26,4 @@ Each archetype exists as its own glyph in avatar form. Armor pieces, colors, the
 
 ## Rights
 - Original designs only: no likeness of a real person or a copyrighted or trademarked character.
-- Rights check first for any generator or paid 3D tool, and Jacob's yes on the exact price before any spend.
+- Rights check first for any generator or paid 3D tool, and Saint Chevalier's yes on the exact price before any spend.

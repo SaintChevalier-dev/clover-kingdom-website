@@ -1,4 +1,4 @@
-// STAGED DRAFT (2026-12-24, Jacob 3:09 and 3:10 AM CT): the logged-in unpaid tier. A person signed in with Email, GitHub or Discord
+// STAGED DRAFT (2026-12-24, Saint Chevalier 3:09 and 3:10 AM CT): the logged-in unpaid tier. A person signed in with Email, GitHub or Discord
 // who has not paid is logged in, not a Guest. What they do is kept on their login. Member rooms stay paid. Driven through the real
 // worker with the in-memory D1 double. Never talks to Stripe or D1.
 import { test } from "node:test";

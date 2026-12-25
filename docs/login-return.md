@@ -12,7 +12,7 @@ The login service (`auth.cloverkingdom.net`, a Cloudflare Worker owned by Tek Tr
 
 Safety: only two hard-coded paths are allowed (no open redirect), the marker is one-time and short-lived, and with storage off the old behavior simply stays. Undo by removing `loginReturn()` from `app.js` and the click handler from `base/base.js`.
 
-## Cleaner fix in the auth Worker (Tek Tribe; needs Jacob's yes; not done here)
+## Cleaner fix in the auth Worker (Tek Tribe; needs Saint Chevalier's yes; not done here)
 Let `/auth/login` take an allowlisted return path and carry it through the OAuth flow cookie:
 
 ```js
@@ -33,4 +33,4 @@ Then /base/ links to `https://auth.cloverkingdom.net/auth/login?return=/base/`, 
 
 ## Login is optional (2026-11-21 10:46 AM CT)
 
-Jacob's rule: "Discord login on cloverkingdom.net/base must be available but not required. Make the Discord sign-in optional — guests can browse and use Sage without logging in. Do not remove the login option entirely, just stop gating access behind it." The real-login return test above is **optional (not a blocker)**. Guests never need it to use the site or Sage.
+Saint Chevalier's rule: "Discord login on cloverkingdom.net/base must be available but not required. Make the Discord sign-in optional — guests can browse and use Sage without logging in. Do not remove the login option entirely, just stop gating access behind it." The real-login return test above is **optional (not a blocker)**. Guests never need it to use the site or Sage.

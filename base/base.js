@@ -15,7 +15,7 @@ let session = null;
 function authMode() {
   return session ? "member" : "guest";
 }
-/* Three kinds of visitor (Jacob 2026-12-24 3:09 AM CT): Guest (not logged in), Logged in (signed in with Email, GitHub or Discord, not a
+/* Three kinds of visitor (Saint Chevalier 2026-12-24 3:09 AM CT): Guest (not logged in), Logged in (signed in with Email, GitHub or Discord, not a
    paid Member), and Member (logged in and paid; the owner counts here). A Level 1 Guest lock keeps a signed-in person a Guest. */
 function visitorTierOf(me) {
   if (!me || !me.signedIn) return "guest";
@@ -27,7 +27,7 @@ function visitorTierOf(me) {
 }
 function visitorTier() { return visitorTierOf(session); }
 
-/* How long a message to Sage may be, by visitor kind (Jacob 2026-12-24 8:52 AM CT): Guest 2000 characters, logged in but not
+/* How long a message to Sage may be, by visitor kind (Saint Chevalier 2026-12-24 8:52 AM CT): Guest 2000 characters, logged in but not
    a Member 8000 characters, Member and the owner no cap.
    null means no cap. */
 const SAGE_MESSAGE_CAP = { guest: 2000, "logged-in": 8000, member: null };
@@ -311,9 +311,9 @@ function memberProgressKey() {
   let h = 2166136261; for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
   return "ckw-webverse-member-" + (h >>> 0).toString(36);
 }
-/* Guests (Jacob 2026-12-13): no rewards or persistent credit. A Guest's essence lives in this page's memory only, so a refresh or closing the page resets it. */
+/* Guests (Saint Chevalier 2026-12-13): no rewards or persistent credit. A Guest's essence lives in this page's memory only, so a refresh or closing the page resets it. */
 let guestProgress = {};
-/* Logging in is the feature that keeps what you are doing (Jacob 2026-12-24 3:10 AM CT). A Guest visit lives in page memory, and login
+/* Logging in is the feature that keeps what you are doing (Saint Chevalier 2026-12-24 3:10 AM CT). A Guest visit lives in page memory, and login
    leaves the page for Email, GitHub or Discord, so the visit (progress and the essence Sage judged) is held in this tab's sessionStorage
    just before login starts. When the person comes back logged in, it moves onto the logged-in session. If they come back not logged in,
    it is dropped, so the Guest reset on leaving stays on purpose. */
@@ -882,14 +882,14 @@ function setMembershipChrome(me) {
   const signed = !!(me && me.signedIn);
   const paid = hasWebverse(me);
   if (joinBtn) joinBtn.hidden = paid;
-  /* Manage membership (Jacob 2026-12-24 ~10:55 AM CT): shown for a Guest and for a logged-in account that is not a Member;
+  /* Manage membership (Saint Chevalier 2026-12-24 ~10:55 AM CT): shown for a Guest and for a logged-in account that is not a Member;
      hidden for the owner account and for anyone who is a Member. */
   const showManage = !(me && me.signedIn && (me.isOwner || paid));
   if (manageBtn) manageBtn.hidden = !showManage;
   /* an active Member never sees "Join for $33/month" again (2026-12-13): the modal shows Close (and Manage membership) only */
   if (membershipJoinBtn) membershipJoinBtn.hidden = signed && paid;
   const mm = document.getElementById("membership-manage-btn");
-  /* The pop-up's Manage membership follows the same rule (Jacob 2026-12-24: hidden entirely for the owner and for Members). */
+  /* The pop-up's Manage membership follows the same rule (Saint Chevalier 2026-12-24: hidden entirely for the owner and for Members). */
   if (mm) mm.hidden = !(signed && paid) || !showManage;
   if (membershipPanel) membershipPanel.classList.toggle("is-active-member", signed && paid);
   const title = document.getElementById("membership-title");
@@ -1388,7 +1388,7 @@ function offersOf(d) {
       state: typeof o.state === "string" ? o.state : ""
     })).filter((o) => offerShownInSage(o)).slice(0, 3);
 }
-/* "Not interested" (Jacob): hide that inline offer and remember it for a day in this browser.
+/* "Not interested" (Saint Chevalier): hide that inline offer and remember it for a day in this browser.
    Works for Kingdom offers and any later member-established offer. The button copy stays "Not interested".
    Hidden ids still ride along as mutedOffers on later chat requests. */
 const offerDismissApi = (function () {
@@ -1875,7 +1875,7 @@ if (form) form.addEventListener("submit", async (e) => {
   p.remove();
   let a = res.reply;
   const memberAsk = !locked && !cmd && !CRISIS_RE.test(q) && !who && !isPaidMember() && MEMBERSHIP_RE.test(q) && q.split(/\s+/).length <= 20;
-  if (memberAsk) a = MEMBERSHIP_INVITE; /* the live reply guesses at prices; the invitation is the one line Jacob wrote */
+  if (memberAsk) a = MEMBERSHIP_INVITE; /* the live reply guesses at prices; the invitation is the one line Saint Chevalier wrote */
   if (AX && !CRISIS_RE.test(q)) {
     if (cmd) { const r = AX.perform(cmd, q), f = AX.fromReply(a, r.did); const t = r.did ? r.line + " " + f.text : f.text + " " + r.line; if (t !== a) a = t.trim(); }
     else { const f = AX.fromReply(a, null); if (f.text !== a) a = f.text; }
@@ -1923,7 +1923,7 @@ if (form) form.addEventListener("submit", async (e) => {
     mine.appendChild(b);
   }
   act(res.live ? "teach" : "nod");
-  /* Teach Sage (2026-12-13, Jacob): when a visitor teaches her something, Sage records it in her own floating book (sage-3d.js, the essence quill). */
+  /* Teach Sage (2026-12-13, Saint Chevalier): when a visitor teaches her something, Sage records it in her own floating book (sage-3d.js, the essence quill). */
   if (TEACH_RE.test(q || "")) { try { window.dispatchEvent(new CustomEvent("ckw:sage-taught", { detail: { live: !!res.live } })); } catch (_) {} }
   if (res.noted) act("pulse");
   silentWrite(q, a);
@@ -1944,7 +1944,7 @@ if (form) form.addEventListener("submit", async (e) => {
     mic.setAttribute("aria-hidden", "true");
     return;
   }
-  /* Dictation lasts as long as the button is on (Jacob 2026-12-24 8:47 AM CT, and again 10:42 AM CT):
+  /* Dictation lasts as long as the button is on (Saint Chevalier 2026-12-24 8:47 AM CT, and again 10:42 AM CT):
      continuous, and if the browser ends recognition while the visitor still wants it on (a pause, silence,
      or the browser's own limit), a fresh recognizer starts and keeps the transcript so far.
      A watchdog also restarts it if the browser stops without saying so.

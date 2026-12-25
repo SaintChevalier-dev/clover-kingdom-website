@@ -1,6 +1,6 @@
 # Reference art provenance
 
-Sage v06 look (locked by Jacob, 2026-11-22). Made by Painter with an image generator from text prompts, crest redrawn in code; original design, not based on any real person or copyrighted character. Never `images/sage-face.jpg`.
+Sage v06 look (locked by Saint Chevalier, 2026-11-22). Made by Painter with an image generator from text prompts, crest redrawn in code; original design, not based on any real person or copyrighted character. Never `images/sage-face.jpg`.
 
 Each file here is a resized JPEG (720 px max, quality 82) of the Painter source file named, kept in Painter's local Sage v06 build folder (not in this repo).
 

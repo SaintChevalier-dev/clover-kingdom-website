@@ -17,7 +17,7 @@ test("front door loads walk.js and walk.css, and not the retired local-move.js",
   assert.doesNotMatch(front, /<script[^>]*local-move\.js/);
 });
 
-test("the page keeps Log in and Essence Tracks; the Last edited line is gone (Jacob 2026-12-12)", () => {
+test("the page keeps Log in and Essence Tracks; the Last edited line is gone (Saint Chevalier 2026-12-12)", () => {
   assert.match(front, /id="login-btn"/);
   assert.match(front, /id="essence-tracks-btn"/);
   assert.doesNotMatch(front, /Last edited/);

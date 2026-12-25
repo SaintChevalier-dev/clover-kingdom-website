@@ -1,4 +1,4 @@
-/* Sage armored gloves (2026-12-11, Jacob: "the glove is black and the armor is only on the top of the hand ... and down along the fingers, but only on the back").
+/* Sage armored gloves (2026-12-11, Saint Chevalier: "the glove is black and the armor is only on the top of the hand ... and down along the fingers, but only on the back").
    The gauntlets are modelled in Blender (tools/sage-gauntlets-blender.py) and baked into her GLB by tools/sage-gauntlets-inject.py as node
    "SageGauntlets" on her existing skin: a fitted black glove over the whole hand (her real five-finger hand surface, 0.9 mm out) and sculpted
    white-and-gold plates only on the back of the hand and the backs of the fingers and thumb, each plate rigid to its own bone.
@@ -30,7 +30,7 @@ export function installArmorGloves(THREE, root, opts = {}) {
   return { parts: parts.length, hidHands: !!hands, cuffs };
 }
 
-/* Wrist cuffs (2026-12-13, Jacob: "both wrists are missing from the avatar").
+/* Wrist cuffs (2026-12-13, Saint Chevalier: "both wrists are missing from the avatar").
    Root cause: the glove surface (and the real hand under it) only begins at the hand bone, tapering to a 1-2 cm stub, while the armoured
    bracer ends about 0-4 cm above it with a 5-6 cm wide opening, and installHands drops the old paddle skin that used to bridge the two
    (handcut -0.006 with gauntlets). So the hand hung off the bracer on a hair-thin neck with a visible gap: no wrist.

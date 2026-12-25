@@ -4,7 +4,7 @@
 -- The ESS ledger keys members by MK# only (MK0007). The website keys a login by its login row
 -- (members.discord_id: a Discord id, or the em:/gh: key for email and GitHub logins). No recorded intel ties an MK#
 -- to a website login key today (the box copy of mk_map.json is empty, {}), so this table starts EMPTY and is filled
--- only by the operator (Jacob), one row per real record. Nothing here is guessed.
+-- only by the operator (Saint Chevalier), one row per real record. Nothing here is guessed.
 --
 -- mk          ledger MK#, normalized to MK + digits (MK0007). The older MK-0007 spelling is accepted and normalized.
 -- member_key  the website login row this MK# belongs to.

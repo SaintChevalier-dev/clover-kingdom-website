@@ -2,7 +2,7 @@
 -- A schema update: it adds two new tables that lay the foundation for the member checkout ledger and the consumable
 -- reorder cycle. It moves no data and touches no existing table. Additive and re-runnable.
 --
--- Members only (Jacob 2026-12-25 6:32 AM CT): Guests and logged-in unpaid accounts can search items and open the
+-- Members only (Saint Chevalier 2026-12-25 6:32 AM CT): Guests and logged-in unpaid accounts can search items and open the
 -- seller's own link, but cannot check out through Sage. user_id is NOT NULL on both tables, and the Worker answers
 -- 403 member_required before any row is written for a non-member.
 --

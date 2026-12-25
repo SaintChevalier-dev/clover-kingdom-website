@@ -1,5 +1,5 @@
 "use strict";
-/* THE UNIVERSE portal goes live (Jacob 2026-12-12): URL safety, the window.sagePortal API, typed portal commands, refusal suppression in
+/* THE UNIVERSE portal goes live (Saint Chevalier 2026-12-12): URL safety, the window.sagePortal API, typed portal commands, refusal suppression in
    base.js, the 3D portal sync and click-to-open, and the CSP frame-src matching the embed allowlist. */
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");

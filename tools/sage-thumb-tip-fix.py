@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sage left-thumb tip fix (2026-12-10).
 
-Why: Jacob (live site, 3:14 PM CT): "a spike of skin ... left hand, thumb going out". Measured on the mesh itself, not the pose:
+Why: Saint Chevalier (live site, 3:14 PM CT): "a spike of skin ... left hand, thumb going out". Measured on the mesh itself, not the pose:
 the left thumb ends in a ~2.5 cm needle. Along the thumb axis (Thumb1 -> Thumb3) the right thumb ends at 8.4 cm with a rounded
 ~6 mm tip, but the left runs on to 10.5 cm, and everything past ~7.8 cm is a sliver under 4 mm wide that also bends out
 (off-axis 1.5-2 cm). It shows with every finger pose (?relax=0 too), so it is geometry, not weights or the procedural curl.

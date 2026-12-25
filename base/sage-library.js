@@ -1,7 +1,7 @@
 /* Sage's Library section inside Sage's chat scroll (CSP-safe external file). The five-leaf clover glyph button
    (#sage-book, wired by sage-book.js) opens the scroll; clicking 3D Sage (ckw:sage-touch) opens the scroll and this section. Ask: answers only from the verified library, with citations.
    Propose: logged-in members send an entry; the Knight checks it and the Kingdom library agent writes it to the library.
-   Jacob's account also sees flagged entries and can approve or deny them. All text is rendered with textContent. */
+   Saint Chevalier's account also sees flagged entries and can approve or deny them. All text is rendered with textContent. */
 (function () {
   "use strict";
   var meta = function (n) { var m = document.querySelector('meta[name="' + n + '"]'); return m ? m.getAttribute("content") : ""; };
@@ -67,7 +67,7 @@
       propNote.textContent = m ? "Signed in as " + m.name + ". The Knight checks every entry: it needs a source, can't repeat or contradict the library, and secrets are removed." : "Log in (top of the page) to propose an entry.";
       flagWrap.hidden = true;
       if (!m) return;
-      // the library keeps the owner list (Jacob's Discord, email and GitHub logins), so ask it rather than trusting the login flag alone
+      // the library keeps the owner list (Saint Chevalier's Discord, email and GitHub logins), so ask it rather than trusting the login flag alone
       if (m.owner) { loadFlags(); return; }
       api("/library/whoami").then(function (w) { if (w && w.owner) { m.owner = true; loadFlags(); } }).catch(function () {});
     });
@@ -104,7 +104,7 @@
     receipt.textContent = "";
     var st = j.status || (j.error ? "error" : "unknown");
     var line = el("p", "sl-status sl-" + st, st === "queued" ? "Queued for the Knight." : st === "written" ? "Written to the library as " + j.entry_id + "." :
-      st === "flagged" ? "Held for Jacob: it clashes with a verified entry." : st === "rejected" ? "Rejected by the Knight." : st === "refused" ? "Refused by the Knight." : (j.error || st));
+      st === "flagged" ? "Held for Saint Chevalier: it clashes with a verified entry." : st === "rejected" ? "Rejected by the Knight." : st === "refused" ? "Refused by the Knight." : (j.error || st));
     line.id = "sl-status"; line.setAttribute("data-status", st); receipt.appendChild(line);
     (j.reasons || []).forEach(function (r) { receipt.appendChild(el("p", "sl-reason", "\u2022 " + r)); });
     if (j.sealed && j.sealed.length) receipt.appendChild(el("p", "sl-reason sl-sealed", "\u2022 Removed before saving: " + j.sealed.join(", ")));

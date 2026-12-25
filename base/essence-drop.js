@@ -5,7 +5,7 @@
   var count = document.getElementById("essence-count");
   if (!btn || !drop) return;
 
-  /* Top-bar Essence count (2026-12-25, Jacob): chat turns are never mixed with real ESS.
+  /* Top-bar Essence count (2026-12-25, Saint Chevalier): chat turns are never mixed with real ESS.
      - Signed-out Guest: ephemeral session Essence (this visit's chat-turn Essence, window.CKW_ESSENCE.turns from base.js).
        It builds during the visit and is gone when the page is refreshed or closed, on purpose.
      - Signed-in user or Member: their real tracked ESS balance from GET /api/ess/me (held_ess), honestly 0 until
@@ -76,7 +76,7 @@
   readGuestTurns();
   render();
 
-  /* Movement speed slider (2026-12-11, Jacob): 1x / 2x / 3x / 4x, saved in this browser under "ckw-move-speed".
+  /* Movement speed slider (2026-12-11, Saint Chevalier): 1x / 2x / 3x / 4x, saved in this browser under "ckw-move-speed".
      walk.js reads window.CKW_MOVE_SPEED and listens for "ckw:movespeed". */
   var SPEED_KEY = "ckw-move-speed";
   var speed = document.getElementById("move-speed-range");

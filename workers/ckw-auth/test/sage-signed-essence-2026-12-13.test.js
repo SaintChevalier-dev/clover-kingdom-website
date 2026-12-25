@@ -1,4 +1,4 @@
-// SAGE-SIGNED ESSENCE CREDITS (2026-12-13, Jacob pt4517u "finish everything"): ckw-auth credits a question or teach-back only with a
+// SAGE-SIGNED ESSENCE CREDITS (2026-12-13, Saint Chevalier pt4517u "finish everything"): ckw-auth credits a question or teach-back only with a
 // ticket ck-sage-live signed for that text (valid HMAC, fresh, matching text, never used before). Each test is one cheat or one edge.
 import { test } from "node:test";
 import assert from "node:assert/strict";

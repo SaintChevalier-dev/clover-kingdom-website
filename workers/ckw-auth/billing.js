@@ -881,7 +881,7 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
     // The checkout tab and header say "Clover Kingdom", not the Stripe account's display name ("Scroll"). Per-session only; the
     // account's own settings are untouched (2026-12-13 Guest readiness). If Stripe ever refuses it, the session opens without it.
     branding_settings: { display_name: CHECKOUT_DISPLAY_NAME },
-    // Membership is never free: no allow_promotion_codes. Stripe Tax stays off (Jacob's open decision).
+    // Membership is never free: no allow_promotion_codes. Stripe Tax stays off (Saint Chevalier's open decision).
   };
   // Money amber: reuse only the PAYER'S OWN Stripe customer (its own member_billing row). `row` above can be a linked
   // key's row (G1 group check). Reusing a linked key's customer made a Checkout Session with customer=main and

@@ -8,7 +8,7 @@ Two GitHub Actions workflows are ready but cannot be pushed yet: GitHub refuses 
 | `intel-scan` | every push and pull request | Scans only the new commits / diff (older history is known to hold some strings): gitleaks, plus a grep that fails on Windows drive paths, user-profile paths, private email domains and the private sky-map name. |
 
 ## To turn them on
-1. On the machine that pushes, run `gh auth refresh -s workflow` and approve the GitHub sign-in in the browser (Jacob).
+1. On the machine that pushes, run `gh auth refresh -s workflow` and approve the GitHub sign-in in the browser (Saint Chevalier).
 2. Add the two files under `.github/workflows/` and push.
 3. Check `gh run list` shows both passing.
 
