@@ -23,6 +23,8 @@ import {
 } from "./offers.js";
 import { handleBeacon, ownerInsights, noteCatalogUse } from "./insights.js";
 import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } from "./round-table-scrolls.js";
+import { readOwnEss } from "./ess-me.js";
+import { publishLedger, setMkMap } from "./ess-publish.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
   SI_PER_MEMBER_LOGIN,
@@ -1474,6 +1476,39 @@ async function route(req, env) {
     r.headers.set("Cache-Control", "private, no-store");
     return r;
   }
+  // Essence Tracks (ess-me.js, migration 0025; build order 2026-12-19 step 3). Read-only: the signed-in member's own
+  // held ESS and seat Essence / tier. Defaults 0 / 0 / Seed when there is no row. Guests 401. Members have no write route; only the owner publish route writes.
+  if (k === "GET /api/ess/me") {
+    const m = await sessionMember(env, req);
+    if (!m) { const r = json(env, { signedIn: false }, 401); r.headers.set("Cache-Control", "private, no-store"); return r; }
+    const blocked = await membershipRequiredResponse(env, m);
+    if (blocked) return blocked;
+    const r = json(env, await readOwnEss(env, m.discord_id));
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
+  }
+  if (url.pathname === "/api/ess/me") return json(env, { error: "method_not_allowed" }, 405);
+  // Essence ledger publish (ess-publish.js, migrations 0025 + 0026; build order 2026-12-19 step 4). Operator (owner
+  // session) only. Recomputes held_ess / seat_essence from the sealed ledger under the sealed rules and writes ess_accounts.
+  // Never mints or seals. dryRun: true returns the plan and writes nothing.
+  if (k === "POST /api/owner/ess/publish") {
+    const g = await writeGuard(env, req, 262144, "/api/owner/ess/publish");
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    const out = await publishLedger(env, g.body, () => new Date().toISOString());
+    if (out.out.written) { try { await audit(env, g.m.discord_id, "ess_publish", { supply: out.out.supply, rowsWritten: out.out.rowsWritten, rowsZeroed: out.out.rowsZeroed }); } catch (_) {} }
+    const r = json(env, out.out, out.status); r.headers.set("Cache-Control", "private, no-store"); return r;
+  }
+  // Operator records one MK# -> website login key link, only from a real record. member_key null removes it.
+  if (k === "POST /api/owner/ess/mk-map") {
+    const g = await writeGuard(env, req, 4096, "/api/owner/ess/mk-map");
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    const out = await setMkMap(env, g.m.discord_id, g.body, () => new Date().toISOString());
+    if (out.status === 200) { try { await audit(env, g.m.discord_id, "ess_mk_map", { mk: out.out.mk, removed: !!out.out.removed }); } catch (_) {} }
+    const r = json(env, out.out, out.status); r.headers.set("Cache-Control", "private, no-store"); return r;
+  }
+  if (url.pathname === "/api/owner/ess/publish" || url.pathname === "/api/owner/ess/mk-map") return json(env, { error: "method_not_allowed" }, 405);
   // Round Table Scrolls (round-table-scrolls.js, migration 0016). Paid Members (and the owner) only: guests 401, unpaid logins 402.
   // member_id is always the session's login row; its own rate-limit bucket so saving a scroll never eats the essence/quest write budget.
   if (k === "GET /api/round-table/scrolls") {

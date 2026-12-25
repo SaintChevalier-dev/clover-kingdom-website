@@ -60,6 +60,15 @@
         <p class="ck-seatkey-note" id="seat-key-note" role="status"></p>
         <p class="ck-seatkey-rule">1 SI per Member login. Rotating replaces the key, so the old SI is cut off.</p>
       </div>
+      <!-- Your Essence (2026-12-22 draft, build order 2026-12-19 step 5): base/member-panel.js reads GET /api/ess/me for the signed-in Member only -->
+      <div class="ck-seatkey ck-myess" id="my-essence" role="region" aria-label="Your Essence" hidden>
+        <p class="ck-seatkey-title">Your Essence</p>
+        <dl class="ck-myess-list">
+          <div><dt>Held ESS</dt><dd id="my-essence-held">0</dd></div>
+          <div><dt>Seat Essence <span class="ck-myess-sub">(power level)</span></dt><dd><span id="my-essence-seat">0</span> <span class="ck-myess-tier" id="my-essence-tier">Seed</span></dd></div>
+        </dl>
+        <p class="ck-seatkey-rule">Held ESS and seat Essence are two separate numbers. The Essence Tracks count in the top bar is your chat turns, not ESS.</p>
+      </div>
       <div class="ck-speed" id="move-speed">
         <div class="ck-speed-head"><label for="move-speed-range">Movement speed</label><output class="ck-speed-value" id="move-speed-value" for="move-speed-range">1x</output></div>
         <input class="ck-speed-range" id="move-speed-range" type="range" min="1" max="4" step="1" value="1" aria-valuetext="1x">
