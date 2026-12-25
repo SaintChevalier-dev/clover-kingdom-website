@@ -1,0 +1,5 @@
+.member-rooms form { display: grid; gap: 0.6rem; max-width: 32rem; margin: 1rem 0; }
+.member-rooms label { display: grid; gap: 0.25rem; }
+.member-rooms #mr-preview { border: 1px solid rgba(232, 226, 244, 0.35); padding: 1rem; margin-top: 1rem; }
+.member-rooms #mr-preview[data-start="dark"] { background: #0b0912; color: #e8e2f4; }
+.member-rooms #mr-preview[data-start="light"] { background: #f4f1ea; color: #1b1726; }
