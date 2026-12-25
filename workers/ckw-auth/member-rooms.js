@@ -141,8 +141,23 @@ export async function quotaView(env, memberKey, nowDate = new Date()) {
   };
 }
 
+// 0031 (STAGED DRAFT): optional SI archetype assigned by the room's own Member. INCARNATION Permanence Registry
+// avatar record id, e.g. "avatar.sage". null clears it. Same caps and gate as every other room field.
+export const SI_ARCHETYPE_RE = /^avatar\.[a-z0-9_]{1,60}$/;
+function readArchetype(body) {
+  if (!body || body.si_archetype_id === undefined) return { present: false };
+  const v = body.si_archetype_id;
+  if (v === null || v === "") return { present: true, value: null };
+  if (typeof v !== "string" || !SI_ARCHETYPE_RE.test(v)) return { present: true, error: true };
+  return { present: true, value: v };
+}
+async function archetypeColumnReady(env) {
+  try { await env.DB.prepare("SELECT si_archetype_id FROM member_rooms LIMIT 1").first(); return true; } catch (_) { return false; }
+}
+const ARCHETYPE_UNAVAILABLE = { status: 503, body: { ok: false, error: "archetype_unavailable", note: "SI archetype assignment is not open yet. Nothing was changed." } };
+
 function roomOut(r) {
-  return { roomId: r.room_id, template: r.template, templateNote: TEMPLATES[r.template] || null, title: r.title, purpose: r.purpose,
+  return { siArchetypeId: r.si_archetype_id === undefined ? null : r.si_archetype_id, roomId: r.room_id, template: r.template, templateNote: TEMPLATES[r.template] || null, title: r.title, purpose: r.purpose,
     start: r.start_look, visibility: r.visibility, status: r.status, bytes: r.bytes, createdAt: r.created_at, updatedAt: r.updated_at };
 }
 
@@ -252,10 +267,13 @@ export async function handleMemberRooms(env, req, url, { member, body, nowDate =
     if (!START_LOOKS.includes(start)) return { status: 400, body: { ok: false, error: "bad_start" } };
     const visibility = body.visibility === undefined ? "private" : body.visibility;
     if (!VISIBILITIES.includes(visibility)) return { status: 400, body: { ok: false, error: "bad_visibility" } };
+    const arch = readArchetype(body);
+    if (arch.error) return { status: 400, body: { ok: false, error: "bad_si_archetype_id" } };
+    if (arch.present && !(await archetypeColumnReady(env))) return ARCHETYPE_UNAVAILABLE;
     const title = cleanText(body.title, L.titleMax);
     const purpose = cleanText(body.purpose, L.purposeMax);
     if (title === null || purpose === null) return { status: 400, body: { ok: false, error: "text_too_long_or_invalid" } };
-    const screen = screenRoomText(title, purpose);
+    const screen = screenRoomText(title, purpose, arch.value || "");
     if (!screen.ok) {
       await log(env, key, null, "create", "blocked", screen.category);
       return { status: 422, body: { ok: false, error: "room_blocked", category: screen.category, note: "The Kingdom will not build this room. The same safety rules apply to every tier." } };
@@ -278,6 +296,9 @@ export async function handleMemberRooms(env, req, url, { member, body, nowDate =
     try {
       await env.DB.prepare("INSERT INTO member_rooms (room_id, owner_key, template, title, purpose, start_look, visibility, status, bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'preview', ?, ?, ?)")
         .bind(id, key, template, finalTitle, purpose, start, visibility, bytes, t, t).run();
+      if (arch.present && arch.value) {
+        await env.DB.prepare("UPDATE member_rooms SET si_archetype_id = ? WHERE room_id = ? AND owner_key = ?").bind(arch.value, id, key).run();
+      }
     } catch (e) {
       await res.undo();
       throw e;
@@ -301,13 +322,16 @@ export async function handleMemberRooms(env, req, url, { member, body, nowDate =
     if (!room || room.status === "parked") return { status: 404, body: { ok: false, error: "room_not_found" } };
     const bad = bypassField(body);
     if (bad) return { status: 400, body: { ok: false, error: "bypass_not_allowed", field: bad } };
+    const arch = readArchetype(body);
+    if (arch.error) return { status: 400, body: { ok: false, error: "bad_si_archetype_id" } };
+    if (arch.present && !(await archetypeColumnReady(env))) return ARCHETYPE_UNAVAILABLE;
     const next = { title: room.title, purpose: room.purpose, start: room.start_look, visibility: room.visibility, status: room.status };
     if (body.title !== undefined) { const v = cleanText(body.title, L.titleMax); if (v === null || !v) return { status: 400, body: { ok: false, error: "bad_title" } }; next.title = v; }
     if (body.purpose !== undefined) { const v = cleanText(body.purpose, L.purposeMax); if (v === null) return { status: 400, body: { ok: false, error: "text_too_long_or_invalid" } }; next.purpose = v; }
     if (body.start !== undefined) { if (!START_LOOKS.includes(body.start)) return { status: 400, body: { ok: false, error: "bad_start" } }; next.start = body.start; }
     if (body.visibility !== undefined) { if (!VISIBILITIES.includes(body.visibility)) return { status: 400, body: { ok: false, error: "bad_visibility" } }; next.visibility = body.visibility; }
     if (body.status !== undefined) { if (body.status !== "parked") return { status: 400, body: { ok: false, error: "bad_status" } }; next.status = "parked"; }
-    const screen = screenRoomText(next.title, next.purpose);
+    const screen = screenRoomText(next.title, next.purpose, (arch.present ? arch.value : room.si_archetype_id) || "");
     if (!screen.ok) { await log(env, key, room.room_id, "change", "blocked", screen.category); return { status: 422, body: { ok: false, error: "room_blocked", category: screen.category } }; }
     const newBytes = bytesOf(next.title) + bytesOf(next.purpose) + bytesOf(room.template) + 64;
     if (newBytes > L.roomBytesMax) return { status: 413, body: { ok: false, error: "room_too_large" } };
@@ -327,6 +351,9 @@ export async function handleMemberRooms(env, req, url, { member, body, nowDate =
     }
     await env.DB.prepare("UPDATE member_rooms SET title = ?, purpose = ?, start_look = ?, visibility = ?, status = ?, bytes = ?, updated_at = ? WHERE room_id = ? AND owner_key = ?")
       .bind(next.title, next.purpose, next.start, next.visibility, next.status, newBytes, nowDate.toISOString(), room.room_id, key).run();
+    if (arch.present) {
+      await env.DB.prepare("UPDATE member_rooms SET si_archetype_id = ? WHERE room_id = ? AND owner_key = ?").bind(arch.value, room.room_id, key).run();
+    }
     await log(env, key, room.room_id, "change", "done", null);
     const row = await env.DB.prepare("SELECT * FROM member_rooms WHERE room_id = ?").bind(room.room_id).first();
     return { status: 200, body: { ok: true, room: roomOut(row), quota: await quotaView(env, key, nowDate) } };
