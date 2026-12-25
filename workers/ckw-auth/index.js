@@ -12,6 +12,7 @@ import {
 import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { safeName, listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
+import { handleMemberRooms, MEMBER_ROOMS_NOTE } from "./member-rooms.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
 import { TIERS, STAFF_CODES, staffRankOf, siAccountFor, tierFromMe, logStaff, publicStaffLog, fullStaffLog, listRanks, listSiAccounts, grantRank, revokeRank, checkSiLogin, rankLevel } from "./ranks.js";
 import { submitBugReport, listBugReports } from "./bug-reports.js";
@@ -1613,6 +1614,12 @@ async function route(req, env) {
     r.headers.set("Cache-Control", "private, no-store");
     return r;
   }
+  // Member-built rooms: first capped Member-only creation / preview path (member-rooms.js, schema update 0030, staged).
+  // Guests and logged-in unpaid accounts get 403 member_required, always, on the server. Zero outside calls, zero charges.
+  if (url.pathname === "/api/member-rooms" || url.pathname.startsWith("/api/member-rooms/")) {
+    const out = await memberRoomsRoute(env, req, url);
+    if (out) return out;
+  }
   // Members-only in-Webverse checkout + consumables (checkout.js, schema update 0029, members-only rule 2026-12-25).
   // Guests and logged-in unpaid accounts are search-only: 403 member_required here, always, on the server.
   if (url.pathname === "/api/checkout/session" || url.pathname.startsWith("/api/checkout/orders/") || url.pathname === "/api/consumables" || url.pathname.startsWith("/api/consumables/")) {
@@ -1843,6 +1850,43 @@ async function networkGate(req, env) {
     return new Response("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Clover Kingdom</title><body style='font-family:Georgia,serif;background:#14101f;color:#e8e2f4;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center'><main><h1 style='font-weight:normal'>" + BLOCK_MESSAGE + "</h1><p>This door is closed for you right now.</p></main>", { status: 403, headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
   }
   return json(env, { ok: false, error: "kingdom_blocked", message: BLOCK_MESSAGE }, 403);
+}
+
+// Member gate for /api/member-rooms/*: the same Member test as checkoutMember (paid Membership, an owner key, or a
+// Moderator / Admin rank), but a blocked account never gets in, whatever its rank. Caps and safety are not decided here.
+async function memberRoomsRoute(env, req, url) {
+  if (req.method === "OPTIONS") return null;
+  if (await limited(env, req, "/api/member-rooms")) return json(env, { ok: false, error: "rate_limited" }, 429);
+  const isWrite = req.method === "POST" || req.method === "PATCH";
+  let body = {};
+  if (isWrite) {
+    if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
+    const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    if (ct !== "application/json") return json(env, { ok: false, error: "bad_content_type" }, 415);
+    const raw = await req.text();
+    if (raw.length > 4096) return json(env, { ok: false, error: "too_large" }, 413);
+    try { body = raw ? JSON.parse(raw) : {}; } catch (_) { return json(env, { ok: false, error: "bad_json" }, 400); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json(env, { ok: false, error: "bad_json" }, 400);
+  }
+  const m = await sessionMember(env, req);
+  if (!m) return json(env, { ok: false, error: "member_required", note: MEMBER_ROOMS_NOTE }, 403);
+  const owner = isOwnerKey(m.discord_id);
+  const acc = await libraryAccess(env, m.discord_id, owner);
+  let member = null;
+  if (acc.libraryTier === "members" && !acc.blocked) member = { m, rank: owner ? "admin" : "member" };
+  else if (!acc.revoked && !acc.guestLocked && !acc.blocked) {
+    try {
+      const r = await env.DB.prepare("SELECT rank FROM kingdom_ranks WHERE member_key = ? AND revoked_at IS NULL").bind(m.discord_id).first();
+      if (r && (r.rank === "moderator" || r.rank === "admin")) member = { m, rank: r.rank };
+    } catch (_) { /* schema update 0028 not applied: paid members and owner keys only */ }
+  }
+  if (!member) return json(env, { ok: false, error: "member_required", signedIn: true, note: MEMBER_ROOMS_NOTE }, 403);
+  let out;
+  try { out = await handleMemberRooms(env, req, url, { member: m, body }); }
+  catch (_) { return json(env, { ok: false, error: "member_rooms_unavailable" }, 503); }
+  const r = json(env, out.body, out.status);
+  r.headers.set("Cache-Control", "private, no-store");
+  return r;
 }
 
 // Members-only gate for /api/checkout/* and /api/consumables/* (checkout.js). Member = paid Membership, an owner key, or
