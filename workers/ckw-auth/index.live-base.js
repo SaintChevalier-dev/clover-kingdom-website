@@ -471,7 +471,7 @@ export async function updateQuest(env, m, body) {
   return json(env, { ok: true, item: questOut(row, m) });
 }
 
-// Sage library member pass (added 2026-11-27 with Jacob's yes): read-only. Turns a logged-in session into a 10-minute
+// Sage library member pass (added 2026-11-27 with Saint Chevalier's yes): read-only. Turns a logged-in session into a 10-minute
 // HMAC-signed pass that the ck-sage-library Worker can check. Writes nothing. Secret: SAGE_PASS_KEY.
 export async function makeSagePass(secret, claims, ttlSec = 600) {
   const enc = new TextEncoder();
@@ -507,7 +507,7 @@ export async function verifySagePass(secret, pass) {
   return c;
 }
 
-// Member essence (2026-11-29, Jacob t1803u: "once actually logged in thats when the essence doesn't reset"). Additive only:
+// Member essence (2026-11-29, Saint Chevalier t1803u: "once actually logged in thats when the essence doesn't reset"). Additive only:
 // table member_essence, GET/POST /api/essence. Both read or write ONLY the row of the session's own member (discord_id from
 // sessionMember); there is no id in the request, so no member can name another's row. Guests get 401 and keep nothing here.
 // Progress only ratchets forward (an open passage stays open; turns never go down), so a stale browser cannot reset it.

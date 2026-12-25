@@ -1,4 +1,4 @@
-/* THE UNIVERSE portal viewer + commands (Jacob 2026-12-12: "telling Sage 'Google' opens Google in the portal").
+/* THE UNIVERSE portal viewer + commands (Saint Chevalier 2026-12-12: "telling Sage 'Google' opens Google in the portal").
    window.sagePortal = { open({url,title}, opts), close(), get(), applyAction(portal), showLauncher(), hide(), command(text) }
    Events in:  window "ckw:portal-action" detail = { action:"open", url, title } | { action:"close" }   (same contract as reply.portal)
                window "ckw:universe-click"  (sage-3d.js: the visitor clicked the obsidian portal in the hall) -> the viewer with the quick-launch bar

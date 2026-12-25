@@ -1,7 +1,7 @@
 /* The Outside Realm, pure logic (2026-12-13). No three.js, no DOM: the levitation step, the realm rules, the plot data checks,
    the plot layout and the plot panel model. base/outside-realm.js (the 3D grounds) and base/walk.js (the visitor) both use it,
    and test/outside-realm.test.js runs it under node.
-   Movement rule (Jacob, 2026-12-13): indoors the visitor is floor-bound. Outside, jumping engages Morrowind-style levitation:
+   Movement rule (Saint Chevalier, 2026-12-13): indoors the visitor is floor-bound. Outside, jumping engages Morrowind-style levitation:
    "walk through air". Keep moving in the air, rise or sink gently on command, hover with a very slow drift, land softly. */
 
 export const REALM_HALL = "hall", REALM_OUTSIDE = "outside";

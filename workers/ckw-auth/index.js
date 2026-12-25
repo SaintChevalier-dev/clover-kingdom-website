@@ -54,7 +54,7 @@ import {
 // PAID_LOGIN_GATE stays off: guests keep free public Sage; joining unlocks member tier.
 // When the gate is later turned on, login still works so an unpaid person can check out (SL9: checkout requires a logged-in session, never anonymous).
 // Member-tier routes then re-check paid status on each request (SL8) instead of trusting an old session.
-// Owner keys stay exempt from the Sage lease and are not given a special rate-limit bypass in this Worker (design choice for Jacob; SL12/SL16 left as is).
+// Owner keys stay exempt from the Sage lease and are not given a special rate-limit bypass in this Worker (design choice for Saint Chevalier; SL12/SL16 left as is).
 // GET|POST /api/round-table/scrolls, DELETE /api/round-table/scrolls/:id (a paid Member's own tabled Round Table Scrolls; migration 0016, 2026-12-13).
 // The only delete route is a Member removing their own saved scroll. Quests archive by flag. Polls, seat votes and SI feed items stay read-only.
 // Tokens: the Discord access token is used once in memory; the refresh token is never read or stored.
@@ -681,7 +681,7 @@ export async function updateQuest(env, m, body) {
   return json(env, { ok: true, item: questOut(row, m) });
 }
 
-// Sage library member pass (added 2026-11-27 with Jacob's yes): read-only. Turns a logged-in session into a 10-minute
+// Sage library member pass (added 2026-11-27 with Saint Chevalier's yes): read-only. Turns a logged-in session into a 10-minute
 // HMAC-signed pass that the ck-sage-library Worker can check. Writes nothing. Secret: SAGE_PASS_KEY.
 export async function makeSagePass(secret, claims, ttlSec = 600) {
   const enc = new TextEncoder();
@@ -717,11 +717,11 @@ export async function verifySagePass(secret, pass) {
   return c;
 }
 
-// Member essence (2026-11-29, Jacob t1803u: "once actually logged in thats when the essence doesn't reset"). Additive only:
+// Member essence (2026-11-29, Saint Chevalier t1803u: "once actually logged in thats when the essence doesn't reset"). Additive only:
 // table member_essence, GET/POST /api/essence. Both read or write ONLY the row of the session's own member (discord_id from
 // sessionMember); there is no id in the request, so no member can name another's row. Guests get 401 and keep nothing here.
 // Progress only ratchets forward (an open passage stays open; turns never go down), so a stale browser cannot reset it.
-// ESSENCE LOCK-DOWN (2026-12-13, Jacob t4514u): the server alone decides every Essence a Member earns. The page can no longer send a
+// ESSENCE LOCK-DOWN (2026-12-13, Saint Chevalier t4514u): the server alone decides every Essence a Member earns. The page can no longer send a
 // count (POST /api/essence ignores turns and ec), a question must arrive with its text and a one-time id (the rules in essence-rules.js
 // judge it: a real, new question, a teach-back, or a first visit to an area), every write is compare-and-swap so parallel requests
 // cannot double-credit, and there is no Guest carry-over (Guests keep nothing). All numbers live in essence-config.js.
@@ -895,7 +895,7 @@ export async function awardTurn(env, m, body) {
   }
   return none("busy");
 }
-// Guest carry-over is closed (Jacob 2026-12-13: Guests keep nothing, Guests get no rewards). Old pages may still call this; it changes nothing.
+// Guest carry-over is closed (Saint Chevalier 2026-12-13: Guests keep nothing, Guests get no rewards). Old pages may still call this; it changes nothing.
 export async function carryGuestEssence(env, m) {
   const cur = await essenceRow(env, m.discord_id);
   return json(env, { ok: true, carried: 0, disabled: true, progress: essenceView(cur ? cur.progress : {}) });
@@ -949,7 +949,7 @@ export async function mayIssueSession(env, memberKey) {
   return { ok: true, reason: paidLoginGateOn(env) ? "login_for_checkout" : "gate_off" };
 }
 
-/* Logged-in unpaid tier (Jacob 2026-12-24 3:09 and 3:10 AM CT): logging in, even without paid membership, is what keeps what a person is
+/* Logged-in unpaid tier (Saint Chevalier 2026-12-24 3:09 and 3:10 AM CT): logging in, even without paid membership, is what keeps what a person is
    doing. So the essence kept on the account is open to any signed-in login, paid or not. A Level 1 Guest lock still keeps the person a
    Guest (402). Member rooms (round table, feed, quests) keep the paid membership gate. */
 export async function essenceKeepResponse(env, m) {
@@ -1010,7 +1010,7 @@ export function checkLinkAllowed(aliasKey, memberKey) {
   return { ok: true };
 }
 
-// Member recognition for Sage's operating system (Jacob 2026-12-12 6:45 AM CT: "recognizing the member. we can just call
+// Member recognition for Sage's operating system (Saint Chevalier 2026-12-12 6:45 AM CT: "recognizing the member. we can just call
 // it that"). One server-side answer used by /api/me, GET/POST /api/sage-pass and /api/sage-pass/verify, never a client flag:
 //   mode "member"  : an active paid (or owner) login, not banned, not revoked; with PAID_LOGIN_GATE on (and migration
 //                    0010 applied) the login row must also be paid with a live seat key. adaptiveBrainAllowed: true.
@@ -1302,7 +1302,7 @@ async function route(req, env) {
     const mem = await membershipPayload(env, m);
     const out = { signedIn: true, name: m.display_name, isSI: !!m.is_si, isOwner: mem.isOwner, avatarUrl, membershipStatus: mem.membershipStatus, membershipPaid: mem.membershipPaid, webverse: mem.webverse, libraryTier: mem.libraryTier };
     if (mem.guestLocked) out.guestLocked = true; /* Level 1 penalty: still a Guest, Membership is not available */
-    // Paid login + seat key fields (Webverse Phase 1). Sent only once PAID_LOGIN_GATE is on (gate 3, Jacob's typed yes),
+    // Paid login + seat key fields (Webverse Phase 1). Sent only once PAID_LOGIN_GATE is on (gate 3, Saint Chevalier's typed yes),
     // so today's page keeps its legacy behaviour until then. Never the key or its hash.
     if (paidLoginGateOn(env)) Object.assign(out, await meSeatKey(env, m, mem.isOwner));
     // Member recognition (additive 2026-12-12): "Member" on the website, 1 SI per Member login.

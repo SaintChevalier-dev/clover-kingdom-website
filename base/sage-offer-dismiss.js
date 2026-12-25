@@ -1,4 +1,4 @@
-/* Sage inline offer dismiss (Jacob: "Not interested").
+/* Sage inline offer dismiss (Saint Chevalier: "Not interested").
    Clicking the button hides that offer until the stored expiry.
    The button copy never mentions a timer. Storage prefers localStorage and falls back to memory
    when localStorage is missing or blocked. Keys use the offer's id, then slug, then URL. */

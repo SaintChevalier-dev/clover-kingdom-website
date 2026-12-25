@@ -47,10 +47,10 @@ Halos, wings, armor, cape and crest snap to those sockets (and later holy-knight
 - `look` — look around
 
 ### Rights
-Sage's original face is approved in the v04 look (Jacob, 2026-11-22). She must not be modeled on a copyrighted or trademarked character or a real person, and `images/sage-face.jpg` is never used. Armor in any GLB follows `docs/archetype-armor-standard.md`.
+Sage's original face is approved in the v04 look (Saint Chevalier, 2026-11-22). She must not be modeled on a copyrighted or trademarked character or a real person, and `images/sage-face.jpg` is never used. Armor in any GLB follows `docs/archetype-armor-standard.md`.
 
 ### Size budget (proposed, not decided)
-The residents pack leaves the budget to the site build. Proposed starting cap, open for Jacob and the site build to change:
+The residents pack leaves the budget to the site build. Proposed starting cap, open for Saint Chevalier and the site build to change:
 - Sage: at most about 12,000 triangles
 - Courtyard props in the GLB, if any: at most about 2,000 triangles
 - Textures: at most 1024×1024, prefer 512 where it still looks right

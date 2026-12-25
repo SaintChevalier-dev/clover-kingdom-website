@@ -1,4 +1,4 @@
-// Kingdom penalty ladder (2026-12-13, Jacob 4:29 PM CT). Owner-only controls; every penalty is reversible (lift).
+// Kingdom penalty ladder (2026-12-13, Saint Chevalier 4:29 PM CT). Owner-only controls; every penalty is reversible (lift).
 //   Level 1 "Guest lock": still a Guest (can visit), can never become or stay a Member. Follows the account, its linked keys and,
 //     for the email door, the email itself (the email key is the hash of the address, so a fresh signup with it stays locked).
 //   Level 2 "Block from the Kingdom": the account is banned (members.blocked, sessions ended) AND the network is refused by this
@@ -195,7 +195,7 @@ export async function applyPenalty(env, owner, body, deps) {
     }
   }
   ipHashes = [...new Set(ipHashes)];
-  // Never lock the owner out: refuse a block that touches the network Jacob is on now, or any network his own keys signed in from.
+  // Never lock the owner out: refuse a block that touches the network Saint Chevalier is on now, or any network his own keys signed in from.
   if (ipHashes.length) {
     const mine = await requestIpHashes(env, deps.callerIp);
     if ((mine.full && ipHashes.includes(mine.full)) || (mine.net && ipHashes.includes(mine.net))) return err("would_block_your_own_network", 409);

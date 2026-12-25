@@ -1,6 +1,6 @@
 # /base/ — the stripped base page
 
-Live at https://cloverkingdom.net/base/. It is the base Jacob iterates on: he asks for a change, it ships, he refreshes.
+Live at https://cloverkingdom.net/base/. It is the base Saint Chevalier iterates on: he asks for a change, it ships, he refreshes.
 
 ## What is on the page
 - **Login bar.** "Log in with Discord" uses the existing login service at `auth.cloverkingdom.net` (Discord OAuth with PKCE, membership in the Clover Kingdom Discord required). Signed in, it shows the member's display name and a Log out button.
@@ -24,7 +24,7 @@ Why it is true today:
 - If live Sage ever stores chats, this line must change before that ships.
 
 ## Edit indicator
-The footer shows `Last edited <date>`. Update it in `base/index.html` with every change to /base/, so Jacob can see a refresh picked up the new version.
+The footer shows `Last edited <date>`. Update it in `base/index.html` with every change to /base/, so Saint Chevalier can see a refresh picked up the new version.
 
 ## Files
 - `base/index.html` — markup and CSP (`script-src 'self'`; only `auth.cloverkingdom.net` may be fetched)

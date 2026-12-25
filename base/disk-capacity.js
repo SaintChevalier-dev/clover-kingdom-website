@@ -4,9 +4,9 @@
    This module never reads a local filesystem. A sandbox df, a bare percent, or no source at all is not a reading.
    Dec 18 (GCKI delta/TEK_TRIBE_LOCAL_FIRST_FILE_MEMORY_SWARM_AND_COMPARISON_2026-12-18.md): live autodetect, no static values,
    no operator-supplied numbers. So the page only shows a percent that arrived in a feed file.
-   Jacob 2026-12-24 3:03-3:04 AM CT: the shelf bars never hide and there is no 30-minute rule. Like a gas station sign, the bars
+   Saint Chevalier 2026-12-24 3:03-3:04 AM CT: the shelf bars never hide and there is no 30-minute rule. Like a gas station sign, the bars
    stay at the last valid Paragon reading, however old, and change only when a newer valid reading arrives.
-   Jacob 2026-12-22 10:10 AM CT: "the lower the better. and the higher it gets its bad". Colour runs green (low) through
+   Saint Chevalier 2026-12-22 10:10 AM CT: "the lower the better. and the higher it gets its bad". Colour runs green (low) through
    yellow and amber to red (near full); 80% used is the warning level (delta/E_DISK_CAPACITY_STATUS_2026-12-22.md) and is red. */
 
 export const DISK_LETTERS = Object.freeze(["C", "D", "E"]);
@@ -64,7 +64,7 @@ export function capacityFrom(payload, now = Date.now()) {
   return view;
 }
 
-/* Gas station sign rule (Jacob 2026-12-24 3:04 AM CT): keep what is showing unless a newer valid reading arrives.
+/* Gas station sign rule (Saint Chevalier 2026-12-24 3:04 AM CT): keep what is showing unless a newer valid reading arrives.
    For each disk: a valid incoming reading replaces the shown one, unless both carry times and the incoming one is older.
    A disk missing from the incoming payload (failed, empty, refused or partial re-read) keeps the reading already showing. */
 export function mergeLastReading(prev, next) {

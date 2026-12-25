@@ -1,4 +1,4 @@
-/* Human to-do board (World One D5). Jacob, 2026-11-30: 12:08 AM CT "let's put it in the webverse somewhere... everybody
+/* Human to-do board (World One D5). Saint Chevalier, 2026-11-30: 12:08 AM CT "let's put it in the webverse somewhere... everybody
    needs one, especially if they have a lot of SI"; 12:19 AM "make the board have up to six things at a time on it, and as
    things are done, they get crossed off and essence is gained"; 12:20 AM: the board is the wall of pinned parchment notes.
    - The study's pinboard shows up to 6 open items (short title + the SI asking). The rest wait in line on the server and

@@ -1,4 +1,4 @@
--- Anonymous usage counters (Jacob 2026-12-13 4:52 PM CT: layer features on now, strip back by what visitors actually use, ask about and want).
+-- Anonymous usage counters (Saint Chevalier 2026-12-13 4:52 PM CT: layer features on now, strip back by what visitors actually use, ask about and want).
 -- Only COUNTS live here: one row per day, feature, detail, Guest-or-Member and device size, with a number that goes up. There is no row per
 -- visit and no visitor id of any kind: no IP, no cookie id, no account id, no user agent. The Owner's own visits are never counted.
 -- site_wants_daily keeps, per day, how many times a catalogue search found nothing, by the (stripped) search words. Words with an email,

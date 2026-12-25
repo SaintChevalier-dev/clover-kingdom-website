@@ -1,4 +1,4 @@
-// Guest readiness final pass (2026-12-13, Jacob pt4517u): dialogs show over the open chat; no "public" in classic Guest copy; Sage-signed turns.
+// Guest readiness final pass (2026-12-13, Saint Chevalier pt4517u): dialogs show over the open chat; no "public" in classic Guest copy; Sage-signed turns.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -33,7 +33,7 @@ test("the content shelf says 'open to Guests', never 'public'; walking stops 0.9
   assert.match(w, /function hallR\(\) \{ const here = Math\.hypot\(S\.x, S\.z\); if \(here <= outerR\(\)\) S\.limit = 0; return Math\.max\(outerR\(\), Math\.min\(S\.limit \|\| 0, here\)\); \}/);
   assert.equal((w.match(/const R = hallR\(\)/g) || []).length, 2);
 });
-test("Terms is final (Jacob 2026-12-13): effective line, no DRAFT banner or placeholders, no-refunds small print kept", () => {
+test("Terms is final (Saint Chevalier 2026-12-13): effective line, no DRAFT banner or placeholders, no-refunds small print kept", () => {
   const t = rd("terms/index.html");
   assert.match(t, /Effective December 13, 2026\./);
   assert.doesNotMatch(t, /DRAFT|first draft|not final|JACOB DECIDES|open decision|draft refund|consider a refund/i);

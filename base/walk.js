@@ -292,7 +292,7 @@ function boot() {
     setTimeout(() => el.remove(), 700);
   }
   function build() {
-    /* No movement instructions pop-up (Jacob, 2026-12-11): the controls live in Essence Tracks > Controls. */
+    /* No movement instructions pop-up (Saint Chevalier, 2026-12-11): the controls live in Essence Tracks > Controls. */
     if (!coarse) return;
     joy = document.createElement("div");
     joy.className = "ckw-walk-joy"; joy.setAttribute("aria-hidden", "true");

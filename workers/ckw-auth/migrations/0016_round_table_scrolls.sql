@@ -1,4 +1,4 @@
--- Round Table Scrolls (2026-12-13, Jacob t4337u/t4338u: "table a topic" + Members' tabled scrolls survive reloads across devices).
+-- Round Table Scrolls (2026-12-13, Saint Chevalier t4337u/t4338u: "table a topic" + Members' tabled scrolls survive reloads across devices).
 -- One row per tabled topic a paid Member saved. member_id is the session's login row key (members.discord_id, TEXT, same key and FK as
 -- member_billing.member_key), taken from the session cookie, never from a request body. topic is capped at 140 characters (sanitized on the
 -- page and again in round-table-scrolls.js). turns_json is a JSON array of { user, sage, ts } (max 50 turns and 32 KB, enforced by the Worker).

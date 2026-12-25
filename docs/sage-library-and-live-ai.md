@@ -16,7 +16,7 @@ approved notes folder  --nightly-->  sage-library repo  --CI-->  read-only index
 - `/api/sage` is a new route on the existing login Worker. No key ever reaches the browser; CSP stays self + `auth.cloverkingdom.net`.
 - Feature flag: off = set answers (today). On = live answers, falling back to set answers on any error.
 
-## Safety bounds (need Jacob's yes before anything is built)
+## Safety bounds (need Saint Chevalier's yes before anything is built)
 1. **Read-only, one-way.** Guests can never write, delete, run or reach anything on the home machine or in GitHub.
 2. **Allowlist.** Exactly one named folder is copied. Personal intel, member data, Kingdom Cards, private sky maps and any secret notes never go in.
 3. **Scrub before it leaves.** Names, emails, local paths, money details and keys are removed by the sync job; anything it can't classify is skipped.
@@ -26,8 +26,8 @@ approved notes folder  --nightly-->  sage-library repo  --CI-->  read-only index
 7. **Honesty.** Sage never lies about being an archetype. She is not a therapist; anyone in crisis is pointed to 988 (US Suicide & Crisis Lifeline).
 
 ## Gates, in order
-1. Jacob's yes on the bounds above, and the name of the one folder.
-2. CKAKRT vote on the paid model and Cloudflare usage, then Jacob's own yes on the spend (with the monthly cap).
+1. Saint Chevalier's yes on the bounds above, and the name of the one folder.
+2. CKAKRT vote on the paid model and Cloudflare usage, then Saint Chevalier's own yes on the spend (with the monthly cap).
 3. Private `sage-library` repo created; sync job dry run that only lists what it would push.
 4. Offline test: about 20 guest questions, read back by a person.
 5. Knight reviews the Worker route.

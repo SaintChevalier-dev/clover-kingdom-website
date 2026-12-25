@@ -1,6 +1,6 @@
 -- Webverse Phase 1 (2026-12-11): paid flag and seat key on the login row. Add only, never delete.
 -- Member tracking stays on the members (login) row: no new per-user table, no per-user file.
--- Run after 0006-0009. Apply on a preview or local D1 first. NOT applied anywhere. Do not apply to production until Jacob says to go live.
+-- Run after 0006-0009. Apply on a preview or local D1 first. NOT applied anywhere. Do not apply to production until Saint Chevalier says to go live.
 -- seat_key_hash: SHA-256 hex of the seat key. The raw key is never stored (it is re-derived from SEAT_KEY_SECRET + seat_key_source).
 -- seat_key_source: the Stripe Checkout Session id (cs_...) whose $33 payment issued the key.
 ALTER TABLE members ADD COLUMN paid INTEGER NOT NULL DEFAULT 0;

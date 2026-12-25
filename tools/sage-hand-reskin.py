@@ -4,7 +4,7 @@
 Why: the Meshy auto-rig left the hands badly skinned.
   * Left hand: the thumb bones own most of the palm and even some wrist skin (Thumb1 has 247 vertices, some 9 cm up the wrist),
     while the four fingers own only a few scattered vertices each (Ring: 14, all under 0.5). Any finger or thumb rotation (from the
-    clips or the procedural relaxed curl) therefore tore single vertices out into spikes: the "horn" thumb Jacob saw.
+    clips or the procedural relaxed curl) therefore tore single vertices out into spikes: the "horn" thumb Saint Chevalier saw.
   * Right hand: no finger bones at all (a stiff, splayed "mitten").
 What this does (geometry-based, deterministic, re-runnable on the full and the lite GLB):
   1. Left hand: every vertex that the hand chain influences gets its hand-chain share redistributed by geometry: the nearest finger

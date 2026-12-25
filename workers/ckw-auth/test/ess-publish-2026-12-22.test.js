@@ -182,7 +182,7 @@ test("map validation: bad MK#, one login key per MK#, MK-0007 spelling normalize
   assert.equal(normMk("mk-0012"), "MK0012");
 });
 
-test("fail closed: a sealed money-path row without Jacob, a sale without its revenue row, or broken JSON writes nothing", async () => {
+test("fail closed: a sealed money-path row without Saint Chevalier, a sale without its revenue row, or broken JSON writes nothing", async () => {
   const { env, owner } = await world();
   await mapAll(env, owner);
   const base = { rev: 1, etype: "member", who: "MK0001", event: "money-path", kind: "product-shipped", proof: "TEST-ONLY/x", status: "sealed" };

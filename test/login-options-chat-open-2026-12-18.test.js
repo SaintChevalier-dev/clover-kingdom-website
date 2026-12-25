@@ -1,5 +1,5 @@
 "use strict";
-/* Login fix (2026-12-18, Jacob: "the login button isn't working so lets fix that already").
+/* Login fix (2026-12-18, Saint Chevalier: "the login button isn't working so lets fix that already").
    While Sage's chat scroll is open, sage-book.css hides main (visibility: hidden). The Log in button is in the top bar and stays
    visible, but the Email / GitHub / Discord panel (#login-options) lives inside main > #login, so it opened invisibly.
    The fix shows the open panel and lifts #login above the scroll, the same way open dialogs were fixed on 2026-12-13. */

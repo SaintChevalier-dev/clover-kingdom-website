@@ -68,7 +68,7 @@ test("public seal: no private names, paths, ages or secrets on the wall calendar
   assert.doesNotMatch(all, /Jacob|[A-Z]:\\|\/home\/|\/workspace|discord\.com|18\+|password|secret|api[_-]?key/i);
 });
 
-test("KINGDOM LANES: Jacob's Dec 12 subtitles, wrapped inside the column (no clipping, no overlap)", async () => {
+test("KINGDOM LANES: Saint Chevalier's Dec 12 subtitles, wrapped inside the column (no clipping, no overlap)", async () => {
   const { LANES } = await import(join(root, "base/sage-calendar-data.js"));
   const by = Object.fromEntries(LANES);
   assert.equal(by["Wizard King"], "The collective's leader");

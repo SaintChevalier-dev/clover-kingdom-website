@@ -26,7 +26,7 @@
     if (box) box.hidden = !signed;
     if (nm) nm.textContent = signed ? String(me.name || me.email || "your account").slice(0, 60) : "";
     if (tier) { tier.textContent = tierLabel(me); tier.className = "ck-account-tier" + (paid(me) ? " is-member" : ""); }
-    /* Manage membership (Jacob 2026-12-24): same rule as the top-right button. Shown for a Guest and a logged-in non-Member;
+    /* Manage membership (Saint Chevalier 2026-12-24): same rule as the top-right button. Shown for a Guest and a logged-in non-Member;
        hidden for the owner and for Members. */
     var mm = $("manage-membership-menu-btn"); if (mm) mm.hidden = !!(signed && (me.isOwner || paid(me)));
     var sk = $("seat-key-btn"); if (sk) sk.hidden = !(signed && paid(me));
@@ -162,7 +162,7 @@
   }
 
   /* ---------- Report a bug ---------- */
-  /* Dec 13: straight to the core (Jacob): this is for reporting an issue or bug, no "feedback" framing and no tag in front of the text */
+  /* Dec 13: straight to the core (Saint Chevalier): this is for reporting an issue or bug, no "feedback" framing and no tag in front of the text */
   function openBug(e) {
     if (e) e.stopPropagation();
     var m = $("bug-report"); if (!m) return;

@@ -790,7 +790,7 @@ const GATE_MODAL_COPY = {
 };
 
 /* Member session for logged-in-only nav and pages.
-   Login is optional (Jacob, 2026-11-21 10:46 AM CT). Public pages never wait on it; only per-member
+   Login is optional (Saint Chevalier, 2026-11-21 10:46 AM CT). Public pages never wait on it; only per-member
    pages (Hall, Round Table votes, My Quests, Account, the game) stay behind login. */
 let memberSession = { known: false, signedIn: false, me: null };
 let memberSessionPromise = null;
@@ -1180,7 +1180,7 @@ function buildMerchantsGuild() {
 }
 
 function buildTekTribePage() {
-  /* Open to everyone (Jacob, 2026-11-21 10:46 AM CT: Discord login is available but not required).
+  /* Open to everyone (Saint Chevalier, 2026-11-21 10:46 AM CT: Discord login is available but not required).
      Nothing here is private; the per-player game stays behind login. */
   const wrap = pageShell("Open to everyone", "Tek Tribe",
     "Tek Tribe, one of the Kingdom's archetypes.",
@@ -1196,7 +1196,7 @@ function buildTekTribePage() {
 }
 
 function buildCkc() {
-  /* Open to everyone (Jacob, 2026-11-21 10:46 AM CT). No member data on this page yet. */
+  /* Open to everyone (Saint Chevalier, 2026-11-21 10:46 AM CT). No member data on this page yet. */
   const wrap = pageShell("Open to everyone", "CKC",
     "Clover Kingdom Calendar.",
     `<div id="ckc-box">

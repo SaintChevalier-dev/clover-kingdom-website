@@ -1,5 +1,5 @@
 "use strict";
-/* Sage arms down while speaking or using an item (Jacob 2026-12-13 1:49 PM); idle floating keeps arms crossed exactly as before. */
+/* Sage arms down while speaking or using an item (Saint Chevalier 2026-12-13 1:49 PM); idle floating keeps arms crossed exactly as before. */
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { test } = require("node:test");

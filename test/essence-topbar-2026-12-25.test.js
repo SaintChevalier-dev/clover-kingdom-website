@@ -1,4 +1,4 @@
-// 2026-12-25 DRAGON: top-bar Essence separation (Jacob, 2026-12-25).
+// 2026-12-25 DRAGON: top-bar Essence separation (Saint Chevalier, 2026-12-25).
 // Guests (signed out) see ephemeral session Essence; signed-in users and Members see real ESS from GET /api/ess/me.
 // Chat turns never inflate a signed-in person's ESS count.
 import { test } from "node:test";

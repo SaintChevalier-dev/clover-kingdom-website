@@ -1,5 +1,5 @@
 "use strict";
-/* Public playtest fixes + the living session chalkboard (Jacob 2026-12-12). base.js is an IIFE, so its constants are pulled out of the
+/* Public playtest fixes + the living session chalkboard (Saint Chevalier 2026-12-12). base.js is an IIFE, so its constants are pulled out of the
    source and run here; the board's pure helpers (sage-board-text.js) are imported and tested for real. */
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
@@ -21,7 +21,7 @@ test("NEXT_RE no longer hijacks real questions about the hall", () => {
     .forEach((q) => assert.equal(re.test(q), true, q));
 });
 
-test("guest copy says what really happens: a Guest visit resets on refresh or close, nothing carries over (Jacob 2026-12-13)", () => {
+test("guest copy says what really happens: a Guest visit resets on refresh or close, nothing carries over (Saint Chevalier 2026-12-13)", () => {
   const guest = grabStr("NEXT_GUEST");
   assert.match(guest, /resets when you refresh or close the page/);
   assert.doesNotMatch(guest, /up to 20|carries over/);
@@ -128,7 +128,7 @@ test("base.js hands reply.board to the board only for a real turn, and says noth
 test("index.html: a quiet Reset board button, fresh date, cache versions moved together", () => {
   const idx = read("index.html");
   assert.match(idx, /<button type="button" id="sage-board-reset" hidden[^>]*>Reset board<\/button>/);
-  assert.doesNotMatch(idx, /Last edited/);   /* Jacob 2026-12-12 (t4279u): the bottom-left "Last edited" line is gone */
+  assert.doesNotMatch(idx, /Last edited/);   /* Saint Chevalier 2026-12-12 (t4279u): the bottom-left "Last edited" line is gone */
   assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9]|80)/);
   assert.match(read("base/sage-hall.js"), /sage-board\.js\?v=(5|6)/);
 });

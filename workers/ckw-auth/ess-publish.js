@@ -67,7 +67,7 @@ function latest(rows, problems) {
 }
 
 const isRubric = (r) => !r.event;
-const jacobSealed = (r) => r.status === "sealed" && r.approved_by === "Jacob" && typeof r.approval_ref === "string" && r.approval_ref.trim() !== "";
+const ownerSealed = (r) => r.status === "sealed" && r.approved_by === "Jacob" && typeof r.approval_ref === "string" && r.approval_ref.trim() !== "";
 
 // Recomputes every entity from ledger rows. Returns { ok, problems, warnings, supply, redeemed, entities }.
 export function computeLedger(rows) {
@@ -78,7 +78,7 @@ export function computeLedger(rows) {
     if (r.etype === "member" && !normMk(r.who)) problems.push(r.id + ": member is not MK#");
     if (!isRubric(r) && !EVENT_KINDS.includes(r.event)) problems.push(r.id + ": unknown event " + String(r.event));
     if (isRubric(r) && r.status === "minted") problems.push(r.id + ": point-minted row under locks-v1");
-    if (r.event && r.status === "sealed" && r.approved_by !== "Jacob") problems.push(r.id + ": sealed without Jacob");
+    if (r.event && r.status === "sealed" && r.approved_by !== "Jacob") problems.push(r.id + ": sealed without the owner seal");
   }
   const revenueBySale = new Map();
   for (const r of L) if (r.event === "revenue" && r.sale) revenueBySale.set(r.sale, (revenueBySale.get(r.sale) || []).concat([r]));
@@ -103,7 +103,7 @@ export function computeLedger(rows) {
     }
     if (r.event === "money-path") {
       if (r.status !== "sealed") { e.skipped.push({ id: r.id, why: "not sealed (" + String(r.status) + ")" }); continue; }
-      if (!jacobSealed(r)) { problems.push(r.id + ": sealed money-path without Jacob's approval and ref"); continue; }
+      if (!ownerSealed(r)) { problems.push(r.id + ": sealed money-path without Saint Chevalier's approval and ref"); continue; }
       if (!MP_KINDS.includes(r.kind)) { problems.push(r.id + ": sealed money-path with unknown kind " + String(r.kind)); continue; }
       if (r.buyer !== undefined && String(r.buyer).toLowerCase() !== "outside") { e.skipped.push({ id: r.id, why: "buyer is not outside" }); warnings.push(r.id + ": buyer is not outside; not counted"); continue; }
       if (r.kind === "sale-closed") {
@@ -115,13 +115,13 @@ export function computeLedger(rows) {
     }
     if (r.event === "redeem") {
       if (r.status !== "sealed") continue;
-      if (!jacobSealed(r) || !["access", "service"].includes(r.for) || !r.revenue) { problems.push(r.id + ": bad redemption"); continue; }
+      if (!ownerSealed(r) || !["access", "service"].includes(r.for) || !r.revenue) { problems.push(r.id + ": bad redemption"); continue; }
       usedRevenue.set(r.revenue, (usedRevenue.get(r.revenue) || 0) + 1);
       redeemed += 1; e.held_ess -= 1;
       continue;
     }
     if (r.event === "drain") {
-      if (r.status === "sealed" && jacobSealed(r)) e.drain += Math.abs(Number.isInteger(r.points) ? r.points : 0);
+      if (r.status === "sealed" && ownerSealed(r)) e.drain += Math.abs(Number.isInteger(r.points) ? r.points : 0);
       continue;
     }
     // activity, token-burn: logged only, mint 0.

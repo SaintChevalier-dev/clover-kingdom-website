@@ -121,7 +121,7 @@ test("SL8/SL9: gate re-checks tier per request; checkout stays session-only; log
 test("SL12/SL16 note: owner lease/rate-limit exemption left as a design choice", () => {
   const src = readFileSync(join(root, "index.js"), "utf8");
   assert.ok(isOwnerKey("gh:223178989"));
-  assert.ok(src.includes("design choice for Jacob"));
+  assert.ok(src.includes("design choice for Saint Chevalier"));
   // This Worker does not add a special owner bypass in limited().
   const lim = src.slice(src.indexOf("async function limited"), src.indexOf("async function login"));
   assert.ok(!lim.includes("isOwnerKey"));

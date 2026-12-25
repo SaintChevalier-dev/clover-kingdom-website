@@ -308,7 +308,7 @@ export function makeBoard(opts = {}) {
   /* The living session chalkboard: the visitor's own board (a Member's is kept in this browser, localStorage "ckw-session-board-v1"; a Guest's resets on refresh) and restored on
      the next visit. set({title, lines}) writes + saves, reset() clears it and brings the welcome board back, get() says what is up,
      applyAction(board) takes Sage's reply `board` object ({action:"update",title,lines} or {action:"reset"}). */
-  /* Guests (Jacob 2026-12-13): the board lives in this page's memory and is gone on refresh or close. Only a signed-in Member's board is kept in this browser. */
+  /* Guests (Saint Chevalier 2026-12-13): the board lives in this page's memory and is gone on refresh or close. Only a signed-in Member's board is kept in this browser. */
   const lsStore = (() => { try { return window.localStorage; } catch (_) { return null; } })();
   const memBoard = new Map();
   const signedIn = () => !!(window.CKW_ME && window.CKW_ME.signedIn);

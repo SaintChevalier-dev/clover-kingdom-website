@@ -1,4 +1,4 @@
-// Jacob's four product locks (2026-12-12 6:45 AM CT) on webverse-p1-ready-on-main-2026-12-12, driven through the real worker.
+// Saint Chevalier's four product locks (2026-12-12 6:45 AM CT) on webverse-p1-ready-on-main-2026-12-12, driven through the real worker.
 // 1) "Member" on the website (no assumed titles). 2) Essence stays on the paid Member's login row across reloads.
 // 3) Sage's operating system recognizes the Member (sage-pass mode / operator / adaptiveBrainAllowed).
 // 4) 1 SI per Member login (one seat key; rotating replaces it). Mocks only: no Stripe, no D1, no network.
@@ -103,7 +103,7 @@ test("lock 2: server-awarded turns are rate limited and the guest carry is close
   assert.deepEqual([c1.carried, c1.disabled, c1.progress.turns], [0, true, 1]);
 });
 
-test("lock 2: Guests, revoked and banned logins keep nothing on the account; an unpaid login keeps its own essence (Jacob 2026-12-24 3:10 AM CT)", async () => {
+test("lock 2: Guests, revoked and banned logins keep nothing on the account; an unpaid login keeps its own essence (Saint Chevalier 2026-12-24 3:10 AM CT)", async () => {
   const env = newEnv({ PAID_LOGIN_GATE: "on" });
   // guest: no cookie
   assert.equal((await worker.fetch(new Request("https://auth.cloverkingdom.net/api/essence/turn", { method: "POST", headers: { Origin: SITE, "Content-Type": "application/json" }, body: "{}" }), env)).status, 401);

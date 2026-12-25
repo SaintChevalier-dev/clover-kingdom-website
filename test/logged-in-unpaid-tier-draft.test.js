@@ -1,5 +1,5 @@
 "use strict";
-/* STAGED DRAFT (2026-12-24, Jacob 3:09 and 3:10 AM CT): three kinds of visitor. Guest (not logged in), Logged in (Email, GitHub or
+/* STAGED DRAFT (2026-12-24, Saint Chevalier 3:09 and 3:10 AM CT): three kinds of visitor. Guest (not logged in), Logged in (Email, GitHub or
    Discord, not paid), Member (logged in and paid). The logged-in unpaid person stays in the first room, can use it, and what they do is
    kept on their login. A Guest visit stays in page memory and resets on leaving, on purpose. */
 const { test } = require("node:test");

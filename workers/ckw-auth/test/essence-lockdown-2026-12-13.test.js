@@ -1,4 +1,4 @@
-// ESSENCE LOCK-DOWN (2026-12-13, Jacob t4514u: "make sure that we got the whole ESSence game on lock"). One test per exploit, driven
+// ESSENCE LOCK-DOWN (2026-12-13, Saint Chevalier t4514u: "make sure that we got the whole ESSence game on lock"). One test per exploit, driven
 // through the real worker with the in-memory D1 double. Every test states what a cheater tries and asserts the SAFE outcome, so it FAILS
 // on the pre-fix worker (that is the "before" run, kept in the audit ledger) and PASSES on the fixed one (the "after" run).
 import { test } from "node:test";

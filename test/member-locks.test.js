@@ -1,5 +1,5 @@
 "use strict";
-// Jacob's 6:45 AM CT locks (2026-12-12), page side: "Member" on the website (no assumed titles; Discord stays Magic Knights
+// Saint Chevalier's 6:45 AM CT locks (2026-12-12), page side: "Member" on the website (no assumed titles; Discord stays Magic Knights
 // for now), 1 SI per Member login stated plainly, essence kept on the login, and Sage asked for a Member-recognizing pass.
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");

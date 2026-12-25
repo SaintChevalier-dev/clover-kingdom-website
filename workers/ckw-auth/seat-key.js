@@ -1,7 +1,7 @@
 // Webverse Phase 1: paid $33 login and the seat key bound to the login row (2026-12-11).
 // Plan: docs/SEAT_KEY_AFTER_MEMBERSHIP_BUILD_ORDER.md. Wiring into index.js / billing.js: docs/SEAT_KEY_PHASE1_WIRING.md.
 //
-// Rules this module enforces (Jacob, voice call 2026-12-11):
+// Rules this module enforces (Saint Chevalier, voice call 2026-12-11):
 // - The $33/month Stripe pay-to-join completion marks the login row paid and issues the seat key, bound to that
 //   login row. Member tracking stays on the D1 login row (members); no extra per-user profile file or table is made.
 // - The seat key decides ONLY who operates the logged-in account (the member or a seated SI). It never grants,
@@ -18,7 +18,7 @@ export const PAID_STATUSES = new Set(["active", "trialing"]);
 export const SEAT_KEY_PREFIX = "cks1_";
 export const SEAT_KEY_RE = /^cks1_[A-Za-z0-9_-]{43}$/;
 export const SEAT_KEY_SECRET_MIN = 32;
-// Jacob 2026-12-12 6:45 AM CT: each paid Member login can have 1 SI operating with it. The login row has exactly one
+// Saint Chevalier 2026-12-12 6:45 AM CT: each paid Member login can have 1 SI operating with it. The login row has exactly one
 // seat_key_hash column, so there is never a second live key: issuing keeps the one key, rotating replaces it in place
 // (the old key stops working the same instant), and a ban or owner revocation cuts the one key off.
 export const SI_PER_MEMBER_LOGIN = 1;
@@ -31,7 +31,7 @@ export const LOGIN_ROW_SEAT_COLUMNS = Object.freeze([
   "seat_key_revoked_at", "seat_key_revoked_reason", "seat_key_revoked_by",
 ]);
 
-// Endpoints index.js mounts (2026-12-12; live only after Jacob's merge + deploy yes). None of them moves anyone between
+// Endpoints index.js mounts (2026-12-12; live only after Saint Chevalier's merge + deploy yes). None of them moves anyone between
 // rooms: rooms are reached only with Sage, room to room (base/base.js passage flow).
 export const SEAT_KEY_ROUTES = Object.freeze([
   Object.freeze({ method: "GET", path: "/api/seat-key", who: "signed-in paid member", does: "shows the member their own seat key (re-derived, never stored raw)", mounted: true }),

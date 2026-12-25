@@ -106,7 +106,7 @@ export function parseBoardBlock(reply) {
 }
 
 
-/* ---------- the living session chalkboard (Jacob 2026-12-12) ----------
+/* ---------- the living session chalkboard (Saint Chevalier 2026-12-12) ----------
    Contract with ck-sage-live: a chat reply may carry an optional  board  object:
      { action: "update", title: string, lines: string[] }   write this title + up to 6 short lines, and keep it for this visitor
      { action: "reset" }                                    clear the visitor's board and restore the welcome board
@@ -160,7 +160,7 @@ export function boardHookPlan(mark, hadBlock, hasSessionBoard) {
   if (mark === "skip") return "none";
   if (mark === "applied") return "note";
   if (hadBlock) return "say";
-  /* Jacob 2026-12-13 ~5:30 PM CT: no "Sage has written on the board behind you." after every reply. Plain key lines are no longer
+  /* Saint Chevalier 2026-12-13 ~5:30 PM CT: no "Sage has written on the board behind you." after every reply. Plain key lines are no longer
      auto-written; the note only follows a board Sage actually wrote (a board action, or her own board drawing). */
   return "none";
 }

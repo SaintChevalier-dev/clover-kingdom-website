@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sage armored gauntlets inject (2026-12-11, Jacob: black glove, white-and-gold plates only on the back of the hand and fingers).
+"""Sage armored gauntlets inject (2026-12-11, Saint Chevalier: black glove, white-and-gold plates only on the back of the hand and fingers).
 The gauntlets are modelled in Blender by tools/sage-gauntlets-blender.py (glove = her real five-finger hand surface inflated 0.9 mm,
 plates ray-fitted to the back of the hand / each finger segment, bevelled + subdivided, each plate rigid to its own bone).
 This appends them to her GLB as node "SageGauntlets" on her EXISTING skin 0 (no new bones, no re-rig, body/animations/morphs untouched),

@@ -1,4 +1,4 @@
-// Kingdom penalty ladder (2026-12-13, Jacob 4:29 PM CT): Level 1 "Guest lock" and Level 2 "Block from the Kingdom".
+// Kingdom penalty ladder (2026-12-13, Saint Chevalier 4:29 PM CT): Level 1 "Guest lock" and Level 2 "Block from the Kingdom".
 // Real SQLite behind a D1-shaped adapter, the real Worker through worker.fetch. No network, no Cloudflare, no Stripe calls, no real IP.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -211,7 +211,7 @@ test("Never block the owner: a block touching the network you are on, or one an 
   const { db, env } = makeEnv(); const o = await ownerTok(db);
   const own = await apply(env, o, { level: 2, ip: OWNER_IP, reason: "Oops" }, OWNER_IP);
   assert.equal(own.status, 409); assert.equal((await own.json()).error, "would_block_your_own_network");
-  await P.recordIpSeen(env, OWNER_DISCORD_ID, "198.51.100.200"); // Jacob signed in from another network earlier
+  await P.recordIpSeen(env, OWNER_DISCORD_ID, "198.51.100.200"); // Saint Chevalier signed in from another network earlier
   const shared = await apply(env, o, { level: 2, ip: "198.51.100.200", reason: "Oops" }, OWNER_IP);
   assert.equal(shared.status, 409); assert.equal((await shared.json()).error, "shared_with_owner_network");
   // a Member who signed in from the owner's network: the account ban goes through, the network part is refused as a whole

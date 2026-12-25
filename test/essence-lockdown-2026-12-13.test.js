@@ -1,4 +1,4 @@
-/* ESSENCE LOCK-DOWN, page side (2026-12-13, Jacob t4514u). The server decides every Member credit (workers/ckw-auth/test/essence-lockdown-2026-12-13.test.js);
+/* ESSENCE LOCK-DOWN, page side (2026-12-13, Saint Chevalier t4514u). The server decides every Member credit (workers/ckw-auth/test/essence-lockdown-2026-12-13.test.js);
    this file checks the page can no longer send or invent a count, the Guest carry is gone, and the page's copy of the rules is the server's. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -41,7 +41,7 @@ test("Guest preview runs the very same rules: real questions show +1, junk and r
   assert.doesNotMatch(base, /localStorage\.setItem\(GUEST|sessionStorage\.setItem\(PROGRESS_GUEST/);
 });
 
-test("the config holds every value in one place and they are the proposed defaults Jacob must approve", async () => {
+test("the config holds every value in one place and they are the proposed defaults Saint Chevalier must approve", async () => {
   const { ESSENCE_CONFIG: C } = await import("../base/essence-config.js");
   assert.deepEqual([C.ask.value, C.teach.value, C.teach.perDay, C.explore.value, C.dailyCap, C.minGapMs, C.burst.max, C.burst.windowMs, C.nearDuplicate], [100, 200, 5, 100, 4000, 8000, 8, 600000, 0.6]);
   assert.deepEqual(C.topicDecay, [{ after: 5, pct: 50 }, { after: 8, pct: 25 }, { after: 12, pct: 10 }]);

@@ -1,4 +1,4 @@
--- Sage Web Search -> 3D UNIVERSE screen (2026-12-13, Jacob: "the last internet web search is always showing on the universe screen").
+-- Sage Web Search -> 3D UNIVERSE screen (2026-12-13, Saint Chevalier: "the last internet web search is always showing on the universe screen").
 -- universe_last_search holds exactly ONE row (id = 1): the most recent successful search anyone ran through Sage. It is public by design
 -- (GET /api/universe/last-search feeds the wall for every visitor) and holds no personal data: no member key, no IP.
 -- universe_search_rate is the hourly rate limit ledger. bucket is a salted SHA-256 (of the caller's IP for guests, of the member key for

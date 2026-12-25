@@ -1,4 +1,4 @@
-/* Universe item finder + Kingdom community catalogue (2026-12-13, Jacob 4:23 PM CT). Sage's reply carries find: { query } when a Guest or a
+/* Universe item finder + Kingdom community catalogue (2026-12-13, Saint Chevalier 4:23 PM CT). Sage's reply carries find: { query } when a Guest or a
    Member is looking for an item; base.js hands it here. This asks auth.cloverkingdom.net POST /api/universe/find (approved community items
    first, then the open web) and draws real results only: the seller's own link, a price only when the listing itself shows one.
    Every step is the person's choice: look, buy direct at the seller, add it to the Kingdom catalogue, tap "I own this", write XP intel, or stop.

@@ -1,5 +1,5 @@
 -- Paid membership ($33/month). Add only, never delete.
--- Apply on a preview or local D1 first. Do not apply to production until Jacob says to go live.
+-- Apply on a preview or local D1 first. Do not apply to production until Saint Chevalier says to go live.
 CREATE TABLE IF NOT EXISTS member_billing (
   member_key TEXT PRIMARY KEY REFERENCES members(discord_id),
   stripe_customer_id TEXT,

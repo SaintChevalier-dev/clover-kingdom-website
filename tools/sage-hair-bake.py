@@ -2,7 +2,7 @@
 """Sage flowing hair, weight bake (2026-12-10, realism pass).
 
 Why: her golden hair is painted onto the Meshy body shell and skinned rigidly to Head / Neck / Spine / shoulders (the rig has no hair
-bones), so it never moved ("the hair's not flowing", Jacob 2026-12-10). Re-rigging is off the table, so the hair gets secondary
+bones), so it never moved ("the hair's not flowing", Saint Chevalier 2026-12-10). Re-rigging is off the table, so the hair gets secondary
 motion in the vertex shader instead (base/sage-hair.js): every body vertex carries a hair-flow weight and the shader sways it.
 What this writes: one float attribute _HAIRW (0..1) on the body primitive of each GLB, no other change.
   hair membership = texture colour (golden-brown hue 24-44 deg, saturation 0.16-0.62, low metal, high roughness: the armour trim is
