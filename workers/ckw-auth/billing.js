@@ -9,6 +9,7 @@ import { isOwnerKey } from "./owner-keys.js";
 import { guestLockStatus } from "./penalties.js";
 import { cancelDuplicateSubscription, retryPendingCancels, revokeMember } from "./revoke.js";
 import { recordPendingSale } from "./ess-pending-sale.js";
+import { settleItemCheckout, refundItemCheckout } from "./checkout.js";
 
 export const PAID_STATUSES = new Set(["active", "trialing"]);
 export const KNOWN_STATUSES = new Set([
@@ -743,6 +744,8 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
     // Essence pending-sale hook (ess-pending-sale.js, migration 0027): idempotent, so a redelivery can fill a row
     // that failed to write the first time. Never changes the duplicate answer. Never throws.
     try { await recordPendingSale(env, event); } catch (_) { /* fail-safe */ }
+    // Member item checkout (checkout.js, schema update 0029): idempotent, fills an order a first delivery failed to settle.
+    try { await settleItemCheckout(env, event); } catch (_) { /* fail-safe */ }
     return { ok: true, duplicate: true, type: event.type };
   }
   const obj = event.data && event.data.object;
@@ -795,6 +798,13 @@ export async function handleWebhook(env, rawBody, signatureHeader, request = str
   // ess_events as pending_seal with ess_delta 0. Fail-safe: any error is swallowed so billing never breaks.
   if (!isRetryable(result)) {
     try { await recordPendingSale(env, event); } catch (_) { /* fail-safe */ }
+  }
+  // Member item checkout (checkout.js, schema update 0029): checkout.session.completed marks the ckw_orders row
+  // paid_pending_fulfillment, logs the pending Essence row (live only, ess_delta 0) and replenishes a tracked consumable.
+  // Only acts on sessions whose metadata ckw_kind is ckw_member_item. Fail-safe: billing is never affected.
+  if (!isRetryable(result)) {
+    try { await settleItemCheckout(env, event); } catch (_) { /* fail-safe */ }
+    try { await refundItemCheckout(env, event); } catch (_) { /* fail-safe */ }
   }
   const recorded = await recordStripeEvent(env, event.id, event.type || "");
   // WH8: a permanent rejection (unknown member, customer owned by another member) is a 400 so Stripe stops

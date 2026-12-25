@@ -19,6 +19,7 @@ import { applyPenalty, liftPenalty, listPenalties, searchMembers, guestLockStatu
 import { submitUniverseSearch } from "./universe-search.js";
 import { universeFind, submitCatalog, ownCatalog, noteCatalog, catalogQueue, reviewCatalog, CATALOG_VERSION } from "./catalog.js";
 import { buyStatus, startAssist, finishAssist } from "./buy.js";
+import { createItemCheckout, readOrder, listConsumables, addConsumable, patchConsumable, MEMBER_ONLY_NOTE } from "./checkout.js";
 import {
   listPublicOffers, createOfferCheckout, readOfferDelivery, upsertOfferDelivery, offerIdOk,
 } from "./offers.js";
@@ -1612,6 +1613,12 @@ async function route(req, env) {
     r.headers.set("Cache-Control", "private, no-store");
     return r;
   }
+  // Members-only in-Webverse checkout + consumables (checkout.js, schema update 0029, members-only rule 2026-12-25).
+  // Guests and logged-in unpaid accounts are search-only: 403 member_required here, always, on the server.
+  if (url.pathname === "/api/checkout/session" || url.pathname.startsWith("/api/checkout/orders/") || url.pathname === "/api/consumables" || url.pathname.startsWith("/api/consumables/")) {
+    const out = await memberCheckoutRoute(env, req, url, k);
+    if (out) return out;
+  }
   // "Sage buys it for you" (buy.js): guided checkout, SWITCHED OFF unless BUY_FOR_YOU=on. Public status read; no money is ever taken here.
   if (k === "GET /api/buy/status") { const r = json(env, buyStatus(env)); r.headers.set("Cache-Control", "no-store"); return r; }
   if (k === "GET /api/catalog/queue") {
@@ -1836,6 +1843,61 @@ async function networkGate(req, env) {
     return new Response("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Clover Kingdom</title><body style='font-family:Georgia,serif;background:#14101f;color:#e8e2f4;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center'><main><h1 style='font-weight:normal'>" + BLOCK_MESSAGE + "</h1><p>This door is closed for you right now.</p></main>", { status: 403, headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
   }
   return json(env, { ok: false, error: "kingdom_blocked", message: BLOCK_MESSAGE }, 403);
+}
+
+// Members-only gate for /api/checkout/* and /api/consumables/* (checkout.js). Member = paid Membership, an owner key, or
+// (once schema update 0028 lands) a Moderator / Admin rank. Anyone else gets 403 member_required.
+async function checkoutMember(env, req) {
+  const m = await sessionMember(env, req);
+  if (!m) return { res: json(env, { ok: false, error: "member_required", note: MEMBER_ONLY_NOTE }, 403) };
+  const owner = isOwnerKey(m.discord_id);
+  const acc = await libraryAccess(env, m.discord_id, owner);
+  if (acc.libraryTier === "members") return { m, rank: owner ? "admin" : "member" };
+  if (!acc.revoked && !acc.guestLocked) {
+    try {
+      const r = await env.DB.prepare("SELECT rank FROM kingdom_ranks WHERE member_key = ? AND revoked_at IS NULL").bind(m.discord_id).first();
+      if (r && (r.rank === "moderator" || r.rank === "admin")) return { m, rank: r.rank };
+    } catch (_) { /* kingdom_ranks not there yet (schema update 0028 not applied): paid members and owner keys only */ }
+  }
+  return { res: json(env, { ok: false, error: "member_required", signedIn: true, note: MEMBER_ONLY_NOTE }, 403) };
+}
+async function memberCheckoutRoute(env, req, url, k) {
+  const isRead = req.method === "GET";
+  const isWrite = req.method === "POST" || req.method === "PATCH";
+  if (!isRead && !isWrite) return json(env, { ok: false, error: "method_not_allowed" }, 405);
+  if (await limited(env, req, url.pathname.startsWith("/api/consumables") ? "/api/consumables" : "/api/checkout")) return json(env, { ok: false, error: "rate_limited" }, 429);
+  let body = {};
+  if (isWrite) {
+    if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
+    const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    if (ct !== "application/json") return json(env, { ok: false, error: "bad_content_type" }, 415);
+    const raw = await req.text();
+    if (raw.length > 4096) return json(env, { ok: false, error: "too_large" }, 413);
+    try { body = JSON.parse(raw); } catch (_) { return json(env, { ok: false, error: "bad_json" }, 400); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json(env, { ok: false, error: "bad_json" }, 400);
+  }
+  let g;
+  try { g = await checkoutMember(env, req); }
+  catch (_) { return json(env, { ok: false, error: "membership_check_unavailable" }, 503); }
+  if (g.res) { g.res.headers.set("Cache-Control", "private, no-store"); return g.res; }
+  const memberKey = g.m.discord_id;
+  let out;
+  try {
+    if (k === "POST /api/checkout/session") out = await createItemCheckout(env, { memberKey, body });
+    else if (isRead && url.pathname.startsWith("/api/checkout/orders/")) out = await readOrder(env, { memberKey, id: decodeURIComponent(url.pathname.slice("/api/checkout/orders/".length)) });
+    else if (k === "GET /api/consumables") out = await listConsumables(env, { memberKey });
+    else if (k === "POST /api/consumables") out = await addConsumable(env, { memberKey, body });
+    else if (req.method === "PATCH" && url.pathname.startsWith("/api/consumables/")) out = await patchConsumable(env, { memberKey, id: decodeURIComponent(url.pathname.slice("/api/consumables/".length)), body });
+    else return json(env, { ok: false, error: "method_not_allowed" }, 405);
+  } catch (err) {
+    console.error("[checkout] route failed: " + String((err && err.message) || err).slice(0, 160));
+    return json(env, { ok: false, error: "checkout_unavailable" }, 503);
+  }
+  const status = out.error ? (out.status || 400) : (out.status_code || 200);
+  const { status: _s, status_code: _c, ...pub } = out;
+  const r = json(env, pub, status);
+  r.headers.set("Cache-Control", "private, no-store");
+  return r;
 }
 
 export default {
