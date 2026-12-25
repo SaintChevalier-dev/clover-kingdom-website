@@ -5,6 +5,7 @@
    Guests keep nothing: the visit id below lives in page memory only (nothing is written to browser storage or cookies) and resets on refresh.
    Buying, delivery, shipping and returns are between the person and the seller's site; the Kingdom is not part of that order.
    All text goes in with textContent; links are re-checked (https only) before they are drawn. */
+import { decorate as kingdomCheckoutDecorate } from "./member-checkout.js?v=1";
 const AUTH = "https://auth.cloverkingdom.net";
 const VISIT = (crypto && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + String(Date.now())).replace(/[^A-Za-z0-9-]/g, "").slice(0, 64);
 export const DELIVERY_NOTE = "You buy directly from the seller. Delivery, shipping and returns are between you and the seller's site; the Kingdom isn't part of that order.";
@@ -144,6 +145,7 @@ function catalogCard(item) {
   });
   row.append(own, xp); c.appendChild(row);
   addBuyButton(row, c, { name: txt(item.name, 120), url: link.url, domain: link.domain, price: null });
+  kingdomCheckoutDecorate(row, c, { name: txt(item.name, 120), url: link.url, domain: link.domain, priceCents: null }); /* members-only Buy in Kingdom / Track as Consumable (member-checkout.js) */
   return c;
 }
 function webCard(res, query) {
@@ -158,6 +160,7 @@ function webCard(res, query) {
   add.addEventListener("click", () => submitForm(c, { name: txt(res.name, 120), url: link.url, why: txt(res.why, 280) }, query));
   row.appendChild(add); c.appendChild(row);
   addBuyButton(row, c, { name: txt(res.name, 120), url: link.url, domain: link.domain, price: res.price && /^\$[\d,]+(?:\.\d{2})?$/.test(res.price) ? res.price : null });
+  kingdomCheckoutDecorate(row, c, { name: txt(res.name, 120), url: link.url, domain: link.domain, priceCents: res.price && /^\$[\d,]+(?:\.\d{2})?$/.test(res.price) ? Math.round(Number(res.price.replace(/[$,]/g, "")) * 100) : null }); /* members-only (member-checkout.js) */
   return c;
 }
 
