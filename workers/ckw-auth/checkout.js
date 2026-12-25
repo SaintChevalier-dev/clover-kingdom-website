@@ -97,6 +97,9 @@ export async function createItemCheckout(env, { memberKey, body, request = strip
       price_data: { currency: "usd", unit_amount: b.unit_price_cents, product_data: { name: item.name, description: "Sold by " + item.domain + ". Ordered for you by the Kingdom." } },
     }],
     shipping_address_collection: { allowed_countries: ["US"] },
+    // Stripe Tax is active on the account. automatic_tax uses the shipping address collected above.
+    // Until a Texas registration is added, Stripe calculates $0 tax rather than rejecting the session.
+    automatic_tax: { enabled: true },
     success_url: site + "/?ckw_order=success&order=" + id,
     cancel_url: site + "/?ckw_order=cancel&order=" + id,
     client_reference_id: id,

@@ -120,6 +120,8 @@ test("paid member creates an order and a real Stripe Checkout Session (mocked St
   const p = stripeCalls[0].params;
   assert.equal(p.get("mode"), "payment"); assert.equal(p.get("line_items[0][price_data][unit_amount]"), "2879");
   assert.equal(p.get("metadata[ckw_kind]"), "ckw_member_item"); assert.equal(p.get("metadata[ckw_order_id]"), j.order_id);
+  assert.equal(p.get("automatic_tax[enabled]"), "true");
+  assert.equal(p.get("shipping_address_collection[allowed_countries][0]"), "US");
   const g = await call(env, "GET", "/api/checkout/orders/" + j.order_id, { tok });
   assert.equal((await g.json()).order.status, "pending_payment");
 });
