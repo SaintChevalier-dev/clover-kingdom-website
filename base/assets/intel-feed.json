@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-894779a475a4",
-      "target": "github",
-      "title": "Penalty ladder, auth Worker (Jacob 2026-12-13 4:29 PM…",
-      "ts": "2026-12-13T16:39:33-06:00"
-    },
-    {
       "id": "commit-532eccabc55b",
       "target": "github",
       "title": "Penalty ladder, pages (Jacob 2026-12-13 4:29 PM CT):…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Show Manage membership only to guests and logged-in…",
       "ts": "2026-12-24T11:26:40-06:00"
+    },
+    {
+      "id": "commit-b5f8fb957584",
+      "target": "github",
+      "title": "STAGED DRAFT: Essence member plumbing, steps 3-5…",
+      "ts": "2026-12-25T04:26:06-06:00"
     }
   ]
 }
