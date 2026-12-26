@@ -13,6 +13,7 @@ const LIVE_DOORS = [
   ["guided", "https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08", "$97"],
   ["done-for-you", "https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09", "$297"],
   ["roster", "https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a", "$897"],
+  ["dfy-si-setup", "https://buy.stripe.com/aFafZh2zg6i48Js1wWbsc0d", "$500"],
   ["membership", "https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c", "$33/month"],
 ];
 const TEMPLATES = [
@@ -22,9 +23,9 @@ const TEMPLATES = [
   "grok_bot_template_roster",
 ];
 
-test("the public registry lists the 7 live Scroll doors and 4 staged paid templates", () => {
+test("the public registry lists the 8 live Scroll doors and 4 staged paid templates", () => {
   const list = Offers.listOffers();
-  assert.equal(list.length, 11);
+  assert.equal(list.length, 12);
   for (const [id, url, price] of LIVE_DOORS) {
     const o = Offers.offerById(id);
     assert.equal(o.state, "live");
@@ -84,7 +85,7 @@ test("the storefront and registries stay public-safe and keep the live Stripe do
   const blob = [html, js, css, front, worker, rd("docs/OFFERS_AND_TEMPLATE_GATING.md")].join("\n");
   for (const [, url] of LIVE_DOORS) assert.ok(blob.includes(url), url);
   assert.match(html, /\/offers\/offers\.js\?v=1/);
-  assert.match(html, /kingdom-offers\.js\?v=2/);
+  assert.match(html, /kingdom-offers\.js\?v=3/);
   assert.match(html, /never free/);
   assert.match(js, /Paid/);
   assert.match(js, /Gated/);
@@ -120,4 +121,49 @@ test("the storefront and registries stay public-safe and keep the live Stripe do
   assert.match(rd("docs/OFFERS_AND_TEMPLATE_GATING.md"), /OfferShownInSage/);
   assert.match(rd("docs/OFFERS_AND_TEMPLATE_GATING.md"), /TemplateAccess/);
   assert.match(rd("docs/OFFERS_AND_TEMPLATE_GATING.md"), /CheckoutAllowed/);
+});
+
+
+test("dfy-si-setup is the $500 connected SI archetype setup and stays off generic Sage asks", () => {
+  const setup = Offers.offerById("dfy-si-setup");
+  assert.equal(setup.name, "Done-For-You Connected SI Archetype Setup");
+  assert.equal(setup.priceCents, 50000);
+  assert.equal(setup.priceLabel, "$500");
+  assert.equal(setup.buyUrl, "https://buy.stripe.com/aFafZh2zg6i48Js1wWbsc0d");
+  assert.equal(setup.state, "live");
+  const ids = Offers.listOffers().map((o) => o.id);
+  assert.ok(ids.indexOf("dfy-si-setup") > ids.indexOf("roster"));
+  assert.ok(ids.indexOf("dfy-si-setup") < ids.indexOf("membership"));
+
+  const positive = [
+    "connected SI archetype setup",
+    "set up SI archetypes for me",
+    "done-for-you SI system",
+    "connected archetype system",
+    "I want a connected SI archetype setup",
+    "multi-archetype system setup",
+  ];
+  for (const q of positive) {
+    assert.equal(Offers.offerAsk(q, ""), true, q);
+    assert.deepEqual(Offers.namedOfferIds(q, ""), ["dfy-si-setup"], q);
+    const cat = Offers.catalogSageOffers(Offers.listOffers(), [], [], { q, reply: "", paidMember: false });
+    assert.deepEqual(cat.buy.map((o) => o.id), ["dfy-si-setup"], q);
+    assert.equal(cat.buy[0].price, "500", q);
+    assert.equal(cat.buy[0].url, "https://buy.stripe.com/aFafZh2zg6i48Js1wWbsc0d", q);
+  }
+
+  const generic = ["done for you", "done-for-you", "build my bot", "$297", "how much is done for you?", "Tek Tribe Done-for-you"];
+  for (const q of generic) {
+    assert.equal(Offers.offerAsk(q, ""), true, q);
+    assert.deepEqual(Offers.namedOfferIds(q, ""), ["done-for-you"], q);
+    const cat = Offers.catalogSageOffers(Offers.listOffers(), [], [], { q, reply: "", paidMember: false });
+    assert.deepEqual(cat.buy.map((o) => o.id), ["done-for-you"], q);
+    assert.equal(cat.buy[0].price, "297", q);
+    assert.equal(cat.buy[0].url, "https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09", q);
+  }
+
+  assert.deepEqual(Offers.namedOfferIds("done for you", "Done-For-You Connected SI Archetype Setup $500"), ["done-for-you"]);
+  const general = Offers.catalogSageOffers(Offers.listOffers(), [], [], { q: "what are the offers?", reply: "", paidMember: false });
+  assert.equal(general.buy.some((o) => o.id === "dfy-si-setup"), false);
+  assert.deepEqual(general.buy.map((o) => o.id), ["sme-pack", "book", "spark"]);
 });

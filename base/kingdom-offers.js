@@ -1,5 +1,5 @@
 /* Unified public-safe Clover Kingdom offer registry (frontend).
-   One canonical list: 7 live Scroll Stripe doors + 4 staged Grok Bot archetype templates.
+   One canonical list: 8 live Scroll Stripe doors + 4 staged Grok Bot archetype templates.
    No secrets, no delivery URLs, no invented template prices. Worker twin: workers/ckw-auth/offers.js.
    Sage visibility:
      OfferShownInSage(offer, dismissedIds, ownedIds) =
@@ -87,6 +87,19 @@
       priceCents: 89700,
       priceLabel: "$897",
       buyUrl: "https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a",
+      state: "live",
+      freeAccess: false
+    },
+    {
+      id: "dfy-si-setup",
+      name: "Done-For-You Connected SI Archetype Setup",
+      summary: "Full done-for-you setup of a connected SI archetype system by Clover Kingdom (Saint Chevalier). $500, one-time.",
+      kind: "scroll",
+      billing: "payment_link",
+      interval: "one_time",
+      priceCents: 50000,
+      priceLabel: "$500",
+      buyUrl: "https://buy.stripe.com/aFafZh2zg6i48Js1wWbsc0d",
       state: "live",
       freeAccess: false
     },
@@ -268,14 +281,15 @@
       return out;
     });
   }
-  const ASK_RE = /\b(offers?|prices?|priced|cost|how much|pack|paid|buy|buying|checkout|templates?|spark|guided|membership|sme|roster|done[- ]for[- ]you)\b|\$\d/i;
+  const ASK_RE = /\b(offers?|prices?|priced|cost|how much|pack|paid|buy|buying|checkout|templates?|spark|guided|membership|sme|roster|done[- ]for[- ]you|build my bot|connected\s+si|si\s+archetypes?|connected\s+archetype|archetype\s+system)\b|\$\d/i;
   const TEMPLATE_ASK_RE = /\b(templates?|gated|grok bot archetype|not open yet)\b/i;
   const SPECIFIC = [
     { id: "sme-pack", re: /\b(sme(?:\s+pack)?|human psyche)\b/i },
     { id: "book", re: /\b(book|my ai and i)\b/i },
     { id: "spark", re: /\bspark\b/i },
     { id: "guided", re: /\bguided\b/i },
-    { id: "done-for-you", re: /\b(done[- ]for[- ]you|dfy)\b/i },
+    { id: "dfy-si-setup", re: /\b(?:connected\s+(?:si\s+)?archetypes?(?:\s+system)?(?:\s+setup)?|connected\s+si(?:\s+archetypes?)?(?:\s+system)?(?:\s+setup)?|(?:done[- ]for[- ]you|dfy)\s+(?:connected\s+)?si(?:\s+archetypes?)?(?:\s+system)?|si\s+archetypes?(?:\s+system)?(?:\s+setup)?|set\s*up\s+(?:my\s+|our\s+|the\s+)?(?:connected\s+)?(?:si\s+)?archetypes?|multi[- ]archetype(?:\s+system)?(?:\s+setup)?|si\s+system\s+setup)\b/i },
+    { id: "done-for-you", re: /\b(?:done[- ]for[- ]you|dfy|build my bot)\b|\$297\b/i },
     { id: "roster", re: /\b(tek tribe roster|roster offer|\$897)\b/i },
     { id: "membership", re: /\b(membership|become a member)\b/i },
     { id: "grok_bot_template_sage", re: /\b(sage template|template sage|archetype template:?\s*sage)\b/i },
@@ -290,9 +304,21 @@
   function templateAsk(q, reply) {
     return TEMPLATE_ASK_RE.test(String(q || "") + " " + String(reply || ""));
   }
-  function namedOfferIds(q, reply) {
-    const hay = String(q || "") + " " + String(reply || "");
+  function idsIn(text) {
+    const hay = String(text || "");
     return SPECIFIC.filter(function (row) { return row.re.test(hay); }).map(function (row) { return row.id; });
+  }
+  function preferSiSetup(ids) {
+    if (ids.indexOf("dfy-si-setup") < 0) return ids;
+    return ids.filter(function (id) { return id !== "done-for-you"; });
+  }
+  function namedOfferIds(q, reply) {
+    const question = String(q || "");
+    const asked = preferSiSetup(idsIn(question));
+    /* A generic done-for-you ask stays on the $297 offer even if Sage's reply later names the $500 setup. */
+    if (asked.indexOf("dfy-si-setup") >= 0) return asked;
+    if (asked.indexOf("done-for-you") >= 0) return asked.filter(function (id) { return id !== "dfy-si-setup"; });
+    return preferSiSetup(idsIn(question + " " + String(reply || "")));
   }
   /* CatalogSageOffers picks what Sage may surface from the unified list.
      Live buy chips still obey OfferShownInSage. Gated templates obey TemplateShownInSage.
@@ -306,6 +332,8 @@
     const gated = [];
     src.forEach(function (offer) {
       if (!offer || !offer.id) return;
+      /* dfy-si-setup surfaces only when the visitor asked for a connected SI archetype setup. */
+      if (offer.id === "dfy-si-setup" && named.indexOf("dfy-si-setup") < 0) return;
       if (named.length && named.indexOf(offer.id) < 0) return;
       if (offer.kind === "grok_bot_template") {
         if (offerShownAsGatedInSage(offer, dismissedIds, ownedIds)) gated.push(offer);

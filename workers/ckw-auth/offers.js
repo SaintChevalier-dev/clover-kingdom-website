@@ -72,6 +72,14 @@ export const KINGDOM_OFFERS = Object.freeze([
     state: "live", freeAccess: false,
   }),
   Object.freeze({
+    id: "dfy-si-setup", name: "Done-For-You Connected SI Archetype Setup",
+    summary: "Full done-for-you setup of a connected SI archetype system by Clover Kingdom (Saint Chevalier). $500, one-time.",
+    kind: "scroll", billing: "payment_link", interval: "one_time",
+    priceCents: 50000, priceLabel: "$500",
+    buyUrl: "https://buy.stripe.com/aFafZh2zg6i48Js1wWbsc0d",
+    state: "live", freeAccess: false,
+  }),
+  Object.freeze({
     id: "membership", name: "Clover Kingdom Membership",
     summary: "Membership is $33 a month. Signed-in checkout also runs through the auth billing door.",
     kind: "membership", billing: "subscription", interval: "month",

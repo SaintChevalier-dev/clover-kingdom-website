@@ -19,6 +19,7 @@ const LIVE_URLS = [
   "https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08",
   "https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09",
   "https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a",
+  "https://buy.stripe.com/aFafZh2zg6i48Js1wWbsc0d",
   "https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c",
 ];
 
@@ -85,16 +86,16 @@ test("migration 0023 is re-runnable and keeps the entitlement checks", () => {
   assert.throws(() => db.prepare("INSERT INTO offer_entitlements (id, member_key, offer_id, status, stripe_session_id, created_at, updated_at) VALUES ('c', 'm1', 'grok_bot_template_sage', 'open', 'cs_test_2', ?, ?)").run(t, t), /CHECK/);
 });
 
-test("GET /api/offers lists the 7 live doors and 4 staged templates with no invented prices or buy links", async () => {
+test("GET /api/offers lists the 8 live doors and 4 staged templates with no invented prices or buy links", async () => {
   const { env } = makeEnv();
   const r = await call(env, "GET", "/api/offers");
   const j = await r.json();
   assert.equal(r.status, 200);
   assert.equal(j.ok, true);
   assert.equal(j.signedIn, false);
-  assert.equal(j.offers.length, 11);
+  assert.equal(j.offers.length, 12);
   const live = j.offers.filter((o) => o.kind !== "grok_bot_template");
-  assert.equal(live.length, 7);
+  assert.equal(live.length, 8);
   assert.deepEqual(live.map((o) => o.buyUrl), LIVE_URLS);
   for (const o of j.offers.filter((x) => x.kind === "grok_bot_template")) {
     assert.equal(o.state, "staged");

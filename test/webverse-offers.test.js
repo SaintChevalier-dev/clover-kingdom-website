@@ -61,7 +61,7 @@ test("Webverse doors list the 7 live Stripe doors and 4 gated templates", () => 
   assert.match(js, /\/api\/offers/);
   assert.match(js, /Not open yet/);
   assert.doesNotMatch(js, /checkout\.stripe\.com|\/api\/offers\/.+\/checkout/);
-  assert.match(rd("sage/index.html"), /kingdom-offers\.js\?v=2/);
+  assert.match(rd("sage/index.html"), /kingdom-offers\.js\?v=3/);
   assert.match(rd("base/base.js"), /catalogChipsForSage/);
   assert.match(rd("base/base.js"), /renderGatedCard/);
   assert.match(rd("base/base.js"), /offerShownAsGatedInSage/);
