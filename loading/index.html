@@ -28,6 +28,8 @@
 #door input{width:100%;padding:.6rem;border-radius:8px;border:1px solid #333;background:#15151d;color:#eee;font-size:1rem}
 #door button{margin-top:.6rem;width:100%;padding:.6rem;border-radius:8px;border:none;background:#f5c542;color:#111;font-weight:700;cursor:pointer}
 @media (max-width:560px){.pads button{height:44px;font-size:.75rem;padding:0}.deck input[type=range]{width:80px}.brand{font-size:.9rem}}
+/* 2026-12-26 playtest: at 390px the Enter button covered the brand title; on narrow phones it sits under the title instead. */
+@media (max-width:520px){#enter{top:calc(max(16px,env(safe-area-inset-top)) + 54px)}.brand{letter-spacing:.3em}}
 .composer{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:4;width:min(640px,calc(100vw - 250px));display:flex;gap:6px;background:rgba(8,9,16,.6);border:1px solid rgba(245,197,66,.35);border-radius:999px;padding:5px 6px 5px 16px;backdrop-filter:blur(10px)}
 .composer input{flex:1;min-width:0;background:transparent;border:none;outline:none;color:#fff;font-size:.95rem}
 .composer button{background:#f5c542;color:#111;border:none;border-radius:999px;padding:.5rem 1rem;font-weight:700;cursor:pointer;white-space:nowrap}

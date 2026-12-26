@@ -3,7 +3,8 @@
 (function () {
   "use strict";
   var NOTICES = {
-    valhalla: "Valhalla's roadmap room is for Members, Moderators and Admins. You were brought back to the Webverse hall."
+    valhalla: "Valhalla's roadmap room is for Members, Moderators and Admins. You were brought back to the Webverse hall.",
+    dragon: "DRAGON's room is private to the owner. You were brought back to the Webverse hall."
   };
   var room = null;
   try { room = new URLSearchParams(location.search).get("roomNotice"); } catch (_) {}

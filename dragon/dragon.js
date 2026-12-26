@@ -1,0 +1,89 @@
+/* DRAGON's private room (Room 3, the owner only), 2026-12-26 local build.
+   DRAGON is the Clover Kingdom Money and ESS SME. This file holds the room's pure logic: the owner-only access rule,
+   the agentic money calendar filter, the wallet rows and the live money doors. It never writes anywhere:
+   no charge, no mint, no seal, no price change, no post. It holds no keys or secrets; every number in the room
+   comes from the login service's own read routes, answered only for the signed-in session. */
+(function (root) {
+  "use strict";
+  var NOTICE_KEY = "ckw.roomNotice";
+  var NOTICE_TEXT = "DRAGON's room is private to the owner. You were brought back to the Webverse hall.";
+
+  /* Owner only. Admin, Moderator and paid Member ranks do not open this room, and nothing but the server's own
+     isOwner === true counts (no tier, role or name field can stand in for it). */
+  function accessDecision(me) {
+    if (!me || typeof me !== "object" || me.signedIn !== true) return { allowed: false, tier: "Guest", reason: "guest" };
+    if (me.guestLocked || me.banned) return { allowed: false, tier: "Guest", reason: "locked" };
+    if (me.isOwner === true) return { allowed: true, tier: "Owner", reason: "owner-room" };
+    return { allowed: false, tier: "Signed in", reason: "owner-only" };
+  }
+
+  /* ---------- agentic money calendar ---------- */
+  var MONEY_RE = /\$\s?\d|\b(ESS|Essence|Stripe|sales?|sold|price|pricing|membership|payout|tax|invoice|revenue|refund|checkout|offer|drop|wallet|fund\w*|money)\b/i;
+  function isMoneyPost(p) {
+    if (!p || typeof p !== "object" || Number(p.archived)) return false;
+    if (p.kind === "drop") return true;
+    return MONEY_RE.test(String(p.title || "")) || MONEY_RE.test(String(p.body || ""));
+  }
+  function dayOf(p) { var d = String(p.event_date || p.post_date || ""); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : ""; }
+  function moneyCalendar(posts, todayIso) {
+    var today = /^\d{4}-\d{2}-\d{2}$/.test(String(todayIso || "")) ? String(todayIso) : "";
+    var items = (Array.isArray(posts) ? posts : []).filter(isMoneyPost).map(function (p) {
+      return { id: String(p.id || ""), date: dayOf(p), time: p.event_time || p.post_time || "", kind: String(p.kind || ""),
+        title: String(p.title || "").slice(0, 140), visibility: p.visibility === "member" ? "Members" : "Guests" };
+    }).filter(function (i) { return !!i.date; });
+    items.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    return {
+      upcoming: items.filter(function (i) { return !today || i.date >= today; }),
+      past: items.filter(function (i) { return today && i.date < today; }).reverse()
+    };
+  }
+
+  /* ---------- wallets ---------- */
+  function whole(n) { var v = Number(n); return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0; }
+  function walletRows(ess) {
+    if (!ess || ess.signedIn !== true) return [{ label: "Held ESS", value: "Not read", note: "The login service did not answer for this session." }];
+    return [
+      { label: "Held ESS", value: String(whole(ess.held_ess)), note: "Your own balance from the Essence ledger. Non-transferable, non-saleable, non-cash." },
+      { label: "Seat Essence", value: String(whole(ess.seat_essence)) + " " + String(ess.tier || "Seed").slice(0, 20), note: "Power level. A separate number from held ESS." },
+      { label: "Ledger row", value: ess.hasRow ? "Present" : "None yet", note: "No row means no sealed ESS has been issued to this seat." }
+    ];
+  }
+
+  /* ---------- live money doors ---------- */
+  function safeStripe(u) {
+    try { var x = new URL(String(u)); return x.protocol === "https:" && x.hostname === "buy.stripe.com" ? x.href : null; } catch (_) { return null; }
+  }
+  function priceLabel(o) {
+    if (o.priceLabel) return String(o.priceLabel).slice(0, 20);
+    var c = Number(o.priceCents);
+    if (!Number.isFinite(c) || c <= 0) return "No price";
+    return "$" + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)) + (o.interval === "month" ? "/mo" : "");
+  }
+  function moneyDoors(offers) {
+    return (Array.isArray(offers) ? offers : []).filter(function (o) {
+      return o && o.state === "live" && o.kind !== "grok_bot_template" && !!safeStripe(o.buyUrl);
+    }).map(function (o) { return { id: String(o.id), name: String(o.name || o.id).slice(0, 80), price: priceLabel(o), url: safeStripe(o.buyUrl) }; });
+  }
+
+  /* DRAGON's money gates, as recorded on the roadmap (read-only here; changing any of them is an owner act elsewhere). */
+  var LOCKS = [
+    { id: "supply", title: "ESS live supply stays 0", detail: "Issuance is locked until it is explicitly unlocked. Sealing stays owner-only." },
+    { id: "mk-map", title: "MK# map waits on one decision", detail: "MK#0 (the owner) vs MK-0001 (first outside member) is mapped only from a real record or the owner's typed confirmation." },
+    { id: "first-sale", title: "First outside $33 sale, then the owner seal", detail: "That pair is the first 1 ESS. Nothing is credited before it." },
+    { id: "no-live-acts", title: "No live spend, mint, price change or public post", detail: "Each one waits on Saint Chevalier's typed yes." },
+    { id: "ess-nature", title: "ESS is never cash", detail: "Non-transferable, non-saleable, never marketed as a profit investment. Earned through real service and participation." }
+  ];
+
+  /* Money teks: the four lanes every Clover Kingdom map carries. */
+  var MONEY_TEKS = [
+    { lane: "How money comes in", text: "Live Stripe Payment Links and the members-only Webverse checkout (Texas sales tax on)." },
+    { lane: "Where it sits", text: "The Clover Kingdom Stripe account. Balances are not shown in this room; reading them needs a server-side owner route, never a key in the page." },
+    { lane: "How it moves", text: "Stripe payouts to the Kingdom's bank. ESS never moves as money." },
+    { lane: "What it gets spent on", text: "Running costs first (hosting, tokens, tools), each spend on the roadmap before it happens." }
+  ];
+
+  var api = { NOTICE_KEY: NOTICE_KEY, NOTICE_TEXT: NOTICE_TEXT, accessDecision: accessDecision, isMoneyPost: isMoneyPost,
+    moneyCalendar: moneyCalendar, walletRows: walletRows, moneyDoors: moneyDoors, safeStripe: safeStripe, LOCKS: LOCKS, MONEY_TEKS: MONEY_TEKS };
+  root.CKWDragonRoom = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
