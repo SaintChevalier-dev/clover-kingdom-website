@@ -167,6 +167,51 @@ async function replenishConsumable(env, order, prefs, t) {
   return id;
 }
 
+
+// ---- 0031 automatic Clover Kingdom catalog (STAGED DRAFT, schema update 0031 not applied live) ----------------
+// A paid member item checkout becomes one ckw_catalog_items row with origin_type 'sage_purchase'.
+// Idempotent on order_id (unique index). Fail-safe: if 0031 is not applied, or anything fails, checkout is unaffected.
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function sha256Hex(text) { return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))); }
+function canonicalJson(v) {
+  if (Array.isArray(v)) return "[" + v.map(canonicalJson).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonicalJson(v[k])).join(",") + "}";
+  return JSON.stringify(v);
+}
+
+export async function catalogPaidOrder(env, order, sessionId) {
+  try {
+    if (!order || !order.id || !order.user_id) return null;
+    if (!["paid_pending_fulfillment", "fulfilled"].includes(order.status)) return null;
+    const existing = await env.DB.prepare("SELECT ck_catalog_id FROM ckw_catalog_items WHERE order_id = ?").bind(order.id).first();
+    if (existing) return existing.ck_catalog_id;
+    const originType = "sage_purchase";
+    const itemSku = String(order.id).toLowerCase(); // 0029 stores no SKU: the order id is the deterministic SKU.
+    const originKey = sessionId ? String(sessionId) : String(order.stripe_session_id || order.id);
+    const ckId = "ckc_" + (await sha256Hex(originType + "\n" + originKey + "\n" + itemSku)).slice(0, 24);
+    const title = String(order.item_name || "").slice(0, 140);
+    const category = "TBD";
+    const originRecord = {
+      origin_path: originType, source_schema_update: "0029", source_table: "ckw_orders", order_id: order.id,
+      stripe_checkout_session_id: originKey, member_id: order.user_id, item_sku: itemSku, title,
+      reference_image_url: "TBD", reference_image_sha256: "TBD", category, payment_status: order.status,
+      verified_paid: true, livemode: Number(order.livemode) === 1,
+    };
+    const originSha = await sha256Hex(canonicalJson(originRecord));
+    const prov = await sha256Hex(canonicalJson({ origin_path: originType, origin_record_sha256: originSha, reference_image_sha256: "TBD",
+      ck_catalog_id: ckId, owner_member_id: order.user_id, title, category }));
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO ckw_catalog_items (ck_catalog_id, origin_type, order_id, room_id, owner_member_id, item_sku, title, category, reference_image_url, provenance_sha256, world_visibility, incarnation_status, created_at) " +
+      "VALUES (?, 'sage_purchase', ?, NULL, ?, ?, ?, ?, 'TBD', ?, 'private_cave', 'cataloged', ?)"
+    ).bind(ckId, order.id, order.user_id, itemSku, title, category, prov, nowIso()).run();
+    const row = await env.DB.prepare("SELECT ck_catalog_id FROM ckw_catalog_items WHERE order_id = ?").bind(order.id).first();
+    return row ? row.ck_catalog_id : null;
+  } catch (err) {
+    // 0031 not applied yet, or a write problem: never break checkout or billing.
+    return null;
+  }
+}
+
 // Called by billing.js handleWebhook AFTER signature, age, connected-account, livemode and duplicate checks.
 // Returns null when the event is not a member item checkout. Never throws.
 export async function settleItemCheckout(env, event) {
@@ -186,7 +231,11 @@ export async function settleItemCheckout(env, event) {
     }
     if (s.payment_status !== "paid") return { skipped: "unpaid", order_id: order.id };
     if (Number.isInteger(s.amount_total) && s.amount_total < order.total_cents) return { skipped: "amount_mismatch", order_id: order.id };
-    if (["paid_pending_fulfillment", "fulfilled"].includes(order.status)) return { duplicate: true, order_id: order.id, status: order.status };
+    if (["paid_pending_fulfillment", "fulfilled"].includes(order.status)) {
+      // Redelivery: make sure the catalog row exists (idempotent on order_id), then answer as before.
+      const dupCatalog = await catalogPaidOrder(env, order, s.id);
+      return { duplicate: true, order_id: order.id, status: order.status, ck_catalog_id: dupCatalog };
+    }
     let essId = null;
     try { essId = await appendPendingEssence(env, event, order, s); }
     catch (err) { console.error("[checkout] essence pending row not written: " + String((err && err.message) || err).slice(0, 160)); }
@@ -198,7 +247,9 @@ export async function settleItemCheckout(env, event) {
       try { if (order.consumable_json) prefs = { ...prefs, ...JSON.parse(order.consumable_json) }; } catch (_) {}
       consumableId = await replenishConsumable(env, order, prefs, t);
     }
-    return { order_id: order.id, status: "paid_pending_fulfillment", essence_event_id: essId, consumable_id: consumableId };
+    const paidOrder = await env.DB.prepare("SELECT * FROM ckw_orders WHERE id = ?").bind(order.id).first();
+    const ckCatalogId = await catalogPaidOrder(env, paidOrder || { ...order, status: "paid_pending_fulfillment" }, s.id);
+    return { order_id: order.id, status: "paid_pending_fulfillment", essence_event_id: essId, consumable_id: consumableId, ck_catalog_id: ckCatalogId };
   } catch (err) {
     console.error("[checkout] settle failed: " + String((err && err.message) || err).slice(0, 160));
     return { error: "settle_failed" };
