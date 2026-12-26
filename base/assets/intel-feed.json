@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-e559ff65a179",
-      "target": "github",
-      "title": "Guest wording (2026-12-13 7:5x PM CT): remaining…",
-      "ts": "2026-12-13T19:47:10-06:00"
-    },
-    {
       "id": "commit-092b24cdae53",
       "target": "github",
       "title": "Membership open (Saint Chevalier 2026-12-13 7:48 PM CT): DRAFT…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Stage schema update 0031: automatic Clover Kingdom…",
       "ts": "2026-12-25T07:46:25-06:00"
+    },
+    {
+      "id": "commit-6c1d081d188c",
+      "target": "github",
+      "title": "Offers: add 500 Done-For-You Connected SI Archetype…",
+      "ts": "2026-12-26T08:19:49-06:00"
     }
   ]
 }
