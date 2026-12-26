@@ -2,18 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-092b24cdae53",
-      "target": "github",
-      "title": "Membership open (Saint Chevalier 2026-12-13 7:48 PM CT): DRAFT…",
-      "ts": "2026-12-13T19:52:00-06:00"
-    },
-    {
-      "id": "commit-1279e5a6a80c",
-      "target": "github",
-      "title": "Guest wording: seat-card lines come from…",
-      "ts": "2026-12-13T19:58:23-06:00"
-    },
-    {
       "id": "commit-ccd59f3c5128",
       "target": "github",
       "title": "Essence lock-down (Saint Chevalier 2026-12-13 7:57 PM CT): the…",
@@ -300,6 +288,18 @@
       "target": "github",
       "title": "Offers: add 500 Done-For-You Connected SI Archetype…",
       "ts": "2026-12-26T08:19:49-06:00"
+    },
+    {
+      "id": "commit-6c3ba7498bc9",
+      "target": "github",
+      "title": "Tests: align 8 older site tests with Saint Chevalier's…",
+      "ts": "2026-12-26T08:46:01-06:00"
+    },
+    {
+      "id": "commit-c6d0c5ced830",
+      "target": "github",
+      "title": "DRAGON's private room (Room 3, the owner only):…",
+      "ts": "2026-12-26T08:55:13-06:00"
     }
   ]
 }
