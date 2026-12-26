@@ -38,25 +38,26 @@ function directive(csp, name) {
 test("Webverse doors list the 7 live Stripe doors and 4 gated templates", () => {
   const html = rd("index.html");
   const js = rd("base/webverse-offers.js");
-  assert.match(html, /id="webverse-offers"/);
-  assert.match(html, /id="doors-toggle"/);
-  assert.match(html, /id="doors-panel"/);
-  assert.match(html, /href="\/offers\/"/);
+  /* 2026-12-22 (543668b): the Offers doors panel was removed from the front page on purpose. The script stays loaded and
+     returns early with no list on the page; the 7 live doors and 4 gated templates live on /offers/ and the registry. */
+  assert.doesNotMatch(html, /id="webverse-offers"|id="doors-toggle"|id="doors-panel"/);
+  assert.match(js, /if \(!listEl \|\| !REG\) return;/);
+  const html2 = rd("offers/index.html"), reg = rd("base/kingdom-offers.js");
   assert.match(rd("base/base.css"), /\.doors \{ position: fixed;/);
   assert.match(js, /doors-toggle/);
   for (const [, url, price] of LIVE_DOORS) {
-    assert.ok(html.includes(url), url);
-    assert.ok(html.includes(price), price);
+    assert.ok(reg.includes(url) && html2.includes(url), url);
+    assert.ok(html2.includes(price), price);
   }
   for (const id of TEMPLATES) {
     const o = Offers.offerById(id);
-    assert.ok(html.includes(o.name), o.name);
+    assert.ok(reg.includes(o.name), o.name);
     assert.equal(o.freeAccess, false);
     assert.equal(o.gated, true);
     assert.equal(o.checkoutOpen, false);
     assert.equal(o.buyUrl, null);
   }
-  assert.match(html, /Paid · Gated · Not open yet/);
+  assert.match(js, /Not open yet/); assert.match(js, /Paid/); assert.match(js, /Gated/);
   assert.match(js, /buy\.stripe\.com/);
   assert.match(js, /\/api\/offers/);
   assert.match(js, /Not open yet/);

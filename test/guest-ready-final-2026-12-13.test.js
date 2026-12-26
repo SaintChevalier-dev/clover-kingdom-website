@@ -21,7 +21,9 @@ test("classic Guest copy never says 'public' for the Guest side", () => {
 test("a Member question is sent to the server only with Sage's ticket, and a tabled frame signs the visitor's own words", () => {
   const base = rd("base/base.js");
   assert.match(base, /countTurn\(q, TEACH_RE\.test\(q \|\| ""\) \? "teach" : "ask", data_last && data_last\.essence\)/);
-  assert.match(base, /body\.essenceText = String\(historyText\)\.slice\(0, 500\)/);
+  /* 2026-12-24 (Saint Chevalier): the 500-character cut became the visitor-kind cap (Guest 2000, logged in 8000, Member no cap). */
+  assert.match(base, /if \(historyText != null && String\(historyText\) !== String\(userText\)\) body\.essenceText = cutToSageCap\(historyText\);/);
+  assert.match(base, /const SAGE_MESSAGE_CAP = \{ guest: 2000, "logged-in": 8000, member: null \};/);
   assert.match(base, /import\("\.\/essence-rules\.js\?v=2"\)/);
 });
 test("the content shelf says 'open to Guests', never 'public'; walking stops 0.9 m from the wall and never drifts further out", () => {

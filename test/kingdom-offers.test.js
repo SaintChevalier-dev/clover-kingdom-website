@@ -99,20 +99,21 @@ test("the storefront and registries stay public-safe and keep the live Stripe do
     assert.match(worker, new RegExp(id));
     assert.match(worker, /freeAccess: false/);
   }
-  assert.match(rd("index.html"), /href="\/offers\/"/);
+  /* 2026-12-22 (543668b, ed8f198): the Offers button and Essence-menu Offers link were removed from the Webverse front page on purpose. /offers/ stays the storefront. */
+  assert.doesNotMatch(rd("index.html"), /id="doors-panel"|id="webverse-offers"/);
   /* 2026-12-23: classic/index.html is now only a redirect to the Webverse. */
   assert.match(rd("app.js"), /href="\/offers\/"/);
   assert.match(rd("base/base.js"), /href: "\/offers\/"/);
   assert.match(rd("base/base.js"), /OfferShownInSage/);
-  assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/14A8wP5LsfSEgbU5Ncbsc0b/);
-  assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/7sY14nddUfSE9Nw7Vkbsc06/);
-  assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/14A14n0r835S3p86Rgbsc07/);
-  assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/14AfZh8XE6i4bVEfnMbsc08/);
-  assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/fZu8wP3Dk5e00cWejIbsc09/);
-  assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/7sY8wP2zgdKwf7Qa3sbsc0a/);
-  assert.match(rd("index.html"), /https:\/\/buy\.stripe\.com\/9B64gzddUbCo7Fo2B0bsc0c/);
+  assert.ok(front.includes("https://buy.stripe.com/14A8wP5LsfSEgbU5Ncbsc0b") && worker.includes("https://buy.stripe.com/14A8wP5LsfSEgbU5Ncbsc0b"), "14A8wP5LsfSEgbU5Ncbsc0b");
+  assert.ok(front.includes("https://buy.stripe.com/7sY14nddUfSE9Nw7Vkbsc06") && worker.includes("https://buy.stripe.com/7sY14nddUfSE9Nw7Vkbsc06"), "7sY14nddUfSE9Nw7Vkbsc06");
+  assert.ok(front.includes("https://buy.stripe.com/14A14n0r835S3p86Rgbsc07") && worker.includes("https://buy.stripe.com/14A14n0r835S3p86Rgbsc07"), "14A14n0r835S3p86Rgbsc07");
+  assert.ok(front.includes("https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08") && worker.includes("https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08"), "14AfZh8XE6i4bVEfnMbsc08");
+  assert.ok(front.includes("https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09") && worker.includes("https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09"), "fZu8wP3Dk5e00cWejIbsc09");
+  assert.ok(front.includes("https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a") && worker.includes("https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a"), "7sY8wP2zgdKwf7Qa3sbsc0a");
+  assert.ok(front.includes("https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c") && worker.includes("https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c"), "9B64gzddUbCo7Fo2B0bsc0c");
   assert.match(rd("index.html"), /webverse-offers\.js\?v=1/);
-  assert.match(rd("index.html"), /Not open yet/);
+  assert.match(js, /Not open yet/);
   assert.match(rd("base/webverse-offers.js"), /Paid/);
   assert.match(rd("base/webverse-offers.js"), /Gated/);
   assert.doesNotMatch(rd("base/webverse-offers.js"), /innerHTML|priceCents:\s*[1-9]/);

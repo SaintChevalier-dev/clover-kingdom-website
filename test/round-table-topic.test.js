@@ -178,7 +178,7 @@ test("base.js wiring: table and leave are answered first, a locked topic frames 
   assert.match(b, /if \(locked\) RT\.logTurn\(q, a\);/); assert.doesNotMatch(b, /showOfferChip\(res\.offer\)/, "no offer suggestion chip (owner 2026-12-23)"); assert.match(b, /if \(res\.action && !locked\) \{/);
   assert.match(b, /const RTL = window\.CKWRoundTable, framed = !CRISIS_RE\.test\(q\) && RTL && RTL\.isLocked\(\) \? RTL\.frame\(q\) : null;/);
   assert.match(b, /askLive\(framed \|\| q, who, pageEvent, q\)/); assert.match(b, /async function askLive\(userText, who, pageEvent, historyText\)/);
-  assert.match(b, /String\(historyText != null \? historyText : userText\)\.slice\(0, 600\)/); assert.match(b, /message: String\(userText\)\.slice\(0, 500\)/);
+  assert.match(b, /String\(historyText != null \? historyText : userText\)\.slice\(0, 600\)/); assert.match(b, /message: cutToSageCap\(userText\)/); /* 2026-12-24: visitor-kind cap replaced the flat 500 cut */
   assert.match(b, /RT\.breakTable\(\{ silent: true \}\)/); assert.match(b, /TCORE\.leaveReply\(/); assert.match(b, /RT\.table\(ti\.topic, \{ announce: false \}\)/);
   assert.match(b, /data-round-table/); assert.match(b, /ok\("roundtable", window\.CKWRoundTable\)/);
 });
@@ -186,11 +186,12 @@ test("base.js wiring: table and leave are answered first, a locked topic frames 
 test("the answer path: a locked message is framed and the original text is what history keeps (askLive/answer extracted from base.js)", async () => {
   const b = read("base/base.js");
   const ans = /async function answer\(q, pageEvent\) \{[\s\S]*?\n\}\n/.exec(b)[0], ask = /async function askLive\(userText, who, pageEvent, historyText\) \{[\s\S]*?\n\}\n/.exec(b)[0];
+  const caps = /const SAGE_MESSAGE_CAP = [^\n]*\nfunction sageMessageCap\(\) [^\n]*\nfunction cutToSageCap\(text\) [^\n]*\n/.exec(b)[0]; /* 2026-12-24 visitor-kind cap, run as a Guest */
   const { frameMessage } = await core();
   const sent = []; const history = [];
   const win = { CKWRoundTable: { isLocked: () => true, frame: (q) => frameMessage("Outside World domain plots", q) } };
   const run = new Function("window", "CRISIS_RE", "visitor", "answerAsSage", "SAGE_LIVE_URL", "PAGE_SESSION", "liveHistory", "getSagePass", "fetch", "sourceShelves", "offerOf", "actionOf", "location", "AbortController", "setTimeout", "clearTimeout",
-    "let data_last = null;\n" + ask + "\n" + ans + "\nreturn answer;");
+    "let data_last = null;\nconst visitorTier = () => \"guest\";\n" + caps + "\n" + ask + "\n" + ans + "\nreturn answer;");
   const fetchFn = async (u, o) => { sent.push(JSON.parse(o.body)); return { status: 200, json: async () => ({ reply: "Plots first show who owns them.", live: true }) }; };
   const answer = run(win, /\b(suicid|988)\b/i, () => null, () => "written", "https://x/chat", "s1", history, async () => null, fetchFn, () => [], () => null, () => null, { pathname: "/" }, AbortController, setTimeout, clearTimeout);
   const r = await answer("What should each plot show first?");

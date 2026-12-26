@@ -9,7 +9,8 @@ test("Guest cleanup 2026-12-13: report rule points to Report an issue, quiet /ap
   assert.match(base, /report: \{ label: "Report an issue", act: "report"/);
   assert.equal((base.match(/CKW_AUTH \+ "\/api\/me"/g) || []).length, 0, "every /api/me call is the quiet one");
   assert.match(feed, /m \? "Members" : "Guests"/); assert.doesNotMatch(feed, /"Public"/);
-  for (const k of ["calendar", "bookshelf", "outside"]) { assert.match(idx, new RegExp("hint-" + k + "-128\\.png")); assert.ok(fs.existsSync(new URL("../base/assets/hint/hint-" + k + "-256.png", import.meta.url))); }
+  /* 2026-12-15 (fb87d49): the first-hint welcome chips were removed from the front page on purpose; the art stays on disk. */
+  for (const k of ["calendar", "bookshelf", "outside"]) { assert.doesNotMatch(idx, new RegExp("hint-" + k + "-128\\.png")); assert.ok(fs.existsSync(new URL("../base/assets/hint/hint-" + k + "-256.png", import.meta.url))); }
   assert.match(base, /ckw-hint-seen/); assert.doesNotMatch(idx, /Auto-delivery not wired/);
   assert.doesNotMatch(base, /Join or apply to the Clover Kingdom Discord/);
 });
