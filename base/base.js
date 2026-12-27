@@ -891,7 +891,9 @@ function setMembershipChrome(me) {
   /* Manage membership (Saint Chevalier 2026-12-24 ~10:55 AM CT): shown for a Guest and for a logged-in account that is not a Member;
      hidden for the owner account and for anyone who is a Member. */
   const showManage = !(me && me.signedIn && (me.isOwner || paid));
-  if (manageBtn) manageBtn.hidden = !showManage;
+  /* 2026-12-27 (Jacob, phone): the main-screen Manage membership button goes away for good. Manage membership stays
+     reachable as an item inside the Essence Tracks dropdown (manage-membership-menu-btn, base/member-panel.js). */
+  if (manageBtn) manageBtn.hidden = true;
   /* an active Member never sees "Join for $33/month" again (2026-12-13): the modal shows Close (and Manage membership) only */
   if (membershipJoinBtn) membershipJoinBtn.hidden = signed && paid;
   const mm = document.getElementById("membership-manage-btn");
