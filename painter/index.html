@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" data-painter-gate="wait">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; connect-src 'self' https://auth.cloverkingdom.net https://cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Painter's room</title>
+  <link rel="stylesheet" href="./room.css">
+  <script src="./gate.js"></script>
+</head>
+<body>
+  <div id="room"></div>
+  <div id="sage">Sage brings Members here. Say "back to the hall" on Sage's page to return. <a href="/">Back to Sage's hall</a></div>
+  <aside id="panel">
+    <h1>Painter</h1>
+    <div id="log"></div>
+    <form id="talk">
+      <input id="say" autocomplete="off" placeholder="Describe what you want painted">
+      <button type="submit">Say</button>
+      <button type="button" id="solidify">Solidify</button>
+    </form>
+    <p id="note">Painter paints on the easel first. Solidify places a stand-in shape. The first-item provider cap is Tripo at 30 to 40 cents. No paid generation runs from this room.</p>
+  </aside>
+  <script type="module" src="./room.js"></script>
+</body>
+</html>

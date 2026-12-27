@@ -1571,6 +1571,7 @@ function roomRequestOf(q) {
   if (/\boutside( realm| world| grounds)?\b|\bdomain (land )?plots\b/.test(s)) return "outside";
   if (/\b(back|return)\b[^.?!]*\b(hall|inside|first room)\b|\b(hall|first room)\b/.test(s) && !/\bstudy\b/.test(s)) return "hall";
   if (/\bstudy\b/.test(s)) return "study";
+  if (/\bpainter(?:'s)?(?:\s+(?:room|archetype))?\b/.test(s)) return "painter";
   if (/\b(another|next|other|different|second|new)\s+(room|place|area)\b|\bother rooms\b|\bthrough (the|that) (door|passage|arch|archway)\b/.test(s)) return "next";
   return null;
 }
@@ -1583,6 +1584,10 @@ const outsideNow = () => window.CKW_REALM === "outside";
 function leaveStudy() { if (inStudyNow()) { try { window.dispatchEvent(new CustomEvent("ckw:study", { detail: { enter: false } })); } catch (_) {} } }
 function roomRequestReply(want) {
   if (guestHeld()) return { line: visitorTier() === "logged-in" ? LOGGED_IN_ROOMS_LINE : GUEST_ROOMS_LINE, moved: null };
+  if (want === "painter") {
+    setTimeout(() => { location.assign("/painter/"); }, 700);
+    return { line: "Taking you to Painter's room.", moved: "painter" };
+  }
   const here = outsideNow() ? "outside" : inStudyNow() ? "study" : "hall";
   if (want === "next" && here === "study") return { line: "You're in your study, the next room after my hall. No further room is open beyond it yet. Say \"back to the hall\" to return.", moved: "study" };
   const target = want === "next" ? "study" : want;
