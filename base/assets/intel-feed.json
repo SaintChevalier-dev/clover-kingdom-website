@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-f12c8ab6e6da",
-      "target": "github",
-      "title": "Sage-signed Essence credits (Saint Chevalier 2026-12-13 9:00 PM…",
-      "ts": "2026-12-13T21:08:25-06:00"
-    },
-    {
       "id": "commit-b83413f46b65",
       "target": "github",
       "title": "Guest readiness (Saint Chevalier 2026-12-13 9:00 PM CT): Report…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Add Painter's room and let Sage move a Member there",
       "ts": "2026-12-27T10:31:07-06:00"
+    },
+    {
+      "id": "commit-0df3b030e1e0",
+      "target": "github",
+      "title": "Add guest-hall lobby and People, Places, Items catalog…",
+      "ts": "2026-12-27T12:02:53-06:00"
     }
   ]
 }
