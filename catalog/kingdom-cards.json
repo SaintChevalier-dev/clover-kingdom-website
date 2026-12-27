@@ -1,0 +1,627 @@
+{
+  "name": "Clover Kingdom catalog · People, Places, Items",
+  "version": "local-ppi-2026-12-27",
+  "pattern_sources": [
+    "GCKI inbox/muse/2026-11-16_kingdom_intelligence_scroll_lite_breakdown.md",
+    "GCKI inbox/muse/2026-11-16_kingdom_cards_mapping_for_gcki.md",
+    "GCKI pcki/notes/xp-intel/BASE44_SCROLL_LITE_KI_2026-11-16.md",
+    "GCKI delta/CLOVER_KINGDOM_CATALOG_PANEL_STATUS_2026-12-27.md"
+  ],
+  "link_rule": "Cards point at catalog.json source records and at each other by id. Facts are not copied into a second store; each fact keeps the source_ref of the catalog feature it came from.",
+  "note": "Local only. Not deployed. Sage searches and surfaces. Sage does not sell.",
+  "people": [
+    {
+      "id": "person-hardbound-journal",
+      "card": "person",
+      "name": "Hardbound Journal",
+      "description": "Maker named on the catalog source record. Not confirmed as a human or an AI.",
+      "intelligence_type": "unknown",
+      "status": "unknown",
+      "linked_items": [
+        "hardbound-medieval-latch"
+      ],
+      "linked_places": [
+        "place-hardbound-medieval-latch"
+      ],
+      "source_ref": "catalog.json#/items/hardbound-medieval-latch"
+    },
+    {
+      "id": "person-lapulia-book-of-shadows",
+      "card": "person",
+      "name": "LaPulia Book of Shadows",
+      "description": "Maker named on the catalog source record. Not confirmed as a human or an AI.",
+      "intelligence_type": "unknown",
+      "status": "unknown",
+      "linked_items": [
+        "lapulia-grimoire-clasps"
+      ],
+      "linked_places": [
+        "place-lapulia-grimoire-clasps"
+      ],
+      "source_ref": "catalog.json#/items/lapulia-grimoire-clasps"
+    },
+    {
+      "id": "person-lulu",
+      "card": "person",
+      "name": "Lulu",
+      "description": "Maker named on the catalog source record. Not confirmed as a human or an AI.",
+      "intelligence_type": "unknown",
+      "status": "unknown",
+      "linked_items": [
+        "lulu-custom-notebooks"
+      ],
+      "linked_places": [
+        "place-lulu-custom-notebooks"
+      ],
+      "source_ref": "catalog.json#/items/lulu-custom-notebooks"
+    },
+    {
+      "id": "person-printful",
+      "card": "person",
+      "name": "Printful",
+      "description": "Maker named on the catalog source record. Not confirmed as a human or an AI.",
+      "intelligence_type": "unknown",
+      "status": "unknown",
+      "linked_items": [
+        "printful-custom-notebooks"
+      ],
+      "linked_places": [
+        "place-printful-custom-notebooks"
+      ],
+      "source_ref": "catalog.json#/items/printful-custom-notebooks"
+    },
+    {
+      "id": "person-astera-journal",
+      "card": "person",
+      "name": "Astera Journal",
+      "description": "Maker named on the catalog source record. Not confirmed as a human or an AI.",
+      "intelligence_type": "unknown",
+      "status": "unknown",
+      "linked_items": [
+        "astera-journal"
+      ],
+      "linked_places": [
+        "place-astera-journal"
+      ],
+      "source_ref": "catalog.json#/items/astera-journal"
+    },
+    {
+      "id": "person-agendio",
+      "card": "person",
+      "name": "Agendio",
+      "description": "Maker named on the catalog source record. Not confirmed as a human or an AI.",
+      "intelligence_type": "unknown",
+      "status": "unknown",
+      "linked_items": [
+        "agendio-planners"
+      ],
+      "linked_places": [
+        "place-agendio-planners"
+      ],
+      "source_ref": "catalog.json#/items/agendio-planners"
+    },
+    {
+      "id": "person-blurb",
+      "card": "person",
+      "name": "Blurb",
+      "description": "Maker named on the catalog source record. Not confirmed as a human or an AI.",
+      "intelligence_type": "unknown",
+      "status": "unknown",
+      "linked_items": [
+        "blurb-notebooks"
+      ],
+      "linked_places": [
+        "place-blurb-notebooks"
+      ],
+      "source_ref": "catalog.json#/items/blurb-notebooks"
+    }
+  ],
+  "places": [
+    {
+      "id": "place-hardbound-medieval-latch",
+      "card": "place",
+      "name": "Hardbound Journal seller page",
+      "description": "Digital seller page recorded on the catalog source. The page itself is the place record's reference, not a copied page.",
+      "place_category": "ethereal",
+      "type": "online",
+      "status": "unknown",
+      "readiness": "unknown",
+      "url_ref": "https://hardboundjournal.com/leather-bound-writing-journals.html",
+      "maker_ref": "person-hardbound-journal",
+      "linked_items": [
+        "hardbound-medieval-latch"
+      ],
+      "source_ref": "catalog.json#/items/hardbound-medieval-latch"
+    },
+    {
+      "id": "place-lapulia-grimoire-clasps",
+      "card": "place",
+      "name": "LaPulia Book of Shadows seller page",
+      "description": "Digital seller page recorded on the catalog source. The page itself is the place record's reference, not a copied page.",
+      "place_category": "ethereal",
+      "type": "online",
+      "status": "unknown",
+      "readiness": "unknown",
+      "url_ref": "https://lapuliabookofshadows.com/custom-grimoires/",
+      "maker_ref": "person-lapulia-book-of-shadows",
+      "linked_items": [
+        "lapulia-grimoire-clasps"
+      ],
+      "source_ref": "catalog.json#/items/lapulia-grimoire-clasps"
+    },
+    {
+      "id": "place-lulu-custom-notebooks",
+      "card": "place",
+      "name": "Lulu seller page",
+      "description": "Digital seller page recorded on the catalog source. The page itself is the place record's reference, not a copied page.",
+      "place_category": "ethereal",
+      "type": "online",
+      "status": "unknown",
+      "readiness": "unknown",
+      "url_ref": "https://www.lulu.com/create/notebooks",
+      "maker_ref": "person-lulu",
+      "linked_items": [
+        "lulu-custom-notebooks"
+      ],
+      "source_ref": "catalog.json#/items/lulu-custom-notebooks"
+    },
+    {
+      "id": "place-printful-custom-notebooks",
+      "card": "place",
+      "name": "Printful seller page",
+      "description": "Digital seller page recorded on the catalog source. The page itself is the place record's reference, not a copied page.",
+      "place_category": "ethereal",
+      "type": "online",
+      "status": "unknown",
+      "readiness": "unknown",
+      "url_ref": "https://www.printful.com/custom-notebooks",
+      "maker_ref": "person-printful",
+      "linked_items": [
+        "printful-custom-notebooks"
+      ],
+      "source_ref": "catalog.json#/items/printful-custom-notebooks"
+    },
+    {
+      "id": "place-astera-journal",
+      "card": "place",
+      "name": "Astera Journal seller page",
+      "description": "Digital seller page recorded on the catalog source. The page itself is the place record's reference, not a copied page.",
+      "place_category": "ethereal",
+      "type": "online",
+      "status": "unknown",
+      "readiness": "unknown",
+      "url_ref": "https://asterajournal.com/",
+      "maker_ref": "person-astera-journal",
+      "linked_items": [
+        "astera-journal"
+      ],
+      "source_ref": "catalog.json#/items/astera-journal"
+    },
+    {
+      "id": "place-agendio-planners",
+      "card": "place",
+      "name": "Agendio seller page",
+      "description": "Digital seller page recorded on the catalog source. The page itself is the place record's reference, not a copied page.",
+      "place_category": "ethereal",
+      "type": "online",
+      "status": "unknown",
+      "readiness": "unknown",
+      "url_ref": "https://agendio.com/customizable-planners",
+      "maker_ref": "person-agendio",
+      "linked_items": [
+        "agendio-planners"
+      ],
+      "source_ref": "catalog.json#/items/agendio-planners"
+    },
+    {
+      "id": "place-blurb-notebooks",
+      "card": "place",
+      "name": "Blurb seller page",
+      "description": "Digital seller page recorded on the catalog source. The page itself is the place record's reference, not a copied page.",
+      "place_category": "ethereal",
+      "type": "online",
+      "status": "unknown",
+      "readiness": "unknown",
+      "url_ref": "https://www.blurb.com/custom-notebooks-journals",
+      "maker_ref": "person-blurb",
+      "linked_items": [
+        "blurb-notebooks"
+      ],
+      "source_ref": "catalog.json#/items/blurb-notebooks"
+    }
+  ],
+  "items": [
+    {
+      "id": "hardbound-medieval-latch",
+      "card": "item",
+      "name": "Hardbound Journal · Leather Medieval Hardbound Journal",
+      "description": "Genuine leather hardcover with a latch closure and 256 ruled cream pages. Cover personalization is by phone, not a full online design studio.",
+      "type": "knowledge",
+      "type_note": "Mapped to the Scroll Lite item type knowledge because the catalog records books, journals, and grimoires. The source record itself has no type field.",
+      "status": "unknown",
+      "condition": "unknown",
+      "quantity": "unknown",
+      "exists_or_desired": "unknown",
+      "image": "https://hardboundjournal.com/images/leather-medieval-hardbound-journal-222.gif",
+      "image_note": "Referenced from the saved Hardbound Journal page. Alt text on that page: Leather Medieval Hardbound Journal. Not copied into this folder.",
+      "image_source": "https://hardboundjournal.com/leather-bound-writing-journals.html",
+      "price": "$89.95",
+      "price_source_ref": "catalog.json#/items/hardbound-medieval-latch/price",
+      "facts": [
+        {
+          "text": "Latch closure",
+          "source_ref": "catalog.json#/items/hardbound-medieval-latch/features"
+        },
+        {
+          "text": "Leather hardcover",
+          "source_ref": "catalog.json#/items/hardbound-medieval-latch/features"
+        },
+        {
+          "text": "256 ruled cream pages",
+          "source_ref": "catalog.json#/items/hardbound-medieval-latch/features"
+        },
+        {
+          "text": "Customization by phone",
+          "source_ref": "catalog.json#/items/hardbound-medieval-latch/features"
+        }
+      ],
+      "badge": "Closest latch found",
+      "latch": "closest",
+      "hardcover": true,
+      "kind": "latch",
+      "designFirst": false,
+      "tags": [
+        "book",
+        "journal",
+        "latch",
+        "latches",
+        "latching",
+        "closure",
+        "hardcover",
+        "hardbound",
+        "leather",
+        "medieval",
+        "blank",
+        "ruled",
+        "custom"
+      ],
+      "source_ref": "catalog.json#/items/hardbound-medieval-latch",
+      "maker_ref": "person-hardbound-journal",
+      "place_ref": "place-hardbound-medieval-latch"
+    },
+    {
+      "id": "lapulia-grimoire-clasps",
+      "card": "item",
+      "name": "LaPulia · custom blank grimoires",
+      "description": "Custom blank grimoires made to specification. One fully customized book used antique hinges, corners, and clasps. The page could not be opened to confirm a latch or a current price.",
+      "type": "knowledge",
+      "type_note": "Mapped to the Scroll Lite item type knowledge because the catalog records books, journals, and grimoires. The source record itself has no type field.",
+      "status": "unknown",
+      "condition": "unknown",
+      "quantity": "unknown",
+      "exists_or_desired": "unknown",
+      "image": "unknown",
+      "image_note": "No product image is stored in the existing catalog, and no seller-page image was tied to this exact product in this pass.",
+      "image_source": null,
+      "price": "unknown",
+      "price_source_ref": "catalog.json#/items/lapulia-grimoire-clasps/price",
+      "facts": [
+        {
+          "text": "Custom blank grimoire",
+          "source_ref": "catalog.json#/items/lapulia-grimoire-clasps/features"
+        },
+        {
+          "text": "Made to specification",
+          "source_ref": "catalog.json#/items/lapulia-grimoire-clasps/features"
+        },
+        {
+          "text": "Clasps used on a customized book",
+          "source_ref": "catalog.json#/items/lapulia-grimoire-clasps/features"
+        },
+        {
+          "text": "Latch not confirmed",
+          "source_ref": "catalog.json#/items/lapulia-grimoire-clasps/features"
+        }
+      ],
+      "badge": "Clasps · latch unconfirmed",
+      "latch": "unconfirmed",
+      "hardcover": null,
+      "kind": "clasp",
+      "designFirst": true,
+      "tags": [
+        "book",
+        "grimoire",
+        "blank",
+        "custom",
+        "clasp",
+        "clasps",
+        "latch",
+        "design",
+        "specification"
+      ],
+      "source_ref": "catalog.json#/items/lapulia-grimoire-clasps",
+      "maker_ref": "person-lapulia-book-of-shadows",
+      "place_ref": "place-lapulia-grimoire-clasps"
+    },
+    {
+      "id": "lulu-custom-notebooks",
+      "card": "item",
+      "name": "Lulu · custom hardcover journal",
+      "description": "Print-on-demand journals from one copy, with your own pages and cover, including hardcover. No latch or clasp option found.",
+      "type": "knowledge",
+      "type_note": "Mapped to the Scroll Lite item type knowledge because the catalog records books, journals, and grimoires. The source record itself has no type field.",
+      "status": "unknown",
+      "condition": "unknown",
+      "quantity": "unknown",
+      "exists_or_desired": "unknown",
+      "image": "unknown",
+      "image_note": "No product image is stored in the existing catalog, and no seller-page image was tied to this exact product in this pass.",
+      "image_source": null,
+      "price": "unknown",
+      "price_source_ref": "catalog.json#/items/lulu-custom-notebooks/price",
+      "facts": [
+        {
+          "text": "Design your own pages and cover",
+          "source_ref": "catalog.json#/items/lulu-custom-notebooks/features"
+        },
+        {
+          "text": "Hardcover available",
+          "source_ref": "catalog.json#/items/lulu-custom-notebooks/features"
+        },
+        {
+          "text": "From one copy",
+          "source_ref": "catalog.json#/items/lulu-custom-notebooks/features"
+        },
+        {
+          "text": "No latch found",
+          "source_ref": "catalog.json#/items/lulu-custom-notebooks/features"
+        }
+      ],
+      "badge": "No latch found",
+      "latch": "none",
+      "hardcover": true,
+      "kind": "custom",
+      "designFirst": true,
+      "tags": [
+        "book",
+        "journal",
+        "notebook",
+        "custom",
+        "hardcover",
+        "design",
+        "pages",
+        "cover",
+        "print"
+      ],
+      "source_ref": "catalog.json#/items/lulu-custom-notebooks",
+      "maker_ref": "person-lulu",
+      "place_ref": "place-lulu-custom-notebooks"
+    },
+    {
+      "id": "printful-custom-notebooks",
+      "card": "item",
+      "name": "Printful · custom hardcover journal",
+      "description": "Hardcover journal with an elastic band and lined pages, designed in their online maker. No latch.",
+      "type": "knowledge",
+      "type_note": "Mapped to the Scroll Lite item type knowledge because the catalog records books, journals, and grimoires. The source record itself has no type field.",
+      "status": "unknown",
+      "condition": "unknown",
+      "quantity": "unknown",
+      "exists_or_desired": "unknown",
+      "image": "unknown",
+      "image_note": "No product image is stored in the existing catalog, and no seller-page image was tied to this exact product in this pass.",
+      "image_source": null,
+      "price": "from $13.21",
+      "price_source_ref": "catalog.json#/items/printful-custom-notebooks/price",
+      "facts": [
+        {
+          "text": "Online maker",
+          "source_ref": "catalog.json#/items/printful-custom-notebooks/features"
+        },
+        {
+          "text": "Hardcover",
+          "source_ref": "catalog.json#/items/printful-custom-notebooks/features"
+        },
+        {
+          "text": "Elastic band",
+          "source_ref": "catalog.json#/items/printful-custom-notebooks/features"
+        },
+        {
+          "text": "Lined pages",
+          "source_ref": "catalog.json#/items/printful-custom-notebooks/features"
+        },
+        {
+          "text": "No latch",
+          "source_ref": "catalog.json#/items/printful-custom-notebooks/features"
+        }
+      ],
+      "badge": "Elastic band · no latch",
+      "latch": "elastic",
+      "hardcover": true,
+      "kind": "custom",
+      "designFirst": true,
+      "tags": [
+        "book",
+        "journal",
+        "notebook",
+        "custom",
+        "hardcover",
+        "design",
+        "elastic",
+        "lined"
+      ],
+      "source_ref": "catalog.json#/items/printful-custom-notebooks",
+      "maker_ref": "person-printful",
+      "place_ref": "place-printful-custom-notebooks"
+    },
+    {
+      "id": "astera-journal",
+      "card": "item",
+      "name": "Astera Journal · design every page",
+      "description": "Design every inside page and the cover in its editor, starting from a blank book, bullet journal, diary, or planner. Softcover or hardcover. Linen with a foil title is €25 more. No latch offered in the designer.",
+      "type": "knowledge",
+      "type_note": "Mapped to the Scroll Lite item type knowledge because the catalog records books, journals, and grimoires. The source record itself has no type field.",
+      "status": "unknown",
+      "condition": "unknown",
+      "quantity": "unknown",
+      "exists_or_desired": "unknown",
+      "image": "unknown",
+      "image_note": "No product image is stored in the existing catalog, and no seller-page image was tied to this exact product in this pass.",
+      "image_source": null,
+      "price": "€49 softcover or hardcover",
+      "price_source_ref": "catalog.json#/items/astera-journal/price",
+      "facts": [
+        {
+          "text": "Design pages and cover online",
+          "source_ref": "catalog.json#/items/astera-journal/features"
+        },
+        {
+          "text": "Blank book, bullet journal, diary, or planner",
+          "source_ref": "catalog.json#/items/astera-journal/features"
+        },
+        {
+          "text": "Hardcover option",
+          "source_ref": "catalog.json#/items/astera-journal/features"
+        },
+        {
+          "text": "No latch in the designer",
+          "source_ref": "catalog.json#/items/astera-journal/features"
+        }
+      ],
+      "badge": "Design-first",
+      "latch": "none",
+      "hardcover": true,
+      "kind": "design-first",
+      "designFirst": true,
+      "tags": [
+        "book",
+        "journal",
+        "blank",
+        "custom",
+        "design",
+        "hardcover",
+        "pages",
+        "cover",
+        "planner",
+        "diary"
+      ],
+      "source_ref": "catalog.json#/items/astera-journal",
+      "maker_ref": "person-astera-journal",
+      "place_ref": "place-astera-journal"
+    },
+    {
+      "id": "agendio-planners",
+      "card": "item",
+      "name": "Agendio · customizable planners",
+      "description": "Page designer with more than 1,000 layouts, blank canvases, and a hard eco-leather wrap cover. Built around planners, with weekly, daily, and monthly pages. No latch offered in the designer.",
+      "type": "knowledge",
+      "type_note": "Mapped to the Scroll Lite item type knowledge because the catalog records books, journals, and grimoires. The source record itself has no type field.",
+      "status": "unknown",
+      "condition": "unknown",
+      "quantity": "unknown",
+      "exists_or_desired": "unknown",
+      "image": "unknown",
+      "image_note": "No product image is stored in the existing catalog, and no seller-page image was tied to this exact product in this pass.",
+      "image_source": null,
+      "price": "unknown",
+      "price_source_ref": "catalog.json#/items/agendio-planners/price",
+      "facts": [
+        {
+          "text": "Page designer",
+          "source_ref": "catalog.json#/items/agendio-planners/features"
+        },
+        {
+          "text": "1,000+ layouts",
+          "source_ref": "catalog.json#/items/agendio-planners/features"
+        },
+        {
+          "text": "Blank canvases",
+          "source_ref": "catalog.json#/items/agendio-planners/features"
+        },
+        {
+          "text": "Hard eco-leather wrap cover",
+          "source_ref": "catalog.json#/items/agendio-planners/features"
+        },
+        {
+          "text": "No latch in the designer",
+          "source_ref": "catalog.json#/items/agendio-planners/features"
+        }
+      ],
+      "badge": "Design-first",
+      "latch": "none",
+      "hardcover": null,
+      "kind": "design-first",
+      "designFirst": true,
+      "tags": [
+        "book",
+        "planner",
+        "custom",
+        "design",
+        "pages",
+        "blank",
+        "hard",
+        "cover",
+        "leather"
+      ],
+      "source_ref": "catalog.json#/items/agendio-planners",
+      "maker_ref": "person-agendio",
+      "place_ref": "place-agendio-planners"
+    },
+    {
+      "id": "blurb-notebooks",
+      "card": "item",
+      "name": "Blurb · custom notebooks and journals",
+      "description": "ImageWrap hardcover designed in BookWright. Pages can be blank, lined, square, or dot grid, and you can mix them. No latch offered in the designer.",
+      "type": "knowledge",
+      "type_note": "Mapped to the Scroll Lite item type knowledge because the catalog records books, journals, and grimoires. The source record itself has no type field.",
+      "status": "unknown",
+      "condition": "unknown",
+      "quantity": "unknown",
+      "exists_or_desired": "unknown",
+      "image": "unknown",
+      "image_note": "No product image is stored in the existing catalog, and no seller-page image was tied to this exact product in this pass.",
+      "image_source": null,
+      "price": "ImageWrap hardcover from $27.67",
+      "price_source_ref": "catalog.json#/items/blurb-notebooks/price",
+      "facts": [
+        {
+          "text": "BookWright design",
+          "source_ref": "catalog.json#/items/blurb-notebooks/features"
+        },
+        {
+          "text": "ImageWrap hardcover",
+          "source_ref": "catalog.json#/items/blurb-notebooks/features"
+        },
+        {
+          "text": "Blank, lined, square, or dot grid",
+          "source_ref": "catalog.json#/items/blurb-notebooks/features"
+        },
+        {
+          "text": "No latch in the designer",
+          "source_ref": "catalog.json#/items/blurb-notebooks/features"
+        }
+      ],
+      "badge": "Design-first",
+      "latch": "none",
+      "hardcover": true,
+      "kind": "design-first",
+      "designFirst": true,
+      "tags": [
+        "book",
+        "journal",
+        "notebook",
+        "custom",
+        "design",
+        "hardcover",
+        "blank",
+        "lined",
+        "dotted",
+        "pages",
+        "cover"
+      ],
+      "source_ref": "catalog.json#/items/blurb-notebooks",
+      "maker_ref": "person-blurb",
+      "place_ref": "place-blurb-notebooks"
+    }
+  ]
+}

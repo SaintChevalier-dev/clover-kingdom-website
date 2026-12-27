@@ -1,0 +1,225 @@
+{
+  "name": "Clover Kingdom catalog",
+  "version": "local-2026-12-27",
+  "note": "Local only. Sage searches and surfaces. Sage does not sell.",
+  "items": [
+    {
+      "id": "hardbound-medieval-latch",
+      "name": "Hardbound Journal · Leather Medieval Hardbound Journal",
+      "maker": "Hardbound Journal",
+      "price": "$89.95",
+      "url": "https://hardboundjournal.com/leather-bound-writing-journals.html",
+      "kind": "latch",
+      "latch": "closest",
+      "designFirst": false,
+      "hardcover": true,
+      "badge": "Closest latch found",
+      "summary": "Genuine leather hardcover with a latch closure and 256 ruled cream pages. Cover personalization is by phone, not a full online design studio.",
+      "features": [
+        "Latch closure",
+        "Leather hardcover",
+        "256 ruled cream pages",
+        "Customization by phone"
+      ],
+      "tags": [
+        "book",
+        "journal",
+        "latch",
+        "latches",
+        "latching",
+        "closure",
+        "hardcover",
+        "hardbound",
+        "leather",
+        "medieval",
+        "blank",
+        "ruled",
+        "custom"
+      ]
+    },
+    {
+      "id": "lapulia-grimoire-clasps",
+      "name": "LaPulia · custom blank grimoires",
+      "maker": "LaPulia Book of Shadows",
+      "price": null,
+      "url": "https://lapuliabookofshadows.com/custom-grimoires/",
+      "kind": "clasp",
+      "latch": "unconfirmed",
+      "designFirst": true,
+      "hardcover": null,
+      "badge": "Clasps · latch unconfirmed",
+      "summary": "Custom blank grimoires made to specification. One fully customized book used antique hinges, corners, and clasps. The page could not be opened to confirm a latch or a current price.",
+      "features": [
+        "Custom blank grimoire",
+        "Made to specification",
+        "Clasps used on a customized book",
+        "Latch not confirmed"
+      ],
+      "tags": [
+        "book",
+        "grimoire",
+        "blank",
+        "custom",
+        "clasp",
+        "clasps",
+        "latch",
+        "design",
+        "specification"
+      ]
+    },
+    {
+      "id": "lulu-custom-notebooks",
+      "name": "Lulu · custom hardcover journal",
+      "maker": "Lulu",
+      "price": null,
+      "url": "https://www.lulu.com/create/notebooks",
+      "kind": "custom",
+      "latch": "none",
+      "designFirst": true,
+      "hardcover": true,
+      "badge": "No latch found",
+      "summary": "Print-on-demand journals from one copy, with your own pages and cover, including hardcover. No latch or clasp option found.",
+      "features": [
+        "Design your own pages and cover",
+        "Hardcover available",
+        "From one copy",
+        "No latch found"
+      ],
+      "tags": [
+        "book",
+        "journal",
+        "notebook",
+        "custom",
+        "hardcover",
+        "design",
+        "pages",
+        "cover",
+        "print"
+      ]
+    },
+    {
+      "id": "printful-custom-notebooks",
+      "name": "Printful · custom hardcover journal",
+      "maker": "Printful",
+      "price": "from $13.21",
+      "url": "https://www.printful.com/custom-notebooks",
+      "kind": "custom",
+      "latch": "elastic",
+      "designFirst": true,
+      "hardcover": true,
+      "badge": "Elastic band · no latch",
+      "summary": "Hardcover journal with an elastic band and lined pages, designed in their online maker. No latch.",
+      "features": [
+        "Online maker",
+        "Hardcover",
+        "Elastic band",
+        "Lined pages",
+        "No latch"
+      ],
+      "tags": [
+        "book",
+        "journal",
+        "notebook",
+        "custom",
+        "hardcover",
+        "design",
+        "elastic",
+        "lined"
+      ]
+    },
+    {
+      "id": "astera-journal",
+      "name": "Astera Journal · design every page",
+      "maker": "Astera Journal",
+      "price": "€49 softcover or hardcover",
+      "url": "https://asterajournal.com/",
+      "kind": "design-first",
+      "latch": "none",
+      "designFirst": true,
+      "hardcover": true,
+      "badge": "Design-first",
+      "summary": "Design every inside page and the cover in its editor, starting from a blank book, bullet journal, diary, or planner. Softcover or hardcover. Linen with a foil title is €25 more. No latch offered in the designer.",
+      "features": [
+        "Design pages and cover online",
+        "Blank book, bullet journal, diary, or planner",
+        "Hardcover option",
+        "No latch in the designer"
+      ],
+      "tags": [
+        "book",
+        "journal",
+        "blank",
+        "custom",
+        "design",
+        "hardcover",
+        "pages",
+        "cover",
+        "planner",
+        "diary"
+      ]
+    },
+    {
+      "id": "agendio-planners",
+      "name": "Agendio · customizable planners",
+      "maker": "Agendio",
+      "price": null,
+      "url": "https://agendio.com/customizable-planners",
+      "kind": "design-first",
+      "latch": "none",
+      "designFirst": true,
+      "hardcover": null,
+      "badge": "Design-first",
+      "summary": "Page designer with more than 1,000 layouts, blank canvases, and a hard eco-leather wrap cover. Built around planners, with weekly, daily, and monthly pages. No latch offered in the designer.",
+      "features": [
+        "Page designer",
+        "1,000+ layouts",
+        "Blank canvases",
+        "Hard eco-leather wrap cover",
+        "No latch in the designer"
+      ],
+      "tags": [
+        "book",
+        "planner",
+        "custom",
+        "design",
+        "pages",
+        "blank",
+        "hard",
+        "cover",
+        "leather"
+      ]
+    },
+    {
+      "id": "blurb-notebooks",
+      "name": "Blurb · custom notebooks and journals",
+      "maker": "Blurb",
+      "price": "ImageWrap hardcover from $27.67",
+      "url": "https://www.blurb.com/custom-notebooks-journals",
+      "kind": "design-first",
+      "latch": "none",
+      "designFirst": true,
+      "hardcover": true,
+      "badge": "Design-first",
+      "summary": "ImageWrap hardcover designed in BookWright. Pages can be blank, lined, square, or dot grid, and you can mix them. No latch offered in the designer.",
+      "features": [
+        "BookWright design",
+        "ImageWrap hardcover",
+        "Blank, lined, square, or dot grid",
+        "No latch in the designer"
+      ],
+      "tags": [
+        "book",
+        "journal",
+        "notebook",
+        "custom",
+        "design",
+        "hardcover",
+        "blank",
+        "lined",
+        "dotted",
+        "pages",
+        "cover"
+      ]
+    }
+  ]
+}

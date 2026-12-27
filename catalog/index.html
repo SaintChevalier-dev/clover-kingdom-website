@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Clover Kingdom catalog · People, Places, Items</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="split">
+    <section class="catalog-panel" id="catalog-panel" aria-label="Clover Kingdom catalog">
+      <header class="panel-head">
+        <p class="eyebrow">Clover Kingdom catalog · People, Places, Items</p>
+        <h1>Kingdom cards</h1>
+        <p class="lede">Scroll Lite pattern: People, Places, and Items in separate tabs. Each item card shows name, description, type, status, condition, quantity, image, and facts. Cards link to the catalog source by reference. Sage searches this catalog first. Sage does not sell.</p>
+      </header>
+
+      <form class="sage" id="sage-search" role="search">
+        <label for="q">Ask Sage to search</label>
+        <div class="sage-row">
+          <input id="q" name="q" type="search" autocomplete="off" placeholder="book that latches hardcover">
+          <button type="submit">Search</button>
+          <button type="button" id="show-all" class="ghost">All cards</button>
+        </div>
+        <p class="sage-rule">Catalog first. Web options stay secondary. A Kingdom product is never offered in place of what you asked for.</p>
+      </form>
+
+      <div class="tabs" role="tablist" aria-label="Kingdom card types">
+        <button type="button" role="tab" id="tab-people" data-tab="people" aria-selected="false">People</button>
+        <button type="button" role="tab" id="tab-places" data-tab="places" aria-selected="false">Places</button>
+        <button type="button" role="tab" id="tab-items" data-tab="items" aria-selected="true">Items</button>
+      </div>
+
+      <div id="sage-reply" class="sage-reply" aria-live="polite"></div>
+      <div id="cards" class="cards"></div>
+      <section id="external" class="external" hidden></section>
+    </section>
+
+  </div>
+  <script src="catalog.js"></script>
+</body>
+</html>
