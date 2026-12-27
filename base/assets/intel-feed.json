@@ -2,18 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-0a159aac9eb5",
-      "target": "github",
-      "title": "ckw-auth essence: the view always carries turns and an…",
-      "ts": "2026-12-13T20:21:01-06:00"
-    },
-    {
-      "id": "commit-e86be74f84be",
-      "target": "github",
-      "title": "No refunds (Saint Chevalier 2026-12-13 8:39 PM CT): join screen,…",
-      "ts": "2026-12-13T20:42:40-06:00"
-    },
-    {
       "id": "commit-3595fb893487",
       "target": "github",
       "title": "No refunds stays in the small print only (Saint Chevalier…",
@@ -300,6 +288,18 @@
       "target": "github",
       "title": "Remove the music entrance overlay from the…",
       "ts": "2026-12-27T09:02:07-06:00"
+    },
+    {
+      "id": "commit-aa86de442ff6",
+      "target": "github",
+      "title": "Sage guard, offer engine, commerce staged. Fail closed…",
+      "ts": "2026-12-24T02:54:54-06:00"
+    },
+    {
+      "id": "commit-3d0c1b061dbb",
+      "target": "github",
+      "title": "LOCAL ONLY 2026-12-27: chips back to 3, outside-item…",
+      "ts": "2026-12-27T09:36:09-06:00"
     }
   ]
 }
