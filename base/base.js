@@ -379,6 +379,12 @@ function pushEssence(p) {
 /* The same rules file the server runs, loaded only to PREVIEW what a Guest would earn (Guests keep nothing, so it is display only). */
 let ER = null;
 import("./essence-rules.js?v=2").then((m) => { ER = m; }).catch(() => { ER = null; });
+/* LOCAL ONLY 2026-12-27: PR 29 Sage guard wired into the page. Fail closed: no buy chips until the guard has loaded and passed the reply. */
+let SAGE_GUARD = null;
+import("./sage-guard.js?v=1").then((m) => { SAGE_GUARD = m; }).catch(() => { SAGE_GUARD = null; });
+const sageGuardLog = [];
+const OUTSIDE_ITEM_REPLY = "That is an item from outside the Kingdom, so I will not offer you a Kingdom product in its place. Tell me the size and the cover you want, and I will look for a latch or clasp book that fits. What size do you want?";
+try { window.__sageGuardLog = sageGuardLog; } catch (_) {}
 function newRequestId() { try { return crypto.randomUUID().replace(/-/g, ""); } catch (_) { return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); } }
 /* A Member's turn, teach-back or first visit to an area goes to the server with a one-time id. The server judges it and tells us the new total. */
 function serverTurn(q, kind, area, ticket) {
@@ -1475,6 +1481,10 @@ function showBuyChips(offers) {
 }
 function catalogChipsForSage(q, reply) {
   if (!kingdomOffersApi || typeof kingdomOffersApi.catalogSageOffers !== "function") return [];
+  if (!SAGE_GUARD || typeof SAGE_GUARD.guardReply !== "function") { sageGuardLog.push({ q: q, ok: false, refuse: "guard not loaded" }); return []; }
+  const guarded = SAGE_GUARD.guardReply({ question: q, answer: reply });
+  sageGuardLog.push({ q: q, ok: guarded.ok, refuse: guarded.refuse || null });
+  if (!guarded.ok) return [];
   if (!kingdomOffersApi.offerAsk(q, reply)) return [];
   const picked = kingdomOffersApi.catalogSageOffers(catalogOfferList(), mutedOfferList(), ownedOfferIds, {
     q: q,
@@ -1693,10 +1703,19 @@ async function answer(q, pageEvent) {
     if (data && data.reply) { reply = data.reply; live = !!data.live && !data.limited; to = data.to || to; verified = data.verified === true; noted = data.noted === true; }
     if (data && data.limited && data.limited !== "lease") reply = data.reply + " " + written;
   }
+  /* LOCAL ONLY 2026-12-27: PR 29 guard on the live reply. Only the "Kingdom product in place of the outside item" refusal changes
+     the text; other guard refusals are logged, not rewritten. */
+  let guardSwap = null;
+  const SG = typeof SAGE_GUARD !== "undefined" ? SAGE_GUARD : null;
+  if (live && SG && typeof SG.guardReply === "function") {
+    const g = SG.guardReply({ question: q, answer: reply });
+    if (typeof sageGuardLog !== "undefined") sageGuardLog.push({ q: q, ok: g.ok, refuse: g.refuse || null, where: "reply" });
+    if (!g.ok && /in place of/.test(g.refuse || "")) { guardSwap = g.refuse; reply = OUTSIDE_ITEM_REPLY; }
+  }
   try { window.dispatchEvent(new CustomEvent("ckw:chat-turn", { detail: { kind: who ? "si" : "human", live: live, name: who ? who.name : "" } })); } catch (_) {}
   const shelves = live ? sourceShelves(data_last) : [];
   if (shelves.length) try { window.dispatchEvent(new CustomEvent("ckw:shelf", { detail: { shelves: shelves, shelf: shelves[0] } })); } catch (_) {}
-  return { reply, live, written, to, verified, noted, shelves, offer: live ? offerOf(data_last) : null, offers: live && typeof offersOf === "function" ? offersOf(data_last) : [], action: live ? actionOf(data_last) : null };
+  return { reply, live, written, to, verified, noted, shelves, guardSwap, offer: live && !guardSwap ? offerOf(data_last) : null, offers: live && !guardSwap && typeof offersOf === "function" ? offersOf(data_last) : [], action: live ? actionOf(data_last) : null };
 }
 
 /* Sage's moves (sage-3d.js listens): listen, think, teach, nod, pulse. */

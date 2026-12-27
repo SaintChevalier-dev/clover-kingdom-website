@@ -15,6 +15,8 @@ const DOORS = [
 const BANNED = [/stripe\.com/i, /buy\.stripe/i, /guaranteed income/i, /guarantee.*(money|income|earn)/i, /\$\s?\d/, /\b\d+\s*(dollars|usd)\b/i, /\bAI bot\b/i, /\bchatbot\b/i];
 function matchDoor(question) {
   const q = String(question || "").toLowerCase();
+  // LOCAL ONLY 2026-12-27: outside physical item asks (latch, clasp, grimoire, blank journal) get no Kingdom door.
+  if (/\b(latch(?:es|ing|ed)?|clasps?|closure|lock(?:ing|able)?|grimoires?|blank\s+(?:book|journal|pages?)|journals?|notebooks?|hardcover|hardbound|leather)\b/.test(q)) return null;
   let best = null, tied = false;
   for (const d of DOORS) for (const w of d.intent) if (new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(q)) {
     if (!best || w.length > best.len) { best = { door: d, len: w.length }; tied = false; }

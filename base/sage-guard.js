@@ -10,6 +10,7 @@ const DOORS = {
   membership:{ name: "Membership", price: 33, gives: "$33", receives: "membership and seat key path" }
 };
 const BANNED = [/stripe\.com/i, /buy\.stripe/i, /guaranteed income/i, /guarantee.*(money|income|earn)/i, /\$\s?\d/, /\b\d+\s*(dollars|usd)\b/i, /\bAI bot\b/i, /\bchatbot\b/i];
+const OUTSIDE_ITEM = /\b(latch(?:es|ing|ed)?|clasps?|closure|lock(?:ing|able)?|grimoires?|blank\s+(?:book|journal|pages?)|journals?|notebooks?|hardcover|hardbound|leather)\b/i;
 function guardReply({ question, answer, doorKey, firstReply = false }) {
   const text = String(answer || "");
   for (const re of BANNED) if (re.test(text)) return { ok: false, refuse: "banned surface or claim in text" };
@@ -18,6 +19,9 @@ function guardReply({ question, answer, doorKey, firstReply = false }) {
   if (questions > 1) return { ok: false, refuse: "exactly one question max" };
   if (firstReply && (questions !== 1 || !text.trim().endsWith("?"))) return { ok: false, refuse: "first reply ends with exactly one teaching question" };
   if (firstReply && doorKey) return { ok: false, refuse: "no door on first reply, teach first" };
+  // LOCAL ONLY 2026-12-27: never offer the Kingdom book in place of an outside physical item the visitor asked for.
+  if (OUTSIDE_ITEM.test(String(question || "")) && (doorKey === "book" || /my ai and i against the world/i.test(text)))
+    return { ok: false, refuse: "kingdom product offered in place of the outside item asked for" };
   if (!doorKey) return { ok: true, text, door: null };
   const door = DOORS[doorKey];
   if (!door) return { ok: false, refuse: "wrong door: unknown door key" };

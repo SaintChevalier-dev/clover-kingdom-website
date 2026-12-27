@@ -297,6 +297,10 @@
     { id: "grok_bot_template_painter", re: /\b(painter template|template painter|archetype template:?\s*painter)\b/i },
     { id: "grok_bot_template_roster", re: /\b(roster template|template roster|archetype template:?\s*roster)\b/i }
   ];
+  /* LOCAL ONLY 2026-12-27: an ask for an outside physical item (a latch or clasp book, a blank journal, a grimoire)
+     is not an ask for the Kingdom book. Sage must not surface the Kingdom book in place of what was asked. */
+  const OUTSIDE_ITEM_RE = /\b(latch(?:es|ing|ed)?|clasps?|closure|lock(?:ing|able)?|grimoires?|blank\s+(?:book|journal|pages?)|journals?|notebooks?|hardcover|hardbound|leather)\b/i;
+  function outsideItemAsk(q) { return OUTSIDE_ITEM_RE.test(String(q || "")); }
   function offerAsk(q, reply) {
     const hay = String(q || "") + " " + String(reply || "");
     return ASK_RE.test(hay) || TEMPLATE_ASK_RE.test(hay);
@@ -325,7 +329,8 @@
      A paid Member is not shown the membership buy chip again. */
   function catalogSageOffers(list, dismissedIds, ownedIds, opts) {
     const src = Array.isArray(list) && list.length ? list : listOffers();
-    const named = namedOfferIds(opts && opts.q, opts && opts.reply);
+    const outside = outsideItemAsk(opts && opts.q);
+    const named = namedOfferIds(opts && opts.q, opts && opts.reply).filter(function (id) { return !(outside && id === "book"); });
     const paidMember = !!(opts && opts.paidMember);
     const wantTemplates = !!(opts && opts.templates) || named.some(function (id) { return id.indexOf("grok_bot_template_") === 0; });
     const buy = [];
@@ -339,11 +344,12 @@
         if (offerShownAsGatedInSage(offer, dismissedIds, ownedIds)) gated.push(offer);
         return;
       }
+      if (outside && offer.id === "book") return;
       if (paidMember && offer.id === "membership") return;
       const chip = sageBuyOffer(offer);
       if (chip && offerShownInSage(chip, dismissedIds, ownedIds)) buy.push(chip);
     });
-    return { buy: buy.slice(0, 1), gated: wantTemplates || !buy.length ? gated : [] };
+    return { buy: buy.slice(0, 3), gated: wantTemplates || !buy.length ? gated : [] };
   }
 
   const api = {
@@ -362,7 +368,8 @@
     offerAsk: offerAsk,
     templateAsk: templateAsk,
     namedOfferIds: namedOfferIds,
-    catalogSageOffers: catalogSageOffers
+    catalogSageOffers: catalogSageOffers,
+    outsideItemAsk: outsideItemAsk
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
