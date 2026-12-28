@@ -27,7 +27,7 @@ import {
 import { handleBeacon, ownerInsights, noteCatalogUse } from "./insights.js";
 import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } from "./round-table-scrolls.js";
 import { readOwnEss } from "./ess-me.js";
-import { readOwnCards } from "./cards-me.js";
+import { readOwnCards, addOwnCard, editOwnCard, removeOwnCard, validCardId } from "./cards-me.js";
 import { publishLedger, setMkMap } from "./ess-publish.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
@@ -1664,7 +1664,13 @@ async function route(req, env) {
     r.headers.set("Cache-Control", "private, no-store");
     return r;
   }
-  if (url.pathname === "/api/cards/me") return json(env, { error: "method_not_allowed" }, 405);
+  // Member card writes (cards-me.js, migration 0032; local draft 2026-12-28, owner typed "do both" 2:13 AM CT): a member adds,
+  // edits or removes their own Item and Place Kingdom cards. Same session and membership rule as the read above.
+  // Writes need Origin = the site (CSRF guard) and JSON. People and every other card type are refused with 400.
+  if (url.pathname === "/api/cards/me" || url.pathname.startsWith("/api/cards/me/")) {
+    const out = await cardsWriteRoute(env, req, url);
+    if (out) return out;
+  }
   // Essence ledger publish (ess-publish.js, migrations 0025 + 0026; build order 2026-12-19 step 4). Operator (owner
   // session) only. Recomputes held_ess / seat_essence from the sealed ledger under the sealed rules and writes ess_accounts.
   // Never mints or seals. dryRun: true returns the plan and writes nothing.
@@ -1864,6 +1870,39 @@ async function networkGate(req, env) {
     return new Response("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Clover Kingdom</title><body style='font-family:Georgia,serif;background:#14101f;color:#e8e2f4;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center'><main><h1 style='font-weight:normal'>" + BLOCK_MESSAGE + "</h1><p>This door is closed for you right now.</p></main>", { status: 403, headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
   }
   return json(env, { ok: false, error: "kingdom_blocked", message: BLOCK_MESSAGE }, 403);
+}
+
+// Kingdom Cards writes: POST /api/cards/me (add), PATCH /api/cards/me/:cardId (edit), DELETE /api/cards/me/:cardId (remove).
+async function cardsWriteRoute(env, req, url) {
+  const reply = (body, status) => { const r = json(env, body, status); r.headers.set("Cache-Control", "private, no-store"); return r; };
+  const isAdd = url.pathname === "/api/cards/me";
+  const cardId = isAdd ? null : validCardId(url.pathname.slice("/api/cards/me/".length));
+  if (!isAdd && !cardId) return reply({ ok: false, error: "card_not_found" }, 404);
+  const allowed = isAdd ? ["POST"] : ["PATCH", "DELETE"];
+  if (!allowed.includes(req.method)) return reply({ error: "method_not_allowed" }, 405);
+  if (await limited(env, req, "/api/cards/me")) return reply({ ok: false, error: "rate_limited" }, 429);
+  if (req.headers.get("Origin") !== env.SITE_ORIGIN) return reply({ ok: false, error: "bad_origin" }, 403);
+  let body = {};
+  if (req.method !== "DELETE") {
+    const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    if (ct !== "application/json") return reply({ ok: false, error: "bad_content_type" }, 415);
+    const raw = await req.text();
+    if (raw.length > 4096) return reply({ ok: false, error: "too_large" }, 413);
+    try { body = raw ? JSON.parse(raw) : {}; } catch (_) { return reply({ ok: false, error: "bad_json" }, 400); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return reply({ ok: false, error: "bad_json" }, 400);
+  }
+  const m = await sessionMember(env, req);
+  if (!m) return reply({ signedIn: false }, 401);
+  const blocked = await membershipRequiredResponse(env, m);
+  if (blocked) return blocked;
+  let out;
+  try {
+    if (isAdd) out = await addOwnCard(env, m.discord_id, body);
+    else if (req.method === "PATCH") out = await editOwnCard(env, m.discord_id, cardId, body);
+    else out = await removeOwnCard(env, m.discord_id, cardId);
+  } catch (_) { return reply({ ok: false, error: "cards_unavailable" }, 503); }
+  const { status, ...pub } = out;
+  return reply(pub, status);
 }
 
 // Member gate for /api/member-rooms/*: the same Member test as checkoutMember (paid Membership, an owner key, or a

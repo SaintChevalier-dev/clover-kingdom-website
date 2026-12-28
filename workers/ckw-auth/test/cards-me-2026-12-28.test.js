@@ -144,14 +144,14 @@ test("no tracked cards answers cards: []; a missing member_kingdom_cards table a
   assert.deepEqual(j2.cards, []);
 });
 
-test("guest gets 401 and no cards; other methods get 405", async () => {
+test("guest gets 401 and no cards; unsupported methods get 405", async () => {
   const { env, a } = await world();
   const r = await req(env, "GET", ME);
   assert.equal(r.status, 401);
   const j = await r.json();
   assert.equal(j.signedIn, false);
   assert.equal("cards" in j, false);
-  assert.equal((await req(env, "POST", ME, { tok: a })).status, 405);
+  assert.equal((await req(env, "PUT", ME, { tok: a })).status, 405);
 });
 
 test("card type helpers keep only item and place", () => {

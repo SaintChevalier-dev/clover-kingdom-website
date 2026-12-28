@@ -55,8 +55,50 @@
 
     <section class="dg-panel dg-cards" id="dg-kingdom-cards" aria-labelledby="dg-cards-title">
       <h2 id="dg-cards-title">Kingdom Cards &middot; Items &amp; Places</h2>
-      <p class="dg-note">This tracker covers Item and Place Kingdom Cards only. People cards and every other card type are not shown here. It reads the Kingdom Cards tracked for this signed-in session; it does not mint, buy, trade or connect any wallet.</p>
+      <p class="dg-note">This tracker covers Item and Place Kingdom Cards only. People cards and every other card type are not tracked here. You can add, edit and remove the Item and Place cards tracked for this signed-in session. It does not mint, buy, trade or connect any wallet.</p>
       <div class="dg-wallets dg-cards-counts" id="dg-cards-counts"></div>
+      <p class="dg-cards-toolbar"><button type="button" id="dg-card-add" aria-expanded="false" aria-controls="dg-card-form">Add Card</button></p>
+      <form class="dg-card-form" id="dg-card-form" hidden novalidate aria-labelledby="dg-card-form-title">
+        <h3 id="dg-card-form-title">Add a Kingdom Card</h3>
+        <input type="hidden" id="dg-card-edit-id" value="">
+        <div class="dg-card-fields">
+          <label>Card kind
+            <select id="dg-card-type"><option value="item">Item</option><option value="place">Place</option></select>
+          </label>
+          <label id="dg-card-place-wrap" hidden>Place category
+            <select id="dg-card-place"><option value="real_life">Real Life</option><option value="ethereal">Ethereal</option></select>
+          </label>
+          <label>Name
+            <input type="text" id="dg-card-name" maxlength="160" required autocomplete="off">
+          </label>
+          <label>Nickname
+            <input type="text" id="dg-card-nickname" maxlength="80" autocomplete="off">
+          </label>
+          <label>Type
+            <input type="text" id="dg-card-subtype" maxlength="60" autocomplete="off">
+          </label>
+          <label>Status
+            <input type="text" id="dg-card-status" maxlength="40" autocomplete="off">
+          </label>
+          <label>Readiness (0&ndash;100%)
+            <input type="number" id="dg-card-readiness" min="0" max="100" step="1" inputmode="numeric">
+          </label>
+          <label>Quantity
+            <input type="number" id="dg-card-quantity" min="1" step="1" inputmode="numeric">
+          </label>
+          <label>Edition
+            <input type="text" id="dg-card-edition" maxlength="60" autocomplete="off">
+          </label>
+          <label>Acquired date
+            <input type="date" id="dg-card-acquired">
+          </label>
+          <label class="dg-card-wide">Note / Lore
+            <textarea id="dg-card-note" maxlength="400" rows="3"></textarea>
+          </label>
+        </div>
+        <p class="dg-card-form-actions"><button type="submit" id="dg-card-save">Save card</button> <button type="button" id="dg-card-cancel">Cancel</button></p>
+      </form>
+      <p class="dg-cards-feedback" id="dg-cards-feedback" role="status" aria-live="polite"></p>
       <div id="dg-cards-list"></div>
     </section>
 

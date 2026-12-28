@@ -75,3 +75,22 @@ html, body { margin: 0; background: #0a0606; color: #f1e3cf; font: 16px/1.5 syst
 .dg-card-facts { margin: 4px 0 0; font-size: 13px; color: #a8907a; overflow-wrap: anywhere; }
 .dg-card-note { margin: 4px 0 0; font-size: 14px; color: #cdb79a; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .dg-cards-list { grid-template-columns: 1fr; } }
+.dg-cards-toolbar { margin: 10px 0 4px; }
+.dg-cards button { font: inherit; cursor: pointer; padding: 6px 14px; border-radius: 4px; border: 1px solid #8a6ab0; background: #241634; color: #f1e3cf; }
+.dg-cards button:hover, .dg-cards button:focus-visible { background: #34204a; outline: 2px solid #d9c2f0; outline-offset: 1px; }
+.dg-cards button[disabled] { opacity: 0.6; cursor: default; }
+.dg-card-form { margin: 8px 0; padding: 10px 12px; border: 1px solid #6a4a8a; border-radius: 4px; background: #120c18; }
+.dg-card-form[hidden] { display: none; }
+.dg-card-form h3 { margin: 0 0 8px; color: #d9c2f0; }
+.dg-card-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.dg-card-fields label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #cdb79a; min-width: 0; }
+.dg-card-fields input, .dg-card-fields select, .dg-card-fields textarea { font: inherit; font-size: 15px; width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 4px; border: 1px solid #4a3560; background: #0c0810; color: #f1e3cf; }
+.dg-card-wide { grid-column: 1 / -1; }
+.dg-card-form-actions { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.dg-cards-feedback { margin: 6px 0 0; min-height: 1.2em; font-size: 14px; color: #b9e3b0; }
+.dg-cards-feedback-bad { color: #f0a8a0; }
+.dg-card-actions { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.dg-card-actions button { padding: 4px 12px; font-size: 14px; }
+.dg-card-remove { border-color: #8a4a4a !important; }
+@media (max-width: 640px) { .dg-card-fields { grid-template-columns: 1fr; } .dg-cards-toolbar button { width: 100%; } }
+.dg-card-fields label[hidden], .dg-card-form[hidden] { display: none; }

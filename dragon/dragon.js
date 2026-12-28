@@ -220,6 +220,7 @@
       if (!t) { if (c && typeof c === "object") hidden++; return; }
       var qty = typeof c.quantity === "number" && Number.isInteger(c.quantity) && c.quantity >= 0 ? c.quantity : null;
       cards.push({
+        cardId: cardText(c.card_id, 120),
         type: t,
         typeLabel: t === "item" ? "Item" : "Place",
         name: cardText(c.name, 160) || "Unnamed card",

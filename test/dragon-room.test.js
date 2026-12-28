@@ -150,16 +150,23 @@ test("money doors: live non-template offers with an https buy.stripe.com link on
   assert.deepEqual(D.moneyDoors(undefined), []);
 });
 
-test("read-only: the room only GETs; no write method, no storage, no innerHTML, no eval", () => {
+test("writes only the member's own Kingdom Cards: reads are GET; the only write methods are the card POST, PATCH and DELETE", () => {
   for (const f of ["dragon/dragon.js", "dragon/gate.js", "dragon/room.js"]) {
     const s = read(f);
-    assert.doesNotMatch(s, /method:\s*"(POST|PUT|PATCH|DELETE)"|"POST"|"PATCH"|"DELETE"|"PUT"/, f);
+    if (f !== "dragon/room.js") assert.doesNotMatch(s, /method:\s*"(POST|PUT|PATCH|DELETE)"|"POST"|"PATCH"|"DELETE"|"PUT"/, f);
     assert.doesNotMatch(s, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage/, f);
   }
   const room = read("dragon/room.js");
-  assert.deepEqual([...room.matchAll(/get\("([^"]+)"\)/g)].map((m) => m[1]), ["/api/ess/me", "/api/calendar/posts", "/api/offers", "/api/cards/me"]);
+  assert.deepEqual([...room.matchAll(/get\("([^"]+)"\)/g)].map((m) => m[1]), ["/api/cards/me", "/api/ess/me", "/api/calendar/posts", "/api/offers", "/api/cards/me"]);
   assert.match(room, /method: "GET", credentials: "include", cache: "no-store"/);
-  assert.doesNotMatch(read("dragon/index.html"), /<form|<input|<textarea|onclick=|<script>[^<]/i);
+  const roomWrites = read("dragon/room.js");
+  assert.deepEqual([...new Set([...room.matchAll(/"(POST|PUT|PATCH|DELETE)"/g)].map((m) => m[1]))].sort(), ["DELETE", "PATCH", "POST"]);
+  assert.match(roomWrites, /send\(id \? "PATCH" : "POST", id \? "\/api\/cards\/me\/" \+ encodeURIComponent\(id\) : "\/api\/cards\/me", b\)/);
+  assert.match(roomWrites, /send\("DELETE", "\/api\/cards\/me\/" \+ encodeURIComponent\(id\)\)/);
+  assert.doesNotMatch(roomWrites, /send\([^)]*\/api\/ess/, "the ESS bank is never written");
+  const html = read("dragon/index.html");
+  assert.equal((html.match(/<form/gi) || []).length, 1, "one form: the Kingdom Cards form");
+  assert.doesNotMatch(html, /onclick=|<script>[^<]/i);
 });
 
 test("zero secrets, Saint Chevalier only on records, Scroll stays private, official words only", () => {
@@ -221,7 +228,7 @@ test("ESS bank: the room has a section named ESS bank with its own read-only wal
   assert.match(html, /<h2 id="dg-bank-title">ESS bank<\/h2>/);
   assert.match(html, /id="dg-bank"/);
   assert.ok(html.indexOf('id="dg-ess-bank"') > html.indexOf('id="dg-wallets"'), "the bank sits after the Wallets panel");
-  assert.doesNotMatch(html.slice(html.indexOf('id="dg-ess-bank"'), html.indexOf('dg-cal-title')), /<button|<a |<form|<input/i);
+  assert.doesNotMatch(html.slice(html.indexOf('id="dg-ess-bank"'), html.indexOf('id="dg-kingdom-cards"')), /<button|<a |<form|<input/i);
 });
 
 test("ESS bank: shows the member's own held ESS and the ledger row when the answer says", () => {
@@ -284,7 +291,7 @@ test("ESS total: the bank has a prominent total box and a 'How your ESS was gene
   assert.match(html, /id="dg-bank-total"/);
   assert.match(html, /<h3 id="dg-bank-breakdown-title">How your ESS was generated<\/h3>/);
   assert.match(html, /id="dg-bank-breakdown"/);
-  assert.doesNotMatch(html.slice(html.indexOf('id="dg-ess-bank"'), html.indexOf('dg-cal-title')), /<button|<a |<form|<input/i);
+  assert.doesNotMatch(html.slice(html.indexOf('id="dg-ess-bank"'), html.indexOf('id="dg-kingdom-cards"')), /<button|<a |<form|<input/i);
   assert.match(read("dragon/dragon.css"), /\.dg-bank-total-value \{[^}]*font-size: clamp\(40px/);
 });
 
@@ -409,15 +416,16 @@ test("ESS history: the bank renders the entries shape GET /api/ess/me returns, i
 
 // Kingdom Cards tracker (Items & Places), local draft 2026-12-28. Owner, 2026-12-27: track Kingdom cards in DRAGON's room,
 // "only item and places tho". Kingdom smart cards have three tabs: People, Places and Items.
-test("Kingdom Cards: the room has an Items & Places panel beside the ESS bank, read-only, that says it covers Item and Place cards only", () => {
+test("Kingdom Cards: the room has an Items & Places panel beside the ESS bank that says it covers Item and Place cards only", () => {
   const html = read("dragon/index.html");
   assert.match(html, /<h2 id="dg-cards-title">Kingdom Cards &middot; Items &amp; Places<\/h2>/);
-  assert.match(html, /This tracker covers Item and Place Kingdom Cards only\. People cards and every other card type are not shown here\./);
+  assert.match(html, /This tracker covers Item and Place Kingdom Cards only\. People cards and every other card type are not tracked here\./);
   assert.ok(html.indexOf('id="dg-ess-bank"') < html.indexOf('id="dg-kingdom-cards"'), "the panel sits right after the ESS bank");
   assert.ok(html.indexOf('id="dg-kingdom-cards"') < html.indexOf('id="dg-cal-title"'));
   for (const id of ["dg-cards-counts", "dg-cards-list"]) assert.match(html, new RegExp('id="' + id + '"'));
   const panel = html.slice(html.indexOf('id="dg-kingdom-cards"'), html.indexOf('id="dg-cal-title"'));
-  assert.doesNotMatch(panel, /<button|<a |<form|<input/i, "no controls in the panel");
+  assert.match(panel, /id="dg-card-add"[^>]*>Add Card</, "Add Card button");
+  assert.match(panel, /<form class="dg-card-form" id="dg-card-form" hidden/, "the add/edit form starts collapsed");
   assert.match(panel, /does not mint, buy, trade or connect any wallet/);
 });
 
@@ -438,7 +446,7 @@ test("Kingdom Cards: smart card fields are shown (nickname, type, place category
   const v = D.kingdomCards({ signedIn: true, cards: [
     { card_type: "place", name: "MOCK Scroll Lite", nickname: "MOCK SL", subtype: "Digital Space", place_category: "ethereal", status: "Accessible", readiness: 80, note: "MOCK lore" },
     { card_type: "item", name: "MOCK Journal", subtype: "knowledge", status: "unknown", readiness: null, note: "MOCK notes", quantity: 2, edition: "MOCK first", acquired_at: "2026-12-20", track_status: "tracked", place_category: "ethereal" } ] });
-  assert.deepEqual(v.cards[0], { type: "place", typeLabel: "Place", name: "MOCK Scroll Lite", nickname: "MOCK SL", subtype: "Digital Space",
+  assert.deepEqual(v.cards[0], { cardId: "", type: "place", typeLabel: "Place", name: "MOCK Scroll Lite", nickname: "MOCK SL", subtype: "Digital Space",
     placeCategory: "Ethereal", status: "Accessible", readiness: "80%", note: "MOCK lore", quantity: null, edition: "", acquired: "", trackStatus: "" });
   const it = v.cards[1];
   assert.deepEqual([it.quantity, it.edition, it.acquired, it.trackStatus, it.readiness, it.placeCategory], [2, "MOCK first", "2026-12-20", "tracked", "", ""]);
@@ -500,4 +508,112 @@ test("Kingdom Cards: the room UI renders counts and cards from its own GET /api/
     assert.doesNotMatch(v.counts, /\|0/);
     assert.doesNotMatch(v.list, /No Item or Place cards tracked yet/);
   }
+});
+
+// Member add / edit / remove for Item and Place Kingdom Cards, local draft 2026-12-28 (owner typed "do both", 2:13 AM CT).
+test("Kingdom Cards controls: the form has Item/Place, Real Life/Ethereal, name, nickname, type, status, readiness, quantity, edition, acquired date and note", () => {
+  const html = read("dragon/index.html");
+  const form = html.slice(html.indexOf('id="dg-card-form"'), html.indexOf('id="dg-cards-feedback"'));
+  assert.match(form, /<select id="dg-card-type"><option value="item">Item<\/option><option value="place">Place<\/option><\/select>/);
+  assert.match(form, /id="dg-card-place-wrap" hidden>Place category/);
+  assert.match(form, /<option value="real_life">Real Life<\/option><option value="ethereal">Ethereal<\/option>/);
+  for (const id of ["dg-card-name", "dg-card-nickname", "dg-card-subtype", "dg-card-status", "dg-card-readiness", "dg-card-quantity", "dg-card-edition", "dg-card-acquired", "dg-card-note", "dg-card-save", "dg-card-cancel"]) assert.match(form, new RegExp('id="' + id + '"'), id);
+  assert.match(form, /id="dg-card-readiness" min="0" max="100"/);
+  assert.match(form, /id="dg-card-quantity" min="1"/);
+  assert.match(html, /id="dg-cards-feedback" role="status"/);
+  assert.match(read("dragon/dragon.css"), /@media \(max-width: 640px\) \{ \.dg-card-fields \{ grid-template-columns: 1fr; \}/);
+  assert.doesNotMatch(form, /people|person/i);
+});
+
+test("Kingdom Cards controls: each card carries its card id for Edit and Remove; ESS bank markup has no controls", () => {
+  const v = D.kingdomCards({ signedIn: true, cards: [{ card_id: "mock-1", card_type: "item", name: "MOCK Journal" }] });
+  assert.equal(v.cards[0].cardId, "mock-1");
+  const room = read("dragon/room.js");
+  assert.match(room, /el\("button", "dg-card-edit", "Edit"\)/);
+  assert.match(room, /el\("button", "dg-card-remove", "Remove"\)/);
+  const html = read("dragon/index.html");
+  const bank = html.slice(html.indexOf('id="dg-ess-bank"'), html.indexOf('id="dg-kingdom-cards"'));
+  assert.doesNotMatch(bank, /<button|<form|<input|<select|<textarea/i);
+});
+
+test("Kingdom Cards controls: add, edit and remove send the right requests, refresh the list, and show feedback", async () => {
+  function harness(cards) {
+    const nodes = {};
+    const mk = (tag) => ({ tagName: tag, children: [], className: "", textContent: "", attrs: {}, listeners: {}, value: "", hidden: false, disabled: false,
+      get firstChild() { return this.children[0] || null; },
+      appendChild(c) { this.children.push(c); return c; }, removeChild(c) { this.children.splice(this.children.indexOf(c), 1); },
+      addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
+      setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, focus() {} });
+    for (const id of ["dg-wallets", "dg-bank", "dg-bank-total", "dg-bank-breakdown", "dg-cards-counts", "dg-cards-list", "dg-cal-upcoming", "dg-cal-past", "dg-doors", "dg-doors-count", "dg-locks", "dg-teks", "dg-status", "dg-refresh",
+      "dg-card-add", "dg-card-form", "dg-card-edit-id", "dg-card-type", "dg-card-place", "dg-card-place-wrap", "dg-card-name", "dg-card-nickname", "dg-card-subtype", "dg-card-status", "dg-card-readiness", "dg-card-quantity", "dg-card-edition", "dg-card-acquired", "dg-card-note", "dg-card-form-title", "dg-card-save", "dg-card-cancel", "dg-cards-feedback"]) nodes[id] = mk("div");
+    nodes["dg-card-form"].hidden = true;
+    const seen = [];
+    let list = cards.slice();
+    const ctx = { window: { CKWDragonRoom: D }, Intl, Date, Promise, encodeURIComponent, confirm: () => true,
+      document: { documentElement: { getAttribute: () => "open" }, getElementById: (id) => nodes[id] || null, createElement: mk, addEventListener() {} },
+      fetch: (u, o) => {
+        const p = u.replace("https://auth.cloverkingdom.net", "");
+        seen.push([o.method, p, o.body ? JSON.parse(o.body) : null]);
+        let body = { ok: true }, status = 200;
+        if (o.method === "GET") body = p === "/api/cards/me" ? { signedIn: true, cards: list } : p === "/api/ess/me" ? { signedIn: true, held_ess: 0 } : p === "/api/calendar/posts" ? { ok: true, posts: [] } : { ok: true, offers: [] };
+        else if (o.method === "POST") { list = list.concat([{ ...JSON.parse(o.body), card_id: "new-1" }]); status = 201; }
+        else if (o.method === "PATCH") { const id = decodeURIComponent(p.slice("/api/cards/me/".length)); list = list.map((c) => c.card_id === id ? { ...c, ...JSON.parse(o.body) } : c); }
+        else if (o.method === "DELETE") { const id = decodeURIComponent(p.slice("/api/cards/me/".length)); list = list.filter((c) => c.card_id !== id); }
+        return Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(body) });
+      } };
+    vm.createContext(ctx);
+    vm.runInContext(read("dragon/room.js"), ctx);
+    const text = (n) => n.textContent + n.children.map(text).join("|");
+    const fire = (id, t, ev) => Promise.all((nodes[id].listeners[t] || []).map((f) => f(ev)));
+    return { nodes, seen, text, fire };
+  }
+  const wait = () => new Promise((r) => setTimeout(r, 15));
+  const h = harness([{ card_id: "mock-1", card_type: "item", name: "MOCK Journal", quantity: 2 }]);
+  await wait();
+  assert.match(h.text(h.nodes["dg-cards-list"]), /Edit\|Remove/);
+  // Add a Place
+  await h.fire("dg-card-add", "click");
+  assert.equal(h.nodes["dg-card-form"].hidden, false);
+  h.nodes["dg-card-type"].value = "place";
+  await h.fire("dg-card-type", "change");
+  assert.equal(h.nodes["dg-card-place-wrap"].hidden, false);
+  h.nodes["dg-card-place"].value = "ethereal";
+  h.nodes["dg-card-name"].value = "  MOCK Scroll Lite ";
+  h.nodes["dg-card-readiness"].value = "80";
+  await h.fire("dg-card-form", "submit", { preventDefault() {} });
+  await wait();
+  const post = h.seen.find((s) => s[0] === "POST");
+  assert.deepEqual([post[1], post[2].card_type, post[2].place_category, post[2].name, post[2].readiness], ["/api/cards/me", "place", "ethereal", "MOCK Scroll Lite", "80"]);
+  assert.equal(h.nodes["dg-card-form"].hidden, true);
+  assert.match(h.text(h.nodes["dg-cards-list"]), /MOCK Scroll Lite/);
+  assert.match(h.text(h.nodes["dg-cards-counts"]), /Tracked Item & Place cards\|2/);
+  assert.equal(h.nodes["dg-cards-feedback"].textContent, "Card added.");
+  // Edit the Item
+  const editBtn = { getAttribute: (k) => (k === "data-card-id" ? "mock-1" : null), className: "dg-card-edit" };
+  await h.fire("dg-cards-list", "click", { target: editBtn });
+  assert.equal(h.nodes["dg-card-edit-id"].value, "mock-1");
+  assert.equal(h.nodes["dg-card-name"].value, "MOCK Journal");
+  assert.equal(h.nodes["dg-card-place-wrap"].hidden, true, "Item hides the place category");
+  h.nodes["dg-card-name"].value = "MOCK Journal v2";
+  await h.fire("dg-card-form", "submit", { preventDefault() {} });
+  await wait();
+  const patch = h.seen.find((s) => s[0] === "PATCH");
+  assert.deepEqual([patch[1], patch[2].name, "place_category" in patch[2]], ["/api/cards/me/mock-1", "MOCK Journal v2", false]);
+  assert.match(h.text(h.nodes["dg-cards-list"]), /MOCK Journal v2/);
+  assert.equal(h.nodes["dg-cards-feedback"].textContent, "Card updated.");
+  // Bad input never leaves the page
+  await h.fire("dg-card-add", "click");
+  h.nodes["dg-card-name"].value = "";
+  const before = h.seen.filter((s) => s[0] !== "GET").length;
+  await h.fire("dg-card-form", "submit", { preventDefault() {} });
+  assert.equal(h.seen.filter((s) => s[0] !== "GET").length, before);
+  assert.equal(h.nodes["dg-cards-feedback"].textContent, "Give the card a name.");
+  // Remove
+  const rmBtn = { getAttribute: (k) => (k === "data-card-id" ? "mock-1" : null), className: "dg-card-remove" };
+  await h.fire("dg-cards-list", "click", { target: rmBtn });
+  await wait();
+  assert.ok(h.seen.some((s) => s[0] === "DELETE" && s[1] === "/api/cards/me/mock-1"));
+  assert.doesNotMatch(h.text(h.nodes["dg-cards-list"]), /MOCK Journal/);
+  assert.equal(h.nodes["dg-cards-feedback"].textContent, "Card removed.");
+  assert.ok(h.seen.filter((s) => s[1].startsWith("/api/ess")).every((s) => s[0] === "GET"), "ESS bank stays read-only");
 });
