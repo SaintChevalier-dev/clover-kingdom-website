@@ -15,6 +15,7 @@
 import { clean } from "./universe-search.js";
 import { cleanUrlForCatalog } from "./catalog.js";
 import { stripeRequest, stripeSecret, stripeMode, chargesAllowed, checkoutRedirectOk, CHECKOUT_DISPLAY_NAME } from "./billing.js";
+import { mkForPendingSale } from "./ess-pending-sale.js";
 
 export const CHECKOUT_KIND = "ckw_member_item";
 export const MEMBER_ONLY_NOTE = "Buying inside the Kingdom is for members. You can still buy directly from the seller.";
@@ -137,10 +138,13 @@ async function appendPendingEssence(env, event, order, session) {
   const existing = await env.DB.prepare("SELECT id FROM ess_events WHERE stripe_ref = ? AND event_kind = 'sale_observed'").bind(String(session.id)).first();
   if (existing) return existing.id;
   const eid = "essev_" + crypto.randomUUID().replace(/-/g, "");
+  // MK# stamp (local draft 2026-12-28): metadata.member_key first, then the order's own member (ckw_orders.user_id, the
+  // signed-in member who opened the checkout), then em:<buyer email>. Unmapped or conflicting records leave mk NULL.
+  const mk = await mkForPendingSale(env, session, order && typeof order.user_id === "string" ? order.user_id : "");
   await env.DB.prepare(
-    "INSERT OR IGNORE INTO ess_events (id, recorded_at, source, event_kind, status, unit, door, amount_cents, currency, livemode, buyer_class, stripe_event_id, stripe_ref, cke_delta, ess_delta, note) " +
-    "VALUES (?, ?, 'stripe_webhook', 'sale_observed', 'pending_seal', 'ESS', ?, ?, ?, 1, 'unknown', ?, ?, 0, 0, 'member item checkout, pending fulfillment')"
-  ).bind(eid, nowIso(), ESS_ITEM_DOOR, Number.isInteger(session.amount_total) ? session.amount_total : order.total_cents,
+    "INSERT OR IGNORE INTO ess_events (id, recorded_at, source, event_kind, status, unit, mk, door, amount_cents, currency, livemode, buyer_class, stripe_event_id, stripe_ref, cke_delta, ess_delta, note) " +
+    "VALUES (?, ?, 'stripe_webhook', 'sale_observed', 'pending_seal', 'ESS', ?, ?, ?, ?, 1, 'unknown', ?, ?, 0, 0, 'member item checkout, pending fulfillment')"
+  ).bind(eid, nowIso(), mk, ESS_ITEM_DOOR, Number.isInteger(session.amount_total) ? session.amount_total : order.total_cents,
     typeof session.currency === "string" ? session.currency.slice(0, 8) : "usd", String(event.id).slice(0, 120), String(session.id).slice(0, 120)).run();
   const row = await env.DB.prepare("SELECT id FROM ess_events WHERE stripe_ref = ? AND event_kind = 'sale_observed'").bind(String(session.id)).first();
   return row ? row.id : null;

@@ -3,7 +3,19 @@
 // and after the existing billing work. It only ever appends a 'pending_seal' row with ess_delta 0.
 // It never mints, never writes ess_accounts, never writes the Kingdom ledger, never changes supply (locks-v1,
 // Saint Chevalier 2026-12-08: live supply stays 0 until Saint Chevalier seals). Every failure is caught and logged; billing is never affected.
-// No buyer name, email, card or address is read or stored.
+// No buyer name, email, card or address is stored.
+//
+// MK# stamp (local draft 2026-12-28): the row's mk is the buyer's recorded MK#, so a signed-in member's pending sale
+// shows in their DRAGON room ESS bank (GET /api/ess/me reads ess_events by mk). The MK# is found with the same lookup
+// GET /api/ess/me uses (ess-me.js lookupOwnMk: ess_accounts.mk and ess_mk_map, across the login key and its directly
+// linked member_aliases, MK0001 / MK-0001 / MK#0001 normalized). Lookup keys, in order:
+//   1. the server-written metadata.member_key on the Checkout Session (site Membership, offer and member item checkouts)
+//   2. em:<lowercased buyer email> (customer_details.email / customer_email), when there is no metadata.member_key, or
+//      when that member key has no recorded MK#. If the member key and the email point at different MK#s, mk stays NULL.
+// The email is used only as a lookup key and is never stored. client_reference_id is never used.
+// Conservative: no recorded MK#, or records that point at two different MK#s, leaves mk NULL (never guessed).
+// A missing ess_accounts / ess_mk_map table, or any lookup error, leaves mk NULL and the sale is still recorded.
+import { lookupOwnMk, normMk } from "./ess-me.js";
 
 // Live payment links, read-only from Stripe on 2026-12-25 (account Scroll, livemode). See
 // DRAGON notes STRIPE_DOOR_MAPPING_2026-12-25.md. Payment link ids are public checkout identifiers, not secrets.
@@ -65,6 +77,48 @@ export function doorForSession(session) {
   return "";
 }
 
+function buyerEmailKey(session) {
+  const cd = session && session.customer_details && typeof session.customer_details === "object" ? session.customer_details : {};
+  for (const v of [cd.email, session && session.customer_email]) {
+    if (typeof v !== "string") continue;
+    const e = v.trim().toLowerCase();
+    if (e && e.length <= 250 && /^[^\s@]+@[^\s@]+$/.test(e)) return "em:" + e;
+  }
+  return "";
+}
+
+// The recorded MK# (normalized, e.g. MK0001) for this Checkout Session's buyer, or null. Never throws.
+export async function mkForPendingSale(env, session, fallbackMemberKey = "") {
+  try {
+    if (!env || !env.DB || !session || typeof session !== "object") return null;
+    const meta = session.metadata && typeof session.metadata === "object" ? session.metadata : {};
+    let key = typeof meta.member_key === "string" ? meta.member_key.trim().slice(0, 200) : "";
+    if (!key && typeof fallbackMemberKey === "string") key = fallbackMemberKey.trim().slice(0, 200);
+    const emailKey = buyerEmailKey(session);
+    if (!key) {
+      if (!emailKey) return null;
+      const byEmail = await lookupOwnMk(env, emailKey);
+      return byEmail && !byEmail.conflict && byEmail.mk ? normMk(byEmail.mk) : null;
+    }
+    const got = await lookupOwnMk(env, key);
+    if (!got || got.conflict) return null;
+    if (got.mk) {
+      // The member key has a recorded MK#. If the buyer email is recorded to a different MK#, the records disagree: NULL.
+      if (emailKey && emailKey !== key) {
+        const byEmail = await lookupOwnMk(env, emailKey);
+        if (byEmail && (byEmail.conflict || (byEmail.mk && normMk(byEmail.mk) !== normMk(got.mk)))) return null;
+      }
+      return normMk(got.mk);
+    }
+    // Member key has no recorded MK#: fall back to em:<lowercased buyer email>.
+    if (!emailKey || emailKey === key) return null;
+    const byEmail = await lookupOwnMk(env, emailKey);
+    return byEmail && !byEmail.conflict && byEmail.mk ? normMk(byEmail.mk) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function rid() {
   try { return "essev_" + crypto.randomUUID().replace(/-/g, ""); } catch (_) { return "essev_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); }
 }
@@ -84,10 +138,11 @@ export async function recordPendingSale(env, event, now = () => new Date().toISO
     const ref = typeof s.id === "string" ? s.id.slice(0, 120) : "";
     const amount = Number.isInteger(s.amount_total) ? s.amount_total : null;
     const currency = typeof s.currency === "string" ? s.currency.slice(0, 8) : null;
+    const mk = await mkForPendingSale(env, s);
     const res = await env.DB.prepare(
-      "INSERT OR IGNORE INTO ess_events (id, recorded_at, source, event_kind, status, unit, door, amount_cents, currency, livemode, buyer_class, stripe_event_id, stripe_ref, cke_delta, ess_delta, note) " +
-      "VALUES (?, ?, 'stripe_webhook', 'sale_observed', 'pending_seal', 'ESS', ?, ?, ?, 1, 'unknown', ?, ?, 0, 0, ?)"
-    ).bind(rid(), now(), door, amount, currency, String(event.id).slice(0, 120), ref || null, s.mode === "subscription" ? "membership checkout" : "one-time door").run();
+      "INSERT OR IGNORE INTO ess_events (id, recorded_at, source, event_kind, status, unit, mk, door, amount_cents, currency, livemode, buyer_class, stripe_event_id, stripe_ref, cke_delta, ess_delta, note) " +
+      "VALUES (?, ?, 'stripe_webhook', 'sale_observed', 'pending_seal', 'ESS', ?, ?, ?, ?, 1, 'unknown', ?, ?, 0, 0, ?)"
+    ).bind(rid(), now(), mk, door, amount, currency, String(event.id).slice(0, 120), ref || null, s.mode === "subscription" ? "membership checkout" : "one-time door").run();
     const changes = res && res.meta ? Number(res.meta.changes) : 0;
     return changes > 0 ? { recorded: true, door, status: "pending_seal", ess_delta: 0 } : { duplicate: true, door };
   } catch (err) {
