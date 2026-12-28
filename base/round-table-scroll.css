@@ -39,3 +39,23 @@
 .rts-saved-note { margin: 0; font: 500 11px/1.35 system-ui, sans-serif; color: #b9d98a; }
 .rts-guest { margin: 0; font: 400 11px/1.4 system-ui, sans-serif; color: #b8a77e; opacity: .85; }
 @media (max-width: 899px) { .rts.rts-inline { padding: 6px 10px 8px; } .rts-title { display: none; } }
+
+/* VRA-67 (2026-12-28): compact mobile-first Round Table. One row to table a topic; once tabled, one slim locked row with the topic and an X to erase it. */
+.rts { gap: 4px; padding: 5px 8px; }
+.rts > .rts-rod, .rts > .rts-title, .rts > .rts-log, .rts > .rts-guest, .rts > .rts-break, .rts-head { display: none; }
+.rts-bar { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 0 auto; }
+.rts-bar .rts-form { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; align-items: center; }
+.rts-form[hidden], .rts-lock[hidden], .rts-topic[hidden], .rts-hint[hidden] { display: none; }
+.rts-bar .rts-input { flex: 1 1 auto; min-width: 0; height: 36px; padding: 4px 10px; font-size: 15px; box-sizing: border-box; }
+.rts-bar .rts-go { flex: 0 0 auto; height: 36px; padding: 0 14px; font-size: 13px; }
+.rts-lock { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font-size: 15px; line-height: 1; }
+.rts-bar .rts-topic { flex: 1 1 auto; min-width: 0; padding: 0 4px; border-left: 0; background: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; line-height: 34px; }
+.rts-bar .rts-x { width: 34px; height: 34px; }
+.rts > .rts-hint { font-size: 12px; }
+.rts.rts-inline { max-height: none; }
+.rts.rts-side { max-height: min(60vh, 420px); overflow-y: auto; }
+/* Member saved scrolls: one thin sideways strip, only for signed-in Members who have some */
+.rts > .rts-saved { flex-direction: row; align-items: center; gap: 6px; min-width: 0; }
+.rts > .rts-saved .rts-saved-label { flex: 0 0 auto; }
+.rts > .rts-saved .rts-saved-list { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 899px) { .rts.rts-inline { padding: 4px 8px; margin: 0 6px; } }

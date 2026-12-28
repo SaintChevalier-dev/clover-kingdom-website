@@ -102,12 +102,14 @@ test("round-table-scroll.js: opens from the 3D click, tables a topic, logs turns
   const sc = dom.byId("round-table-scroll"); assert.ok(sc); assert.equal(sc.hidden, false); assert.equal(bookOpens, 1, "the chat opens beside the scroll");
   assert.equal(dom.byId("rts-badge").textContent, "ROUND TABLE \u00b7 OPEN"); assert.equal(RT.isLocked(), false);
   assert.equal(dom.byId("rts-break").hidden, true); assert.ok(dom.byId("rts-topic-form"));
-  assert.equal(dom.said.length, 1); assert.equal(dom.said[0].text, C.openReply());
+  assert.equal(dom.said.length, 0, "VRA-67: opening the Round Table is quiet, no instruction paragraph in the chat log");
   assert.equal(sc.parentNode, doc.body, "docked beside the chat, not inside its input area");
 
-  /* blank topic: nothing locks */
+  /* blank topic: nothing locks, no hint text (VRA-67) */
   dom.byId("rts-topic-form").dispatchEvent({ type: "submit", preventDefault() {} });
-  assert.equal(RT.isLocked(), false); assert.match(dom.byId("rts-hint").textContent, /Name a topic first/);
+  assert.equal(RT.isLocked(), false); assert.equal(dom.byId("rts-hint").hidden, true);
+  assert.equal(dom.byId("rts-topic").getAttribute("placeholder"), "Topic\u2026"); assert.equal(dom.byId("rts-table-btn").textContent, "Table");
+  assert.equal(dom.byId("rts-topic-form").hidden, false); assert.equal(dom.byId("rts-lock").hidden, true);
 
   /* type a topic and press Table this topic */
   dom.byId("rts-topic").value = "Outside World\u0000 domain plots";
@@ -115,6 +117,7 @@ test("round-table-scroll.js: opens from the 3D click, tables a topic, logs turns
   assert.equal(RT.isLocked(), true); assert.equal(RT.topic(), "Outside World domain plots");
   assert.equal(dom.byId("rts-badge").textContent, "TABLED \u00b7 SAGE LOCKED ON TOPIC"); assert.equal(dom.byId("rts-topic-shown").textContent, "Topic: Outside World domain plots");
   assert.equal(dom.byId("rts-break").hidden, false); assert.equal(dom.byId("rts-topic").maxLength, 140);
+  assert.equal(dom.byId("rts-topic-form").hidden, true, "VRA-67: tabled -> the input row collapses"); assert.equal(dom.byId("rts-lock").hidden, false, "VRA-67: the locked topic row shows");
   assert.equal(dom.said[dom.said.length - 1].text, C.lockedReply("Outside World domain plots", false), "Sage confirms the lock");
   assert.equal(doc.activeElement, sageInput, "the chat box keeps the focus: the scroll never blocks it");
   assert.equal(RT.frame("What should each plot show first?"), C.frameMessage("Outside World domain plots", "What should each plot show first?"));
@@ -146,8 +149,12 @@ test("round-table-scroll.js: opens from the 3D click, tables a topic, logs turns
   RT.open({ topic: "Outside World domain plots", announce: true }); assert.equal(RT.isLocked(), true); assert.equal(turns().length, 0, "a fresh table starts a fresh log");
   dom.byId("rts-break").click(); assert.equal(RT.isLocked(), false); assert.equal(sc.hidden, true); assert.equal(dom.said[dom.said.length - 1].text, C.NOTICE_LEFT);
 
-  /* 3) closing the scroll with the X */
-  RT.table("pricing tiers"); dom.byId("rts-close").click(); assert.equal(RT.isOpen(), false); assert.equal(dom.said[dom.said.length - 1].text, C.NOTICE_LEFT);
+  /* 3) the X on a locked bar erases the topic and keeps the Round Table open for a different one (VRA-67) */
+  RT.table("pricing tiers"); dom.byId("rts-close").click(); assert.equal(RT.isOpen(), true); assert.equal(RT.isLocked(), false); assert.equal(RT.topic(), ""); assert.equal(RT.frame("hello"), null);
+  assert.equal(dom.said[dom.said.length - 1].text, C.NOTICE_LEFT); assert.equal(dom.byId("rts-topic-form").hidden, false); assert.equal(dom.byId("rts-lock").hidden, true);
+  dom.byId("rts-topic").value = "the physical Grimoire lock"; dom.byId("rts-topic-form").dispatchEvent({ type: "submit", preventDefault() {} });
+  assert.equal(RT.isLocked(), true); assert.equal(RT.topic(), "the physical Grimoire lock");
+  RT.breakTable({ silent: true });
   /* open but never tabled: closing says nothing, nothing was locked */
   RT.open({}); const n1 = dom.said.length; dom.byId("rts-close").click(); assert.equal(dom.said.length, n1); assert.equal(RT.isOpen(), false);
 
@@ -164,7 +171,7 @@ test("round-table-scroll.js: opens from the 3D click, tables a topic, logs turns
 
 test("base.js wiring: table and leave are answered first, a locked topic frames the live prompt, logs the turn and blocks room-item hijacks", () => {
   const b = read("base/base.js");
-  assert.match(b, /import\("\.\/round-table-core\.js\?v=2"\)/);
+  assert.match(b, /import\("\.\/round-table-core\.js\?v=3"\)/);
   assert.match(b, /data-board", locked \|\| !realTurn/, "no chalkboard auto-write while tabled");
   const iMine = b.indexOf('const mine = say("you", q);'), iTable = b.indexOf("const ti = TCORE ? TCORE.tableIntent(q) : null;"), iLocked = b.indexOf("const locked = !isCrisis && !!(RT && RT.isLocked());");
   const iBoard = b.indexOf("const bc = !locked && !CRISIS_RE.test(q) ? boardCommand(q) : null;");
@@ -223,10 +230,10 @@ test("room inventory lists the Round Table Scroll, and Sage's what's-in-this-roo
 
 test("cache-busted tags: round-table scroll css/js, base.js v60, sage-3d.js v109, content-shelf-core v2; CSS never covers the chat box", () => {
   const idx = read("index.html");
-  assert.match(idx, /<link rel="stylesheet" href="\/base\/round-table-scroll\.css\?v=2">/);
-  assert.match(idx, /<script type="module" src="\/base\/round-table-scroll\.js\?v=3"><\/script>/);
+  assert.match(idx, /<link rel="stylesheet" href="\/base\/round-table-scroll\.css\?v=3">/);
+  assert.match(idx, /<script type="module" src="\/base\/round-table-scroll\.js\?v=4"><\/script>/);
   assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9]|8[0-9])/); assert.match(idx, /sage-3d\.js\?v=(11[2-9]|12[0-9])/);
-  assert.match(read("base/round-table-scroll.js"), /round-table-core\.js\?v=2/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5|6)/); assert.match(read("base/base.js"), /content-shelf-core\.js\?v=(4|5|6)/);
+  assert.match(read("base/round-table-scroll.js"), /round-table-core\.js\?v=3/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5|6)/); assert.match(read("base/base.js"), /content-shelf-core\.js\?v=(4|5|6)/);
   assert.match(idx, /script-src 'self'/);
   const css = read("base/round-table-scroll.css");
   assert.match(css, /\.rts\.rts-side \{[^}]*left: 14px[^}]*width: min\(340px, calc\(50vw - 36px\)\)/, "wide: docked on the left half; the chat keeps the right half");

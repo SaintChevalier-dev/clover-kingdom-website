@@ -9,7 +9,7 @@
    "Saved Scrolls" strip (GET auth.cloverkingdom.net/api/round-table/scrolls); tabling a topic or finishing a tabled turn saves it (POST, cookie
    on the auth domain, member id from the session only) and shows "Saved to your Member Scroll"; tapping a saved scroll resumes its topic and
    turns and re-locks Sage on it. Guests keep the local-only scroll with one quiet line inviting them to sign in. */
-import { sanitizeTopic, frameMessage, lockedReply, openReply, BADGE_OPEN, BADGE_LOCKED, NOTICE_LEFT, TOPIC_MAX } from "./round-table-core.js?v=2";
+import { sanitizeTopic, frameMessage, lockedReply, openReply, BADGE_OPEN, BADGE_LOCKED, NOTICE_LEFT, TOPIC_MAX } from "./round-table-core.js?v=3";
 
 const LOG_MAX = 60;
 const AUTH = "https://auth.cloverkingdom.net";
@@ -34,17 +34,24 @@ function build() {
   if (ui) return ui;
   const root = el("aside", "rts"); root.id = "round-table-scroll"; root.hidden = true; root.setAttribute("aria-label", "Round Table Scroll");
   root.appendChild(el("div", "rts-rod"));
+  /* VRA-67 (2026-12-28): one compact row. Open = topic input + Table + X. Locked = lock + tabled topic + X (X erases the topic, the bar stays open for a new one). */
+  const bar = el("div", "rts-bar"); bar.id = "rts-bar";
   const head = el("div", "rts-head");
   const badge = el("p", "rts-badge", BADGE_OPEN); badge.id = "rts-badge"; badge.setAttribute("role", "status"); head.appendChild(badge);
   const x = el("button", "rts-x", "\u00d7"); x.type = "button"; x.id = "rts-close"; x.setAttribute("aria-label", "Close the Round Table Scroll and break from the table (Escape)"); head.appendChild(x);
-  root.appendChild(head);
+  bar.appendChild(head);
   const title = el("h2", "rts-title", "The Round Table Scroll"); title.id = "rts-title"; root.appendChild(title);
   const form = el("form", "rts-form"); form.id = "rts-topic-form"; form.setAttribute("autocomplete", "off");
   const lab = el("label", "rts-sr", "Topic to table"); lab.setAttribute("for", "rts-topic"); form.appendChild(lab);
-  const inp = el("input", "rts-input"); inp.id = "rts-topic"; inp.type = "text"; inp.maxLength = TOPIC_MAX; inp.setAttribute("placeholder", "Name a topic to table\u2026"); form.appendChild(inp);
-  const go = el("button", "rts-go", "Table this topic"); go.type = "submit"; go.id = "rts-table-btn"; form.appendChild(go);
-  root.appendChild(form);
-  const shown = el("p", "rts-topic", ""); shown.id = "rts-topic-shown"; shown.hidden = true; root.appendChild(shown);
+  const inp = el("input", "rts-input"); inp.id = "rts-topic"; inp.type = "text"; inp.maxLength = TOPIC_MAX; inp.setAttribute("placeholder", "Topic\u2026"); inp.setAttribute("aria-label", "Topic to table"); form.appendChild(inp);
+  const go = el("button", "rts-go", "Table"); go.setAttribute("aria-label", "Table this topic"); go.type = "submit"; go.id = "rts-table-btn"; form.appendChild(go);
+  bar.appendChild(form);
+  const lock = el("div", "rts-lock"); lock.id = "rts-lock"; lock.hidden = true;
+  const lockIcon = el("span", "rts-lock-icon", "🔒"); lockIcon.setAttribute("aria-hidden", "true"); lock.appendChild(lockIcon);
+  bar.appendChild(lock);
+  const shown = el("p", "rts-topic", ""); shown.id = "rts-topic-shown"; shown.hidden = true; bar.appendChild(shown);
+  bar.appendChild(x);
+  root.appendChild(bar);
   const hint = el("p", "rts-hint", ""); hint.id = "rts-hint"; hint.setAttribute("role", "status"); hint.hidden = true; root.appendChild(hint);
   const log = el("ol", "rts-log"); log.id = "rts-log"; log.setAttribute("role", "log"); log.setAttribute("aria-label", "Tabled exchanges"); root.appendChild(log);
   const saved = el("div", "rts-saved"); saved.id = "rts-saved"; saved.hidden = true; saved.setAttribute("aria-label", "Saved Scrolls");
@@ -55,10 +62,10 @@ function build() {
   const guest = el("p", "rts-guest", GUEST_NOTE); guest.id = "rts-guest"; guest.hidden = true; root.appendChild(guest);
   const brk = el("button", "rts-break", "Break from table"); brk.type = "button"; brk.id = "rts-break"; brk.hidden = true; root.appendChild(brk);
   root.appendChild(el("div", "rts-rod"));
-  ui = { root, badge, form, inp, go, shown, hint, log, brk, x, saved, savedList, savedNote, guest };
-  form.addEventListener("submit", (e) => { if (e && e.preventDefault) e.preventDefault(); const t = sanitizeTopic(inp.value); if (!t) { note("Name a topic first, then press Table this topic."); return; } table(t, { announce: true }); });
+  ui = { root, bar, badge, form, inp, go, lock, shown, hint, log, brk, x, saved, savedList, savedNote, guest };
+  form.addEventListener("submit", (e) => { if (e && e.preventDefault) e.preventDefault(); const t = sanitizeTopic(inp.value); if (!t) { try { inp.focus({ preventScroll: true }); } catch (_) {} return; } /* VRA-67: blank Table just refocuses the input, no hint text */ table(t, { announce: true }); });
   brk.addEventListener("click", () => breakTable());
-  x.addEventListener("click", () => breakTable());
+  x.addEventListener("click", () => { if (S.locked) clearTopic(); else breakTable(); });
   return ui;
 }
 
@@ -78,7 +85,11 @@ function render() {
   u.root.classList.toggle("is-locked", S.locked);
   u.shown.hidden = !S.locked; u.shown.textContent = S.locked ? "Topic: " + S.topic : "";
   u.brk.hidden = !S.locked;
-  u.go.textContent = S.locked ? "Change topic" : "Table this topic";
+  u.go.textContent = "Table";
+  u.form.hidden = S.locked; u.lock.hidden = !S.locked;
+  u.root.classList.toggle("is-open", !S.locked);
+  u.x.setAttribute("aria-label", S.locked ? "Remove the tabled topic and table a different one" : "Close the Round Table");
+  u.shown.setAttribute("title", S.locked ? S.topic : "");
   u.log.textContent = "";
   S.log.forEach((e) => u.log.appendChild(entryNode(e)));
   u.log.scrollTop = u.log.scrollHeight;
@@ -203,7 +214,7 @@ function open(opts) {
   loadSaved();
   if (o.topic) return table(o.topic, o);
   render(); emit();
-  if (!wasOpen && o.announce) chatSay(openReply());
+  /* VRA-67: opening the Round Table stays quiet; the compact bar is the whole interface, no instruction paragraph in the chat log. */
   if (!S.locked && u.inp && u.inp.focus) u.inp.focus();
   return state();
 }
@@ -237,6 +248,18 @@ function logTurn(you, sage) {
   render(); emit();
   save("open");
   return true;
+}
+
+/* VRA-67: the locked bar's X erases the tabled topic but keeps the Round Table open, so a different topic can be tabled right away. */
+function clearTopic() {
+  if (!S.open || !S.locked) return breakTable({ silent: true });
+  if (isMember() && idByGen[S.gen]) save("closed");
+  S.locked = false; S.topic = ""; S.log = []; S.turns = []; S.gen += 1;
+  if (ui) { ui.inp.value = ""; ui.savedNote.hidden = true; }
+  note(""); render(); emit();
+  chatSay(NOTICE_LEFT);
+  try { if (ui && ui.inp && ui.inp.focus) ui.inp.focus({ preventScroll: true }); } catch (_) {}
+  return state();
 }
 
 /* opts: { silent? }  silent = no room notice (the chat path says its own line) */
@@ -274,6 +297,6 @@ window.addEventListener("ckw:me", () => { if (!isMember()) { S.saved = []; S.sav
 try { window.matchMedia && window.matchMedia("(max-width: 899px)").addEventListener("change", () => { if (S.open) dock(); }); } catch (_) {}
 
 window.openRoundTable = (topic) => open(topic ? { topic: topic, announce: true } : { announce: true });
-window.CKWRoundTable = { open, table, breakTable, logTurn, frame, isOpen: () => S.open, isLocked: () => S.open && S.locked, topic: () => S.topic, state,
+window.CKWRoundTable = { open, table, clearTopic, breakTable, logTurn, frame, isOpen: () => S.open, isLocked: () => S.open && S.locked, topic: () => S.topic, state,
   loadSaved, resume, removeSaved, saved: () => S.saved.slice(), scrollId: () => idByGen[S.gen] || null, whenSaved: () => saveChain };
 export { open, table, breakTable, logTurn, frame, state, loadSaved, resume, removeSaved };

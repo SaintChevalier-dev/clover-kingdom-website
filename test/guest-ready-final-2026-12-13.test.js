@@ -45,5 +45,5 @@ test("Terms is final (Saint Chevalier 2026-12-13): effective line, no DRAFT bann
 test("short landscape phones keep Sage's input on screen", () => {
   const c = rd("base/sage-book.css");
   assert.match(c, /@media \(max-height: 520px\) and \(orientation: landscape\)/);
-  assert.match(rd("index.html"), /sage-book\.css\?v=25/);
+  assert.match(rd("index.html"), /sage-book\.css\?v=26/);
 });

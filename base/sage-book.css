@@ -348,3 +348,13 @@ body.sage-open #sage-scroll .msg-find { background: rgba(255,248,228,.55); borde
   body.sage-open #sage-scroll .sage-form { flex-wrap: nowrap; }
   body.sage-open #sage-scroll .sage-form textarea { flex: 1 1 auto; order: 0; min-width: 0; }
 }
+
+/* VRA-67 (2026-12-28): phone chat keeps the Round Table bar and the +, mic, Send row on screen in every state.
+   The chat log gives up room (min-height 0) instead of pushing the form below the fold. */
+@media (max-width: 899px) {
+  body.sage-open #sage-scroll { bottom: auto; height: calc(100dvh - 48px) !important; max-height: calc(100dvh - 48px); overflow: hidden; padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
+  body.sage-open #sage-scroll > #round-table-scroll { flex: 0 0 auto; }
+  body.sage-open #sage-scroll > #sage-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  body.sage-open #sage-scroll > #sage-form { flex: 0 0 auto; }
+  body.sage-open #sage-scroll > #sage-lib, body.sage-open #sage-scroll > .scroll-rod, body.sage-open #sage-scroll > .sage-hints { flex: 0 0 auto; }
+}

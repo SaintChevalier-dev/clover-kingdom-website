@@ -82,7 +82,8 @@ export function frameMessage(topic, userText, cap) {
 }
 
 export function lockedReply(topic, switched) {
-  return (switched ? "Switched. " : "") + "Tabled: \u201C" + topic + "\u201D. The Round Table Scroll is open beside our chat and I'm locked on this topic with you. Every message we trade here is written onto the scroll. Say \u201Cleave the table\u201D or press Break from table when you're done.";
+  /* VRA-67 (2026-12-28): one short line; the locked bar itself shows the topic and its X. */
+  return (switched ? "Switched. " : "") + "Tabled: \u201C" + topic + "\u201D. Locked on it until you tap \u00d7.";
 }
 export function openReply() {
   return "The Round Table Scroll is open. Type a topic into the scroll and press Table this topic, or just tell me \u201Ctable <your topic>\u201D, and I'll lock onto it with you until you break from the table.";
