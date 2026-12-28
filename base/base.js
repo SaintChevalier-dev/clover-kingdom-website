@@ -1567,9 +1567,15 @@ function goPlace(a) {
    button or chip is added: movement comes from typing only. This is decided on the page, before and regardless of the live reply. */
 const ROOM_MOVE_RE = /\b(take|bring|lead|guide|walk|carry|send|move|teleport|transport)\s+(me|us)\b|\b(go|head|travel|step|walk|move)\s+(to|into|in|back|over|through|outside|out)\b|\blet'?s\s+(go|head|step)\b|\b(can|could|may)\s+(i|we|you)\s+(go|see|visit|enter|step|head)\b|\b(show|open)\s+(me\s+)?(the\s+|my\s+)?(study|outside|next room|another room|other room)\b|^(please\s+)?(back|return)\s+(to\s+)?(the\s+)?(hall|first room)\b|\benter\s+(the\s+|my\s+)?(study|next room|another room|outside)/i;
 const ROOM_BUILD_RE = /\b(build|make|create|add|design)\b[^.?!]*\b(rooms?|study|space)\b/i;
+const VALHALLA_ROOM_RE = /\bvalhalla(?:'s)?\b|\broom\s*(?:2|two)\b|\bsecond\s+room\b|\b(?:roadmap|map|star[\s-]*map)\s+room\b|\bstar[\s-]*map\b/i;
+const VALHALLA_BARE_RE = /^(?:please\s+)?(?:the\s+)?(?:valhalla(?:'s)?(?:\s+(?:room|roadmap(?:\s+room)?|map(?:\s+room)?))?|room\s*(?:2|two)|second\s+room|(?:roadmap|map|star[\s-]*map)(?:\s+room)?|star[\s-]*map)\s*[?.!]*$/i;
 function roomRequestOf(q) {
   const s = String(q || "").toLowerCase().replace(/[\u2019]/g, "'").trim();
-  if (!s || s.split(/\s+/).length > 24 || ROOM_BUILD_RE.test(s) || !ROOM_MOVE_RE.test(s)) return null;
+  if (!s || s.split(/\s+/).length > 24 || ROOM_BUILD_RE.test(s)) return null;
+  /* Valhalla's roadmap room (Room 2, members only), 2026-12-28: named plainly, or asked for with a move. Checked before
+     "second room" below, which used to mean the study. "next room" still means the study. */
+  if (VALHALLA_ROOM_RE.test(s) && (ROOM_MOVE_RE.test(s) || VALHALLA_BARE_RE.test(s) || /\b(show|open|visit|enter)\b/.test(s))) return "valhalla";
+  if (!ROOM_MOVE_RE.test(s)) return null;
   if (/\boutside( realm| world| grounds)?\b|\bdomain (land )?plots\b/.test(s)) return "outside";
   if (/\b(back|return)\b[^.?!]*\b(hall|inside|first room)\b|\b(hall|first room)\b/.test(s) && !/\bstudy\b/.test(s)) return "hall";
   if (/\bstudy\b/.test(s)) return "study";
@@ -1584,8 +1590,26 @@ const GUEST_ROOMS_LINE = "You're in my hall, the first room, and this is where G
 const inStudyNow = () => document.body.classList.contains("ckw-in-study");
 const outsideNow = () => window.CKW_REALM === "outside";
 function leaveStudy() { if (inStudyNow()) { try { window.dispatchEvent(new CustomEvent("ckw:study", { detail: { enter: false } })); } catch (_) {} } }
+const VALHALLA_HELD_LINE = "Valhalla's map room, Room 2, is members only. It opens once you become a Member. Membership is $33 a month, from Become a member at the top right.";
+const VALHALLA_HELD_LOGGED_IN_LINE = "Valhalla's map room, Room 2, is members only. You're logged in, and it opens once this account becomes a Member.";
+/* Same rule as the Room 2 gate (valhalla/roadmap.js accessDecision): Member (paid), Moderator and Admin.
+   A Guest, a logged-in unpaid account, or a locked/banned account is told Room 2 is members only. */
+function valhallaRoomOpen() {
+  const me = session;
+  if (!me || typeof me !== "object" || !me.signedIn) return false;
+  if (me.guestLocked || me.banned) return false;
+  const staff = me.staff === "admin" || me.staff === "moderator";
+  const tierName = me.tier === "admin" || me.tier === "moderator" || me.tier === "member";
+  const paid = !!(me.isOwner || me.membershipPaid || me.webverse || me.mode === "member" || (me.capabilities && me.capabilities.memberRooms));
+  return !!(staff || tierName || paid);
+}
 function roomRequestReply(want) {
-  if (guestHeld()) return { line: visitorTier() === "logged-in" ? LOGGED_IN_ROOMS_LINE : GUEST_ROOMS_LINE, moved: null };
+  if (want === "valhalla" && !valhallaRoomOpen()) return { line: session && session.signedIn ? VALHALLA_HELD_LOGGED_IN_LINE : VALHALLA_HELD_LINE, moved: null };
+  if (guestHeld() && want !== "valhalla") return { line: visitorTier() === "logged-in" ? LOGGED_IN_ROOMS_LINE : GUEST_ROOMS_LINE, moved: null };
+  if (want === "valhalla") {
+    setTimeout(() => { location.assign("/valhalla/"); }, 700);
+    return { line: "Taking you to Valhalla's map room, Room 2.", moved: "valhalla" };
+  }
   if (want === "painter") {
     setTimeout(() => { location.assign("/painter/"); }, 700);
     return { line: "Taking you to Painter's room.", moved: "painter" };

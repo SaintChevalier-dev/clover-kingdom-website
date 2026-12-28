@@ -1,0 +1,85 @@
+/* Star map room, 2026-12-28. Builds on valhalla.css. */
+[hidden] { display: none !important; }
+html, body { background: #04060d; }
+.st-room { max-width: 1500px; margin: 0 auto; padding: 14px 18px 40px; }
+.st-top { display: flex; gap: 18px; justify-content: space-between; align-items: stretch; flex-wrap: wrap; margin-bottom: 14px; }
+.st-top h1 { margin: 2px 0 6px; font-size: clamp(26px, 3.4vw, 40px); }
+.st-rank { min-width: 300px; max-width: 420px; padding: 10px 14px; border: 1px solid #3a4d73; border-radius: 6px; background: rgba(10, 16, 32, 0.9); }
+.st-rank-line { margin: 0 0 4px; }
+.st-rank-line strong { color: #e8c46a; }
+.st-rank-note { margin: 4px 0 0; font-size: 12.5px; color: #9fb0c8; }
+
+.st-stage { display: grid; grid-template-columns: 210px 1fr 210px; gap: 12px; align-items: end; }
+.st-figure { margin: 0; display: flex; flex-direction: column; align-items: center; position: relative; }
+.st-figure img { width: 100%; max-width: 200px; height: auto; filter: drop-shadow(0 0 18px rgba(120, 160, 255, 0.35)); transition: filter 0.3s; }
+.st-figure[data-who="valhalla"] img { filter: drop-shadow(0 0 20px rgba(170, 110, 255, 0.55)); }
+.st-figure[data-who="saint-chevalier"] img { filter: drop-shadow(0 0 18px rgba(255, 140, 60, 0.45)) brightness(1.25); }
+.st-figure.speaking img { filter: drop-shadow(0 0 30px rgba(255, 230, 150, 0.9)) brightness(1.3); }
+.st-figure figcaption { text-align: center; margin-top: 6px; }
+.st-figure figcaption strong { display: block; font-size: 18px; color: #f1e6c0; }
+.st-figure figcaption span { font-size: 12.5px; color: #9fb0c8; }
+.st-bubble { position: relative; margin-bottom: 10px; padding: 9px 11px; border-radius: 10px; background: #0d1528; border: 1px solid #3a4d73; font-style: italic; font-size: 13.5px; color: #e6ecf7; min-height: 40px; }
+.st-bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; border: 8px solid transparent; border-top-color: #3a4d73; border-bottom: 0; }
+.st-figure[data-who="valhalla"] .st-bubble { border-color: #8a63d8; }
+.st-figure[data-who="saint-chevalier"] .st-bubble { border-color: #b08a4a; }
+
+.st-map-wrap { border: 1px solid #263a5e; border-radius: 8px; overflow: hidden; background: #050814; align-self: stretch; display: flex; flex-direction: column; }
+.st-map-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 10px 14px 0; flex-wrap: wrap; }
+.st-map-head h2 { margin: 0; font-size: 20px; color: #dce8ff; }
+.st-map-meta { margin: 0; color: #a9c3ee; font-size: 14px; }
+.st-sky { position: relative; flex: 1; background: radial-gradient(ellipse at 50% 40%, #0d1b3a 0%, #070d1f 55%, #03050c 100%); }
+#st-svg { display: block; width: 100%; height: auto; }
+.st-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #8fb4e8; font-size: 17px; text-align: center; padding: 20px; }
+.st-link { stroke: rgba(120, 170, 255, 0.35); stroke-width: 2.5; stroke-dasharray: 6 7; }
+.st-link.lit { stroke: #f2cf7e; stroke-width: 3.5; stroke-dasharray: none; filter: drop-shadow(0 0 4px rgba(242, 207, 126, 0.8)); }
+.st-star { cursor: pointer; outline: none; }
+.st-star .st-shape { stroke-width: 2; }
+.st-star.ahead .st-shape { fill: #1a2744; stroke: #5d78a8; }
+.st-star.ahead .st-num, .st-star.ahead .st-label { fill: #8ea3c8; }
+.st-star.done .st-shape { fill: #f2cf7e; stroke: #fff1c4; }
+.st-star.done .st-num { fill: #2a1f05; font-weight: 700; }
+.st-star.done .st-label { fill: #f2cf7e; }
+.st-star.current .st-shape { fill: #b794ff; stroke: #ffffff; }
+.st-star.current .st-num { fill: #ffffff; font-weight: 700; }
+.st-star.current .st-label { fill: #e6dcff; font-weight: 600; }
+.st-glow { fill: rgba(183, 148, 255, 0.22); stroke: rgba(220, 200, 255, 0.55); stroke-width: 1.5; }
+.st-ring { fill: none; stroke: #7fe3ff; stroke-width: 2; stroke-dasharray: 4 4; }
+.st-num { font: 700 15px system-ui, sans-serif; pointer-events: none; }
+.st-label { font: 500 14px system-ui, sans-serif; pointer-events: none; }
+.st-lock { fill: #ff9d6b; font-size: 16px; pointer-events: none; }
+.st-here { fill: #7fe3ff; font: 700 12px system-ui, sans-serif; letter-spacing: 0.14em; pointer-events: none; }
+.st-star:focus .st-ring, .st-star:hover .st-shape { stroke: #ffffff; stroke-width: 3; }
+.st-legend { list-style: none; display: flex; gap: 18px; flex-wrap: wrap; margin: 0; padding: 8px 14px 10px; font-size: 13px; color: #b9c8e4; background: rgba(5, 8, 20, 0.9); }
+.st-key { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.st-key.done { background: #f2cf7e; }
+.st-key.current { background: #b794ff; }
+.st-key.ahead { background: #3a4d73; }
+.st-key.lock { background: #ff9d6b; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.st-art-note { margin: 8px 0 14px; font-size: 12.5px; color: #8b9bb8; text-align: center; }
+
+.st-work { padding: 18px; margin-bottom: 22px; background: #0a0f1b; border: 1px solid #26344e; border-radius: 4px; }
+.st-work h2 { margin-top: 0; }
+.st-step-head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.st-step-head h3 { margin: 0; font-size: 22px; }
+.st-step-code { color: #7fc4ff; letter-spacing: 0.08em; font-size: 13px; text-transform: uppercase; }
+.st-badge { padding: 2px 9px; border-radius: 999px; font-size: 12px; border: 1px solid #4b6a9a; }
+.st-badge.done { border-color: #f2cf7e; color: #f2cf7e; }
+.st-badge.current { border-color: #b794ff; color: #d9c9ff; }
+.st-badge.ahead { color: #8ea3c8; }
+.st-locked-note { color: #e8c46a; }
+.st-prt { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; }
+.st-prt dt { color: #9fb0c8; }
+.st-prt dd { margin: 0; }
+.st-proof { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-top: 10px; }
+.st-save-note { color: #8b9bb8; font-size: 13px; }
+.vh-refused { max-width: 640px; margin: 12vh auto; padding: 26px; border: 1px solid #7a4b4b; border-radius: 8px; background: #0c0f1a; color: #e6ecf7; }
+.vh-refused a { color: #7fc4ff; }
+.vh-notice[data-kind="block"] { color: #ff9d9d; }
+.vh-notice[data-kind="warn"] { color: #e8c46a; }
+.vh-notice[data-kind="ok"] { color: #9fe3b0; }
+
+@media (max-width: 980px) {
+  .st-stage { grid-template-columns: 1fr 1fr; }
+  .st-map-wrap { grid-column: 1 / -1; grid-row: 1; }
+  .st-figure img { max-width: 150px; }
+}

@@ -10,16 +10,34 @@ const read = (p) => readFileSync(join(root, p), "utf8");
 const R = require(join(root, "valhalla", "roadmap.js"));
 const G = require(join(root, "valhalla", "guardrails.js"));
 
-test("the room page exists, loads its own scripts, links back to the Webverse hall, and shows Sage, Valhalla and Saint Chevalier", () => {
+test("the room page exists, loads its own scripts, links back to Room 1, and shows the star map with Valhalla and Saint Chevalier", () => {
   const html = read("valhalla/index.html");
-  for (const s of ["/valhalla/gate.js", "/valhalla/guardrails.js", "/valhalla/roadmap.js", "/valhalla/room.js"]) assert.match(html, new RegExp(s.replace(/\//g, "\\/")));
-  assert.match(html, /href="\/" id="vh-back-hall">Back to the Webverse hall/);
-  for (const who of ["Sage", "Valhalla", "Saint Chevalier"]) assert.match(html, new RegExp("<h2>" + who + "<\\/h2>"));
-  assert.match(html, /Always teaches/);
-  assert.match(html, /Sets standards/);
+  for (const s of ["/valhalla/gate.js", "/valhalla/guardrails.js", "/valhalla/roadmap.js", "/valhalla/star.js", "/valhalla/star.css"]) assert.match(html, new RegExp(s.replace(/\//g, "\\/")));
+  assert.match(html, /href="\/" id="vh-back-hall">Back to Room 1/);
+  for (const who of ["Valhalla", "Saint Chevalier"]) assert.match(html, new RegExp("<strong>" + who + "<\/strong>"));
+  assert.match(html, /\/valhalla\/art\/valhalla-cut\.png/);
+  assert.match(html, /\/valhalla\/art\/saint-chevalier-cut\.png/);
+  assert.match(html, /id="st-svg"/);
+  assert.match(html, /Power ranking from play: not yet built/);
   assert.match(html, /noindex/);
-  assert.match(html, /id="vh-view-map"/);
+  assert.match(html, /Content-Security-Policy/);
   assert.doesNotMatch(html, /guest-stay\.js/); // the room has its own gate so the return carries a notice
+});
+
+test("no local playtest door, banner or bypass ships in the live room", () => {
+  for (const f of readdirSync(join(root, "valhalla"))) {
+    if (f === "art") continue;
+    const src = read("valhalla/" + f);
+    assert.doesNotMatch(src, /localPlaytest|LOCAL PLAYTEST|local playtest|st-local-banner/i, f);
+  }
+  assert.match(read("valhalla/gate.js"), /location\.replace\("\/\?roomNotice=valhalla"\)/);
+});
+
+test("Sage in Room 1 takes a Member to Room 2 and tells a held visitor it is members only", () => {
+  const base = read("base/base.js");
+  assert.match(base, /return "valhalla"/);
+  assert.match(base, /location\.assign\("\/valhalla\/"\)/);
+  assert.match(base, /Valhalla's map room, Room 2, is members only/);
 });
 
 test("Member, Moderator and Admin can enter", () => {
@@ -155,7 +173,7 @@ test("generated roadmap uses the Book of Humanity one-path format with DRAGON / 
 });
 
 test("public seal: no personal names, private domains or secrets in the Valhalla room or its notice", () => {
-  const files = readdirSync(join(root, "valhalla")).map((f) => "valhalla/" + f).concat(["base/room-notice.js", "base/room-notice.css", "test/valhalla-room.test.js"]);
+  const files = readdirSync(join(root, "valhalla")).filter((f) => f !== "art").map((f) => "valhalla/" + f).concat(["base/room-notice.js", "base/room-notice.css", "test/valhalla-room.test.js"]);
   const banned = new RegExp(["Jac" + "ob", "Cheval" + "ierlabs", "scroll" + "asi", "Brook" + "shire", "[A-Z]:\\\\", "/work" + "space", "/ho" + "me/", "pass" + "word\\s*[:=]", "api[_-]?" + "key\\s*[:=]", "sk_" + "live", "gh" + "[pous]_", "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[a-z]{2,}"].join("|"), "i");
   for (const f of files) assert.doesNotMatch(read(f), banned, f);
   // The changed shared files gain no private names either.

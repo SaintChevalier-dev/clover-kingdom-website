@@ -9,41 +9,60 @@
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
   <link rel="stylesheet" href="/my-cave/room-bar.css">
   <link rel="stylesheet" href="/valhalla/valhalla.css">
+  <link rel="stylesheet" href="/valhalla/star.css">
   <script src="/valhalla/gate.js"></script>
 </head>
 <body data-ckw-room="valhalla">
-  <noscript><p class="vh-noscript">Valhalla's roadmap room needs JavaScript to check your Member session. <a href="/">Back to the Webverse hall</a></p></noscript>
-  <main class="vh-room" id="vh-room" hidden>
-    <header class="vh-vista" aria-label="Valhalla room">
-      <div class="vh-window" aria-hidden="true"><span class="vh-planet"></span></div>
-      <div class="vh-starmap" aria-hidden="true"></div>
-      <div class="vh-title">
-        <p class="vh-kicker">Room 2 &middot; Members only</p>
+  <noscript><p class="vh-noscript">Valhalla's roadmap room needs JavaScript to check your Member session. <a href="/">Back to Room 1</a></p></noscript>
+  <main class="vh-room st-room" id="vh-room" hidden>
+    <header class="st-top">
+      <div>
+        <p class="vh-kicker">Room 2 &middot; Members only &middot; Webverse roadmap generator</p>
         <h1>Valhalla's Roadmap Room</h1>
-        <p class="vh-sub">The roadmap generator station. Tell Valhalla your ultimate desire, and the path is laid out in front of you, one step at a time, anchored in reality.</p>
-        <p class="vh-back"><a href="/" id="vh-back-hall">Back to the Webverse hall</a></p>
+        <p class="vh-sub">Tell Valhalla your ultimate desire. Your map is laid out as stars, one star per step, and you keep working it star by star.</p>
+        <p class="vh-back"><a href="/" id="vh-back-hall">Back to Room 1</a></p>
+      </div>
+      <div class="st-rank" id="st-rank" aria-live="polite">
+        <p class="st-rank-line"><span>Your rank here:</span> <strong id="st-rank-tier">checking</strong></p>
+        <p class="st-rank-line" id="st-rank-si"></p>
+        <p class="st-rank-note">Written rule, 2026-12-18: a person's own SI carries the same rank the person holds in the Webverse.</p>
+        <p class="st-rank-note" id="st-power">Power ranking from play: not yet built. No written rule for how play raises rank was found, so none is shown.</p>
       </div>
     </header>
 
-    <section class="vh-present" aria-label="Who is here">
-      <article class="vh-archetype" data-archetype="sage">
-        <h2>Sage</h2>
-        <p class="vh-role">Always teaches.</p>
-        <p class="vh-line" id="vh-sage-line">Start from where you really are. A roadmap is only as true as its first step.</p>
-      </article>
-      <article class="vh-archetype" data-archetype="valhalla">
-        <h2>Valhalla</h2>
-        <p class="vh-role">Generates and updates the roadmap: parties, resources and tools.</p>
-        <p class="vh-line" id="vh-valhalla-line">Name your ultimate desire. I will lay the path out in front of you.</p>
-      </article>
-      <article class="vh-archetype" data-archetype="saint-chevalier">
-        <h2>Saint Chevalier</h2>
-        <p class="vh-role">Sets standards: highest intelligence, building in truth, simple-truth one-liners.</p>
-        <p class="vh-line" id="vh-sc-line">The moment there's a loophole for the top, it stops being a standard and becomes a suggestion.</p>
-      </article>
-    </section>
+    <div class="st-stage">
+      <figure class="st-figure" data-who="valhalla" id="st-fig-valhalla">
+        <div class="st-bubble" id="st-say-valhalla">Name your ultimate desire. I will lay your map out in stars in front of you.</div>
+        <img src="/valhalla/art/valhalla-cut.png" alt="Valhalla, violet hologram holy knight with halo and red energy sword, cut from the planetarium image">
+        <figcaption><strong>Valhalla</strong><span>Generates and updates the map</span></figcaption>
+      </figure>
 
-    <section class="vh-station" aria-labelledby="vh-station-title">
+      <section class="st-map-wrap" aria-labelledby="st-map-title">
+        <div class="st-map-head">
+          <h2 id="st-map-title">Your star map</h2>
+          <p class="st-map-meta" id="st-map-meta">No map yet. Each step of your desire becomes a star.</p>
+        </div>
+        <div class="st-sky" id="st-sky">
+          <svg id="st-svg" viewBox="0 0 1000 560" role="img" aria-label="Star map of your roadmap"></svg>
+          <p class="st-empty" id="st-empty">The sky is waiting. Type your ultimate desire below and generate your map.</p>
+        </div>
+        <ul class="st-legend" aria-label="Star legend">
+          <li><span class="st-key done"></span>Done, proof recorded</li>
+          <li><span class="st-key current"></span>You are here</li>
+          <li><span class="st-key ahead"></span>Ahead</li>
+          <li><span class="st-key lock"></span>Lock or gate on the step</li>
+        </ul>
+      </section>
+
+      <figure class="st-figure" data-who="saint-chevalier" id="st-fig-sc">
+        <div class="st-bubble" id="st-say-sc">The moment there's a loophole for the top, it stops being a standard and becomes a suggestion.</div>
+        <img src="/valhalla/art/saint-chevalier-cut.png" alt="Saint Chevalier, black armored knight with flaming helmet and katana, cut from the planetarium image">
+        <figcaption><strong>Saint Chevalier</strong><span>Sets the standards</span></figcaption>
+      </figure>
+    </div>
+    <p class="st-art-note">Figures: the approved planetarium cutouts of Valhalla and Saint Chevalier. Sage is the teacher of the first room and is not drawn here.</p>
+
+    <section class="vh-station st-station" aria-labelledby="vh-station-title">
       <h2 id="vh-station-title">Roadmap generator station</h2>
       <form id="vh-form" autocomplete="off">
         <div class="vh-fields">
@@ -60,37 +79,32 @@
           </label>
         </div>
         <label class="vh-desire-label" for="vh-desire">Your ultimate desire</label>
-        <textarea id="vh-desire" rows="3" maxlength="400" placeholder="Example: write and publish my first short story collection"></textarea>
+        <textarea id="vh-desire" rows="2" maxlength="400" placeholder="Example: write and publish my first short story collection"></textarea>
         <div class="vh-actions">
-          <button type="submit" id="vh-generate">Generate roadmap</button>
-          <button type="button" id="vh-clear">Clear</button>
+          <button type="submit" id="vh-generate">Generate my star map</button>
+          <button type="button" id="vh-clear">Clear map</button>
         </div>
       </form>
-      <p class="vh-guard-note">Every desire is screened by the Zero-Loophole Desire Guardrail before any roadmap is made. Illegal, violent, dangerous or weapons desires are refused for every rank, with no Admin or owner bypass. Regulated medical, legal and financial goals get lawful compliance checkpoints on the path.</p>
+      <p class="vh-guard-note">Every desire is screened by the Zero-Loophole Desire Guardrail before any map is made. Illegal, violent, dangerous or weapons desires are refused for every rank, with no Admin or owner bypass. Regulated medical, legal and financial goals get lawful compliance checkpoints on the path.</p>
       <p class="vh-notice" id="vh-notice" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="vh-output" id="vh-output" aria-labelledby="vh-output-title" hidden>
-      <div class="vh-output-head">
-        <h2 id="vh-output-title">Your roadmap</h2>
-        <div class="vh-view-toggle" role="group" aria-label="View">
-          <button type="button" id="vh-view-corridor" aria-pressed="true">Corridor view</button>
-          <button type="button" id="vh-view-map" aria-pressed="false">Overhead map</button>
-        </div>
-      </div>
-      <p class="vh-meta" id="vh-meta"></p>
-      <div id="vh-corridor" class="vh-corridor"></div>
-      <div id="vh-map" class="vh-map" hidden></div>
-      <details class="vh-json">
-        <summary>Roadmap data (Book of Humanity format, boh.roadmap.v1)</summary>
-        <pre id="vh-json"></pre>
-        <button type="button" id="vh-copy">Copy roadmap data</button>
-      </details>
+    <section class="st-work" id="st-work" aria-labelledby="st-work-title" hidden>
+      <h2 id="st-work-title">Work this star</h2>
+      <div id="st-step"></div>
     </section>
+
+    <details class="vh-json" id="st-json-box">
+      <summary>Map data (Book of Humanity format, boh.roadmap.v1)</summary>
+      <pre id="vh-json"></pre>
+    </details>
+    <p class="st-save-note">Your map and progress are saved in this browser only. Dated steps are not yet sent to the Clover Kingdom calendar.</p>
+    <p class="vh-back"><a href="/" id="vh-back-room1">Back to Room 1</a></p>
   </main>
+
   <script src="/valhalla/guardrails.js"></script>
   <script src="/valhalla/roadmap.js"></script>
-  <script src="/valhalla/room.js"></script>
+  <script src="/valhalla/star.js"></script>
   <script src="/my-cave/room-bar.js"></script>
 </body>
 </html>
