@@ -164,3 +164,21 @@ test("public seal: no personal names, private domains or secrets in the Valhalla
     assert.doesNotMatch(added, banned, f);
   }
 });
+
+// Knight 2026-12-28: revoked membership or revoked seat key is refused.
+const REVOKED = [
+  { signedIn: true, isOwner: true, revoked: true }, { signedIn: true, membershipPaid: true, revoked: true },
+  { signedIn: true, staff: "admin", tier: "admin", webverse: true, seatKeyRevoked: true }, { signedIn: true, staff: "moderator", seatKey: { issued: true, revoked: true } },
+  { signedIn: true, membershipPaid: true, seatKey: { revoked: true } }, { signedIn: true, tier: "member", revoked: true },
+];
+test("Knight 2026-12-28: a revoked membership or revoked seat key is refused, even for the owner, staff or a paid Member", () => {
+  for (const me of REVOKED) { const d = R.accessDecision(me); assert.equal(d.allowed, false, JSON.stringify(me)); assert.equal(d.reason, "revoked"); }
+  assert.equal(R.accessDecision({ signedIn: true, membershipPaid: true, revoked: "true", seatKey: { revoked: "true" } }).allowed, true);
+});
+test("Knight 2026-12-28 gate: a revoked session is sent back to / and the room stays hidden", async () => {
+  for (const me of REVOKED) {
+    const c = await runGate(me);
+    assert.equal(c.replace, "/?roomNotice=valhalla", JSON.stringify(me));
+    assert.equal(c.roomShown, false);
+  }
+});

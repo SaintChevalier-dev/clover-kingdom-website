@@ -617,3 +617,27 @@ test("Kingdom Cards controls: add, edit and remove send the right requests, refr
   assert.equal(h.nodes["dg-cards-feedback"].textContent, "Card removed.");
   assert.ok(h.seen.filter((s) => s[1].startsWith("/api/ess")).every((s) => s[0] === "GET"), "ESS bank stays read-only");
 });
+
+// Knight 2026-12-28: revoked membership or revoked seat key is refused.
+const REVOKED = [
+  { signedIn: true, isOwner: true, revoked: true }, { signedIn: true, membershipPaid: true, revoked: true },
+  { signedIn: true, staff: "admin", tier: "admin", seatKeyRevoked: true }, { signedIn: true, staff: "moderator", seatKey: { issued: true, revoked: true } },
+  { signedIn: true, membershipPaid: true, seatKey: { revoked: true } }, { signedIn: true, tier: "member", revoked: true },
+];
+test("Knight 2026-12-28: a revoked membership or revoked seat key is refused, even for the owner, staff or a paid Member", () => {
+  for (const me of REVOKED) { const d = D.accessDecision(me); assert.equal(d.allowed, false, JSON.stringify(me)); assert.equal(d.reason, "revoked"); }
+  // look-alike values do not revoke
+  assert.equal(D.accessDecision({ signedIn: true, membershipPaid: true, revoked: "true", seatKey: { revoked: "true" } }).allowed, true);
+  assert.equal(D.accessDecision({ signedIn: true, isOwner: true, revoked: false, seatKeyRevoked: false }).allowed, true);
+});
+test("Knight 2026-12-28 gate: a revoked session is sent back to / and the room stays hidden", async () => {
+  for (const me of REVOKED) {
+    const c = await runGate(me);
+    assert.equal(c.replace, "/?roomNotice=dragon", JSON.stringify(me));
+    assert.equal(c.roomShown, false); assert.equal(c.gate, "pending");
+  }
+});
+test("Knight 2026-12-28: DRAGON access stays the Dec 27 owner-directed member draft (owner, Admin, Moderator, paid Member); owner-only vs Members is an owner decision", () => {
+  assert.equal(D.accessDecision({ signedIn: true, membershipPaid: true }).allowed, true);
+  assert.match(read("dragon/dragon.js"), /from the owner at 10:11 PM CT: a member should be able to go to DRAGON's room/);
+});

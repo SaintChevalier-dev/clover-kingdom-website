@@ -122,7 +122,10 @@ export function publicPost(r) {
 }
 /* replies never expose member_key */
 export function publicReply(r) {
-  return { id: r.id, post_id: r.post_id, author_name: r.author_name, author_role: r.author_role === "owner" ? "owner" : "member", body: r.body, created_at: r.created_at };
+  /* Knight 2026-12-28 (Dec 13 amber): older reply rows saved before safeName() may hold an email-looking name.
+     Filter again on the way out, so guests never see one. The owner's own label stays as saved. */
+  const name = r.author_role === "owner" ? r.author_name : safeName(r.author_name);
+  return { id: r.id, post_id: r.post_id, author_name: name, author_role: r.author_role === "owner" ? "owner" : "member", body: r.body, created_at: r.created_at };
 }
 /* sign-ups never expose member_id. Guests see names only; Members and the owner also see the note and when. */
 function signupOut(r, member) {
