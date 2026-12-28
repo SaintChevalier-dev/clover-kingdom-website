@@ -183,6 +183,64 @@
     return out;
   }
 
+  /* ---------- Kingdom Cards: Items & Places (local draft, 2026-12-28) ----------
+     The owner, 2026-12-27: DRAGON's room is where someone can also track their Kingdom cards, "only item and places tho".
+     Kingdom smart cards have three tabs: People, Places and Items. This tracker shows Item and Place cards only.
+     GET /api/cards/me (workers/ckw-auth/cards-me.js) returns the session's own tracked cards:
+       { signedIn, scope, tableReady, counts: { total, items, places }, cards: [ { card_id, card_type, name, nickname,
+         subtype, place_category, status, readiness, note, quantity, edition, acquired_at, track_status } ] }
+     Every card is checked again here: only card_type "item" or "place" is kept. Counts are counted from the kept cards.
+     No session, a failed read, or an answer without a cards list says "Not read". Nothing is invented. Read-only. */
+  var TRACKED_CARD_TYPES = ["item", "place"];
+  function cardTypeOf(c) {
+    if (!c || typeof c !== "object" || typeof c.card_type !== "string") return null;
+    var t = c.card_type.trim().toLowerCase();
+    return TRACKED_CARD_TYPES.indexOf(t) >= 0 ? t : null;
+  }
+  function cardText(v, max) {
+    if (typeof v === "string" && v.trim()) return v.trim().slice(0, max);
+    if (typeof v === "number" && Number.isFinite(v)) return String(v);
+    return "";
+  }
+  function placeCategoryLabel(v) {
+    var t = typeof v === "string" ? v.trim().toLowerCase() : "";
+    return t === "real_life" ? "Real Life" : t === "ethereal" ? "Ethereal" : "";
+  }
+  function readinessText(v) {
+    var n = typeof v === "number" ? v : (typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN);
+    return Number.isInteger(n) && n >= 0 && n <= 100 ? n + "%" : "";
+  }
+  function kingdomCards(body) {
+    var notRead = { read: false, total: null, items: null, places: null, cards: [], hidden: 0,
+      message: "No session, or the Kingdom Cards read did not answer. Nothing is shown." };
+    if (!body || typeof body !== "object" || body.signedIn !== true || !Array.isArray(body.cards)) return notRead;
+    var cards = [], hidden = 0;
+    body.cards.forEach(function (c) {
+      var t = cardTypeOf(c);
+      if (!t) { if (c && typeof c === "object") hidden++; return; }
+      var qty = typeof c.quantity === "number" && Number.isInteger(c.quantity) && c.quantity >= 0 ? c.quantity : null;
+      cards.push({
+        type: t,
+        typeLabel: t === "item" ? "Item" : "Place",
+        name: cardText(c.name, 160) || "Unnamed card",
+        nickname: cardText(c.nickname, 80),
+        subtype: cardText(c.subtype, 60),
+        placeCategory: t === "place" ? placeCategoryLabel(c.place_category) : "",
+        status: cardText(c.status, 40),
+        readiness: readinessText(c.readiness),
+        note: cardText(c.note, 400),
+        quantity: qty,
+        edition: cardText(c.edition, 60),
+        acquired: cardText(c.acquired_at, 40),
+        trackStatus: cardText(c.track_status, 30)
+      });
+    });
+    var items = cards.filter(function (c) { return c.type === "item"; }).length;
+    var places = cards.length - items;
+    return { read: true, total: cards.length, items: items, places: places, cards: cards, hidden: hidden,
+      message: cards.length ? "" : "No Item or Place cards tracked yet." };
+  }
+
   /* ---------- live money doors ---------- */
   function safeStripe(u) {
     try { var x = new URL(String(u)); return x.protocol === "https:" && x.hostname === "buy.stripe.com" ? x.href : null; } catch (_) { return null; }
@@ -217,7 +275,7 @@
   ];
 
   var api = { NOTICE_KEY: NOTICE_KEY, NOTICE_TEXT: NOTICE_TEXT, accessDecision: accessDecision, isMoneyPost: isMoneyPost,
-    moneyCalendar: moneyCalendar, walletRows: walletRows, essBank: essBank, essBreakdown: essBreakdown, heldEssText: heldEssText, moneyDoors: moneyDoors, safeStripe: safeStripe, LOCKS: LOCKS, MONEY_TEKS: MONEY_TEKS };
+    moneyCalendar: moneyCalendar, walletRows: walletRows, essBank: essBank, essBreakdown: essBreakdown, heldEssText: heldEssText, kingdomCards: kingdomCards, moneyDoors: moneyDoors, safeStripe: safeStripe, LOCKS: LOCKS, MONEY_TEKS: MONEY_TEKS };
   root.CKWDragonRoom = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

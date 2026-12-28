@@ -1,5 +1,5 @@
-/* DRAGON room UI: wallets, the ESS bank (ESS total and how it was generated, read-only), the agentic money calendar, live money doors, money gates and money teks.
-   Reads only (GET with the session cookie): /api/ess/me, /api/calendar/posts, /api/offers. Writes nothing, stores nothing. */
+/* DRAGON room UI: wallets, the ESS bank (ESS total and how it was generated, read-only), the Kingdom Cards tracker (Items & Places, read-only), the agentic money calendar, live money doors, money gates and money teks.
+   Reads only (GET with the session cookie): /api/ess/me, /api/calendar/posts, /api/offers, /api/cards/me. Writes nothing, stores nothing. */
 (function () {
   "use strict";
   var AUTH = "https://auth.cloverkingdom.net";
@@ -70,6 +70,40 @@
     }
     if (b.check) list.appendChild(el("p", "dg-bank-check", b.check));
   }
+  function renderCards(body) {
+    var counts = $("dg-cards-counts"), list = $("dg-cards-list");
+    if (!counts || !list) return;
+    clear(counts); clear(list);
+    var v = R.kingdomCards(body);
+    [["Tracked Item & Place cards", v.total], ["Items", v.items], ["Places", v.places]].forEach(function (pair) {
+      var card = el("div", "dg-wallet dg-cards-count");
+      card.appendChild(el("p", "dg-wallet-label", pair[0]));
+      card.appendChild(el("p", "dg-wallet-value", pair[1] == null ? "Not read" : String(pair[1])));
+      counts.appendChild(card);
+    });
+    if (v.message) { list.appendChild(el("p", v.read ? "dg-empty dg-cards-message" : "dg-cards-message", v.message)); return; }
+    var ul = el("ul", "dg-cards-list");
+    v.cards.forEach(function (c) {
+      var li = el("li", "dg-card dg-card-" + c.type);
+      var head = el("div", "dg-card-head");
+      head.appendChild(el("span", "dg-card-name", c.name + (c.nickname ? " (" + c.nickname + ")" : "")));
+      head.appendChild(el("span", "dg-card-badge dg-card-badge-" + c.type, c.typeLabel));
+      li.appendChild(head);
+      var facts = [];
+      if (c.placeCategory) facts.push("Place category: " + c.placeCategory);
+      if (c.subtype) facts.push("Type: " + c.subtype);
+      if (c.status) facts.push("Status: " + c.status);
+      if (c.readiness) facts.push("Readiness: " + c.readiness);
+      if (c.quantity != null) facts.push("Quantity: " + c.quantity);
+      if (c.edition) facts.push("Edition: " + c.edition);
+      if (c.acquired) facts.push("Acquired: " + c.acquired);
+      if (c.trackStatus) facts.push("Tracking: " + c.trackStatus);
+      if (facts.length) li.appendChild(el("p", "dg-card-facts", facts.join(" · ")));
+      if (c.note) li.appendChild(el("p", "dg-card-note", c.note));
+      ul.appendChild(li);
+    });
+    list.appendChild(ul);
+  }
   function calItem(i) {
     var li = el("li", "dg-cal-item");
     li.appendChild(el("span", "dg-cal-date", i.date + (i.time ? " · " + i.time : "")));
@@ -106,8 +140,8 @@
   }
   function readAll() {
     var s = $("dg-status"); s.textContent = "Reading...";
-    return Promise.all([get("/api/ess/me"), get("/api/calendar/posts"), get("/api/offers")]).then(function (r) {
-      renderWallets(r[0]); renderBank(r[0]); renderCalendar(r[1]); renderDoors(r[2]);
+    return Promise.all([get("/api/ess/me"), get("/api/calendar/posts"), get("/api/offers"), get("/api/cards/me")]).then(function (r) {
+      renderWallets(r[0]); renderBank(r[0]); renderCalendar(r[1]); renderDoors(r[2]); renderCards(r[3]);
       s.textContent = "Read at " + new Date().toLocaleTimeString("en-US", { timeZone: "America/Chicago" }) + " CT. Read-only: nothing was changed.";
     });
   }

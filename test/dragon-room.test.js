@@ -157,7 +157,7 @@ test("read-only: the room only GETs; no write method, no storage, no innerHTML, 
     assert.doesNotMatch(s, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage/, f);
   }
   const room = read("dragon/room.js");
-  assert.deepEqual([...room.matchAll(/get\("([^"]+)"\)/g)].map((m) => m[1]), ["/api/ess/me", "/api/calendar/posts", "/api/offers"]);
+  assert.deepEqual([...room.matchAll(/get\("([^"]+)"\)/g)].map((m) => m[1]), ["/api/ess/me", "/api/calendar/posts", "/api/offers", "/api/cards/me"]);
   assert.match(room, /method: "GET", credentials: "include", cache: "no-store"/);
   assert.doesNotMatch(read("dragon/index.html"), /<form|<input|<textarea|onclick=|<script>[^<]/i);
 });
@@ -190,7 +190,7 @@ test("money gates and money teks are written and complete (four lanes)", () => {
   assert.deepEqual(D.MONEY_TEKS.map((t) => t.lane), ["How money comes in", "Where it sits", "How it moves", "What it gets spent on"]);
 });
 
-test("room UI renders from fake reads in a tiny DOM and never touches the network beyond the three GETs", async () => {
+test("room UI renders from fake reads in a tiny DOM and never touches the network beyond the four GETs", async () => {
   const nodes = {};
   const mk = (tag) => ({ tagName: tag, children: [], className: "", textContent: "", get firstChild() { return this.children[0] || null; },
     appendChild(c) { this.children.push(c); return c; }, removeChild(c) { this.children.splice(this.children.indexOf(c), 1); }, addEventListener() {} });
@@ -207,7 +207,7 @@ test("room UI renders from fake reads in a tiny DOM and never touches the networ
   vm.createContext(ctx);
   vm.runInContext(read("dragon/room.js"), ctx);
   await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual(seen.map((s) => s[1]), ["GET", "GET", "GET"]);
+  assert.deepEqual(seen.map((s) => s[1]), ["GET", "GET", "GET", "GET"]);
   assert.equal(nodes["dg-wallets"].children.length, 3);
   assert.equal(nodes["dg-cal-past"].children.length, 1);
   assert.equal(nodes["dg-doors-count"].textContent, "1 live doors");
@@ -265,7 +265,7 @@ test("ESS bank: the room UI fills the bank from the same /api/ess/me read, with 
     return { seen, bank: text(nodes["dg-bank"]), total: text(nodes["dg-bank-total"]), breakdown: text(nodes["dg-bank-breakdown"]) };
   }
   const ok = await run({ signedIn: true, held_ess: 5, hasRow: true });
-  assert.deepEqual(ok.seen.map((s) => s[0]), ["/api/ess/me", "/api/calendar/posts", "/api/offers"]);
+  assert.deepEqual(ok.seen.map((s) => s[0]), ["/api/ess/me", "/api/calendar/posts", "/api/offers", "/api/cards/me"]);
   assert.ok(ok.seen.every((s) => s[1] === "GET"));
   assert.match(ok.total, /Your ESS total\|5/);
   assert.match(ok.breakdown, /not available yet/);
@@ -364,7 +364,7 @@ test("ESS total: the room UI renders the total, details and breakdown from the s
     return { seen, bank: text(nodes["dg-bank"]), total: text(nodes["dg-bank-total"]), breakdown: text(nodes["dg-bank-breakdown"]) };
   }
   const summary = await run({ signedIn: true, held_ess: 0, seat_essence: 12, power: 12, tier: "Sprout", hasRow: true, ledgerGenerated: null });
-  assert.deepEqual(summary.seen.map((s) => s[0]), ["/api/ess/me", "/api/calendar/posts", "/api/offers"]);
+  assert.deepEqual(summary.seen.map((s) => s[0]), ["/api/ess/me", "/api/calendar/posts", "/api/offers", "/api/cards/me"]);
   assert.ok(summary.seen.every((s) => s[1] === "GET"));
   assert.match(summary.total, /Your ESS total\|0/);
   assert.match(summary.bank, /Ledger generated\|Not recorded/);
@@ -374,7 +374,7 @@ test("ESS total: the room UI renders the total, details and breakdown from the s
   assert.match(items.total, /Your ESS total\|2/);
   assert.match(items.breakdown, /Sealed outside sale\|\+1 ESS\|2026-12-22/);
   assert.match(items.breakdown, /matches your total of 2/);
-  assert.equal(items.seen.length, 3);
+  assert.equal(items.seen.length, 4);
 
   for (const a of [{ signedIn: false }, "fail", null]) {
     const v = await run(a);
@@ -405,4 +405,99 @@ test("ESS history: the bank renders the entries shape GET /api/ess/me returns, i
   assert.match(legacy.breakdown.check, /total is 4, but no entries are listed/);
   const differs = D.essBreakdown({ ...base, held_ess: 4, entries: [{ source: "Sealed ESS recorded from the Kingdom ledger", ess_delta: 1, recorded_at: "x", status: "sealed", note: null }] });
   assert.equal(differs.breakdown.check, "Entries add up to 1, which does not match your total of 4.");
+});
+
+// Kingdom Cards tracker (Items & Places), local draft 2026-12-28. Owner, 2026-12-27: track Kingdom cards in DRAGON's room,
+// "only item and places tho". Kingdom smart cards have three tabs: People, Places and Items.
+test("Kingdom Cards: the room has an Items & Places panel beside the ESS bank, read-only, that says it covers Item and Place cards only", () => {
+  const html = read("dragon/index.html");
+  assert.match(html, /<h2 id="dg-cards-title">Kingdom Cards &middot; Items &amp; Places<\/h2>/);
+  assert.match(html, /This tracker covers Item and Place Kingdom Cards only\. People cards and every other card type are not shown here\./);
+  assert.ok(html.indexOf('id="dg-ess-bank"') < html.indexOf('id="dg-kingdom-cards"'), "the panel sits right after the ESS bank");
+  assert.ok(html.indexOf('id="dg-kingdom-cards"') < html.indexOf('id="dg-cal-title"'));
+  for (const id of ["dg-cards-counts", "dg-cards-list"]) assert.match(html, new RegExp('id="' + id + '"'));
+  const panel = html.slice(html.indexOf('id="dg-kingdom-cards"'), html.indexOf('id="dg-cal-title"'));
+  assert.doesNotMatch(panel, /<button|<a |<form|<input/i, "no controls in the panel");
+  assert.match(panel, /does not mint, buy, trade or connect any wallet/);
+});
+
+test("Kingdom Cards: only item and place cards are kept; people, person, archetype, character, spell and other types are dropped", () => {
+  const v = D.kingdomCards({ signedIn: true, cards: [
+    { card_type: "item", name: "MOCK Item" }, { card_type: "Place", name: "MOCK Place", place_category: "real_life" },
+    { card_type: "person", name: "MOCK Person" }, { card_type: "people", name: "MOCK People" }, { card_type: "archetype", name: "MOCK Archetype" },
+    { card_type: "character", name: "MOCK Character" }, { card_type: "spell", name: "MOCK Spell" }, { card_type: "reality", name: "MOCK Reality" },
+    { name: "MOCK No type" }, null, "item" ] });
+  assert.equal(v.read, true);
+  assert.deepEqual(v.cards.map((c) => [c.typeLabel, c.name]), [["Item", "MOCK Item"], ["Place", "MOCK Place"]]);
+  assert.deepEqual([v.total, v.items, v.places], [2, 1, 1]);
+  assert.equal(v.cards[1].placeCategory, "Real Life");
+  assert.equal(v.hidden, 7);
+});
+
+test("Kingdom Cards: smart card fields are shown (nickname, type, place category, status, readiness, note, quantity, edition, acquired)", () => {
+  const v = D.kingdomCards({ signedIn: true, cards: [
+    { card_type: "place", name: "MOCK Scroll Lite", nickname: "MOCK SL", subtype: "Digital Space", place_category: "ethereal", status: "Accessible", readiness: 80, note: "MOCK lore" },
+    { card_type: "item", name: "MOCK Journal", subtype: "knowledge", status: "unknown", readiness: null, note: "MOCK notes", quantity: 2, edition: "MOCK first", acquired_at: "2026-12-20", track_status: "tracked", place_category: "ethereal" } ] });
+  assert.deepEqual(v.cards[0], { type: "place", typeLabel: "Place", name: "MOCK Scroll Lite", nickname: "MOCK SL", subtype: "Digital Space",
+    placeCategory: "Ethereal", status: "Accessible", readiness: "80%", note: "MOCK lore", quantity: null, edition: "", acquired: "", trackStatus: "" });
+  const it = v.cards[1];
+  assert.deepEqual([it.quantity, it.edition, it.acquired, it.trackStatus, it.readiness, it.placeCategory], [2, "MOCK first", "2026-12-20", "tracked", "", ""]);
+  assert.equal(D.kingdomCards({ signedIn: true, cards: [{ card_type: "item", name: "x", readiness: 140 }] }).cards[0].readiness, "");
+});
+
+test("Kingdom Cards: empty list says none tracked yet; no session, a failed read or a missing list says Not read", () => {
+  const empty = D.kingdomCards({ signedIn: true, cards: [], counts: { total: 0, items: 0, places: 0 } });
+  assert.equal(empty.read, true);
+  assert.equal(empty.message, "No Item or Place cards tracked yet.");
+  const onlyPeople = D.kingdomCards({ signedIn: true, cards: [{ card_type: "person", name: "MOCK Person" }] });
+  assert.equal(onlyPeople.message, "No Item or Place cards tracked yet.");
+  for (const a of [null, undefined, "fail", { signedIn: false }, { signedIn: true }, { signedIn: true, cards: null }]) {
+    const v = D.kingdomCards(a);
+    assert.equal(v.read, false, JSON.stringify(a));
+    assert.equal(v.total, null);
+    assert.deepEqual(v.cards, []);
+  }
+});
+
+test("Kingdom Cards: the room UI renders counts and cards from its own GET /api/cards/me read, and handles empty, no-session and failed reads", async () => {
+  async function run(cardsAnswer) {
+    const nodes = {};
+    const mk = (tag) => ({ tagName: tag, children: [], className: "", textContent: "", get firstChild() { return this.children[0] || null; },
+      appendChild(c) { this.children.push(c); return c; }, removeChild(c) { this.children.splice(this.children.indexOf(c), 1); }, addEventListener() {} });
+    for (const id of ["dg-wallets", "dg-bank", "dg-bank-total", "dg-bank-breakdown", "dg-cards-counts", "dg-cards-list", "dg-cal-upcoming", "dg-cal-past", "dg-doors", "dg-doors-count", "dg-locks", "dg-teks", "dg-status", "dg-refresh"]) nodes[id] = mk("div");
+    const seen = [];
+    const ctx = { window: { CKWDragonRoom: D }, Intl, Date, Promise,
+      document: { documentElement: { getAttribute: () => "open" }, getElementById: (id) => nodes[id] || null, createElement: mk, addEventListener() {} },
+      fetch: (u, o) => { const p = u.replace("https://auth.cloverkingdom.net", ""); seen.push([p, o.method]);
+        if (p === "/api/cards/me" && cardsAnswer === "fail") return Promise.reject(new Error("offline"));
+        const body = p === "/api/cards/me" ? cardsAnswer : p === "/api/ess/me" ? { signedIn: true, held_ess: 0 } : p === "/api/calendar/posts" ? { ok: true, posts: [] } : { ok: true, offers: [] };
+        return Promise.resolve({ json: () => Promise.resolve(body) }); } };
+    vm.createContext(ctx);
+    vm.runInContext(read("dragon/room.js"), ctx);
+    await new Promise((r) => setTimeout(r, 10));
+    const text = (n) => n.textContent + n.children.map(text).join("|");
+    return { seen, counts: text(nodes["dg-cards-counts"]), list: text(nodes["dg-cards-list"]) };
+  }
+  const some = await run({ signedIn: true, scope: "item_and_place", tableReady: true, counts: { total: 9, items: 9, places: 0 }, cards: [
+    { card_type: "item", name: "MOCK Journal", subtype: "knowledge", quantity: 2 },
+    { card_type: "place", name: "MOCK Scroll Lite", nickname: "MOCK SL", place_category: "ethereal", status: "Accessible", readiness: 80, note: "MOCK lore" },
+    { card_type: "person", name: "MOCK Person" }, { card_type: "archetype", name: "MOCK Archetype" } ] });
+  assert.deepEqual(some.seen.filter((s) => s[0] === "/api/cards/me"), [["/api/cards/me", "GET"]]);
+  assert.match(some.counts, /Tracked Item & Place cards\|2/);
+  assert.match(some.counts, /Items\|1/);
+  assert.match(some.counts, /Places\|1/, "counts come from the kept cards, not a claimed count");
+  assert.match(some.list, /MOCK Journal\|Item\|Type: knowledge · Quantity: 2/);
+  assert.match(some.list, /MOCK Scroll Lite \(MOCK SL\)\|Place\|Place category: Ethereal · Status: Accessible · Readiness: 80%\|MOCK lore/);
+  assert.doesNotMatch(some.list + some.counts, /MOCK Person|MOCK Archetype/);
+
+  const empty = await run({ signedIn: true, cards: [] });
+  assert.match(empty.counts, /Tracked Item & Place cards\|0/);
+  assert.match(empty.list, /No Item or Place cards tracked yet\./);
+
+  for (const a of [{ signedIn: false }, "fail", null]) {
+    const v = await run(a);
+    assert.match(v.counts, /Tracked Item & Place cards\|Not read/, JSON.stringify(a));
+    assert.doesNotMatch(v.counts, /\|0/);
+    assert.doesNotMatch(v.list, /No Item or Place cards tracked yet/);
+  }
 });

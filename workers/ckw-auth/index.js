@@ -27,6 +27,7 @@ import {
 import { handleBeacon, ownerInsights, noteCatalogUse } from "./insights.js";
 import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } from "./round-table-scrolls.js";
 import { readOwnEss } from "./ess-me.js";
+import { readOwnCards } from "./cards-me.js";
 import { publishLedger, setMkMap } from "./ess-publish.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
@@ -1651,6 +1652,19 @@ async function route(req, env) {
     return r;
   }
   if (url.pathname === "/api/ess/me") return json(env, { error: "method_not_allowed" }, 405);
+  // Kingdom Cards tracker (cards-me.js, migration 0032; local draft 2026-12-28). Read-only: the signed-in member's own
+  // tracked Item and Place Kingdom cards only. People cards and every other card type are never returned. Guests 401.
+  // Missing table answers cards: []. No write route.
+  if (k === "GET /api/cards/me") {
+    const m = await sessionMember(env, req);
+    if (!m) { const r = json(env, { signedIn: false }, 401); r.headers.set("Cache-Control", "private, no-store"); return r; }
+    const blocked = await membershipRequiredResponse(env, m);
+    if (blocked) return blocked;
+    const r = json(env, await readOwnCards(env, m.discord_id));
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
+  }
+  if (url.pathname === "/api/cards/me") return json(env, { error: "method_not_allowed" }, 405);
   // Essence ledger publish (ess-publish.js, migrations 0025 + 0026; build order 2026-12-19 step 4). Operator (owner
   // session) only. Recomputes held_ess / seat_essence from the sealed ledger under the sealed rules and writes ess_accounts.
   // Never mints or seals. dryRun: true returns the plan and writes nothing.

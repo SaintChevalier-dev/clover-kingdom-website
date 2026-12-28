@@ -60,3 +60,18 @@ html, body { margin: 0; background: #0a0606; color: #f1e3cf; font: 16px/1.5 syst
 .dg-bank-entry-source { flex: 1 1 220px; overflow-wrap: anywhere; }
 .dg-bank-entry-amount { color: #f6c453; font-variant-numeric: tabular-nums; }
 .dg-bank-entry-meta { flex: 1 1 100%; color: #a8907a; font-size: 13px; overflow-wrap: anywhere; }
+.dg-cards { border-color: #6a4a8a; background: linear-gradient(#160f1d, #0f0a12); }
+.dg-cards h2 { color: #d9c2f0; }
+.dg-cards-count { border-color: #6a4a8a; }
+.dg-cards-counts .dg-wallet-value { font-size: 28px; }
+.dg-cards-message { margin: 4px 0; font-size: 14px; color: #cdb79a; }
+.dg-cards-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dg-card { padding: 10px 12px; border: 1px solid #4a3560; border-radius: 4px; background: #120c18; }
+.dg-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.dg-card-name { flex: 1 1 180px; color: #f1e3cf; font-weight: 600; overflow-wrap: anywhere; }
+.dg-card-badge { padding: 1px 8px; border-radius: 10px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+.dg-card-badge-item { background: #3a2a10; color: #f6c453; border: 1px solid #8a5a1e; }
+.dg-card-badge-place { background: #10303a; color: #9fdcf0; border: 1px solid #2e6a7a; }
+.dg-card-facts { margin: 4px 0 0; font-size: 13px; color: #a8907a; overflow-wrap: anywhere; }
+.dg-card-note { margin: 4px 0 0; font-size: 14px; color: #cdb79a; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .dg-cards-list { grid-template-columns: 1fr; } }

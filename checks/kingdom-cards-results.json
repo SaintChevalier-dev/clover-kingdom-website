@@ -1,0 +1,244 @@
+[
+  {
+    "view": "desktop",
+    "case": "paid-member-mock-cards",
+    "cardsMock": "mock",
+    "mockedTestData": true,
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers",
+      "GET /api/cards/me"
+    ],
+    "roomShown": true,
+    "title": "Kingdom Cards · Items & Places",
+    "subtitle": "This tracker covers Item and Place Kingdom Cards only. People cards and every other card type are not shown here. It reads the Kingdom Cards tracked for this signed-in session; it does not mint, buy, trade or connect any wallet.",
+    "counts": [
+      "Tracked Item & Place cards=4",
+      "Items=2",
+      "Places=2"
+    ],
+    "cards": [
+      "MOCK Astera JournalItemType: knowledge · Status: unknown · Readiness: 60% · Quantity: 2 · Edition: MOCK first edition · Acquired: 2026-12-20 · Tracking: trackedMOCK item note: design every page.",
+      "MOCK Lulu custom hardcover journalItemType: knowledge · Status: unknown · Quantity: 1 · Acquired: 2026-12-22 · Tracking: tracked",
+      "MOCK Scroll Lite (MOCK SL)PlacePlace category: Ethereal · Type: Digital Space · Status: Accessible · Readiness: 80% · Tracking: trackedMOCK lore: an online Kingdom space.",
+      "MOCK Webverse library hallPlacePlace category: Real Life · Type: Public Building · Status: Accessible · Readiness: 100% · Tracking: trackedMOCK lore: a grand stone library hall."
+    ],
+    "listText": "MOCK Astera JournalItemType: knowledge · Status: unknown · Readiness: 60% · Quantity: 2 · Edition: MOCK first edition · Acquired: 2026-12-20 · Tracking: trackedMOCK item note: design every page.MOCK Lulu custom hardcover journalItemType: knowledge · Status: unknown · Quantity: 1 · Acquired: 2026-12-22 · Tracking: trackedMOCK Scroll Lite (MOCK SL)PlacePlace category: Ethereal · Type: Digital Space · Status: Accessible · Readiness: 80% · Tracking: trackedMOCK lore: an online Kingdom space.MOCK Webverse library hallPlacePlace category: Real Life · Type: Public Building · Status: Accessible · Readiness: 100% · Tracking: trackedMOCK lore: a grand stone library hall.",
+    "controls": 0,
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-desktop-paid-member-mock-cards.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-desktop-paid-member-mock-cards-panel.png"
+  },
+  {
+    "view": "desktop",
+    "case": "paid-member-empty",
+    "cardsMock": "empty",
+    "mockedTestData": true,
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers",
+      "GET /api/cards/me"
+    ],
+    "roomShown": true,
+    "title": "Kingdom Cards · Items & Places",
+    "subtitle": "This tracker covers Item and Place Kingdom Cards only. People cards and every other card type are not shown here. It reads the Kingdom Cards tracked for this signed-in session; it does not mint, buy, trade or connect any wallet.",
+    "counts": [
+      "Tracked Item & Place cards=0",
+      "Items=0",
+      "Places=0"
+    ],
+    "cards": [],
+    "listText": "No Item or Place cards tracked yet.",
+    "controls": 0,
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-desktop-paid-member-empty.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-desktop-paid-member-empty-panel.png"
+  },
+  {
+    "view": "desktop",
+    "case": "paid-member-cards-no-session",
+    "cardsMock": "no-session",
+    "mockedTestData": true,
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers",
+      "GET /api/cards/me"
+    ],
+    "roomShown": true,
+    "title": "Kingdom Cards · Items & Places",
+    "subtitle": "This tracker covers Item and Place Kingdom Cards only. People cards and every other card type are not shown here. It reads the Kingdom Cards tracked for this signed-in session; it does not mint, buy, trade or connect any wallet.",
+    "counts": [
+      "Tracked Item & Place cards=Not read",
+      "Items=Not read",
+      "Places=Not read"
+    ],
+    "cards": [],
+    "listText": "No session, or the Kingdom Cards read did not answer. Nothing is shown.",
+    "controls": 0,
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-desktop-paid-member-cards-no-session.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-desktop-paid-member-cards-no-session-panel.png"
+  },
+  {
+    "view": "desktop",
+    "case": "paid-member-cards-failed",
+    "cardsMock": "fail",
+    "mockedTestData": true,
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers",
+      "GET /api/cards/me"
+    ],
+    "roomShown": true,
+    "title": "Kingdom Cards · Items & Places",
+    "subtitle": "This tracker covers Item and Place Kingdom Cards only. People cards and every other card type are not shown here. It reads the Kingdom Cards tracked for this signed-in session; it does not mint, buy, trade or connect any wallet.",
+    "counts": [
+      "Tracked Item & Place cards=Not read",
+      "Items=Not read",
+      "Places=Not read"
+    ],
+    "cards": [],
+    "listText": "No session, or the Kingdom Cards read did not answer. Nothing is shown.",
+    "controls": 0,
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-desktop-paid-member-cards-failed.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-desktop-paid-member-cards-failed-panel.png"
+  },
+  {
+    "view": "phone",
+    "case": "paid-member-mock-cards",
+    "cardsMock": "mock",
+    "mockedTestData": true,
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers",
+      "GET /api/cards/me"
+    ],
+    "roomShown": true,
+    "title": "Kingdom Cards · Items & Places",
+    "subtitle": "This tracker covers Item and Place Kingdom Cards only. People cards and every other card type are not shown here. It reads the Kingdom Cards tracked for this signed-in session; it does not mint, buy, trade or connect any wallet.",
+    "counts": [
+      "Tracked Item & Place cards=4",
+      "Items=2",
+      "Places=2"
+    ],
+    "cards": [
+      "MOCK Astera JournalItemType: knowledge · Status: unknown · Readiness: 60% · Quantity: 2 · Edition: MOCK first edition · Acquired: 2026-12-20 · Tracking: trackedMOCK item note: design every page.",
+      "MOCK Lulu custom hardcover journalItemType: knowledge · Status: unknown · Quantity: 1 · Acquired: 2026-12-22 · Tracking: tracked",
+      "MOCK Scroll Lite (MOCK SL)PlacePlace category: Ethereal · Type: Digital Space · Status: Accessible · Readiness: 80% · Tracking: trackedMOCK lore: an online Kingdom space.",
+      "MOCK Webverse library hallPlacePlace category: Real Life · Type: Public Building · Status: Accessible · Readiness: 100% · Tracking: trackedMOCK lore: a grand stone library hall."
+    ],
+    "listText": "MOCK Astera JournalItemType: knowledge · Status: unknown · Readiness: 60% · Quantity: 2 · Edition: MOCK first edition · Acquired: 2026-12-20 · Tracking: trackedMOCK item note: design every page.MOCK Lulu custom hardcover journalItemType: knowledge · Status: unknown · Quantity: 1 · Acquired: 2026-12-22 · Tracking: trackedMOCK Scroll Lite (MOCK SL)PlacePlace category: Ethereal · Type: Digital Space · Status: Accessible · Readiness: 80% · Tracking: trackedMOCK lore: an online Kingdom space.MOCK Webverse library hallPlacePlace category: Real Life · Type: Public Building · Status: Accessible · Readiness: 100% · Tracking: trackedMOCK lore: a grand stone library hall.",
+    "controls": 0,
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-phone-paid-member-mock-cards.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-phone-paid-member-mock-cards-panel.png"
+  },
+  {
+    "view": "phone",
+    "case": "paid-member-empty",
+    "cardsMock": "empty",
+    "mockedTestData": true,
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers",
+      "GET /api/cards/me"
+    ],
+    "roomShown": true,
+    "title": "Kingdom Cards · Items & Places",
+    "subtitle": "This tracker covers Item and Place Kingdom Cards only. People cards and every other card type are not shown here. It reads the Kingdom Cards tracked for this signed-in session; it does not mint, buy, trade or connect any wallet.",
+    "counts": [
+      "Tracked Item & Place cards=0",
+      "Items=0",
+      "Places=0"
+    ],
+    "cards": [],
+    "listText": "No Item or Place cards tracked yet.",
+    "controls": 0,
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-phone-paid-member-empty.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-phone-paid-member-empty-panel.png"
+  },
+  {
+    "view": "phone",
+    "case": "paid-member-cards-no-session",
+    "cardsMock": "no-session",
+    "mockedTestData": true,
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers",
+      "GET /api/cards/me"
+    ],
+    "roomShown": true,
+    "title": "Kingdom Cards · Items & Places",
+    "subtitle": "This tracker covers Item and Place Kingdom Cards only. People cards and every other card type are not shown here. It reads the Kingdom Cards tracked for this signed-in session; it does not mint, buy, trade or connect any wallet.",
+    "counts": [
+      "Tracked Item & Place cards=Not read",
+      "Items=Not read",
+      "Places=Not read"
+    ],
+    "cards": [],
+    "listText": "No session, or the Kingdom Cards read did not answer. Nothing is shown.",
+    "controls": 0,
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-phone-paid-member-cards-no-session.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-phone-paid-member-cards-no-session-panel.png"
+  },
+  {
+    "view": "phone",
+    "case": "paid-member-cards-failed",
+    "cardsMock": "fail",
+    "mockedTestData": true,
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers",
+      "GET /api/cards/me"
+    ],
+    "roomShown": true,
+    "title": "Kingdom Cards · Items & Places",
+    "subtitle": "This tracker covers Item and Place Kingdom Cards only. People cards and every other card type are not shown here. It reads the Kingdom Cards tracked for this signed-in session; it does not mint, buy, trade or connect any wallet.",
+    "counts": [
+      "Tracked Item & Place cards=Not read",
+      "Items=Not read",
+      "Places=Not read"
+    ],
+    "cards": [],
+    "listText": "No session, or the Kingdom Cards read did not answer. Nothing is shown.",
+    "controls": 0,
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-phone-paid-member-cards-failed.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/kingdom-cards-phone-paid-member-cards-failed-panel.png"
+  }
+]
