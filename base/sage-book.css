@@ -1,0 +1,350 @@
+/* Sage's floating book + the scroll (chat). No panels: text sits on the scene with a shadow. */
+:root { --ck-shadow: 0 1px 2px #000, 0 0 6px rgba(0,0,0,.95), 0 0 14px rgba(0,0,0,.7); }
+.sage-book {
+  position: fixed; z-index: 30; left: auto; top: auto; width: 56px; height: 56px; padding: 0; margin: 0;
+  border: 0; background: transparent; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  color: #e8c877; filter: drop-shadow(0 2px 6px rgba(0,0,0,.85)) drop-shadow(0 0 10px rgba(232,200,119,.35));
+  -webkit-tap-highlight-color: transparent;
+}
+.sage-book[hidden] { display: none; }
+.sage-book svg { width: 56px; height: 56px; display: block; pointer-events: none; }
+.sage-book .sage-crest { width: 56px; height: 56px; display: block; pointer-events: none; border-radius: 50%; }
+.sage-book:hover { filter: drop-shadow(0 2px 6px rgba(0,0,0,.85)) drop-shadow(0 0 14px rgba(255,217,138,.7)); }
+.sage-book:focus-visible { outline: 2px solid #ffd98a; outline-offset: 4px; border-radius: 10px; }
+.sage-book-dragging { cursor: grabbing; }
+.sage-book-hint {
+  position: absolute; right: 64px; top: 50%; transform: translateY(-50%); white-space: nowrap;
+  font: 600 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; color: #f3ead2; text-shadow: var(--ck-shadow); pointer-events: none;
+}
+.sage-book-used .sage-book-hint, .sage-open .sage-book-hint { display: none; }
+
+.sage-scroll {
+  position: fixed; z-index: 29; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+  background: transparent; border: 0; padding: 10px 4px; color: #f3ead2; text-shadow: var(--ck-shadow);
+}
+.sage-scroll[hidden] { display: none; }
+/* the scroll's two gold rods, top and bottom: no box between them */
+.scroll-rod { flex: 0 0 auto; height: 4px; border-radius: 2px; background: linear-gradient(90deg, rgba(201,164,76,0), #c9a44c 12%, #ffe3a0 50%, #c9a44c 88%, rgba(201,164,76,0)); box-shadow: 0 1px 4px rgba(0,0,0,.8); }
+.sage-scroll .sage-chat-note { margin: 0; font-size: 11px; color: #d9d2bf; opacity: .9; }
+.sage-scroll .sage-log { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; margin: 0; gap: 8px; scrollbar-width: thin; scrollbar-color: #6e5a2a transparent; }
+.sage-scroll .msg { background: transparent !important; padding: 2px 2px; max-width: 92%; color: #f6efdc; text-shadow: var(--ck-shadow); line-height: 1.45; }
+.sage-scroll .msg-sage { border-left: 2px solid rgba(232,200,119,.8); padding-left: 8px; }
+.sage-scroll .msg-you { color: #ffe3a0; text-align: right; border-right: 2px solid rgba(255,227,160,.6); padding-right: 8px; }
+.sage-scroll .msg a, .sage-scroll a { color: #ffd98a; }
+.sage-scroll .sage-form { flex: 0 0 auto; gap: 6px; align-items: flex-end; }
+.sage-scroll .sage-form input, .sage-scroll .sage-form textarea, .sage-scroll .sage-si-row input[type="text"], .sage-scroll .sage-si-row input[type="password"] {
+  background: transparent; border: 0; border-bottom: 1px solid rgba(232,200,119,.75); border-radius: 0; color: #fff8e6; text-shadow: var(--ck-shadow); padding: 8px 2px;
+}
+.sage-scroll input::placeholder, .sage-scroll textarea::placeholder { color: #d6cdb6; opacity: .85; }
+.sage-scroll .sage-form textarea {
+  /* 1 line at rest, grow upward to 5 lines, then scroll inside. field-sizing:content was growing sideways and clipping text. */
+  resize: none; overflow-x: hidden; overflow-y: auto;
+  min-height: calc(1.4em + 17px);
+  max-height: calc(1.4em * 5 + 17px);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  min-width: 0;
+  max-width: 100%;
+  field-sizing: fixed;
+}
+.sage-scroll .sage-form .btn { background: transparent; color: #ffd98a; border: 1px solid rgba(232,200,119,.8); text-shadow: var(--ck-shadow); padding: 6px 12px; }
+.sage-scroll .sage-si-row { margin: 0; font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.sage-scroll .guest-card { background: transparent; border: 0; padding: 0; margin: 0; font-size: 12px; color: #e6dfcb; }
+.sage-scroll .guest-card .coming { border: 0; padding: 0; }
+.sage-scroll .sage-layers { margin: 0; }
+.sage-scroll-close { position: absolute; top: 10px; right: 2px; background: transparent; border: 0; color: #ffd98a; font: 600 18px/1 system-ui, sans-serif; cursor: pointer; padding: 6px 8px; text-shadow: var(--ck-shadow); }
+.sage-scroll-close:focus-visible { outline: 2px solid #ffd98a; outline-offset: 1px; }
+.sage-scroll .sage-chat-note { padding-right: 28px; }
+.sage-scroll .si-badge { text-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .sage-book { transition: none; } }
+/* while the scroll is open, the page behind it steps back so the scroll's text reads cleanly */
+/* Focus mode (Saint Chevalier's rule, corrected 11:49 AM CT Nov 27): while Sage's chat scroll is open, the 3D webverse
+   (background, 3D Sage, the whole world) stays visible and interactive. Only the page's text/UI blocks are hidden:
+   Log in, Doors, the footer links (How to join, archetypes, Day-one seats, Party painting, FAQ, Full site, Privacy)
+   and the last-edited date. The top bar with Essence Tracks never goes away. X or Esc restores the text. */
+body.sage-open main { visibility: hidden; }
+body.sage-open #sage-scroll { visibility: visible; }
+/* the crest stays: it is the scroll's wax seal, docked on the top roller (sage-book.js dock()) */
+body.sage-open #sage-book { visibility: visible; z-index: 31; transition: left .35s ease, top .35s ease; }
+body.sage-open .ck-topbar { visibility: visible; }
+body.sage-open #sage-scroll {
+  /* wide screens: the parchment takes the right half; sage-3d.js eases Sage and the table into the centre of the left half (camera view-offset, ~0.4s). */
+  left: auto; right: 0; top: 52px; bottom: 0; transform: none;
+  width: 50%; max-width: none; max-height: none;
+  background: rgba(7, 7, 10, .58); border-radius: 10px; padding: 10px 12px;
+}
+@media (max-width: 899px) {
+  /* compact (narrow window or phone): the chat is fullscreen */
+  body.sage-open #sage-scroll { left: 0; right: 0; width: 100%; top: 48px; bottom: 0; height: auto !important; border-radius: 0; }
+}
+
+.sage-scroll #sage-si-key { background: transparent; border: 0; border-bottom: 1px solid rgba(232,200,119,.75); border-radius: 0; color: #fff8e6; }
+/* standalone basics so the book works on pages without base.css (e.g. /sage/) */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; padding: 0; border: 0; }
+.sage-scroll .sage-log { display: flex; flex-direction: column; min-height: 120px; }
+.sage-scroll .msg { margin: 0; white-space: pre-wrap; }
+.sage-scroll .msg-sage { align-self: flex-start; }
+.sage-scroll .msg-you { align-self: flex-end; }
+.sage-scroll .sage-form { display: flex; }
+.sage-scroll .sage-form input, .sage-scroll .sage-form textarea { flex: 1; min-width: 0; font: inherit; }
+/* font:inherit above would otherwise bring back the page line-height (1.5) and make a 5-line cap short. */
+.sage-scroll .sage-form textarea { line-height: 1.4; }
+.sage-scroll .btn { border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
+.sage-scroll .si-badge { display: inline-block; margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid #8f8a7c; color: #e6dfcb; vertical-align: middle; }
+.sage-scroll .si-badge.verified { border-color: #c9a44c; color: #0a0a0b; background: #c9a44c; font-weight: 700; }
+.sage-scroll :focus-visible { outline: 2px solid #ffd98a; outline-offset: 2px; }
+/* Talk-to-edit preview (sage-edits.js): same clear, boxless look as the scroll. */
+.sage-scroll .sage-edit-card { border-left: 2px solid rgba(232,200,119,.9); padding-left: 8px; }
+.sage-scroll .sage-edit-title { margin: 0 0 4px; font-weight: 700; color: #ffe3a0; }
+.sage-scroll .sage-edit-where, .sage-scroll .sage-edit-knight, .sage-scroll .sage-edit-result { margin: 4px 0; }
+.sage-scroll .sage-edit-diff, .sage-scroll .sage-edit-reasons { margin: 4px 0; padding-left: 18px; }
+.sage-scroll .sage-edit-path { display: block; font: 600 12px/1.3 ui-monospace, monospace; color: #e8c877; }
+.sage-scroll .sage-edit-diff del { display: block; color: #f3b0a0; text-decoration: line-through; }
+.sage-scroll .sage-edit-diff ins { display: block; color: #c8f0b0; text-decoration: none; }
+.sage-scroll .sage-edit-actions { display: flex; gap: 8px; margin: 6px 0 2px; }
+.sage-scroll .sage-edit-actions .btn, .sage-scroll .sage-edit-login .btn { background: transparent; color: #ffd98a; border: 1px solid rgba(232,200,119,.8); text-shadow: var(--ck-shadow); padding: 6px 12px; cursor: pointer; }
+.sage-scroll .sage-edit-login { display: flex; gap: 8px; align-items: center; }
+.sage-scroll .sage-edit-login input { flex: 1 1 auto; background: transparent; border: 0; border-bottom: 1px solid rgba(232,200,119,.75); color: #fff8e6; padding: 6px 2px; }
+.sage-scroll .sage-edit-plan summary { cursor: pointer; color: #ffd98a; }
+.sage-scroll .sage-edit-label { display: block; font-weight: 700; color: #ffe3a0; }
+.sage-scroll .sage-edit-path { opacity: .6; font-weight: 400; font-size: 11px; }
+.sage-scroll .sage-edit-choices { display: flex; flex-direction: column; gap: 6px; margin: 4px 0; }
+.sage-scroll .sage-edit-choice { text-align: left; background: transparent; color: #f6efdc; border: 1px solid rgba(232,200,119,.6); padding: 6px 10px; cursor: pointer; text-shadow: var(--ck-shadow); }
+.sage-scroll .sage-edit-choice .sage-edit-current { display: block; font-size: 12px; opacity: .85; }
+.sage-scroll .sage-edit-ask .btn-quiet { align-self: flex-start; background: transparent; color: #ffd98a; border: 0; text-decoration: underline; cursor: pointer; }
+
+.sage-scroll .sage-chat-note,
+.sage-scroll .guest-card,
+.sage-scroll .sage-si-row,
+.sage-scroll .sage-layers { display: none; }
+/* infinite chat log: keeps every message, scrolls by wheel / trackpad / touch / PageUp-PageDown, input row stays pinned */
+.sage-scroll .sage-log { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scroll-behavior: auto; }
+.sage-scroll .sage-log:focus-visible { outline: 1px solid rgba(232,200,119,.6); outline-offset: 2px; }
+body.sage-open #sage-scroll { height: auto; }
+body.sage-open #sage-scroll .sage-log { flex: 1 1 auto; min-height: 120px; max-height: none; }
+body.sage-open #sage-scroll .sage-form, body.sage-open #sage-scroll .sl-panel { flex: 0 0 auto; }
+body.sage-open #sage-scroll .sl-panel[open] { max-height: 45%; overflow-y: auto; overscroll-behavior: contain; }
+/* keep the close X clear of the conversation's top line */
+body.sage-open #sage-scroll .sage-log, .sage-scroll .sage-log { margin-top: 30px; }
+
+/* Suggested questions: fill the input; the visitor still presses Send. */
+.sage-scroll .sage-hints { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.sage-hints button {
+  background: transparent; color: #ffd98a; border: 1px solid rgba(232,200,119,.65);
+  border-radius: 999px; padding: 4px 10px; font: 600 12px/1.2 system-ui, sans-serif;
+  cursor: pointer; text-shadow: var(--ck-shadow);
+}
+.sage-hints button:focus-visible { outline: 2px solid #ffd98a; outline-offset: 2px; }
+body.sage-open #sage-scroll .sage-hints { flex: 0 0 auto; }
+
+/* ===== The seal's parchment scroll (Saint Chevalier, Nov 28): pressing the crest unrolls a parchment scroll that hangs from the seal;
+   the chat (input, dictation, Send, quick questions, Sage's Library) lives on it; closing rolls it back up into the seal. ===== */
+body.sage-open #sage-scroll {
+  padding: 10px 18px; border-radius: 0; color: #2b1d0e; text-shadow: none; overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255,250,232,.55), rgba(255,250,232,0) 70%) center / calc(100% - 14px) calc(100% - 16px) no-repeat,
+    radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 62%, rgba(120,78,30,.35) 100%) center / calc(100% - 14px) calc(100% - 16px) no-repeat,
+    linear-gradient(90deg, #d9bf88, #efdcae 8%, #f3e4bd 50%, #ecd7a6 92%, #d4b77c) center / calc(100% - 14px) calc(100% - 16px) no-repeat;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.6));
+}
+body.sage-open #sage-scroll .scroll-rod {
+  height: 12px; border-radius: 6px; margin: -10px -18px 2px; box-shadow: 0 2px 4px rgba(0,0,0,.45);
+  background: linear-gradient(180deg, #8a5a26, #c9944f 35%, #6e4119 70%, #4a2a0f);
+}
+body.sage-open #sage-scroll .scroll-rod:last-child { margin: 2px -18px -10px; }
+body.sage-open #sage-scroll .msg { color: #2b1d0e; text-shadow: none; }
+body.sage-open #sage-scroll .msg-sage { border-left-color: #8a5a1c; }
+body.sage-open #sage-scroll .msg-you { color: #5a1f12; border-right-color: rgba(122,36,20,.6); }
+body.sage-open #sage-scroll a, body.sage-open #sage-scroll .msg a { color: #7a2414; }
+body.sage-open #sage-scroll .sage-form input, body.sage-open #sage-scroll .sage-form textarea, body.sage-open #sage-scroll .sage-edit-login input { color: #2b1d0e; text-shadow: none; border-bottom-color: #8a5a1c; }
+body.sage-open #sage-scroll input::placeholder, body.sage-open #sage-scroll textarea::placeholder { color: #6b5a3e; }
+body.sage-open #sage-scroll .btn, body.sage-open #sage-scroll .sage-form .btn, body.sage-open #sage-scroll .sage-hints button,
+body.sage-open #sage-scroll .sage-edit-actions .btn, body.sage-open #sage-scroll .sage-edit-choice { color: #6b1d12; border-color: rgba(122,72,28,.75); text-shadow: none; background: rgba(255,248,228,.35); }
+body.sage-open #sage-scroll .sage-scroll-close { color: #6b1d12; text-shadow: none; top: 12px; right: 12px; }
+body.sage-open #sage-scroll .sage-edit-title, body.sage-open #sage-scroll .sage-edit-label { color: #5a1f12; }
+body.sage-open #sage-scroll .sage-edit-path { color: #6b4a1c; }
+body.sage-open #sage-scroll .sage-log { scrollbar-color: #9a7a44 transparent; }
+body.sage-open #sage-scroll :focus-visible { outline-color: #7a2414; }
+body.sage-open #sage-scroll .sl-panel { background: rgba(255,250,236,.45); border-color: rgba(122,72,28,.5); color: #2b1d0e; }
+body.sage-open #sage-scroll .sl-panel > summary, body.sage-open #sage-scroll .sl-propose summary { color: #6b1d12; }
+body.sage-open #sage-scroll .sl-note, body.sage-open #sage-scroll .sl-small, body.sage-open #sage-scroll .sl-reason { color: #4a3a22; }
+body.sage-open #sage-scroll .sl-panel input, body.sage-open #sage-scroll .sl-panel textarea { background: #fffaf0; color: #2b1d0e; border-color: #a88a52; }
+body.sage-open #sage-scroll .sl-btn { background: #6b1d12; color: #f8ecd0; border-color: #4a120a; }
+body.sage-open #sage-scroll .sl-answer { background: rgba(122,72,28,.08); border-left-color: #8a5a1c; }
+body.sage-open #sage-scroll .sl-src { color: #6b5a3e; }
+body.sage-open #sage-scroll .sl-written, body.sage-open #sage-scroll .sl-queued { color: #2f6a25; }
+body.sage-open #sage-scroll .sl-rejected, body.sage-open #sage-scroll .sl-refused, body.sage-open #sage-scroll .sl-error { color: #8a2a14; }
+body.sage-open #sage-scroll .sl-flagged { color: #7a5a10; }
+/* unroll from the seal: the paper reveals top-down while the lower roller travels down; rolling up is the reverse */
+@keyframes sage-unroll { from { clip-path: inset(0 0 calc(100% - 14px) 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes sage-rollup { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 calc(100% - 14px) 0); } }
+@keyframes sage-rod-down { from { top: 0; } to { top: calc(100% - 12px); } }
+@keyframes sage-rod-up { from { top: calc(100% - 12px); } to { top: 0; } }
+body.sage-open #sage-scroll.sage-unrolling { animation: sage-unroll .52s cubic-bezier(.3,.7,.3,1) .28s both; } /* waits for the seal to dock */
+body.sage-open #sage-scroll.sage-rolling-up { animation: sage-rollup .52s cubic-bezier(.6,0,.8,.4) both; }
+body.sage-open #sage-scroll.sage-unrolling::after, body.sage-open #sage-scroll.sage-rolling-up::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 12px; border-radius: 6px; pointer-events: none;
+  background: linear-gradient(180deg, #8a5a26, #c9944f 35%, #6e4119 70%, #4a2a0f); box-shadow: 0 2px 4px rgba(0,0,0,.45);
+}
+body.sage-open #sage-scroll.sage-unrolling::after { animation: sage-rod-down .52s cubic-bezier(.3,.7,.3,1) .28s both; }
+body.sage-open #sage-scroll.sage-rolling-up::after { animation: sage-rod-up .52s cubic-bezier(.6,0,.8,.4) both; }
+body.sage-open #sage-scroll.sage-unrolling .scroll-rod:last-child, body.sage-open #sage-scroll.sage-rolling-up .scroll-rod:last-child { visibility: hidden; }
+@media (min-width: 900px) { body.sage-open #sage-scroll { top: 64px; } }
+@media (max-width: 899px) {
+  body.sage-open #sage-scroll { padding: 10px 14px; }
+  body.sage-open #sage-scroll .scroll-rod { margin-left: -14px; margin-right: -14px; }
+  body.sage-open #sage-scroll .sage-form { flex-wrap: wrap; }
+  body.sage-open #sage-scroll .sage-form textarea { flex: 1 0 100%; order: -1; }
+}
+@media (prefers-reduced-motion: reduce) { body.sage-open #sage-scroll.sage-unrolling, body.sage-open #sage-scroll.sage-rolling-up { animation: none; } body.sage-open #sage-book { transition: none; } }
+
+/* ===== Snow-globe chat (Saint Chevalier, Nov 28): on a small screen the crest is replaced by a live glass orb of Sage and her room. ===== */
+#sage-globe { display: none; }
+#ckw-yard { clip-path: inset(0); }
+body.sage-globe #ckw-yard { clip-path: var(--sage-globe-clip, circle(62px at 50% 80px)); transition: clip-path .45s ease; }
+body.sage-globe-out #ckw-yard { clip-path: inset(0); transition: clip-path .45s ease; }
+body.sage-globe #ckw-yard-label { visibility: hidden; }
+body.sage-globe #sage-book { visibility: hidden !important; pointer-events: none; }
+body.sage-globe #sage-globe { display: block; }
+body.sage-globe #sage-scroll {
+  --globe-size: min(128px, 30vw);
+  --globe-top: 4px;
+  --globe-well: calc(var(--globe-top) + var(--globe-size) - 18px);
+  background: none;
+  filter: none;
+  overflow: hidden;
+}
+/* parchment hangs from the roller under the orb, leaving a clear hole for the 3D view */
+body.sage-globe #sage-scroll::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  top: var(--globe-well);
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255,250,232,.55), rgba(255,250,232,0) 70%) center / calc(100% - 14px) calc(100% - 16px) no-repeat,
+    radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 62%, rgba(120,78,30,.35) 100%) center / calc(100% - 14px) calc(100% - 16px) no-repeat,
+    linear-gradient(90deg, #d9bf88, #efdcae 8%, #f3e4bd 50%, #ecd7a6 92%, #d4b77c) center / calc(100% - 14px) calc(100% - 16px) no-repeat;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.6));
+}
+body.sage-globe #sage-scroll > *:not(#sage-globe):not(.sage-scroll-close) { position: relative; z-index: 1; }
+body.sage-globe #sage-scroll .scroll-rod:first-child { margin-top: calc(var(--globe-well) - 2px); margin-bottom: 6px; }
+body.sage-globe #sage-scroll .sage-scroll-close { position: absolute; top: calc(var(--globe-well) + 6px); right: 10px; z-index: 3; }
+#sage-globe {
+  position: absolute;
+  top: var(--globe-top, 8px);
+  left: 50%;
+  width: var(--globe-size, 124px);
+  height: var(--globe-size, 124px);
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 50%;
+}
+body.sage-globe #sage-globe { display: block; position: absolute; z-index: 2; animation: sage-globe-pop .45s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes sage-globe-pop { from { transform: translateX(-50%) scale(.72); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+.sage-globe-glass {
+  position: absolute; inset: -3px;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 3px solid rgba(212, 176, 96, .92);
+  box-shadow:
+    0 0 0 2px rgba(74, 42, 12, .7),
+    0 6px 16px rgba(0,0,0,.55),
+    inset 0 0 14px rgba(180, 220, 255, .16),
+    inset -8px -12px 18px rgba(16, 24, 40, .28);
+  background: radial-gradient(circle at 30% 22%, rgba(255,255,255,.58) 0, rgba(255,255,255,.14) 16%, transparent 40%);
+}
+.sage-globe-sparkles { position: absolute; inset: 8px; border-radius: 50%; pointer-events: none; overflow: hidden; }
+.sage-globe-sparkles i {
+  position: absolute; width: 3px; height: 3px; border-radius: 50%;
+  background: #fff8dc; box-shadow: 0 0 5px 1px rgba(255, 236, 180, .85);
+  opacity: .0; animation: sage-sparkle 5.6s ease-in-out infinite;
+}
+.sage-globe-sparkles i:nth-child(1) { left: 18%; top: 28%; animation-delay: 0s; }
+.sage-globe-sparkles i:nth-child(2) { left: 72%; top: 22%; animation-delay: 1.4s; background: #ffe9a8; }
+.sage-globe-sparkles i:nth-child(3) { left: 62%; top: 68%; animation-delay: 2.6s; }
+.sage-globe-sparkles i:nth-child(4) { left: 28%; top: 74%; animation-delay: 3.8s; background: #e8f4ff; }
+@keyframes sage-sparkle {
+  0%, 100% { opacity: 0; transform: translate(0, 0) scale(.6); }
+  30% { opacity: .9; transform: translate(4px, -6px) scale(1); }
+  70% { opacity: .35; transform: translate(-3px, -11px) scale(.8); }
+}
+@keyframes sage-globe-unroll { from { clip-path: inset(0 0 calc(100% - 148px) 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes sage-globe-rollup { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 calc(100% - 148px) 0); } }
+body.sage-globe #sage-scroll.sage-unrolling { animation: sage-globe-unroll .48s cubic-bezier(.3,.7,.3,1) both; }
+body.sage-globe #sage-scroll.sage-rolling-up { animation: sage-globe-rollup .45s cubic-bezier(.6,0,.8,.4) both; }
+body.sage-globe #sage-scroll.sage-unrolling::after,
+body.sage-globe #sage-scroll.sage-rolling-up::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  body.sage-globe #ckw-yard, body.sage-globe-out #ckw-yard { transition: none; }
+  body.sage-globe #sage-globe { animation: none; }
+  .sage-globe-sparkles i { animation: none; opacity: .55; }
+}
+
+/* Public door offer chip under Sage's reply (tapping sends "yes, tell me more") */
+.sage-scroll .msg-offer, #sage-log .msg-offer { border: 0 !important; padding: 0 0 0 10px !important; background: transparent !important; }
+.offer-chip { font: inherit; font-size: 13px; line-height: 1.3; text-align: left; cursor: pointer; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid rgba(232,200,119,.75); background: rgba(20,16,10,.45); color: #f3dfa6; max-width: 100%; white-space: normal; }
+.offer-chip:hover, .offer-chip:focus-visible { background: rgba(201,164,76,.22); outline: none; border-color: #e8c877; }
+body.sage-open #sage-scroll .offer-chip { color: #6b1d12; border-color: rgba(122,72,28,.75); background: rgba(255,248,228,.45); text-shadow: none; }
+body.sage-open #sage-scroll .offer-chip:hover, body.sage-open #sage-scroll .offer-chip:focus-visible { background: rgba(255,240,200,.8); }
+/* Inline Sage offer card: one offer at a time, with a quiet "Not interested" control */
+.msg-offer-card { display: flex; }
+.offer-card-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%;
+  padding: 7px 9px; border: 1px solid rgba(232,200,119,.4); border-radius: 12px; background: rgba(0,0,0,.18); }
+body.sage-open #sage-scroll .offer-card-inline { border-color: rgba(122,72,28,.45); background: rgba(255,248,228,.35); }
+/* "Not interested" beside an offer (quiet, never louder than the offer itself) */
+.mute-chip { font-size: 12px; padding: 5px 10px; margin-left: 0; opacity: .86; border-style: dashed; min-height: 28px; }
+.mute-chip:hover, .mute-chip:focus-visible { opacity: 1; }
+.msg-buy .buy-chip + .mute-chip, .msg-buy .gated-chip + .mute-chip, .msg-offer .offer-chip + .mute-chip { margin-right: 0; }
+.gated-chip { text-decoration: none; display: inline-block; }
+
+/* Chat next steps, essence line, long words (2026-12-10 playtest) */
+.sage-scroll .msg { overflow-wrap: anywhere; }
+.sage-scroll .msg-essence { align-self: flex-end; font-size: 12.5px; opacity: .85; font-style: italic; padding-right: 8px; }
+body.sage-open #sage-scroll .msg-essence { color: #6b4a14; }
+.sage-scroll .msg-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.offer-chip.step-chip { text-decoration: none; display: inline-block; }
+@keyframes ck-essence-pulse { 0% { transform: scale(1); } 40% { transform: scale(1.35); color: #ffd98a; } 100% { transform: scale(1); } }
+#essence-count { display: inline-block; }
+#essence-count.essence-pulse { animation: ck-essence-pulse .8s ease-out; }
+@media (prefers-reduced-motion: reduce) { #essence-count.essence-pulse { animation: none; } }
+
+/* Sage Web Search (2026-12-13): source links under Sage's answer, on the parchment scroll (and its dark default) */
+.sage-scroll .msg-source { background: rgba(0,0,0,.25); border-color: rgba(232,200,119,.55); }
+body.sage-open #sage-scroll .msg-source { background: rgba(255,248,228,.5); border-color: rgba(122,72,28,.6); color: #6b1d12; }
+body.sage-open #sage-scroll .msg-source:hover, body.sage-open #sage-scroll .msg-source:focus-visible { border-color: #7a2414; background: rgba(255,248,228,.85); }
+
+/* Universe item finder + Kingdom community catalogue (2026-12-13): result cards under Sage's reply */
+.sage-scroll .msg-find { display: flex; flex-direction: column; gap: 6px; align-self: stretch; padding: 8px 10px; border: 1px solid rgba(232,200,119,.45); border-radius: 10px; background: rgba(0,0,0,.22); font-size: 13.5px; }
+.msg-find .find-head { font-weight: 700; letter-spacing: .02em; opacity: .9; margin-top: 2px; }
+.msg-find .find-card { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(232,200,119,.3); }
+.msg-find .find-community { border-style: solid; border-color: rgba(120,200,140,.6); }
+.msg-find .find-tag { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .8; }
+.msg-find .find-why, .msg-find .find-note, .msg-find .find-price, .msg-find .find-count { font-size: 12.5px; opacity: .92; }
+.msg-find .find-note { font-style: italic; }
+.msg-find .find-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; }
+.msg-find .find-buy { text-decoration: none; display: inline-block; }
+.msg-find .find-quiet { font-size: 12px; opacity: .85; }
+.msg-find .find-disclaimer { font-size: 11.5px; opacity: .75; }
+.msg-find .find-form { display: flex; flex-direction: column; gap: 5px; }
+.msg-find .find-form input, .msg-find .find-form textarea { font: inherit; font-size: 13px; padding: 5px 7px; border-radius: 6px; border: 1px solid rgba(232,200,119,.5); background: rgba(255,255,255,.92); color: #222; width: 100%; box-sizing: border-box; }
+body.sage-open #sage-scroll .msg-find { background: rgba(255,248,228,.55); border-color: rgba(122,72,28,.5); color: #3d2a12; }
+.msg-find .find-steps { margin: 4px 0 2px 18px; padding: 0; font-size: 12.5px; }
+.msg-find .find-assist-panel { border-top: 1px dashed rgba(232,200,119,.45); padding-top: 6px; margin-top: 4px; }
+/* Short landscape phones (2026-12-13 emulation pass: iPhone 14 / Pixel 7 landscape, 340-360 px tall): the footer blocks pushed the input
+   off the bottom of the open chat. Here the log takes the room, the quick chips scroll sideways, and the extras step out of the way. */
+@media (max-height: 520px) and (orientation: landscape) {
+  body.sage-open #sage-scroll { top: 40px; padding: 4px 14px; gap: 4px; }
+  body.sage-open #sage-scroll .sage-log { min-height: 0; margin-top: 6px; }
+  body.sage-open #sage-scroll .sage-chat-note, body.sage-open #sage-scroll .sage-si-row, body.sage-open #sage-scroll .guest-card,
+  body.sage-open #sage-scroll .sage-layers, body.sage-open #sage-scroll > details { display: none; }
+  body.sage-open #sage-scroll .sage-hints { flex-wrap: nowrap; overflow-x: auto; flex: 0 0 auto; }
+  body.sage-open #sage-scroll .sage-hints button { flex: 0 0 auto; }
+  body.sage-open #sage-scroll .sage-form { flex-wrap: nowrap; }
+  body.sage-open #sage-scroll .sage-form textarea { flex: 1 1 auto; order: 0; min-width: 0; }
+}

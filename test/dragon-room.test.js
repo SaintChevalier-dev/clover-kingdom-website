@@ -1,0 +1,196 @@
+"use strict";
+// DRAGON's private room (/dragon/, Room 3, the owner only), local build 2026-12-26. Records: Saint Chevalier.
+const { readFileSync, readdirSync } = require("node:fs");
+const { join } = require("node:path");
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const root = join(__dirname, "..");
+const read = (p) => readFileSync(join(root, p), "utf8");
+const D = require(join(root, "dragon", "dragon.js"));
+
+test("the room page exists, loads its own gate and scripts, is noindex, and shows DRAGON and Saint Chevalier", () => {
+  const html = read("dragon/index.html");
+  for (const s of ["/dragon/gate.js", "/dragon/dragon.js", "/dragon/room.js", "/dragon/dragon.css", "/my-cave/room-bar.js"]) assert.ok(html.includes(s), s);
+  assert.ok(html.indexOf("/dragon/gate.js") < html.indexOf("<body"), "the gate runs in the head");
+  assert.match(html, /<html lang="en" data-dragon-gate="pending">/);
+  assert.match(html, /<main class="dg-room" id="dg-room" hidden>/, "the room is hidden until the gate opens it");
+  assert.match(read("dragon/dragon.css"), /html\[data-dragon-gate="pending"\] body \{ visibility: hidden; \}/);
+  assert.match(html, /noindex, nofollow/);
+  assert.match(html, /href="\/" id="dg-back-hall">Back to the Webverse hall/);
+  for (const who of ["DRAGON", "Saint Chevalier"]) assert.match(html, new RegExp("<h2>" + who + "<\\/h2>"));
+  for (const id of ["dg-wallets", "dg-cal-upcoming", "dg-cal-past", "dg-doors", "dg-locks", "dg-teks"]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.doesNotMatch(html, /guest-stay\.js/);
+});
+
+test("CSP stays tight: own scripts only, reads only the login service, no forms, no frames", () => {
+  const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(read("dragon/index.html"))[1];
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /script-src 'self' https:\/\/static\.cloudflareinsights\.com;/);
+  assert.match(csp, /connect-src https:\/\/cloudflareinsights\.com 'self' https:\/\/auth\.cloverkingdom\.net;/);
+  assert.match(csp, /form-action 'none'/); assert.match(csp, /frame-src 'none'/); assert.match(csp, /object-src 'none'/);
+  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|\*/);
+});
+
+test("only the owner enters: isOwner === true from the server, signed in, not locked", () => {
+  assert.deepEqual(D.accessDecision({ signedIn: true, isOwner: true }), { allowed: true, tier: "Owner", reason: "owner-room" });
+  assert.equal(D.accessDecision({ signedIn: true, isOwner: true, membershipPaid: true, staff: "admin" }).allowed, true);
+});
+
+test("Admin, Moderator, paid Member, logged-in, Guest, locked and look-alike owner fields are all refused", () => {
+  const refused = [null, undefined, {}, "owner", { signedIn: false, isOwner: true }, { isOwner: true },
+    { signedIn: true }, { signedIn: true, membershipPaid: true }, { signedIn: true, webverse: true, mode: "member" },
+    { signedIn: true, staff: "admin", tier: "admin", webverse: true, mode: "member" }, { signedIn: true, staff: "moderator", tier: "moderator" },
+    { signedIn: true, tier: "owner" }, { signedIn: true, role: "owner" }, { signedIn: true, owner: true }, { signedIn: true, isOwner: "true" }, { signedIn: true, isOwner: 1 },
+    { signedIn: "true", isOwner: true }, { signedIn: true, isOwner: true, guestLocked: true }, { signedIn: true, isOwner: true, banned: true },
+    { signedIn: true, capabilities: { memberRooms: true } }];
+  for (const me of refused) assert.equal(D.accessDecision(me).allowed, false, JSON.stringify(me));
+  assert.equal(D.accessDecision({ signedIn: true, staff: "admin" }).reason, "owner-only");
+});
+
+async function runGate(me, opts = {}) {
+  const calls = { replace: null, store: {}, fetched: [] };
+  const html = { attrs: { "data-dragon-gate": "pending" }, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; } };
+  const room = { hidden: true };
+  let onReady = null;
+  const doc = { readyState: "loading", documentElement: html, getElementById: (id) => (id === "dg-room" ? room : null),
+    addEventListener: (type, fn) => { if (type === "DOMContentLoaded") onReady = fn; }, dispatchEvent: () => true };
+  const ctx = { window: { CKWDragonRoom: D }, document: doc, CustomEvent: function () {},
+    location: { replace: (u) => { calls.replace = u; }, search: "" },
+    sessionStorage: { setItem: (k, v) => { calls.store[k] = v; } },
+    fetch: (u, o) => { calls.fetched.push([u, o && o.method]); return opts.fail ? Promise.reject(new Error("offline")) : Promise.resolve({ json: () => opts.badJson ? Promise.reject(new Error("x")) : Promise.resolve(me) }); } };
+  vm.createContext(ctx);
+  vm.runInContext(read("dragon/gate.js"), ctx);
+  onReady();
+  await new Promise((r) => setTimeout(r, 5));
+  calls.roomShown = !room.hidden; calls.gate = html.attrs["data-dragon-gate"];
+  return calls;
+}
+
+test("gate: the owner stays and the room is shown; the gate reads /api/me?quiet=1 with GET only", async () => {
+  const c = await runGate({ signedIn: true, isOwner: true });
+  assert.equal(c.replace, null); assert.equal(c.roomShown, true); assert.equal(c.gate, "open");
+  assert.deepEqual(c.fetched, [["https://auth.cloverkingdom.net/api/me?quiet=1", undefined]]);
+});
+
+test("gate: everyone else, an offline login service, and a broken answer are sent back to / with the DRAGON notice", async () => {
+  for (const me of [null, { signedIn: false }, { signedIn: true, membershipPaid: true }, { signedIn: true, staff: "admin", tier: "admin", webverse: true }, { signedIn: true, staff: "moderator" }]) {
+    const c = await runGate(me);
+    assert.equal(c.replace, "/?roomNotice=dragon", JSON.stringify(me));
+    assert.equal(c.roomShown, false); assert.equal(c.gate, "pending");
+    assert.match(c.store["ckw.roomNotice"], /private to the owner/);
+  }
+  assert.equal((await runGate(null, { fail: true })).replace, "/?roomNotice=dragon");
+  assert.equal((await runGate(null, { badJson: true })).replace, "/?roomNotice=dragon");
+});
+
+test("the Webverse hall knows the DRAGON notice, and the cache pin moved with it", () => {
+  const n = read("base/room-notice.js");
+  assert.match(n, /dragon: "DRAGON's room is private to the owner\. You were brought back to the Webverse hall\."/);
+  assert.match(n, /valhalla: "Valhalla's roadmap room is for Members, Moderators and Admins/);
+  assert.match(read("index.html"), /\/base\/room-notice\.js\?v=2/);
+  assert.equal(D.NOTICE_TEXT, "DRAGON's room is private to the owner. You were brought back to the Webverse hall.");
+});
+
+test("money calendar: only money posts, archived dropped, sorted ahead / past around today (CT date)", () => {
+  const posts = [
+    { id: "a", post_date: "2026-12-12", kind: "milestone", title: "Webverse Phase 1 is Live", body: "$33/mo Clover Kingdom Membership", visibility: "public" },
+    { id: "b", post_date: "2026-12-30", kind: "drop", title: "SME Pack drop", body: "", visibility: "member" },
+    { id: "c", post_date: "2026-12-28", kind: "event", title: "Movie night", body: "popcorn", visibility: "public" },
+    { id: "d", post_date: "2026-12-27", event_date: "2027-01-05", kind: "event", title: "Stripe Tax filing check", body: "" },
+    { id: "e", post_date: "2026-12-29", kind: "drop", title: "Archived drop", archived: 1 },
+    { id: "f", post_date: "not-a-date", kind: "drop", title: "bad date" },
+  ];
+  const cal = D.moneyCalendar(posts, "2026-12-26");
+  assert.deepEqual(cal.upcoming.map((i) => i.id), ["b", "d"]);
+  assert.deepEqual(cal.past.map((i) => i.id), ["a"]);
+  assert.equal(cal.upcoming[0].visibility, "Members"); assert.equal(cal.past[0].visibility, "Guests");
+  assert.equal(cal.upcoming[1].date, "2027-01-05", "event_date wins over post_date");
+  assert.deepEqual(D.moneyCalendar(null, "x"), { upcoming: [], past: [] });
+  assert.equal(D.isMoneyPost({ title: "Movie night", body: "popcorn" }), false);
+});
+
+test("wallets: whole, non-negative numbers only; no session means 'Not read', never a made-up balance", () => {
+  const rows = D.walletRows({ signedIn: true, held_ess: 0, seat_essence: 12.9, tier: "Seed", hasRow: false });
+  assert.deepEqual(rows.map((r) => r.value), ["0", "12 Seed", "None yet"]);
+  assert.equal(D.walletRows({ signedIn: true, held_ess: -5, seat_essence: "NaN" })[0].value, "0");
+  assert.equal(D.walletRows({ signedIn: false })[0].value, "Not read");
+  assert.equal(D.walletRows(null)[0].value, "Not read");
+});
+
+test("money doors: live non-template offers with an https buy.stripe.com link only", () => {
+  const doors = D.moneyDoors([
+    { id: "book", name: "Book", state: "live", kind: "scroll", priceLabel: "$33", buyUrl: "https://buy.stripe.com/14A8wP5LsfSEgbU5Ncbsc0b" },
+    { id: "dfy-si-setup", name: "Done-For-You Connected SI Archetype Setup", state: "live", kind: "service", priceCents: 50000, buyUrl: "https://buy.stripe.com/aFafZh2zg6i48Js1wWbsc0d" },
+    { id: "membership", name: "Membership", state: "live", kind: "membership", priceCents: 3300, interval: "month", buyUrl: "https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c" },
+    { id: "tpl", name: "Template", state: "staged", kind: "grok_bot_template", buyUrl: null },
+    { id: "evil", name: "Evil", state: "live", kind: "scroll", buyUrl: "javascript:alert(1)" },
+    { id: "http", name: "Plain", state: "live", kind: "scroll", buyUrl: "http://buy.stripe.com/x" },
+    { id: "other", name: "Other", state: "live", kind: "scroll", buyUrl: "https://buy.stripe.com.evil.example/x" },
+  ]);
+  assert.deepEqual(doors.map((d) => d.id), ["book", "dfy-si-setup", "membership"]);
+  assert.deepEqual(doors.map((d) => d.price), ["$33", "$500", "$33/mo"]);
+  assert.deepEqual(D.moneyDoors(undefined), []);
+});
+
+test("read-only: the room only GETs; no write method, no storage, no innerHTML, no eval", () => {
+  for (const f of ["dragon/dragon.js", "dragon/gate.js", "dragon/room.js"]) {
+    const s = read(f);
+    assert.doesNotMatch(s, /method:\s*"(POST|PUT|PATCH|DELETE)"|"POST"|"PATCH"|"DELETE"|"PUT"/, f);
+    assert.doesNotMatch(s, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage/, f);
+  }
+  const room = read("dragon/room.js");
+  assert.deepEqual([...room.matchAll(/get\("([^"]+)"\)/g)].map((m) => m[1]), ["/api/ess/me", "/api/calendar/posts", "/api/offers"]);
+  assert.match(room, /method: "GET", credentials: "include", cache: "no-store"/);
+  assert.doesNotMatch(read("dragon/index.html"), /<form|<input|<textarea|onclick=|<script>[^<]/i);
+});
+
+test("zero secrets, Saint Chevalier only on records, Scroll stays private, official words only", () => {
+  const files = readdirSync(join(root, "dragon")).map((f) => "dragon/" + f); /* the room's own files (this test file names the patterns it hunts for) */
+  for (const f of files) {
+    const s = read(f);
+    assert.doesNotMatch(s, /sk_live_|sk_test_|rk_live_|whsec_|pk_live_|Bearer |api[_-]?key\s*[:=]/i, f);
+    assert.doesNotMatch(s, /[A-Z0-9_]*(SECRET|TOKEN|PASSWORD)[A-Z0-9_]*\s*[:=]/, f);
+    assert.doesNotMatch(s, /\bJacob\b|jacobchevalier|hotmail|Wizard King/i, f);
+    assert.doesNotMatch(s, /chevalierlabs|scroll lite|scrollasi|base44|Paragon|[A-Z]:\\\\Kingdom/i, f);
+    assert.doesNotMatch(s, /\bcanon(ical)?\b|dogfood/i, f);
+  }
+});
+
+test("the private room is not advertised: no sitemap, no public nav, no room-bar link", () => {
+  assert.doesNotMatch(read("sitemap.xml"), /dragon/i);
+  assert.doesNotMatch(read("index.html"), /href="\/dragon\/"/);
+  assert.doesNotMatch(read("my-cave/room-bar.js"), /\/dragon\//);
+  assert.doesNotMatch(read("llms.txt"), /\/dragon\//);
+});
+
+test("money gates and money teks are written and complete (four lanes)", () => {
+  assert.deepEqual(D.LOCKS.map((l) => l.id), ["supply", "mk-map", "first-sale", "no-live-acts", "ess-nature"]);
+  assert.match(D.LOCKS.find((l) => l.id === "no-live-acts").detail, /Saint Chevalier's typed yes/);
+  assert.deepEqual(D.MONEY_TEKS.map((t) => t.lane), ["How money comes in", "Where it sits", "How it moves", "What it gets spent on"]);
+});
+
+test("room UI renders from fake reads in a tiny DOM and never touches the network beyond the three GETs", async () => {
+  const nodes = {};
+  const mk = (tag) => ({ tagName: tag, children: [], className: "", textContent: "", get firstChild() { return this.children[0] || null; },
+    appendChild(c) { this.children.push(c); return c; }, removeChild(c) { this.children.splice(this.children.indexOf(c), 1); }, addEventListener() {} });
+  for (const id of ["dg-wallets", "dg-cal-upcoming", "dg-cal-past", "dg-doors", "dg-doors-count", "dg-locks", "dg-teks", "dg-status", "dg-refresh"]) nodes[id] = mk("div");
+  const seen = [];
+  const answers = {
+    "/api/ess/me": { signedIn: true, held_ess: 0, seat_essence: 0, tier: "Seed", hasRow: false },
+    "/api/calendar/posts": { ok: true, posts: [{ id: "a", post_date: "2026-12-12", kind: "milestone", title: "Webverse Phase 1 is Live", body: "$33/mo" }] },
+    "/api/offers": { ok: true, offers: [{ id: "book", name: "Book", state: "live", kind: "scroll", priceLabel: "$33", buyUrl: "https://buy.stripe.com/14A8wP5LsfSEgbU5Ncbsc0b" }] },
+  };
+  const ctx = { window: { CKWDragonRoom: D }, Intl, Date, Promise,
+    document: { documentElement: { getAttribute: () => "open" }, getElementById: (id) => nodes[id] || null, createElement: mk, addEventListener() {} },
+    fetch: (u, o) => { seen.push([u, o.method]); const p = u.replace("https://auth.cloverkingdom.net", ""); return Promise.resolve({ json: () => Promise.resolve(answers[p]) }); } };
+  vm.createContext(ctx);
+  vm.runInContext(read("dragon/room.js"), ctx);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(seen.map((s) => s[1]), ["GET", "GET", "GET"]);
+  assert.equal(nodes["dg-wallets"].children.length, 3);
+  assert.equal(nodes["dg-cal-past"].children.length, 1);
+  assert.equal(nodes["dg-doors-count"].textContent, "1 live doors");
+  assert.equal(nodes["dg-locks"].children.length, 5);
+  assert.match(nodes["dg-status"].textContent, /Read-only: nothing was changed\./);
+});

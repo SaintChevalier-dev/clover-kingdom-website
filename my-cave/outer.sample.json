@@ -1,0 +1,32 @@
+{
+  "label": "EXAMPLE DATA. Not a live service. Not a real tool call. Not a sealed camera.",
+  "nodes": [
+    {
+      "id": "n1",
+      "row": 0,
+      "col": 1,
+      "hidden": false,
+      "name": "Example Trail Mark",
+      "kind": "plugin",
+      "unlocks": "Wakes a mark back to the cave mouth. EXAMPLE DATA. No live call."
+    },
+    {
+      "id": "n2",
+      "row": 1,
+      "col": 3,
+      "hidden": false,
+      "name": "Example Field Glass",
+      "kind": "plugin",
+      "unlocks": "Wakes a look at a far node. EXAMPLE DATA. No live call."
+    },
+    {
+      "id": "n3",
+      "row": 2,
+      "col": 0,
+      "hidden": true,
+      "name": "Example Buried Compass",
+      "kind": "plugin",
+      "unlocks": "Wakes a direction on the outer grid. EXAMPLE DATA. No live call."
+    }
+  ]
+}

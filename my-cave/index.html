@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="/base/guest-stay.js?v=1"></script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; connect-src https://cloudflareinsights.com 'self' https://auth.cloverkingdom.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Cave - Clover Kingdom</title>
+  <link rel="stylesheet" href="cave.css">
+  <link rel="stylesheet" href="room-bar.css">
+</head>
+<body data-ckw-room="my-cave">
+  <main class="cave">
+    <section class="cutaway" aria-label="Side cutaway of the cave">
+      <h1>My Cave</h1>
+      <p class="example">EXAMPLE DATA. Not a real member stack.</p>
+      <p class="count" id="count">Sockets lit: 0 / 8   Tiles dug: 0 / 18   Outer nodes: 0 / 3   Wildlife seen: 0 / 2</p>
+            <p class="tick" id="tick">Tick 0</p>
+            <p class="carrying" id="carrying">Carrying: nothing</p>
+            <p class="compound" id="compound">Compound: none</p>
+            <p class="place" id="place">Place: cave</p>
+            <p class="pace" id="pace">Dig: 2 ticks</p>
+            <p class="tools"><button type="button" class="reset" id="reset">Reset cave</button> <button type="button" id="theatre">Theatre mode</button> <button type="button" id="resume" hidden>Resume</button> <button type="button" id="outside">Outside</button> <button type="button" id="home" hidden>Home</button></p>
+            <p class="theatre-bar" id="theatre-bar" hidden><input type="range" id="scrub" min="0" max="0" value="0" aria-label="Theatre scrub"></p>
+      <p class="tools"><a href="roster.html">SI roster</a> <a href="my-cave-3d/index.html">3D cave</a></p>
+      <div class="pair" id="pair">
+        <span class="player" aria-hidden="true"></span>
+        <span class="ghost" aria-hidden="true"></span>
+        <p class="bubble" id="bubble" hidden></p>
+      </div>
+      <form class="ask" id="ask-form">
+        <input id="ask" type="text" autocomplete="off" placeholder="Ask the ghost">
+        <button type="submit">Ask</button>
+      </form>
+      <div id="cave-view">
+        <div class="wall" id="wall"></div>
+        <div class="dig" id="dig" aria-label="Rock tiles"></div>
+      </div>
+      <div id="outer-view" hidden>
+        <p class="example">EXAMPLE DATA. Labels only. No live call. Not a sealed camera. Wildlife can be seen. Combat rules are not written.</p>
+        <div class="outer" id="outer" aria-label="Outer world nodes"></div>
+      </div>
+      <section class="journal" id="journal" aria-label="Journal">
+        <h2>Journal</h2>
+        <p class="example">EXAMPLE DATA. Scouted wildlife and found tools. Saved with the cave.</p>
+        <ul id="journal-list"></ul>
+      </section>
+    </section>
+    <section class="card" id="card" aria-live="polite"></section>
+  </main>
+  <script type="application/json" id="stack-sample">
+{
+  "label": "EXAMPLE DATA. Not a real member stack.",
+  "sockets": [
+    {"id": 1, "state": "filled", "name": "Example Weather Node", "kind": "plugin", "wakes": "Shows a weather reading on the cave wall."},
+    {"id": 2, "state": "filled", "name": "Example Farming Node", "kind": "plugin", "wakes": "Grows a food plot from that weather reading."},
+    {"id": 3, "state": "filled", "name": "Example Notes Socket", "kind": "plugin", "wakes": "Wakes a card from written notes."},
+    {"id": 4, "state": "empty"},
+    {"id": 5, "state": "empty"},
+    {"id": 6, "state": "empty"},
+    {"id": 7, "state": "empty"},
+    {"id": 8, "state": "empty"}
+  ]
+}
+  </script>
+  <script type="application/json" id="loot-sample">
+{
+  "label": "EXAMPLE DATA. Not a real member stack.",
+  "nodes": [
+    {"row": 0, "col": 1, "name": "Example Dig Pick", "kind": "plugin", "unlocks": "Wakes a deeper dig on the cave wall."},
+    {"row": 1, "col": 3, "name": "Example Map Shard", "kind": "plugin", "unlocks": "Wakes a mark for a hidden node."},
+    {"row": 2, "col": 0, "name": "Example Lamp", "kind": "plugin", "unlocks": "Wakes a light in the cutaway."},
+    {"row": 2, "col": 5, "name": "Example Rope", "kind": "plugin", "unlocks": "Wakes a way down to the next room."}
+  ]
+}
+  </script>
+  <script type="application/json" id="chain-sample">
+{
+  "label": "EXAMPLE DATA. Not a live service. Not a real tool call.",
+  "chains": [
+    {
+      "needs": ["Example Weather Node", "Example Farming Node"],
+      "name": "Example Automated Food",
+      "wakes": "Weather reading feeds the food plot. EXAMPLE DATA. No live call."
+    }
+  ]
+}
+  </script>
+  <script type="application/json" id="outer-sample">
+{
+  "label": "EXAMPLE DATA. Not a live service. Not a real tool call. Not a sealed camera.",
+  "nodes": [
+    {"id": "n1", "row": 0, "col": 1, "hidden": false, "name": "Example Trail Mark", "kind": "plugin", "unlocks": "Wakes a mark back to the cave mouth. EXAMPLE DATA. No live call."},
+    {"id": "n2", "row": 1, "col": 3, "hidden": false, "name": "Example Field Glass", "kind": "plugin", "unlocks": "Wakes a look at a far node. EXAMPLE DATA. No live call."},
+    {"id": "n3", "row": 2, "col": 0, "hidden": true, "name": "Example Buried Compass", "kind": "plugin", "unlocks": "Wakes a direction on the outer grid. EXAMPLE DATA. No live call."}
+  ]
+}
+  </script>
+  <script type="application/json" id="wildlife-sample">
+{
+  "label": "EXAMPLE DATA. Not a real member job. Not a tame. Combat rules are not written.",
+  "wildlife": [
+    {"id": "w1", "row": 0, "col": 3, "name": "Example Scout", "species": "Troodon", "note": "Seen on the outer grid. Combat rules left open. No fight. No tame."},
+    {"id": "w2", "row": 2, "col": 2, "name": "Example Sentry", "species": "Ankylosaurus", "note": "Seen on the outer grid. Combat rules left open. No fight. No tame."}
+  ]
+}
+  </script>
+  <script type="application/json" id="rules-sample">
+{
+  "label": "EXAMPLE DATA. Not a real member stack. Not a live call. Not a sealed poll.",
+  "scoutUnlock": {
+    "after": 1,
+    "socket": {
+      "type": "Field Notes",
+      "name": "Field Notes",
+      "kind": "unlock",
+      "state": "empty",
+      "wakes": "A Desired socket opened by scouting wildlife. EXAMPLE DATA. No live call."
+    }
+  },
+  "homeTool": {
+    "baseDigTicks": 2,
+    "fastDigTicks": 1,
+    "appliesTo": "cave row of the tool brought home"
+  }
+}
+  </script>
+  <script type="application/json" id="companion-sample">
+{
+  "label": "EXAMPLE DATA. Not a live Grok login. Not a real note.",
+  "name": "Example Ghost",
+  "lines": [
+    {"id": "dig", "event": "dig", "triggers": ["dig", "pick"], "text": "The rock opened. EXAMPLE DATA. I stay beside you."},
+    {"id": "socket", "event": "socket", "triggers": ["socket", "plug"], "text": "That socket woke up. EXAMPLE DATA."},
+    {"id": "scout", "event": "scout", "triggers": ["scout", "wildlife"], "text": "I saw it. No fight. Combat rules are not written."},
+    {"id": "unlock", "event": "unlock", "triggers": ["unlock", "notes"], "text": "That opened something in the cave. EXAMPLE DATA."},
+    {"id": "home", "event": "home", "triggers": ["home", "cave"], "text": "We are home. I float beside you."},
+    {"id": "outside", "event": "outside", "triggers": ["outside", "world"], "text": "Outside is still example labels. No live call."},
+    {"id": "ghost", "event": "", "triggers": ["ghost", "companion"], "text": "I am the example ghost. No Grok login in this build."},
+    {"id": "weather", "event": "", "triggers": ["weather"], "text": "Weather is an example node, not a live service."},
+    {"id": "food", "event": "", "triggers": ["food"], "text": "Food is an example chain. No live call."},
+    {"id": "tick", "event": "", "triggers": ["tick"], "text": "One tick at a time. Like a clock, not a live fight."}
+  ]
+}
+  </script>
+  <script src="visit-mode.js"></script>
+  <script src="cave.js"></script>
+  <script src="room-bar.js"></script>
+</body>
+</html>

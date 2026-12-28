@@ -1,0 +1,33 @@
+{
+  "label": "EXAMPLE DATA. Not a real member stack.",
+  "nodes": [
+    {
+      "row": 0,
+      "col": 1,
+      "name": "Example Dig Pick",
+      "kind": "plugin",
+      "unlocks": "Wakes a deeper dig on the cave wall."
+    },
+    {
+      "row": 1,
+      "col": 3,
+      "name": "Example Map Shard",
+      "kind": "plugin",
+      "unlocks": "Wakes a mark for a hidden node."
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "name": "Example Lamp",
+      "kind": "plugin",
+      "unlocks": "Wakes a light in the cutaway."
+    },
+    {
+      "row": 2,
+      "col": 5,
+      "name": "Example Rope",
+      "kind": "plugin",
+      "unlocks": "Wakes a way down to the next room."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+/* Members-only in-Webverse checkout drawer + consumables card (Track 4, 2026-12-25) */
+.ckw-checkout-drawer{position:fixed;top:0;right:0;bottom:0;width:min(380px,100vw);z-index:9999;background:#0d1117;color:#e6edf3;border-left:1px solid #30363d;padding:16px;overflow:auto;box-shadow:-8px 0 24px rgba(0,0,0,.4);font:14px/1.4 system-ui,sans-serif}
+.ckw-checkout-drawer[hidden]{display:none}
+.ckw-co-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.ckw-co-field{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.ckw-co-field input{padding:6px;border-radius:6px;border:1px solid #30363d;background:#161b22;color:inherit}
+.ckw-co-check{display:flex;gap:6px;align-items:center;margin:8px 0}
+.ckw-co-crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #21262d}
+.ckw-co-reorder{flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.find-member-only{opacity:.75;font-size:.85em}

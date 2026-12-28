@@ -1,0 +1,54 @@
+{
+  "schema": "ess-public-v2",
+  "generated": "2026-12-13 16:33:36 CT",
+  "token": {
+    "name": "Essence",
+    "symbol": "ESS"
+  },
+  "status": "Locks sealed 2026-12-08. ESS made = sealed money-path events, 1 ESS each. Power level is a separate number. Tier names are draft.",
+  "mode": "locks-v1",
+  "supply": {
+    "made": 0,
+    "redeemed": 0,
+    "held": 0
+  },
+  "counts": {
+    "members_with_power": 0,
+    "archetypes": 0,
+    "teks": 0,
+    "items": 0
+  },
+  "tiers": [
+    {
+      "name": "Seed",
+      "min": 0,
+      "max": 9,
+      "members_at_tier": 0
+    },
+    {
+      "name": "Sprout",
+      "min": 10,
+      "max": 99,
+      "members_at_tier": 0
+    },
+    {
+      "name": "Leaf",
+      "min": 100,
+      "max": 499,
+      "members_at_tier": 0
+    },
+    {
+      "name": "Clover",
+      "min": 500,
+      "max": 1499,
+      "members_at_tier": 0
+    },
+    {
+      "name": "Four-Leaf",
+      "min": 1500,
+      "max": null,
+      "members_at_tier": 0
+    }
+  ],
+  "optin_members": []
+}

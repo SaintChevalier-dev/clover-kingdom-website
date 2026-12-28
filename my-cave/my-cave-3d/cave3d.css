@@ -1,0 +1,8 @@
+:root { color: #f4efe4; background: #140e0a; font-family: Georgia, "Times New Roman", serif; }
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; }
+#view { position: fixed; inset: 0; }
+#hud { position: fixed; left: 16px; top: 16px; z-index: 2; max-width: 520px; }
+h1 { margin: 0 0 6px; font-size: 28px; }
+.example, #tick, #bubble { margin: 0 0 8px; color: #d7c3a4; }
+a, button { color: inherit; font: inherit; border: 1px solid #8a6a45; background: #2a1d16; padding: 6px 10px; text-decoration: none; }

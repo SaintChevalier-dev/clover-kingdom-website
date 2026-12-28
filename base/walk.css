@@ -1,0 +1,29 @@
+/* Walking helpers: a tap ring and the phone thumb stick (the fading movement hint was removed 2026-12-11). All additive, all pointer-safe. */
+.ckw-walk-ring {
+  position: fixed; z-index: 12; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+  border: 2px solid rgba(201, 164, 76, .9); pointer-events: none; animation: ckw-walk-ring .65s ease-out forwards;
+}
+@keyframes ckw-walk-ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.ckw-walk-joy {
+  position: fixed; left: 18px; bottom: 72px; z-index: 25; width: 112px; height: 112px; border-radius: 50%;
+  background: rgba(10, 10, 11, .35); border: 1px solid rgba(201, 164, 76, .55); touch-action: none;
+  -webkit-user-select: none; user-select: none; transition: opacity .25s ease;
+}
+.ckw-walk-joy.off { opacity: 0; pointer-events: none; }
+.ckw-walk-knob {
+  position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
+  background: rgba(201, 164, 76, .55); border: 1px solid rgba(232, 228, 216, .6); pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { .ckw-walk-ring { animation: none; opacity: 0; } .ckw-walk-joy { transition: none; } }
+/* the thumb stick never sits over the open chat (it covered the input and the question chips on a phone) */
+body.sage-open .ckw-walk-joy { opacity: 0; pointer-events: none; }
+/* The Outside Realm (2026-12-13): Rise / Sink for phones, shown only outside (body.ckw-outside) */
+.ckw-lev { position: fixed; right: 16px; bottom: 84px; z-index: 25; display: none; flex-direction: column; gap: 10px; }
+body.ckw-outside .ckw-lev { display: flex; }
+.ckw-lev.off, body.sage-open .ckw-lev { opacity: 0; pointer-events: none; }
+.ckw-lev-btn {
+  min-width: 78px; min-height: 52px; padding: 8px 12px; border-radius: 14px; font: 600 14px/1.1 system-ui, sans-serif; letter-spacing: .02em;
+  color: #e8e4d8; background: rgba(10, 12, 16, .55); border: 1px solid rgba(201, 164, 76, .6); touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.ckw-lev-btn:active { background: rgba(201, 164, 76, .35); }

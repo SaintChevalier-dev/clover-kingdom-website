@@ -1,0 +1,305 @@
+{
+  "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
+  "entries": [
+    {
+      "id": "commit-b83413f46b65",
+      "target": "github",
+      "title": "Guest readiness (Saint Chevalier 2026-12-13 9:00 PM CT): Report…",
+      "ts": "2026-12-13T21:35:18-06:00"
+    },
+    {
+      "id": "commit-46c90f7ff5b1",
+      "target": "github",
+      "title": "Guest readiness: walking stops 4.7 m from the hall…",
+      "ts": "2026-12-13T21:38:41-06:00"
+    },
+    {
+      "id": "commit-8c78cf356779",
+      "target": "github",
+      "title": "Walk radius: once the visitor is inside 4.7 m the…",
+      "ts": "2026-12-13T21:45:47-06:00"
+    },
+    {
+      "id": "commit-a352cfc830b8",
+      "target": "github",
+      "title": "ckw-auth: Membership Checkout shows 'Clover Kingdom'…",
+      "ts": "2026-12-13T21:51:57-06:00"
+    },
+    {
+      "id": "commit-3caac3221c19",
+      "target": "github",
+      "title": "Terms final (Saint Chevalier 2026-12-13 9:00 PM CT / 10:13 PM…",
+      "ts": "2026-12-13T22:24:28-06:00"
+    },
+    {
+      "id": "commit-c9c3666c2db1",
+      "target": "github",
+      "title": "Terms test: sales-tax line no longer an open decision.…",
+      "ts": "2026-12-13T22:25:54-06:00"
+    },
+    {
+      "id": "commit-24b97f20e22d",
+      "target": "github",
+      "title": "Webverse next steps and playtest verification status…",
+      "ts": "2026-12-14T02:48:32-06:00"
+    },
+    {
+      "id": "commit-fb87d49c09ea",
+      "target": "github",
+      "title": "Remove unrequested first-hint welcome chips (Agentic…",
+      "ts": "2026-12-15T01:56:39-06:00"
+    },
+    {
+      "id": "commit-73960b7bdf6d",
+      "target": "github",
+      "title": "Restore index.html and remove the unrequested…",
+      "ts": "2026-12-15T02:07:59-06:00"
+    },
+    {
+      "id": "commit-abb761af1eb4",
+      "target": "github",
+      "title": "Add the day-page back arrow next to the calendar close…",
+      "ts": "2026-12-15T10:25:12-06:00"
+    },
+    {
+      "id": "commit-5809d36fcbc7",
+      "target": "github",
+      "title": "Add the day-page back arrow next to the calendar close…",
+      "ts": "2026-12-15T10:25:14-06:00"
+    },
+    {
+      "id": "commit-06bf79a8417b",
+      "target": "github",
+      "title": "Keep login options visible while Sage chat is open",
+      "ts": "2026-12-18T10:33:17Z"
+    },
+    {
+      "id": "commit-cea9d31f8a0c",
+      "target": "github",
+      "title": "Keep Log in reachable on phones while the Become a…",
+      "ts": "2026-12-19T19:27:15Z"
+    },
+    {
+      "id": "commit-511dd4087d89",
+      "target": "github",
+      "title": "Add Not interested dismiss for Sage inline offers",
+      "ts": "2026-12-19T20:00:02Z"
+    },
+    {
+      "id": "commit-40c3ffd84358",
+      "target": "github",
+      "title": "Wire Essence Tracks top-bar count to public ESS supply…",
+      "ts": "2026-12-19T20:06:58-06:00"
+    },
+    {
+      "id": "commit-a33b285e686e",
+      "target": "github",
+      "title": "Wire Spark and Guided to auto-deliver: update…",
+      "ts": "2026-12-19T21:24:41-06:00"
+    },
+    {
+      "id": "commit-7eb0f435c846",
+      "target": "github",
+      "title": "Add unified offers storefront and paid template gating",
+      "ts": "2026-12-20T14:24:11Z"
+    },
+    {
+      "id": "commit-ef3710f37673",
+      "target": "github",
+      "title": "Wire Webverse offers, allow RUM, add favicon",
+      "ts": "2026-12-20T15:40:16Z"
+    },
+    {
+      "id": "commit-5380499279d3",
+      "target": "github",
+      "title": "Replace user-facing UNIVERSE wording with WWW.",
+      "ts": "2026-12-20T17:25:07Z"
+    },
+    {
+      "id": "commit-543668bb8c5e",
+      "target": "github",
+      "title": "Remove the Offers button from the Webverse front page",
+      "ts": "2026-12-22T13:02:58-06:00"
+    },
+    {
+      "id": "commit-ed8f1986beea",
+      "target": "github",
+      "title": "Remove the Offers link from the Essence Tracks menu",
+      "ts": "2026-12-22T13:06:05-06:00"
+    },
+    {
+      "id": "commit-bf15229c8a8f",
+      "target": "github",
+      "title": "Restore the study room in the hall",
+      "ts": "2026-12-22T14:12:26-06:00"
+    },
+    {
+      "id": "commit-8eadf33842dd",
+      "target": "github",
+      "title": "Remove Meet the archetypes and the archetypes pages…",
+      "ts": "2026-12-23T00:49:37-06:00"
+    },
+    {
+      "id": "commit-39c0470d12a0",
+      "target": "github",
+      "title": "Paragon bookshelves: show disk percentages, left shelf…",
+      "ts": "2026-12-23T03:01:30-06:00"
+    },
+    {
+      "id": "commit-83a6318dc10b",
+      "target": "github",
+      "title": "Paragon bookshelves: per-disk percent bars on the…",
+      "ts": "2026-12-23T03:18:00-06:00"
+    },
+    {
+      "id": "commit-8b690a2eb14c",
+      "target": "github",
+      "title": "Remove Sage suggestion buttons from the Webverse…",
+      "ts": "2026-12-24T02:08:41-06:00"
+    },
+    {
+      "id": "commit-cbf9446400a4",
+      "target": "github",
+      "title": "Delete the old classic website; keep Guests in the…",
+      "ts": "2026-12-24T02:27:35-06:00"
+    },
+    {
+      "id": "commit-8c01976e2169",
+      "target": "github",
+      "title": "STAGED DRAFT: keep shelf bars visible at the last…",
+      "ts": "2026-12-24T03:07:15-06:00"
+    },
+    {
+      "id": "commit-c87bf1218c0a",
+      "target": "github",
+      "title": "Keep Sage dictation on until the mic is pressed again",
+      "ts": "2026-12-24T09:42:26-06:00"
+    },
+    {
+      "id": "commit-7a0395e47cd8",
+      "target": "github",
+      "title": "Point Sage pages at base.js v 78 so the dictation fix…",
+      "ts": "2026-12-24T09:44:44-06:00"
+    },
+    {
+      "id": "commit-3e637bdc74aa",
+      "target": "github",
+      "title": "Keep Sage dictation listening through pauses until the…",
+      "ts": "2026-12-24T10:52:57-06:00"
+    },
+    {
+      "id": "commit-33437de5fe0a",
+      "target": "github",
+      "title": "Show Manage membership only to guests and logged-in…",
+      "ts": "2026-12-24T11:26:40-06:00"
+    },
+    {
+      "id": "commit-b5f8fb957584",
+      "target": "github",
+      "title": "STAGED DRAFT: Essence member plumbing, steps 3-5…",
+      "ts": "2026-12-25T04:26:06-06:00"
+    },
+    {
+      "id": "commit-5de10be274bf",
+      "target": "github",
+      "title": "LOCAL ONLY: ess_events migration 0027, Stripe…",
+      "ts": "2026-12-25T04:41:17-06:00"
+    },
+    {
+      "id": "commit-73b095edf2dd",
+      "target": "github",
+      "title": "STAGED DRAFT: logged-in unpaid tier stays in the first…",
+      "ts": "2026-12-24T03:17:09-06:00"
+    },
+    {
+      "id": "commit-8453829c5731",
+      "target": "github",
+      "title": "Five-tier ranks, transparent admin codes, SI archetype…",
+      "ts": "2026-12-25T06:32:00-06:00"
+    },
+    {
+      "id": "commit-40511b0c06f0",
+      "target": "github",
+      "title": "Members-only in-Webverse checkout and consumable…",
+      "ts": "2026-12-25T06:36:34-06:00"
+    },
+    {
+      "id": "commit-6aaae1129e50",
+      "target": "github",
+      "title": "ckw-auth: enable Stripe automatic tax on member item…",
+      "ts": "2026-12-25T06:49:53-06:00"
+    },
+    {
+      "id": "commit-473d8937b12a",
+      "target": "github",
+      "title": "Webverse entrance: playable generative music loading…",
+      "ts": "2026-12-25T06:56:46-06:00"
+    },
+    {
+      "id": "commit-edfbaa0d07db",
+      "target": "github",
+      "title": "Valhalla's members-only roadmap generator room at…",
+      "ts": "2026-12-25T07:09:32-06:00"
+    },
+    {
+      "id": "commit-686b00322686",
+      "target": "github",
+      "title": "Wire the loading screen into the main navigation…",
+      "ts": "2026-12-25T07:44:17-06:00"
+    },
+    {
+      "id": "commit-90c149d10a6b",
+      "target": "github",
+      "title": "Stage schema update 0031: automatic Clover Kingdom…",
+      "ts": "2026-12-25T07:46:25-06:00"
+    },
+    {
+      "id": "commit-6c1d081d188c",
+      "target": "github",
+      "title": "Offers: add 500 Done-For-You Connected SI Archetype…",
+      "ts": "2026-12-26T08:19:49-06:00"
+    },
+    {
+      "id": "commit-6c3ba7498bc9",
+      "target": "github",
+      "title": "Tests: align 8 older site tests with Saint Chevalier's…",
+      "ts": "2026-12-26T08:46:01-06:00"
+    },
+    {
+      "id": "commit-c6d0c5ced830",
+      "target": "github",
+      "title": "DRAGON's private room (Room 3, the owner only):…",
+      "ts": "2026-12-26T08:55:13-06:00"
+    },
+    {
+      "id": "commit-e4597d2b6813",
+      "target": "github",
+      "title": "Remove the music entrance overlay from the…",
+      "ts": "2026-12-27T09:02:07-06:00"
+    },
+    {
+      "id": "commit-aa86de442ff6",
+      "target": "github",
+      "title": "Sage guard, offer engine, commerce staged. Fail closed…",
+      "ts": "2026-12-24T02:54:54-06:00"
+    },
+    {
+      "id": "commit-3d0c1b061dbb",
+      "target": "github",
+      "title": "LOCAL ONLY 2026-12-27: chips back to 3, outside-item…",
+      "ts": "2026-12-27T09:36:09-06:00"
+    },
+    {
+      "id": "commit-739638ca2ade",
+      "target": "github",
+      "title": "Add Painter's room and let Sage move a Member there",
+      "ts": "2026-12-27T10:31:07-06:00"
+    },
+    {
+      "id": "commit-0df3b030e1e0",
+      "target": "github",
+      "title": "Add guest-hall lobby and People, Places, Items catalog…",
+      "ts": "2026-12-27T12:02:53-06:00"
+    }
+  ]
+}

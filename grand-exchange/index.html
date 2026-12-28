@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="/base/guest-stay.js?v=1"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; connect-src https://cloudflareinsights.com 'self' https://auth.cloverkingdom.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Grand Exchange - Clover Kingdom</title>
+  <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
+  <link rel="stylesheet" href="/my-cave/cave.css">
+  <link rel="stylesheet" href="/my-cave/room-bar.css">
+  <link rel="stylesheet" href="/grand-exchange/exchange.css">
+</head>
+<body data-ckw-room="exchange">
+  <main class="cave">
+    <section class="cutaway" aria-label="Grand Exchange">
+      <h1>Grand Exchange</h1>
+      <p class="example">The Kingdom's member exchange. Browse the listings and the board. Members only.</p>
+      <h2>How listings rise</h2>
+      <ul class="gx-rules">
+        <li>Every new listing opens at the first step.</li>
+        <li>After each completed trade, the listing moves up one step. The step a listing has reached shows how sought after it is.</li>
+        <li>Each listing has a ceiling and stops rising there.</li>
+        <li>A listing only moves down with the owner's approval.</li>
+        <li>The board ranks listings by completed trades. A tie goes to the listing that reached its step first.</li>
+        <li>Essence bonus for trading counts only after a trade's full cycle is complete: intake, negotiation, agreement, delivery, inspection and grade.</li>
+      </ul>
+      <h2>Board</h2>
+      <p class="example" id="gx-board-note">EXAMPLE DATA. Showcase listings from the cave's example plugins. No trades are recorded yet, so every listing sits at its opening step.</p>
+      <label class="gx-filter">Browse <input type="search" id="gx-search" placeholder="Filter listings" autocomplete="off"></label>
+      <table class="gx-board" id="gx-board">
+        <thead><tr><th>Rank</th><th>Listing</th><th>Step</th><th>Completed trades</th><th>Ceiling</th></tr></thead>
+        <tbody id="gx-rows"></tbody>
+      </table>
+      <p id="gx-empty" hidden>No listings match.</p>
+      <section class="card" id="gx-detail" aria-live="polite" hidden></section>
+      <p class="tools"><a href="/my-cave/">Back to My Cave</a> <a href="/visit-a-cave/">Visit-a-cave</a></p>
+    </section>
+  </main>
+  <script src="/grand-exchange/exchange.js"></script>
+  <script src="/my-cave/room-bar.js"></script>
+</body>
+</html>

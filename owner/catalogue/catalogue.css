@@ -1,0 +1,19 @@
+body { margin: 0; background: #14110c; color: #f2e6c9; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.card { max-width: 860px; margin: 24px auto; padding: 18px 20px; background: #1d1912; border: 1px solid #5a4a2a; border-radius: 12px; }
+h1 { font-size: 20px; margin: 0 0 6px; }
+h2 { font-size: 16px; margin: 18px 0 8px; }
+.badge { display: inline-block; min-width: 22px; padding: 1px 8px; margin-left: 8px; border-radius: 999px; background: #8a6a1f; color: #fff6dc; font-size: 13px; font-weight: 700; text-align: center; }
+.badge.zero { background: #3a3324; color: #b9ab88; }
+.muted { color: #b9ab88; font-size: 13px; }
+.tabs { display: flex; gap: 6px; margin: 10px 0; }
+.tabs button, .row button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 999px; border: 1px solid #8a6a1f; background: transparent; color: #f2e6c9; cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: #8a6a1f; color: #fff6dc; }
+.item { border: 1px solid #3f3522; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.item strong { display: block; }
+.item a { color: #e8c877; word-break: break-all; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
+.row button.approve { border-color: #5aa06a; }
+.row button.reject { border-color: #a0574a; }
+.row input { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid #5a4a2a; background: #0f0d09; color: #f2e6c9; min-width: 200px; }
+#status { min-height: 1.2em; font-size: 13px; }
+#status.ok { color: #9fd3a8; } #status.err { color: #f0a090; }

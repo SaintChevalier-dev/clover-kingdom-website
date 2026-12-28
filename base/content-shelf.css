@@ -1,0 +1,35 @@
+/* CLOVER KINGDOM CONTENT shelf modal (2026-12-13): dark plate, gold trim, like the room's brass plaques. */
+.cs-overlay { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 4, 2, 0.74); }
+.cs-overlay[hidden] { display: none; }
+.cs-panel { width: min(760px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; color: #f1e7cc;
+  background: linear-gradient(180deg, #1c150a 0%, #0d0a06 100%); border: 2px solid #8c6a2a; border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(240, 215, 143, 0.35), 0 0 40px rgba(201, 164, 76, 0.28), inset 0 0 24px rgba(120, 85, 25, 0.22); }
+.cs-head { display: flex; align-items: flex-start; gap: 12px; }
+.cs-titles { flex: 1; min-width: 0; }
+.cs-eyebrow { margin: 0; font: 600 11px/1.4 system-ui, sans-serif; letter-spacing: 0.14em; color: #c9a44c; }
+.cs-title { margin: 2px 0 0; font: 700 24px/1.25 Georgia, "Times New Roman", serif; letter-spacing: 0.06em; color: #ffe3a3; }
+.cs-x { flex: none; width: 36px; height: 36px; border: 1px solid #8c6a2a; border-radius: 8px; background: #140e06; color: #f0d78f; font-size: 22px; line-height: 1; cursor: pointer; }
+.cs-x:hover, .cs-x:focus-visible { border-color: #ffd98a; color: #fff; outline: none; box-shadow: 0 0 0 2px rgba(201, 164, 76, 0.5); }
+.cs-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-tab { padding: 7px 14px; border-radius: 999px; border: 1px solid #5a4a22; background: #17140c; color: #e8d6a6; font: 600 13px/1.2 system-ui, sans-serif; cursor: pointer; }
+.cs-tab:hover, .cs-tab:focus-visible { border-color: #c9a44c; color: #fff; outline: none; box-shadow: 0 0 0 2px rgba(201, 164, 76, 0.4); }
+.cs-tab.is-active, .cs-tab[aria-selected="true"] { background: linear-gradient(180deg, #b8923f, #8c6a2a); border-color: #f0d78f; color: #1a1205; }
+.cs-body { flex: 1; min-height: 200px; overflow-y: auto; padding: 4px 2px; }
+.cs-tab-title { margin: 0 0 4px; font: 700 18px/1.3 Georgia, serif; color: #ffe3a3; }
+.cs-intro { margin: 0 0 12px; font: 400 14px/1.5 system-ui, sans-serif; color: #d5cbb2; }
+.cs-loading { margin: 24px 0; text-align: center; font: 400 15px/1.5 system-ui, sans-serif; color: #c9bfa4; }
+.cs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cs-item { padding: 10px 12px; border: 1px solid #4a3d1c; border-radius: 8px; background: rgba(23, 20, 12, 0.85); }
+.cs-item-name { margin: 0 0 2px; font: 700 15px/1.35 system-ui, sans-serif; color: #ffd98a; overflow-wrap: anywhere; }
+a.cs-item-name { display: inline-block; text-decoration: underline; text-underline-offset: 3px; }
+.cs-item-date { margin: 0 0 2px; font: 600 11px/1.4 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.08em; color: #9e8a55; }
+.cs-item-text { margin: 0; font: 400 14px/1.5 system-ui, sans-serif; color: #e4dac0; }
+.cs-item-url { margin: 4px 0 0; font: 500 12px/1.4 ui-monospace, Menlo, Consolas, monospace; color: #8f8466; overflow-wrap: anywhere; }
+.cs-link:hover, .cs-link:focus-visible { color: #fff; outline: none; }
+.cs-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cs-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 16px; border-radius: 8px; border: 1px solid #c9a44c; background: #1d140a; color: #f0d78f; font: 600 14px/1.2 system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.cs-btn:hover, .cs-btn:focus-visible { background: #2c1f0c; color: #fff; outline: none; box-shadow: 0 0 0 2px rgba(201, 164, 76, 0.45); }
+.cs-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cs-ask, .cs-done { min-height: 36px; padding: 6px 14px; border-radius: 8px; border: 1px solid #5a4a22; background: #17140c; color: #e8d6a6; font: 600 13px/1.2 system-ui, sans-serif; cursor: pointer; }
+.cs-ask:hover, .cs-done:hover, .cs-ask:focus-visible, .cs-done:focus-visible { border-color: #c9a44c; color: #fff; outline: none; }
+@media (max-width: 600px) { .cs-overlay { padding: 6px; } .cs-panel { padding: 12px; } .cs-title { font-size: 19px; } .cs-tab { font-size: 12px; padding: 6px 10px; } }

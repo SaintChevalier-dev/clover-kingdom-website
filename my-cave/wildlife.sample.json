@@ -1,0 +1,21 @@
+{
+  "label": "EXAMPLE DATA. Not a real member job. Not a tame. Combat rules are not written.",
+  "wildlife": [
+    {
+      "id": "w1",
+      "row": 0,
+      "col": 3,
+      "name": "Example Scout",
+      "species": "Troodon",
+      "note": "Seen on the outer grid. Combat rules left open. No fight. No tame."
+    },
+    {
+      "id": "w2",
+      "row": 2,
+      "col": 2,
+      "name": "Example Sentry",
+      "species": "Ankylosaurus",
+      "note": "Seen on the outer grid. Combat rules left open. No fight. No tame."
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="/base/guest-stay.js?v=1"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; connect-src https://cloudflareinsights.com 'self' https://auth.cloverkingdom.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Member rooms - Clover Kingdom</title>
+  <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
+  <link rel="stylesheet" href="/my-cave/cave.css">
+  <link rel="stylesheet" href="/my-cave/room-bar.css">
+  <link rel="stylesheet" href="/member-rooms/member-rooms.css">
+</head>
+<body data-ckw-room="member-rooms">
+  <main class="cave member-rooms">
+    <section class="cutaway" aria-label="Member rooms">
+      <h1>Member rooms</h1>
+      <p class="example">Members can preview their own room from an approved template. A preview is put together from fixed choices, so it uses no generation, makes no outside paid call and costs nothing. Every Member has the same caps.</p>
+      <p id="mr-status" role="status">Checking your rooms...</p>
+
+      <form id="mr-form" hidden>
+        <label>Template
+          <select name="template" id="mr-template">
+            <option value="studio">Studio</option>
+            <option value="music">Music room</option>
+            <option value="study">Study</option>
+            <option value="roadmap">Roadmap room</option>
+            <option value="craft">Craft room</option>
+          </select>
+        </label>
+        <label>Room name <input name="title" id="mr-title" maxlength="60" autocomplete="off"></label>
+        <label>What is the room for? <input name="purpose" id="mr-purpose" maxlength="280" autocomplete="off"></label>
+        <label>Start
+          <select name="start" id="mr-start"><option value="light">Light</option><option value="dark">Dark</option></select>
+        </label>
+        <label>Who can visit
+          <select name="visibility" id="mr-visibility">
+            <option value="private">Private: only you</option>
+            <option value="invite">Invite-only: Members you invite</option>
+            <option value="members">Member-visitable: any Member, read-only</option>
+          </select>
+        </label>
+        <button type="submit" id="mr-create">Preview my room</button>
+      </form>
+
+      <section id="mr-quota" aria-label="Your caps" hidden></section>
+      <ul id="mr-list" class="visit-list" aria-label="Your room previews"></ul>
+      <section id="mr-preview" aria-label="Room preview" hidden></section>
+      <p class="tools"><a href="/my-cave/">Back to My Cave</a></p>
+    </section>
+  </main>
+  <script src="/member-rooms/member-rooms.js"></script>
+  <script src="/my-cave/room-bar.js"></script>
+</body>
+</html>

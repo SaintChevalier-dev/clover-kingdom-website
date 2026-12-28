@@ -1,0 +1,31 @@
+{
+  "label": "EXAMPLE DATA. Not a real member stack.",
+  "sockets": [
+    {
+      "id": 1,
+      "state": "filled",
+      "name": "Example Weather Node",
+      "kind": "plugin",
+      "wakes": "Shows a weather reading on the cave wall."
+    },
+    {
+      "id": 2,
+      "state": "filled",
+      "name": "Example Farming Node",
+      "kind": "plugin",
+      "wakes": "Grows a food plot from that weather reading."
+    },
+    {
+      "id": 3,
+      "state": "filled",
+      "name": "Example Notes Socket",
+      "kind": "plugin",
+      "wakes": "Wakes a card from written notes."
+    },
+    { "id": 4, "state": "empty" },
+    { "id": 5, "state": "empty" },
+    { "id": 6, "state": "empty" },
+    { "id": 7, "state": "empty" },
+    { "id": 8, "state": "empty" }
+  ]
+}

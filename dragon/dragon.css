@@ -1,0 +1,48 @@
+/* DRAGON's Room (Room 3, the owner only). A dark vault with an ember glow over the hoard. */
+html[data-dragon-gate="pending"] body { visibility: hidden; }
+html, body { margin: 0; background: #0a0606; color: #f1e3cf; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.dg-noscript { padding: 16px; visibility: visible; }
+.dg-room { max-width: 1100px; margin: 0 auto; padding: 0 16px 48px; }
+.dg-room[hidden] { display: none; }
+.dg-vista { position: relative; min-height: 220px; margin: 16px 0 22px; padding: 22px; border: 1px solid #5a2a14; border-radius: 6px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 120%, rgba(214, 96, 28, 0.45), transparent 60%), linear-gradient(#170b08, #0e0705); box-shadow: inset 0 0 80px rgba(200, 80, 20, 0.2); }
+.dg-hoard { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; opacity: 0.6; pointer-events: none;
+  background: radial-gradient(4px 4px at 20% 70%, #f6c453, transparent 70%), radial-gradient(3px 3px at 40% 60%, #f6c453, transparent 70%),
+    radial-gradient(4px 4px at 63% 75%, #f6c453, transparent 70%), radial-gradient(3px 3px at 82% 65%, #f6c453, transparent 70%); }
+.dg-title { position: relative; }
+.dg-kicker { margin: 0; color: #e8a05a; letter-spacing: 0.08em; text-transform: uppercase; font-size: 13px; }
+.dg-title h1 { margin: 4px 0 8px; font-size: clamp(28px, 6vw, 44px); color: #ffd9a0; }
+.dg-sub { max-width: 640px; margin: 0 0 10px; }
+.dg-back a { color: #ffcf8a; }
+.dg-back button, .dg-panel button { margin-left: 10px; padding: 4px 12px; background: #2a130b; color: #ffd9a0; border: 1px solid #8a4a20; border-radius: 4px; font: inherit; cursor: pointer; }
+.dg-status { min-height: 1.5em; margin: 6px 0 0; color: #cdb79a; font-size: 14px; }
+.dg-present { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.dg-archetype, .dg-panel { padding: 14px 16px; border: 1px solid #4a2414; border-radius: 6px; background: #140a07; }
+.dg-archetype h2, .dg-panel h2 { margin: 0 0 6px; color: #ffd9a0; font-size: 20px; }
+.dg-role { margin: 0 0 6px; color: #e8a05a; font-size: 14px; }
+.dg-line { margin: 0; font-style: italic; }
+.dg-panel { margin-bottom: 16px; }
+.dg-panel h3 { margin: 10px 0 4px; font-size: 15px; color: #e8c7a0; }
+.dg-note { margin: 0 0 6px; color: #cdb79a; font-size: 14px; }
+.dg-wallets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.dg-wallet { padding: 10px 12px; border: 1px solid #5a2a14; border-radius: 4px; background: #1b0d08; }
+.dg-wallet-label { margin: 0; color: #e8a05a; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; }
+.dg-wallet-value { margin: 2px 0; font-size: 26px; color: #ffd9a0; overflow-wrap: anywhere; }
+.dg-wallet-note { margin: 0; font-size: 13px; color: #cdb79a; }
+.dg-cal, .dg-doors, .dg-locks { list-style: none; margin: 0; padding: 0; }
+.dg-cal-item, .dg-door { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid #2c160d; }
+.dg-cal-date { min-width: 150px; color: #e8a05a; font-variant-numeric: tabular-nums; }
+.dg-cal-title, .dg-door-name { flex: 1 1 220px; overflow-wrap: anywhere; }
+.dg-cal-tag, .dg-count { color: #a8907a; font-size: 13px; }
+.dg-door-price { color: #ffd9a0; font-variant-numeric: tabular-nums; }
+.dg-lock { padding: 6px 0; border-bottom: 1px solid #2c160d; }
+.dg-lock strong { color: #ffd9a0; }
+.dg-teks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dg-tek h3 { margin: 0 0 4px; }
+.dg-tek p { margin: 0; font-size: 14px; }
+.dg-empty { padding: 6px 0; color: #a8907a; }
+@media (max-width: 640px) {
+  .dg-present, .dg-wallets, .dg-teks { grid-template-columns: 1fr; }
+  .dg-vista { padding: 16px; }
+  .dg-cal-date { min-width: 0; width: 100%; }
+}

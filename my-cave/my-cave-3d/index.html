@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="/base/guest-stay.js?v=1"></script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; connect-src https://cloudflareinsights.com 'self' https://auth.cloverkingdom.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Cave 3D</title>
+  <link rel="stylesheet" href="cave3d.css">
+  <link rel="stylesheet" href="../room-bar.css">
+</head>
+<body data-ckw-room="3d">
+  <div id="view"></div>
+  <div id="hud">
+    <h1>My Cave 3D</h1>
+    <p class="example">EXAMPLE DATA. Local Three.js only. No combat. </p>
+    <p id="tick">Tick 0</p>
+    <p id="bubble"></p>
+    <p><button type="button" id="dig">Dig</button> <a href="../index.html">2D cave</a></p>
+  </div>
+  <script src="errs.js"></script>
+  <script type="application/json" id="companion-sample">
+{
+  "label": "EXAMPLE DATA. Not a live Grok login. Not a real note.",
+  "name": "Example Ghost",
+  "lines": [
+    {"id": "dig", "event": "dig", "triggers": ["dig", "pick"], "text": "The rock opened. EXAMPLE DATA. I stay beside you."},
+    {"id": "socket", "event": "socket", "triggers": ["socket", "plug"], "text": "That socket woke up. EXAMPLE DATA."},
+    {"id": "scout", "event": "scout", "triggers": ["scout", "wildlife"], "text": "I saw it. No fight. Combat rules are not written."},
+    {"id": "unlock", "event": "unlock", "triggers": ["unlock", "notes"], "text": "That opened something in the cave. EXAMPLE DATA."},
+    {"id": "home", "event": "home", "triggers": ["home", "cave"], "text": "We are home. I float beside you."},
+    {"id": "outside", "event": "outside", "triggers": ["outside", "world"], "text": "Outside is still example labels. No live call."},
+    {"id": "ghost", "event": "", "triggers": ["ghost", "companion"], "text": "I am the example ghost. No Grok login in this build."},
+    {"id": "weather", "event": "", "triggers": ["weather"], "text": "Weather is an example node, not a live service."},
+    {"id": "food", "event": "", "triggers": ["food"], "text": "Food is an example chain. No live call."},
+    {"id": "tick", "event": "", "triggers": ["tick"], "text": "One tick at a time. Like a clock, not a live fight."}
+  ]
+}
+  </script>
+  <script src="../visit-mode.js"></script>
+  <script src="vendor/three.disk.js"></script>
+  <script src="cave3d.js"></script>
+  <script src="../room-bar.js"></script>
+</body>
+</html>

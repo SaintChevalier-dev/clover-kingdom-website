@@ -1,0 +1,4 @@
+/* Notice shown on the Webverse hall when a members-only room sends a visitor back to /. */
+#ckw-room-notice { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 9999; max-width: min(560px, 92vw); margin: 0; padding: 12px 14px; background: #0d0f14; color: #f1e6c4; border: 1px solid #8a7340; border-radius: 6px; font: 15px/1.4 system-ui, sans-serif; box-shadow: 0 6px 24px rgba(0,0,0,0.5); }
+#ckw-room-notice button { margin-left: 10px; padding: 3px 10px; }
+

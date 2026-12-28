@@ -1,0 +1,18 @@
+{
+  "label": "EXAMPLE DATA. Not a real member stack. Not a live call. Not a sealed poll.",
+  "scoutUnlock": {
+    "after": 1,
+    "socket": {
+      "type": "Field Notes",
+      "name": "Field Notes",
+      "kind": "unlock",
+      "state": "empty",
+      "wakes": "A Desired socket opened by scouting wildlife. EXAMPLE DATA. No live call."
+    }
+  },
+  "homeTool": {
+    "baseDigTicks": 2,
+    "fastDigTicks": 1,
+    "appliesTo": "cave row of the tool brought home"
+  }
+}

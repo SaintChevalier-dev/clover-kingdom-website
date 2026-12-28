@@ -1,0 +1,4 @@
+.visit-list { list-style: none; padding: 0; display: grid; gap: 12px; }
+.visit-item { border: 1px solid #3a4660; border-radius: 8px; padding: 12px 14px; }
+.visit-item h2 { margin: 0 0 4px; font-size: 18px; }
+.visit-open { font-weight: 600; }
