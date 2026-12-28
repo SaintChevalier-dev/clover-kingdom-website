@@ -2,48 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-a352cfc830b8",
-      "target": "github",
-      "title": "ckw-auth: Membership Checkout shows 'Clover Kingdom'…",
-      "ts": "2026-12-13T21:51:57-06:00"
-    },
-    {
-      "id": "commit-3caac3221c19",
-      "target": "github",
-      "title": "Terms final (Saint Chevalier 2026-12-13 9:00 PM CT / 10:13 PM…",
-      "ts": "2026-12-13T22:24:28-06:00"
-    },
-    {
-      "id": "commit-c9c3666c2db1",
-      "target": "github",
-      "title": "Terms test: sales-tax line no longer an open decision.…",
-      "ts": "2026-12-13T22:25:54-06:00"
-    },
-    {
-      "id": "commit-24b97f20e22d",
-      "target": "github",
-      "title": "Webverse next steps and playtest verification status…",
-      "ts": "2026-12-14T02:48:32-06:00"
-    },
-    {
-      "id": "commit-fb87d49c09ea",
-      "target": "github",
-      "title": "Remove unrequested first-hint welcome chips (Agentic…",
-      "ts": "2026-12-15T01:56:39-06:00"
-    },
-    {
-      "id": "commit-73960b7bdf6d",
-      "target": "github",
-      "title": "Restore index.html and remove the unrequested…",
-      "ts": "2026-12-15T02:07:59-06:00"
-    },
-    {
-      "id": "commit-abb761af1eb4",
-      "target": "github",
-      "title": "Add the day-page back arrow next to the calendar close…",
-      "ts": "2026-12-15T10:25:12-06:00"
-    },
-    {
       "id": "commit-5809d36fcbc7",
       "target": "github",
       "title": "Add the day-page back arrow next to the calendar close…",
@@ -300,6 +258,48 @@
       "target": "github",
       "title": "Sage WWW smart compare and click-to-park handoff",
       "ts": "2026-12-28T01:49:03-06:00"
+    },
+    {
+      "id": "commit-729aaef114ba",
+      "target": "github",
+      "title": "baseline: clover-kingdom-website main c30d732",
+      "ts": "2026-12-27T22:49:15-06:00"
+    },
+    {
+      "id": "commit-4bc55df3f894",
+      "target": "github",
+      "title": "Local draft: members can enter DRAGON room; DRAGON…",
+      "ts": "2026-12-27T22:55:37-06:00"
+    },
+    {
+      "id": "commit-40b3993f5ac3",
+      "target": "github",
+      "title": "Local draft: ESS bank in DRAGON room, read-only…",
+      "ts": "2026-12-27T23:01:27-06:00"
+    },
+    {
+      "id": "commit-e4bff38fdbb2",
+      "target": "github",
+      "title": "Local draft: ESS bank shows the member's ESS total and…",
+      "ts": "2026-12-28T02:02:51-06:00"
+    },
+    {
+      "id": "commit-4f0ce6f41ebf",
+      "target": "github",
+      "title": "Local draft: GET returns the member's own itemized ESS…",
+      "ts": "2026-12-28T02:08:21-06:00"
+    },
+    {
+      "id": "commit-f3437a3619ae",
+      "target": "github",
+      "title": "Local draft: DRAGON room Kingdom Cards tracker, Item…",
+      "ts": "2026-12-28T02:13:04-06:00"
+    },
+    {
+      "id": "commit-f730d12cdadf",
+      "target": "github",
+      "title": "Local draft: members add, edit and remove their own…",
+      "ts": "2026-12-28T02:19:36-06:00"
     }
   ]
 }
