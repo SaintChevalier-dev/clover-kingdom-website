@@ -32,20 +32,29 @@ test("CSP stays tight: own scripts only, reads only the login service, no forms,
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|\*/);
 });
 
-test("only the owner enters: isOwner === true from the server, signed in, not locked", () => {
+test("the owner enters: isOwner === true from the server, signed in, not locked", () => {
   assert.deepEqual(D.accessDecision({ signedIn: true, isOwner: true }), { allowed: true, tier: "Owner", reason: "owner-room" });
   assert.equal(D.accessDecision({ signedIn: true, isOwner: true, membershipPaid: true, staff: "admin" }).allowed, true);
 });
 
-test("Admin, Moderator, paid Member, logged-in, Guest, locked and look-alike owner fields are all refused", () => {
-  const refused = [null, undefined, {}, "owner", { signedIn: false, isOwner: true }, { isOwner: true },
-    { signedIn: true }, { signedIn: true, membershipPaid: true }, { signedIn: true, webverse: true, mode: "member" },
-    { signedIn: true, staff: "admin", tier: "admin", webverse: true, mode: "member" }, { signedIn: true, staff: "moderator", tier: "moderator" },
+test("local draft 2026-12-27: a paid Member, Moderator and Admin enter, same member rule as Valhalla's room", () => {
+  assert.deepEqual(D.accessDecision({ signedIn: true, membershipPaid: true }), { allowed: true, tier: "Member", reason: "member-room" });
+  for (const me of [{ signedIn: true, webverse: true }, { signedIn: true, mode: "member" }, { signedIn: true, tier: "member" },
+    { signedIn: true, capabilities: { memberRooms: true } }]) assert.equal(D.accessDecision(me).tier, "Member", JSON.stringify(me));
+  assert.equal(D.accessDecision({ signedIn: true, staff: "moderator" }).tier, "Moderator");
+  assert.equal(D.accessDecision({ signedIn: true, tier: "moderator" }).tier, "Moderator");
+  assert.equal(D.accessDecision({ signedIn: true, staff: "admin", tier: "admin" }).tier, "Admin");
+});
+
+test("Guest, logged-in unpaid, locked, banned and look-alike owner or member fields are still refused", () => {
+  const refused = [null, undefined, {}, "owner", { signedIn: false, isOwner: true }, { isOwner: true }, { signedIn: true, membershipPaid: true, guestLocked: false, banned: false, signedIn: false },
+    { signedIn: true }, { signedIn: true, tier: "guest" }, { signedIn: true, membershipPaid: "true" }, { signedIn: true, capabilities: { memberRooms: "true" } },
     { signedIn: true, tier: "owner" }, { signedIn: true, role: "owner" }, { signedIn: true, owner: true }, { signedIn: true, isOwner: "true" }, { signedIn: true, isOwner: 1 },
-    { signedIn: "true", isOwner: true }, { signedIn: true, isOwner: true, guestLocked: true }, { signedIn: true, isOwner: true, banned: true },
-    { signedIn: true, capabilities: { memberRooms: true } }];
+    { signedIn: "true", isOwner: true }, { signedIn: "true", membershipPaid: true }, { signedIn: true, isOwner: true, guestLocked: true }, { signedIn: true, isOwner: true, banned: true },
+    { signedIn: true, membershipPaid: true, guestLocked: true }, { signedIn: true, staff: "admin", banned: true }];
   for (const me of refused) assert.equal(D.accessDecision(me).allowed, false, JSON.stringify(me));
-  assert.equal(D.accessDecision({ signedIn: true, staff: "admin" }).reason, "owner-only");
+  assert.equal(D.accessDecision({ signedIn: true }).reason, "logged-in-unpaid");
+  assert.equal(D.accessDecision({ signedIn: false }).reason, "guest");
 });
 
 async function runGate(me, opts = {}) {
@@ -73,12 +82,20 @@ test("gate: the owner stays and the room is shown; the gate reads /api/me?quiet=
   assert.deepEqual(c.fetched, [["https://auth.cloverkingdom.net/api/me?quiet=1", undefined]]);
 });
 
-test("gate: everyone else, an offline login service, and a broken answer are sent back to / with the DRAGON notice", async () => {
-  for (const me of [null, { signedIn: false }, { signedIn: true, membershipPaid: true }, { signedIn: true, staff: "admin", tier: "admin", webverse: true }, { signedIn: true, staff: "moderator" }]) {
+test("gate: a paid Member, Moderator and Admin stay and the room is shown", async () => {
+  for (const me of [{ signedIn: true, membershipPaid: true }, { signedIn: true, staff: "admin", tier: "admin", webverse: true }, { signedIn: true, staff: "moderator" }]) {
+    const c = await runGate(me);
+    assert.equal(c.replace, null, JSON.stringify(me));
+    assert.equal(c.roomShown, true); assert.equal(c.gate, "open");
+  }
+});
+
+test("gate: Guest, logged-in unpaid, an offline login service, and a broken answer are sent back to / with the DRAGON notice", async () => {
+  for (const me of [null, { signedIn: false }, { signedIn: true }, { signedIn: true, tier: "guest" }]) {
     const c = await runGate(me);
     assert.equal(c.replace, "/?roomNotice=dragon", JSON.stringify(me));
     assert.equal(c.roomShown, false); assert.equal(c.gate, "pending");
-    assert.match(c.store["ckw.roomNotice"], /private to the owner/);
+    assert.match(c.store["ckw.roomNotice"], /for Members, Moderators and Admins/);
   }
   assert.equal((await runGate(null, { fail: true })).replace, "/?roomNotice=dragon");
   assert.equal((await runGate(null, { badJson: true })).replace, "/?roomNotice=dragon");
@@ -86,10 +103,10 @@ test("gate: everyone else, an offline login service, and a broken answer are sen
 
 test("the Webverse hall knows the DRAGON notice, and the cache pin moved with it", () => {
   const n = read("base/room-notice.js");
-  assert.match(n, /dragon: "DRAGON's room is private to the owner\. You were brought back to the Webverse hall\."/);
+  assert.match(n, /dragon: "DRAGON's room is for Members, Moderators and Admins\. You were brought back to the Webverse hall\."/);
   assert.match(n, /valhalla: "Valhalla's roadmap room is for Members, Moderators and Admins/);
   assert.match(read("index.html"), /\/base\/room-notice\.js\?v=2/);
-  assert.equal(D.NOTICE_TEXT, "DRAGON's room is private to the owner. You were brought back to the Webverse hall.");
+  assert.equal(D.NOTICE_TEXT, "DRAGON's room is for Members, Moderators and Admins. You were brought back to the Webverse hall.");
 });
 
 test("money calendar: only money posts, archived dropped, sorted ahead / past around today (CT date)", () => {
@@ -157,11 +174,14 @@ test("zero secrets, Saint Chevalier only on records, Scroll stays private, offic
   }
 });
 
-test("the private room is not advertised: no sitemap, no public nav, no room-bar link", () => {
+test("local draft: the room bar has a DRAGON link beside Valhalla so a member can go there; still no sitemap or public nav", () => {
   assert.doesNotMatch(read("sitemap.xml"), /dragon/i);
   assert.doesNotMatch(read("index.html"), /href="\/dragon\/"/);
-  assert.doesNotMatch(read("my-cave/room-bar.js"), /\/dragon\//);
+  const bar = read("my-cave/room-bar.js");
+  assert.match(bar, /link\("\/dragon\/", "DRAGON", "ckw-room-dragon"\)/);
+  assert.ok(bar.indexOf('"/valhalla/"') < bar.indexOf('"/dragon/"'));
   assert.doesNotMatch(read("llms.txt"), /\/dragon\//);
+  assert.match(read("dragon/index.html"), /Room 3 &middot; Members/);
 });
 
 test("money gates and money teks are written and complete (four lanes)", () => {

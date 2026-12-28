@@ -1,20 +1,31 @@
 /* DRAGON's private room (Room 3, the owner only), 2026-12-26 local build.
-   DRAGON is the Clover Kingdom Money and ESS SME. This file holds the room's pure logic: the owner-only access rule,
+   DRAGON is the Clover Kingdom Money and ESS SME. This file holds the room's pure logic: the member access rule (local draft),
    the agentic money calendar filter, the wallet rows and the live money doors. It never writes anywhere:
    no charge, no mint, no seal, no price change, no post. It holds no keys or secrets; every number in the room
    comes from the login service's own read routes, answered only for the signed-in session. */
 (function (root) {
   "use strict";
   var NOTICE_KEY = "ckw.roomNotice";
-  var NOTICE_TEXT = "DRAGON's room is private to the owner. You were brought back to the Webverse hall.";
+  var NOTICE_TEXT = "DRAGON's room is for Members, Moderators and Admins. You were brought back to the Webverse hall.";
 
-  /* Owner only. Admin, Moderator and paid Member ranks do not open this room, and nothing but the server's own
-     isOwner === true counts (no tier, role or name field can stand in for it). */
+  /* Local draft, 2026-12-27 night, from the owner at 10:11 PM CT: a member should be able to go to DRAGON's room,
+     where the ESS bank will be. Until 2026-12-11 this room was the owner only. This draft uses the same member rule
+     as Valhalla's room: the owner, Admin, Moderator and paid Member enter. A Guest, a person logged in but not a
+     paid Member, and a locked or banned account are sent back. Not deployed; going live waits on the owner's typed yes. */
   function accessDecision(me) {
     if (!me || typeof me !== "object" || me.signedIn !== true) return { allowed: false, tier: "Guest", reason: "guest" };
     if (me.guestLocked || me.banned) return { allowed: false, tier: "Guest", reason: "locked" };
     if (me.isOwner === true) return { allowed: true, tier: "Owner", reason: "owner-room" };
-    return { allowed: false, tier: "Signed in", reason: "owner-only" };
+    var staff = me.staff === "admin" || me.staff === "moderator" ? me.staff : null;
+    var tierName = me.tier === "admin" || me.tier === "moderator" || me.tier === "member" ? me.tier : null;
+    var paid = !!(me.membershipPaid === true || me.webverse === true || me.mode === "member" ||
+      (me.capabilities && me.capabilities.memberRooms === true));
+    if (staff || tierName || paid) {
+      var tier = staff === "admin" || me.tier === "admin" ? "Admin"
+        : staff === "moderator" || me.tier === "moderator" ? "Moderator" : "Member";
+      return { allowed: true, tier: tier, reason: "member-room" };
+    }
+    return { allowed: false, tier: "Logged in", reason: "logged-in-unpaid" };
   }
 
   /* ---------- agentic money calendar ---------- */

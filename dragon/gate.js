@@ -1,12 +1,12 @@
-/* DRAGON room gate (Room 3, the owner only). Same login check as the Valhalla room (/api/me on the login service),
-   but only the owner enters: Admin, Moderator, paid Member, logged-in and Guest are all sent back to the Webverse hall
-   at / with a clear notice. If the login service cannot be reached, the visitor is treated as a Guest.
+/* DRAGON room gate (Room 3). Same login check and same member rule as the Valhalla room (/api/me on the login service):
+   the owner, Admin, Moderator and paid Member enter. Logged-in unpaid and Guest are sent back to the Webverse hall
+   at / with a clear notice. Local draft 2026-12-27; live still owner only until the owner's typed yes. If the login service cannot be reached, the visitor is treated as a Guest.
    The room stays hidden until the session is confirmed. */
 (function () {
   "use strict";
   var AUTH = "https://auth.cloverkingdom.net";
   var KEY = "ckw.roomNotice";
-  var TEXT = "DRAGON's room is private to the owner. You were brought back to the Webverse hall.";
+  var TEXT = "DRAGON's room is for Members, Moderators and Admins. You were brought back to the Webverse hall.";
   function back() {
     try { sessionStorage.setItem(KEY, TEXT); } catch (_) {}
     location.replace("/?roomNotice=dragon");
