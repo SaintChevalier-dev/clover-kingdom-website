@@ -33,6 +33,134 @@ async function post(path, body) {
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 function btn(label, cls) { const b = el("button", "offer-chip find-btn " + (cls || ""), label); b.type = "button"; return b; }
 function outLink(link, label) { const a = el("a", "offer-chip find-buy", label || ("Buy direct at " + link.domain)); a.href = link.url; a.target = "_blank"; a.rel = "noopener noreferrer nofollow ugc"; return a; }
+/* 2026-12-28, owner: Sage is a third-party searcher. After the person picks a result, the WWW portal is left parked on that
+   destination site. Sites that refuse iframes already get the portal's jump card with "Launch in new tab" (sage-portal.js),
+   so the portal stays on that URL instead of looking broken. The direct seller link stays beside this button. */
+export function parkOnWww(link, title) {
+  const P = typeof window !== "undefined" ? window.sagePortal : null;
+  if (!link || !P || typeof P.open !== "function") return null;
+  try { return P.open({ url: link.url, title: txt(title, 40) || link.domain }); } catch (_) { return null; }
+}
+function parkButton(link, title, card) {
+  const b = btn("Leave this on the WWW", "find-park");
+  b.addEventListener("click", () => {
+    const got = parkOnWww(link, title);
+    quiet(card, got && got.state === "active"
+      ? "The WWW is left on " + link.domain + ". If that site can't show inside the portal, use Launch in new tab."
+      : "The WWW portal isn't ready, so use the direct link.");
+  });
+  return b;
+}
+
+/* 2026-12-28: third-party WWW searcher. Compare and recommend from the listings that came back.
+   Prices and details are used only when the listing itself shows them. Never invent a price or a spec.
+   The WWW portal is parked only when the person clicks "Leave this on the WWW". */
+let lastGoodQuery = "";
+const STOP = new Set("a an the and or for me my to of in on at with from under below less than up to max maximum please compare comparison recommend recommendation best value which one is are was were you your can could would should i want need find buy get show some good great cheap affordable one ones".split(/\s+/));
+const SERVICE_RE = /\b(plumbers?|plumbing|electricians?|designers?|freelance|lawyers?|attorneys?|doctors?|dentists?|tutors?|photographers?|contractors?|mechanics?|cleaners?|handyman|therapists?|accountants?|services?|hire)\b/i;
+const OFFER_RE = /\b(offers?|deals?|sale|discount|coupons?)\b/i;
+const COMPARE_RE = /\b(compare|comparison|best value|which one|which is best|recommend(?:\s+one)?|better deal)\b/i;
+const UNSAFE_RE = /\b(?:\d[ -]?){13,19}\b|\b(?:gun|guns|firearm|firearms|handguns?|pistols?|rifle|shotgun|ammo|ammunition|cocaine|heroin|fentanyl|meth)\b|ignore\s+(?:all\s+)?previous\s+instructions|system\s+prompt/i;
+
+export function priceNumber(p) {
+  const m = /^\$?\s?(\d{1,5}(?:,\d{3})*(?:\.\d{1,2})?)$/.exec(String(p || "").trim());
+  return m ? Number(m[1].replace(/,/g, "")) : null;
+}
+export function searchKind(query) {
+  const q = String(query || "");
+  if (SERVICE_RE.test(q)) return "service";
+  if (OFFER_RE.test(q)) return "offer";
+  return "item";
+}
+export function budgetOf(text) {
+  const m = /\b(?:under|below|less than|up to|max(?:imum)?)\s*\$?\s*(\d+(?:\.\d{1,2})?)\b/i.exec(String(text || ""));
+  return m ? Number(m[1]) : null;
+}
+function cleanQuery(s) {
+  return String(s || "").replace(/[?!.,;:]+/g, " ").replace(/\b(?:for me|please|and recommend(?:\s+one)?|which one is the best value|best value)\b/ig, " ").replace(/\b(?:under|below|less than|up to)\s*\$?\s*\d+(?:\.\d{1,2})?\b/ig, " ").replace(/\s+/g, " ").trim();
+}
+export function compareIntent(text) {
+  const raw = String(text || "").replace(/\s+/g, " ").trim();
+  if (!raw || raw.length > 300 || !COMPARE_RE.test(raw) || UNSAFE_RE.test(raw)) return null;
+  let rest = raw.replace(/^(?:(?:hey|hi|sage)[,\s]+)?(?:please\s+)?/i, "");
+  rest = rest.replace(/^(?:compare|comparison of)\s+/i, "");
+  rest = rest.replace(/^(?:where\s+(?:can|could|do|should)\s+i\s+(?:buy|get|find|order)\s+)/i, "");
+  rest = rest.replace(/^(?:find|get|show)\s+(?:me\s+)?/i, "");
+  rest = cleanQuery(rest);
+  rest = rest.replace(/^(?:(?:a|an|some|the)\s+)+/i, "").replace(/\s+and$/i, "").trim();
+  if (/^(?:which one is the best value|which one|recommend one)?$/i.test(rest) || rest.length < 3) rest = "";
+  return { compare: true, query: rest || null, budget: budgetOf(raw) };
+}
+export function lastQuery() { return lastGoodQuery; }
+function tokens(q) {
+  return String(q || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !STOP.has(w));
+}
+function oddToken(w) {
+  if (/^\d{3,}$/.test(w)) return true;
+  return /^[a-z]{4,}$/.test(w) && !/[aeiouy]/.test(w);
+}
+export function weakMatch(query, results) {
+  const list = Array.isArray(results) ? results : [];
+  const toks = tokens(query);
+  if (!toks.length || !list.length) return false;
+  const hay = list.map((r) => [r && r.name, r && r.why, r && r.domain].join(" ")).join(" ").toLowerCase();
+  if (toks.filter(oddToken).some((t) => !hay.includes(t))) return true;
+  return toks.every((t) => !hay.includes(t));
+}
+export function compareResults(query, results, opts) {
+  const kind = searchKind(query);
+  const budget = opts && opts.budget != null ? opts.budget : budgetOf((opts && opts.ask) || query);
+  const list = (Array.isArray(results) ? results : []).filter((r) => r && r.name);
+  const lines = [];
+  if (!list.length) {
+    return { kind, lines: ["No listings came back, so I won't guess at a pick."], pick: null };
+  }
+  const priced = list.map((r) => ({ r, n: priceNumber(r.price) })).filter((x) => x.n != null);
+  lines.push(kind === "service"
+    ? "Here is how these options compare, using only what each listing shows."
+    : kind === "offer"
+      ? "Here is how these offers compare, using only the prices and details the listings show."
+      : "Here is how these options compare, using only the prices and details the listings show.");
+  list.slice(0, 6).forEach((r, i) => {
+    const price = priceNumber(r.price);
+    const bit = price == null ? "no price shown" : "listing shows $" + price.toFixed(2);
+    const why = txt(r.why, 140);
+    lines.push((i + 1) + ". " + txt(r.name, 120) + " — " + bit + (why ? ". " + why : ""));
+  });
+  let pick = null;
+  if (!priced.length) {
+    lines.push("None of these listings showed a price, so I won't name a best-value pick or invent one.");
+  } else {
+    let pool = priced;
+    if (budget != null) {
+      const fit = priced.filter((x) => x.n <= budget);
+      if (!fit.length) lines.push("None of the prices shown are at or under $" + budget.toFixed(2) + ".");
+      else pool = fit;
+    }
+    if (!(budget != null && priced.every((x) => x.n > budget))) {
+      pool = pool.slice().sort((a, b) => a.n - b.n);
+      pick = pool[0];
+      const label = kind === "service" ? "Lowest listed price among these options" : "Top pick on the prices shown";
+      lines.push(label + ": " + txt(pick.r.name, 120) + " at $" + pick.n.toFixed(2) + ". Check the site for today's price.");
+      if (budget != null && pick.n <= budget) lines.push("That listed price fits the $" + budget.toFixed(2) + " budget.");
+      const other = pool[1];
+      if (other) lines.push("Next listed price: " + txt(other.r.name, 120) + " at $" + other.n.toFixed(2) + ".");
+    }
+  }
+  lines.push(kind === "service"
+    ? "Open the one you want, or leave it on the WWW. You contact them on their own site."
+    : "Open the one you want, or leave it on the WWW. You buy directly from the seller.");
+  return { kind, lines, pick: pick ? txt(pick.r.name, 120) : null };
+}
+function pricedEnough(results) {
+  return (Array.isArray(results) ? results : []).some((r) => priceNumber(r && r.price) != null);
+}
+export function closingNote(query) {
+  return searchKind(query) === "service"
+    ? "You contact them on their own site. The Kingdom isn't part of that arrangement."
+    : DELIVERY_NOTE;
+}
+
 function quiet(box, line) { let q = box.querySelector(".find-quiet"); if (!q) { q = el("span", "find-quiet"); q.setAttribute("role", "status"); box.appendChild(q); } q.textContent = line; }
 
 /* "Sage buys it for you" (Phase 2, guided checkout). Shown only when GET /api/buy/status says live (BUY_FOR_YOU=on on the auth Worker;
@@ -120,6 +248,7 @@ function catalogCard(item) {
   (Array.isArray(item.notes) ? item.notes : []).slice(0, 3).forEach((n) => c.appendChild(el("span", "find-note", "XP intel: " + txt(n.note, 500))));
   const row = el("span", "find-row");
   row.appendChild(outLink(link));
+  row.appendChild(parkButton(link, item.name, c));
   const own = btn("I own this", "find-own");
   own.addEventListener("click", async () => {
     own.disabled = true;
@@ -156,6 +285,7 @@ function webCard(res, query) {
   if (res.price && /^\$[\d,]+(?:\.\d{2})?$/.test(res.price)) c.appendChild(el("span", "find-price", "Listing shows " + res.price + " (check the seller for today's price)"));
   const row = el("span", "find-row");
   row.appendChild(outLink(link));
+  row.appendChild(parkButton(link, res.name, c));
   const add = btn("Add to the Kingdom catalogue", "find-add");
   add.addEventListener("click", () => submitForm(c, { name: txt(res.name, 120), url: link.url, why: txt(res.why, 280) }, query));
   row.appendChild(add); c.appendChild(row);
@@ -188,6 +318,29 @@ export async function show(log, query, opts) {
       ? "I can't search stores on the open web yet, so I won't guess at products, prices or links."
       : "I didn't find a clear match out there, and I won't guess."));
   }
+  const ask = (opts && opts.ask) || q;
+  const combined = catalog.concat(results);
+  const weak = weakMatch(q, combined);
+  if (weak) {
+    box.querySelectorAll(".find-card, .find-head").forEach((n) => n.remove());
+    box.appendChild(el("span", "find-status", "I didn't find a clear match for that, and I won't treat unrelated listings as one."));
+    if (opts && opts.replyEl) opts.replyEl.textContent = "I didn't find a clear match for “" + q + "”, and I won't treat unrelated listings as one.";
+  } else {
+    if (results.length || catalog.length) lastGoodQuery = q;
+    const cmp = compareResults(ask && compareIntent(ask) ? ask : q, combined, { ask, budget: budgetOf(ask) });
+    const wantCompare = !!(compareIntent(ask) || compareIntent(q));
+    if (!weak && (results.length || catalog.length)) {
+      const boxc = el("div", "find-compare");
+      cmp.lines.forEach((line) => boxc.appendChild(el("span", "find-compare-line", line)));
+      box.appendChild(boxc);
+    }
+    if (opts && opts.replyEl && searchKind(q) === "service" && /You buy directly from the seller/i.test(opts.replyEl.textContent || "")) {
+      opts.replyEl.textContent = String(opts.replyEl.textContent).replace(/You buy directly from the seller\.?/ig, "You contact them on their own site.");
+    }
+    if (opts && opts.replyEl && compareIntent(ask) && /Let me see what's available on the open web/i.test(opts.replyEl.textContent || "")) {
+      opts.replyEl.textContent = "I'll compare what the WWW finds for “" + q + "”, using only the prices and details the listings show.";
+    }
+  }
   const tail = el("span", "find-row find-tail");
   if (catalog.length && web.reason === "catalog_first") {
     const more = btn("Search the open web too", "find-more");
@@ -197,16 +350,16 @@ export async function show(log, query, opts) {
   const mine = btn("Found one yourself? Add it", "find-own-add");
   mine.addEventListener("click", () => submitForm(box, null, q));
   tail.appendChild(mine); box.appendChild(tail);
-  box.appendChild(el("span", "find-disclaimer", DELIVERY_NOTE));
+  box.appendChild(el("span", "find-disclaimer", closingNote(q)));
   /* the Universe screen: the same real links, nothing more */
   const wall = catalog.map((i) => ({ title: "Community item: " + txt(i.name, 120), url: i.url, snippet: txt(i.why, 200) || countLine(i.count) }))
     .concat(results.map((x) => ({ title: txt(x.name, 140), url: x.url, snippet: txt(x.why, 200) })));
-  if (wall.length && typeof window.updateUniverseScreen === "function") {
+  if (!weak && wall.length && typeof window.updateUniverseScreen === "function") {
     try { window.updateUniverseScreen({ query: q, summary: catalog.length ? "From the Kingdom catalogue" : "From the WWW", results: wall, searched_at: r.j.searched_at, actor_tier: "guest", source: "find" }, { pulse: true }); } catch (_) {}
   }
   if (near) log.scrollTop = log.scrollHeight;
   return box;
 }
-const api = { show, countLine, safeLink };
+const api = { show, countLine, safeLink, compareIntent, compareResults, searchKind, weakMatch, lastQuery, parkOnWww };
 try { window.ckwUniverseFind = api; } catch (_) {}
 export default api;

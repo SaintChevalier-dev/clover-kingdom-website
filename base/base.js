@@ -1931,7 +1931,15 @@ if (form) form.addEventListener("submit", async (e) => {
   /* No suggestions (owner, 2026-12-23 1:25 AM CT): no "Tell me more" offer chip and no buy / checkout chips under Sage's reply. */
   /* Universe item finder (2026-12-13): find: { query } from ck-sage-live -> base/www-find.js asks the Kingdom catalogue first, then the
      open web, and draws real results with the seller's own link. Only on a real turn, never while a topic is tabled. */
-  if (!locked && realTurn && data_last && data_last.find && typeof data_last.find.query === "string" && window.ckwUniverseFind) { try { window.ckwUniverseFind.show(log, data_last.find.query.slice(0, 120)); } catch (_) {} }
+  /* 2026-12-28: a compare/recommend ask that the live finder skipped still runs the WWW finder here.
+     The portal is never parked by this path. Parking happens only when the person clicks "Leave this on the WWW". */
+  const F = window.ckwUniverseFind;
+  const serverFind = !locked && realTurn && data_last && data_last.find && typeof data_last.find.query === "string" ? data_last.find.query.slice(0, 120) : null;
+  const cmp = !locked && realTurn && F && typeof F.compareIntent === "function" ? F.compareIntent(q) : null;
+  let findQuery = serverFind;
+  if (!findQuery && cmp) findQuery = cmp.query || (typeof F.lastQuery === "function" ? F.lastQuery() : "") || null;
+  if (findQuery && F && typeof F.show === "function") { try { F.show(log, findQuery, { ask: q, replyEl: last }); } catch (_) {} }
+  else if (cmp && !findQuery && last) { try { last.textContent = "Tell me what you want compared, and I'll look it up on the WWW."; } catch (_) {} }
   /* No suggestions (owner, 2026-12-23 1:25 AM CT): no next-step chips ("Become a member", "Explore the offers", "See Essence Tracks",
      "Report an issue", "Explore the Kingdom") and no place chips under Sage's reply. A goto still moves the view, on every screen size,
      so asking Sage to go somewhere still works without a button. */
