@@ -94,8 +94,13 @@ async function ownKeys(env, memberKey) {
   return [...keys];
 }
 
-// Returns { mk } or { mk: null }.
-async function ownMk(env, memberKey) {
+// Looks up the one recorded MK# for a login key (plus its directly linked keys). Returns:
+//   { mk: "MK0007", conflict: false }  exactly one recorded MK#
+//   { mk: null, conflict: false }      no recorded MK#
+//   { mk: null, conflict: true }       records point at two or more different MK#s
+// Missing ess_accounts / ess_mk_map tables count as no record there.
+export async function lookupOwnMk(env, memberKey) {
+  if (typeof memberKey !== "string" || !memberKey) return { mk: null, conflict: false };
   const keys = await ownKeys(env, memberKey);
   const marks = keys.map(() => "?").join(", ");
   const found = new Set();
@@ -113,7 +118,13 @@ async function ownMk(env, memberKey) {
   } catch (err) {
     if (!missingTable(err)) throw err;
   }
-  return found.size === 1 ? [...found][0] : null;
+  if (found.size === 1) return { mk: [...found][0], conflict: false };
+  return { mk: null, conflict: found.size > 1 };
+}
+
+// Returns the MK# or null (null also when the records conflict).
+async function ownMk(env, memberKey) {
+  return (await lookupOwnMk(env, memberKey)).mk;
 }
 
 // The member's own ESS event rows, member-facing fields only. Never selects Stripe ids, amounts in money, or mk.
