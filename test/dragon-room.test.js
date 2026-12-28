@@ -250,7 +250,7 @@ test("ESS bank: the room UI fills the bank from the same /api/ess/me read, with 
     const nodes = {};
     const mk = (tag) => ({ tagName: tag, children: [], className: "", textContent: "", get firstChild() { return this.children[0] || null; },
       appendChild(c) { this.children.push(c); return c; }, removeChild(c) { this.children.splice(this.children.indexOf(c), 1); }, addEventListener() {} });
-    for (const id of ["dg-wallets", "dg-bank", "dg-cal-upcoming", "dg-cal-past", "dg-doors", "dg-doors-count", "dg-locks", "dg-teks", "dg-status", "dg-refresh"]) nodes[id] = mk("div");
+    for (const id of ["dg-wallets", "dg-bank", "dg-bank-total", "dg-bank-breakdown", "dg-cal-upcoming", "dg-cal-past", "dg-doors", "dg-doors-count", "dg-locks", "dg-teks", "dg-status", "dg-refresh"]) nodes[id] = mk("div");
     const seen = [];
     const ctx = { window: { CKWDragonRoom: D }, Intl, Date, Promise,
       document: { documentElement: { getAttribute: () => "open" }, getElementById: (id) => nodes[id] || null, createElement: mk, addEventListener() {} },
@@ -262,16 +262,124 @@ test("ESS bank: the room UI fills the bank from the same /api/ess/me read, with 
     vm.runInContext(read("dragon/room.js"), ctx);
     await new Promise((r) => setTimeout(r, 10));
     const text = (n) => n.textContent + n.children.map(text).join("|");
-    return { seen, bank: text(nodes["dg-bank"]) };
+    return { seen, bank: text(nodes["dg-bank"]), total: text(nodes["dg-bank-total"]), breakdown: text(nodes["dg-bank-breakdown"]) };
   }
   const ok = await run({ signedIn: true, held_ess: 5, hasRow: true });
   assert.deepEqual(ok.seen.map((s) => s[0]), ["/api/ess/me", "/api/calendar/posts", "/api/offers"]);
   assert.ok(ok.seen.every((s) => s[1] === "GET"));
-  assert.match(ok.bank, /Held ESS\|5/);
+  assert.match(ok.total, /Your ESS total\|5/);
+  assert.match(ok.breakdown, /not available yet/);
   assert.match(ok.bank, /Ledger row\|Present/);
   const guest = await run({ signedIn: false });
   assert.match(guest.bank, /Not read/);
   assert.doesNotMatch(guest.bank, /Held ESS/);
   const fail = await run("fail");
   assert.match(fail.bank, /Not read/);
+});
+
+// ESS total and how it was generated, local draft 2026-12-28 (owner 2026-12-27: the ESS bank shows a person their ESS
+// total and how it all comprises, like how every number was generated).
+test("ESS total: the bank has a prominent total box and a 'How your ESS was generated' section, with no controls", () => {
+  const html = read("dragon/index.html");
+  assert.match(html, /id="dg-bank-total"/);
+  assert.match(html, /<h3 id="dg-bank-breakdown-title">How your ESS was generated<\/h3>/);
+  assert.match(html, /id="dg-bank-breakdown"/);
+  assert.doesNotMatch(html.slice(html.indexOf('id="dg-ess-bank"'), html.indexOf('dg-cal-title')), /<button|<a |<form|<input/i);
+  assert.match(read("dragon/dragon.css"), /\.dg-bank-total-value \{[^}]*font-size: clamp\(40px/);
+});
+
+test("ESS total: the real /api/ess/me summary shows the total and its ledger details, and says the itemized list is not available", () => {
+  // Exact shape from workers/ckw-auth/ess-me.js readOwnEss.
+  const v = D.essBreakdown({ signedIn: true, held_ess: 0, seat_essence: 12, power: 12, tier: "Sprout", hasRow: true, ledgerGenerated: "2026-12-22 10:21:16 CT" });
+  assert.equal(v.read, true);
+  assert.equal(v.total, "0");
+  assert.deepEqual(v.details.map((d) => [d.label, d.value]), [["Ledger row", "Present"], ["Ledger generated", "2026-12-22 10:21:16 CT"], ["Seat Essence", "12 Sprout"]]);
+  assert.match(v.details[2].note, /not part of your ESS total/);
+  assert.equal(v.breakdown.available, false);
+  assert.deepEqual(v.breakdown.entries, []);
+  assert.match(v.breakdown.message, /not available yet/);
+  const none = D.essBreakdown({ signedIn: true, held_ess: 0, seat_essence: 0, power: 0, tier: "Seed", hasRow: false, ledgerGenerated: null });
+  assert.deepEqual(none.details.map((d) => [d.label, d.value]), [["Ledger row", "None yet"], ["Ledger generated", "Not recorded"], ["Seat Essence", "0 Seed"]]);
+});
+
+test("ESS breakdown: an itemized list, once the answer carries one, is listed entry by entry with a sum check", () => {
+  const v = D.essBreakdown({ signedIn: true, held_ess: 3, hasRow: true, entries: [
+    { source: "Sealed outside sale", ess_delta: 1, recorded_at: "2026-12-22 10:21:16 CT", status: "sealed" },
+    { reason: "Sealed outside sale", ess: 1, date: "2026-12-24" },
+    { what: "Sealed redeem", amount: -1, ts: "2026-12-25", note: "redeemed in game" },
+    { kind: "Sealed outside sale", value: "2", recorded_at: "2026-12-26" },
+  ] });
+  assert.equal(v.breakdown.available, true);
+  assert.equal(v.breakdown.key, "entries");
+  assert.deepEqual(v.breakdown.entries.map((e) => [e.source, e.amountText, e.when]), [
+    ["Sealed outside sale", "+1", "2026-12-22 10:21:16 CT"], ["Sealed outside sale", "+1", "2026-12-24"],
+    ["Sealed redeem", "-1", "2026-12-25"], ["Sealed outside sale", "+2", "2026-12-26"]]);
+  assert.equal(v.breakdown.entries[0].status, "sealed");
+  assert.equal(v.breakdown.entries[2].note, "redeemed in game");
+  assert.equal(v.breakdown.sum, 3);
+  assert.equal(v.breakdown.check, "Entries add up to 3, which matches your total of 3.");
+
+  const off = D.essBreakdown({ signedIn: true, held_ess: 5, breakdown: { entries: [{ source: "A", ess_delta: 1 }] } });
+  assert.equal(off.breakdown.check, "Entries add up to 1, which does not match your total of 5.");
+  const missing = D.essBreakdown({ signedIn: true, held_ess: 2, history: [{ source: "A", ess_delta: 1 }, { source: "B" }] });
+  assert.equal(missing.breakdown.entries[1].amountText, "Not read");
+  assert.match(missing.breakdown.check, /not added up/);
+  const empty = D.essBreakdown({ signedIn: true, held_ess: 0, sources: [] });
+  assert.equal(empty.breakdown.available, true);
+  assert.match(empty.breakdown.message, /no generation entries/);
+  assert.match(empty.breakdown.check, /matches an empty list/);
+});
+
+test("ESS total: no session, a failed read, or a missing balance says Not read in the total and the breakdown", () => {
+  for (const ess of [null, undefined, {}, { signedIn: false }, { signedIn: "true", held_ess: 9 }, "x"]) {
+    const v = D.essBreakdown(ess);
+    assert.equal(v.read, false, JSON.stringify(ess));
+    assert.equal(v.total, null);
+    assert.match(v.totalNote, /No total is shown/);
+    assert.deepEqual(v.details, []);
+    assert.equal(v.breakdown.available, false);
+  }
+  const bad = D.essBreakdown({ signedIn: true, held_ess: "abc", hasRow: true });
+  assert.equal(bad.total, null);
+  assert.equal(bad.read, false);
+});
+
+test("ESS total: the room UI renders the total, details and breakdown from the same single /api/ess/me read", async () => {
+  async function run(essAnswer) {
+    const nodes = {};
+    const mk = (tag) => ({ tagName: tag, children: [], className: "", textContent: "", get firstChild() { return this.children[0] || null; },
+      appendChild(c) { this.children.push(c); return c; }, removeChild(c) { this.children.splice(this.children.indexOf(c), 1); }, addEventListener() {} });
+    for (const id of ["dg-wallets", "dg-bank", "dg-bank-total", "dg-bank-breakdown", "dg-cal-upcoming", "dg-cal-past", "dg-doors", "dg-doors-count", "dg-locks", "dg-teks", "dg-status", "dg-refresh"]) nodes[id] = mk("div");
+    const seen = [];
+    const ctx = { window: { CKWDragonRoom: D }, Intl, Date, Promise,
+      document: { documentElement: { getAttribute: () => "open" }, getElementById: (id) => nodes[id] || null, createElement: mk, addEventListener() {} },
+      fetch: (u, o) => { const p = u.replace("https://auth.cloverkingdom.net", ""); seen.push([p, o.method]);
+        if (p === "/api/ess/me" && essAnswer === "fail") return Promise.reject(new Error("offline"));
+        const body = p === "/api/ess/me" ? essAnswer : p === "/api/calendar/posts" ? { ok: true, posts: [] } : { ok: true, offers: [] };
+        return Promise.resolve({ json: () => Promise.resolve(body) }); } };
+    vm.createContext(ctx);
+    vm.runInContext(read("dragon/room.js"), ctx);
+    await new Promise((r) => setTimeout(r, 10));
+    const text = (n) => n.textContent + n.children.map(text).join("|");
+    return { seen, bank: text(nodes["dg-bank"]), total: text(nodes["dg-bank-total"]), breakdown: text(nodes["dg-bank-breakdown"]) };
+  }
+  const summary = await run({ signedIn: true, held_ess: 0, seat_essence: 12, power: 12, tier: "Sprout", hasRow: true, ledgerGenerated: null });
+  assert.deepEqual(summary.seen.map((s) => s[0]), ["/api/ess/me", "/api/calendar/posts", "/api/offers"]);
+  assert.ok(summary.seen.every((s) => s[1] === "GET"));
+  assert.match(summary.total, /Your ESS total\|0/);
+  assert.match(summary.bank, /Ledger generated\|Not recorded/);
+  assert.match(summary.breakdown, /not available yet/);
+
+  const items = await run({ signedIn: true, held_ess: 2, hasRow: true, entries: [{ source: "Sealed outside sale", ess_delta: 1, recorded_at: "2026-12-22" }, { source: "Sealed outside sale", ess_delta: 1, recorded_at: "2026-12-24" }] });
+  assert.match(items.total, /Your ESS total\|2/);
+  assert.match(items.breakdown, /Sealed outside sale\|\+1 ESS\|2026-12-22/);
+  assert.match(items.breakdown, /matches your total of 2/);
+  assert.equal(items.seen.length, 3);
+
+  for (const a of [{ signedIn: false }, "fail", null]) {
+    const v = await run(a);
+    assert.match(v.total, /Your ESS total\|Not read/, JSON.stringify(a));
+    assert.match(v.bank, /Not read/);
+    assert.doesNotMatch(v.total, /\|0/);
+  }
 });

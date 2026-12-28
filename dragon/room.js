@@ -1,4 +1,4 @@
-/* DRAGON room UI: wallets, the ESS bank (in-game ESS wallet, read-only), the agentic money calendar, live money doors, money gates and money teks.
+/* DRAGON room UI: wallets, the ESS bank (ESS total and how it was generated, read-only), the agentic money calendar, live money doors, money gates and money teks.
    Reads only (GET with the session cookie): /api/ess/me, /api/calendar/posts, /api/offers. Writes nothing, stores nothing. */
 (function () {
   "use strict";
@@ -29,13 +29,46 @@
   }
   function renderBank(ess) {
     var box = $("dg-bank"); if (!box) return; clear(box);
-    R.essBank(ess).rows.forEach(function (w) {
+    var view = R.essBreakdown(ess);
+    var total = $("dg-bank-total");
+    if (total) {
+      clear(total);
+      total.appendChild(el("p", "dg-wallet-label", "Your ESS total"));
+      total.appendChild(el("p", "dg-bank-total-value", view.total == null ? "Not read" : view.total));
+      total.appendChild(el("p", "dg-wallet-note", view.totalNote));
+    }
+    if (!view.read && view.total == null && !view.details.length) {
+      R.essBank(ess).rows.forEach(function (w) {
+        var card = el("div", "dg-wallet dg-bank-card");
+        card.appendChild(el("p", "dg-wallet-label", w.label));
+        card.appendChild(el("p", "dg-wallet-value", w.value));
+        card.appendChild(el("p", "dg-wallet-note", w.note));
+        box.appendChild(card);
+      });
+    }
+    view.details.forEach(function (w) {
       var card = el("div", "dg-wallet dg-bank-card");
       card.appendChild(el("p", "dg-wallet-label", w.label));
       card.appendChild(el("p", "dg-wallet-value", w.value));
       card.appendChild(el("p", "dg-wallet-note", w.note));
       box.appendChild(card);
     });
+    var list = $("dg-bank-breakdown"); if (!list) return; clear(list);
+    var b = view.breakdown;
+    if (b.message) list.appendChild(el("p", "dg-bank-breakdown-message", b.message));
+    if (b.entries.length) {
+      var ul = el("ul", "dg-bank-entries");
+      b.entries.forEach(function (e) {
+        var li = el("li", "dg-bank-entry");
+        li.appendChild(el("span", "dg-bank-entry-source", e.source));
+        li.appendChild(el("span", "dg-bank-entry-amount", e.amountText + " ESS"));
+        var meta = [e.when, e.status, e.note].filter(function (x) { return !!x; }).join(" · ");
+        if (meta) li.appendChild(el("span", "dg-bank-entry-meta", meta));
+        ul.appendChild(li);
+      });
+      list.appendChild(ul);
+    }
+    if (b.check) list.appendChild(el("p", "dg-bank-check", b.check));
   }
   function calItem(i) {
     var li = el("li", "dg-cal-item");

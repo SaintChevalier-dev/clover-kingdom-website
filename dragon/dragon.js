@@ -84,6 +84,105 @@
     return { read: held != null, rows: rows };
   }
 
+  /* ---------- ESS total and how it was generated (local draft, 2026-12-28) ----------
+     The owner, 2026-12-27: the ESS bank can show a profile/person exactly what their ESS total number is and how it
+     all comprises, like how every number was generated.
+     GET /api/ess/me (workers/ckw-auth/ess-me.js) returns one summary row for the session's own login:
+       { signedIn, held_ess, seat_essence, power, tier, hasRow, ledgerGenerated }
+     It returns no itemized generation entries. So the total is held_ess, the real summary fields are shown as they are,
+     and the itemized list says it is not available yet. If a later answer does carry an itemized list, it is read from
+     one of the list names below and shown entry by entry, with a sum check against the total. Nothing is invented.
+     Read-only: no buying, investing, trading, minting, charging or wallet connection. */
+  var BREAKDOWN_KEYS = ["breakdown", "entries", "sources", "history", "events", "generation"];
+  function firstText(o, keys, max) {
+    for (var i = 0; i < keys.length; i++) {
+      var v = o[keys[i]];
+      if (typeof v === "string" && v.trim()) return v.trim().slice(0, max);
+      if (typeof v === "number" && Number.isFinite(v)) return String(v);
+    }
+    return "";
+  }
+  function signedAmount(v) {
+    if (typeof v === "number") return Number.isFinite(v) ? v : null;
+    if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim())) return Number(v.trim());
+    return null;
+  }
+  function amountText(n) {
+    if (n == null) return "Not read";
+    var t = String(Math.round(n * 1000) / 1000);
+    return n > 0 ? "+" + t : t;
+  }
+  function findBreakdownList(ess) {
+    for (var i = 0; i < BREAKDOWN_KEYS.length; i++) {
+      var v = ess[BREAKDOWN_KEYS[i]];
+      if (Array.isArray(v)) return { key: BREAKDOWN_KEYS[i], list: v };
+      if (v && typeof v === "object" && Array.isArray(v.entries)) return { key: BREAKDOWN_KEYS[i], list: v.entries };
+    }
+    return null;
+  }
+  function essBreakdown(ess) {
+    var out = { read: false, total: null, totalNote: "", details: [], breakdown: { available: false, key: null, entries: [], sum: null, check: "", message: "" } };
+    if (!ess || typeof ess !== "object" || ess.signedIn !== true) {
+      out.totalNote = "No session, or the Essence read did not answer. No total is shown.";
+      out.breakdown.message = "No session, or the Essence read did not answer. Nothing is shown.";
+      return out;
+    }
+    var held = heldEssText(ess.held_ess);
+    out.read = held != null;
+    out.total = held;
+    out.totalNote = held == null ? "The Essence read did not include a held ESS balance. No total is shown."
+      : "Your own held ESS from the Essence ledger. Non-transferable, non-saleable, non-cash.";
+    if (ess.hasRow === true) out.details.push({ label: "Ledger row", value: "Present", note: "This seat has a row in the Essence ledger." });
+    else if (ess.hasRow === false) out.details.push({ label: "Ledger row", value: "None yet", note: "No ledger row is present for this seat yet." });
+    if (typeof ess.ledgerGenerated === "string" && ess.ledgerGenerated.trim()) {
+      out.details.push({ label: "Ledger generated", value: ess.ledgerGenerated.trim().slice(0, 40), note: "When the Essence ledger copy behind this total was generated." });
+    } else if (ess.ledgerGenerated === null) {
+      out.details.push({ label: "Ledger generated", value: "Not recorded", note: "The Essence read has no ledger generation time for this seat." });
+    }
+    var seat = heldEssText(ess.seat_essence);
+    if (seat != null) {
+      var tier = typeof ess.tier === "string" && ess.tier.trim() ? " " + ess.tier.trim().slice(0, 20) : "";
+      out.details.push({ label: "Seat Essence", value: seat + tier, note: "Power level. A separate number; it is not part of your ESS total." });
+    }
+
+    var b = out.breakdown;
+    var found = findBreakdownList(ess);
+    if (!found) {
+      b.message = "How this total was generated is not available yet. The Essence read for this session gives the total and its ledger details, but not the itemized list of what generated each number.";
+      return out;
+    }
+    b.available = true;
+    b.key = found.key;
+    var sum = 0, allNumeric = true;
+    found.list.forEach(function (e) {
+      if (!e || typeof e !== "object") { allNumeric = false; return; }
+      var amt = null;
+      var amtKeys = ["ess_delta", "ess", "amount", "delta", "value"];
+      for (var i = 0; i < amtKeys.length && amt == null; i++) amt = signedAmount(e[amtKeys[i]]);
+      if (amt == null) allNumeric = false; else sum += amt;
+      b.entries.push({
+        source: firstText(e, ["source", "reason", "what", "label", "title", "kind", "event_kind", "event"], 140) || "Source not named",
+        amount: amt,
+        amountText: amountText(amt),
+        when: firstText(e, ["recorded_at", "ts", "date", "at", "timestamp", "when", "created_at"], 40),
+        status: firstText(e, ["status"], 30),
+        note: firstText(e, ["note"], 200)
+      });
+    });
+    if (!b.entries.length) {
+      b.message = "The Essence read lists no generation entries for this seat.";
+      if (held != null && Number(held) === 0) b.check = "The total is 0, which matches an empty list.";
+      else if (held != null) b.check = "The total is " + held + ", but no entries are listed, so the list does not account for the total.";
+      return out;
+    }
+    if (!allNumeric) { b.check = "Some entries have no readable ESS amount, so the entries were not added up."; return out; }
+    b.sum = Math.round(sum * 1000) / 1000;
+    if (held == null) b.check = "Entries add up to " + b.sum + ". The total was not read, so they were not compared.";
+    else if (b.sum === Number(held)) b.check = "Entries add up to " + b.sum + ", which matches your total of " + held + ".";
+    else b.check = "Entries add up to " + b.sum + ", which does not match your total of " + held + ".";
+    return out;
+  }
+
   /* ---------- live money doors ---------- */
   function safeStripe(u) {
     try { var x = new URL(String(u)); return x.protocol === "https:" && x.hostname === "buy.stripe.com" ? x.href : null; } catch (_) { return null; }
@@ -118,7 +217,7 @@
   ];
 
   var api = { NOTICE_KEY: NOTICE_KEY, NOTICE_TEXT: NOTICE_TEXT, accessDecision: accessDecision, isMoneyPost: isMoneyPost,
-    moneyCalendar: moneyCalendar, walletRows: walletRows, essBank: essBank, heldEssText: heldEssText, moneyDoors: moneyDoors, safeStripe: safeStripe, LOCKS: LOCKS, MONEY_TEKS: MONEY_TEKS };
+    moneyCalendar: moneyCalendar, walletRows: walletRows, essBank: essBank, essBreakdown: essBreakdown, heldEssText: heldEssText, moneyDoors: moneyDoors, safeStripe: safeStripe, LOCKS: LOCKS, MONEY_TEKS: MONEY_TEKS };
   root.CKWDragonRoom = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

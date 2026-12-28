@@ -49,3 +49,14 @@ html, body { margin: 0; background: #0a0606; color: #f1e3cf; font: 16px/1.5 syst
 .dg-bank { border-color: #8a5a1e; background: linear-gradient(#1d1008, #140a07); }
 .dg-bank h2 { color: #f6c453; }
 .dg-bank-card { border-color: #8a5a1e; }
+.dg-bank-total { margin: 8px 0 12px; padding: 12px 14px; border: 1px solid #b8862e; border-radius: 4px; background: #221208; }
+.dg-bank-total-value { margin: 2px 0; font-size: clamp(40px, 9vw, 60px); line-height: 1.1; color: #f6c453; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dg-bank-details .dg-wallet-value { font-size: 20px; }
+#dg-bank-breakdown-title { margin-top: 14px; color: #f6c453; }
+.dg-bank-breakdown-message, .dg-bank-check { margin: 4px 0; font-size: 14px; color: #cdb79a; }
+.dg-bank-check { color: #e8c7a0; }
+.dg-bank-entries { list-style: none; margin: 4px 0; padding: 0; }
+.dg-bank-entry { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 6px 0; border-bottom: 1px solid #2c160d; }
+.dg-bank-entry-source { flex: 1 1 220px; overflow-wrap: anywhere; }
+.dg-bank-entry-amount { color: #f6c453; font-variant-numeric: tabular-nums; }
+.dg-bank-entry-meta { flex: 1 1 100%; color: #a8907a; font-size: 13px; overflow-wrap: anywhere; }
