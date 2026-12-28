@@ -383,3 +383,26 @@ test("ESS total: the room UI renders the total, details and breakdown from the s
     assert.doesNotMatch(v.total, /\|0/);
   }
 });
+
+// Itemized ESS history, local draft 2026-12-28: GET /api/ess/me now returns entries from ess_events.
+test("ESS history: the bank renders the entries shape GET /api/ess/me returns, including [] and a sum that differs", () => {
+  const base = { signedIn: true, seat_essence: 12, power: 12, tier: "Sprout", hasRow: true, ledgerGenerated: "2026-12-27 09:00:00 CT" };
+  const some = D.essBreakdown({ ...base, held_ess: 2, entries: [
+    { source: "Sealed ESS recorded from the Kingdom ledger: SME Pack", ess_delta: 1, recorded_at: "2026-12-22T10:00:00Z", status: "sealed", note: "sealed outside sale" },
+    { source: "Sale recorded, waiting for the seal: Book", ess_delta: 0, recorded_at: "2026-12-23T10:00:00Z", status: "pending_seal", note: null },
+    { source: "Sealed ESS recorded from the Kingdom ledger: Book", ess_delta: 1, recorded_at: "2026-12-24T10:00:00Z", status: "sealed", note: null },
+  ] });
+  assert.equal(some.breakdown.available, true);
+  assert.deepEqual(some.breakdown.entries.map((e) => [e.source, e.amountText, e.status]), [
+    ["Sealed ESS recorded from the Kingdom ledger: SME Pack", "+1", "sealed"],
+    ["Sale recorded, waiting for the seal: Book", "0", "pending_seal"],
+    ["Sealed ESS recorded from the Kingdom ledger: Book", "+1", "sealed"]]);
+  assert.equal(some.breakdown.check, "Entries add up to 2, which matches your total of 2.");
+  const empty = D.essBreakdown({ ...base, held_ess: 0, entries: [] });
+  assert.equal(empty.breakdown.available, true);
+  assert.match(empty.breakdown.message, /no generation entries/);
+  const legacy = D.essBreakdown({ ...base, held_ess: 4, entries: [] });
+  assert.match(legacy.breakdown.check, /total is 4, but no entries are listed/);
+  const differs = D.essBreakdown({ ...base, held_ess: 4, entries: [{ source: "Sealed ESS recorded from the Kingdom ledger", ess_delta: 1, recorded_at: "x", status: "sealed", note: null }] });
+  assert.equal(differs.breakdown.check, "Entries add up to 1, which does not match your total of 4.");
+});
