@@ -88,7 +88,7 @@ test("Not interested button renders on inline offer cards and the UI never menti
   assert.doesNotMatch(uiBits, /24\s*hours?/i);
   assert.match(rd("base/base.js"), /renderBuyCard/);
   assert.match(rd("index.html"), /sage-offer-dismiss\.js\?v=2/);
-  assert.match(rd("index.html"), /base\.js\?v=80"/); /* 2026-12-26: current base.js cache pin */
+  assert.match(rd("index.html"), /base\.js\?v=83"/); /* 2026-12-26: current base.js cache pin */
   assert.match(rd("index.html"), /sage-book\.css\?v=25/);
 });
 
