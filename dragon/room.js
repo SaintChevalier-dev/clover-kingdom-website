@@ -1,4 +1,4 @@
-/* DRAGON room UI: wallets, the agentic money calendar, live money doors, money gates and money teks.
+/* DRAGON room UI: wallets, the ESS bank (in-game ESS wallet, read-only), the agentic money calendar, live money doors, money gates and money teks.
    Reads only (GET with the session cookie): /api/ess/me, /api/calendar/posts, /api/offers. Writes nothing, stores nothing. */
 (function () {
   "use strict";
@@ -21,6 +21,16 @@
     var box = $("dg-wallets"); clear(box);
     R.walletRows(ess).forEach(function (w) {
       var card = el("div", "dg-wallet");
+      card.appendChild(el("p", "dg-wallet-label", w.label));
+      card.appendChild(el("p", "dg-wallet-value", w.value));
+      card.appendChild(el("p", "dg-wallet-note", w.note));
+      box.appendChild(card);
+    });
+  }
+  function renderBank(ess) {
+    var box = $("dg-bank"); if (!box) return; clear(box);
+    R.essBank(ess).rows.forEach(function (w) {
+      var card = el("div", "dg-wallet dg-bank-card");
       card.appendChild(el("p", "dg-wallet-label", w.label));
       card.appendChild(el("p", "dg-wallet-value", w.value));
       card.appendChild(el("p", "dg-wallet-note", w.note));
@@ -64,7 +74,7 @@
   function readAll() {
     var s = $("dg-status"); s.textContent = "Reading...";
     return Promise.all([get("/api/ess/me"), get("/api/calendar/posts"), get("/api/offers")]).then(function (r) {
-      renderWallets(r[0]); renderCalendar(r[1]); renderDoors(r[2]);
+      renderWallets(r[0]); renderBank(r[0]); renderCalendar(r[1]); renderDoors(r[2]);
       s.textContent = "Read at " + new Date().toLocaleTimeString("en-US", { timeZone: "America/Chicago" }) + " CT. Read-only: nothing was changed.";
     });
   }

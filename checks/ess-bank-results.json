@@ -1,0 +1,586 @@
+[
+  {
+    "view": "desktop",
+    "case": "guest",
+    "essMock": "ok",
+    "landed": "/?roomNotice=dragon",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/gate",
+      "GET /api/me",
+      "GET /api/offers",
+      "GET /api/calendar/posts",
+      "GET /api/paragon-capacity"
+    ],
+    "roomShown": null,
+    "bankTitle": null,
+    "bankVisible": null,
+    "bankCards": [],
+    "bankControls": null,
+    "bankWidth": null,
+    "bar": [],
+    "overflow": false,
+    "screenshot": null,
+    "panelScreenshot": null
+  },
+  {
+    "view": "desktop",
+    "case": "logged-in-unpaid",
+    "essMock": "ok",
+    "landed": "/?roomNotice=dragon",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/gate",
+      "GET /api/me",
+      "GET /api/offers",
+      "GET /api/offers",
+      "GET /api/essence",
+      "GET /api/calendar/posts",
+      "GET /api/paragon-capacity"
+    ],
+    "roomShown": null,
+    "bankTitle": null,
+    "bankVisible": null,
+    "bankCards": [],
+    "bankControls": null,
+    "bankWidth": null,
+    "bar": [],
+    "overflow": false,
+    "screenshot": null,
+    "panelScreenshot": null
+  },
+  {
+    "view": "desktop",
+    "case": "paid-member",
+    "essMock": "ok",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "Held ESS",
+        "value": "5"
+      },
+      {
+        "label": "Ledger row",
+        "value": "Present"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 1100,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-paid-member.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-paid-member-panel.png"
+  },
+  {
+    "view": "desktop",
+    "case": "moderator",
+    "essMock": "ok",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "Held ESS",
+        "value": "5"
+      },
+      {
+        "label": "Ledger row",
+        "value": "Present"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 1100,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-moderator.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-moderator-panel.png"
+  },
+  {
+    "view": "desktop",
+    "case": "admin",
+    "essMock": "ok",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "Held ESS",
+        "value": "5"
+      },
+      {
+        "label": "Ledger row",
+        "value": "Present"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 1100,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-admin.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-admin-panel.png"
+  },
+  {
+    "view": "desktop",
+    "case": "owner",
+    "essMock": "ok",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "Held ESS",
+        "value": "5"
+      },
+      {
+        "label": "Ledger row",
+        "value": "Present"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 1100,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-owner.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-owner-panel.png"
+  },
+  {
+    "view": "desktop",
+    "case": "paid-member-ess-no-session",
+    "essMock": "no-session",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "In-game ESS wallet",
+        "value": "Not read"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 1100,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-paid-member-ess-no-session.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-paid-member-ess-no-session-panel.png"
+  },
+  {
+    "view": "desktop",
+    "case": "paid-member-ess-failed",
+    "essMock": "fail",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "In-game ESS wallet",
+        "value": "Not read"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 1100,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-paid-member-ess-failed.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-desktop-paid-member-ess-failed-panel.png"
+  },
+  {
+    "view": "phone",
+    "case": "guest",
+    "essMock": "ok",
+    "landed": "/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/gate",
+      "GET /api/me",
+      "GET /api/offers",
+      "GET /api/calendar/posts",
+      "GET /api/paragon-capacity"
+    ],
+    "roomShown": null,
+    "bankTitle": null,
+    "bankVisible": null,
+    "bankCards": [],
+    "bankControls": null,
+    "bankWidth": null,
+    "bar": [],
+    "overflow": false,
+    "screenshot": null,
+    "panelScreenshot": null
+  },
+  {
+    "view": "phone",
+    "case": "logged-in-unpaid",
+    "essMock": "ok",
+    "landed": "/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/gate",
+      "GET /api/me",
+      "GET /api/offers",
+      "GET /api/calendar/posts",
+      "GET /api/offers",
+      "GET /api/essence",
+      "GET /api/paragon-capacity"
+    ],
+    "roomShown": null,
+    "bankTitle": null,
+    "bankVisible": null,
+    "bankCards": [],
+    "bankControls": null,
+    "bankWidth": null,
+    "bar": [],
+    "overflow": false,
+    "screenshot": null,
+    "panelScreenshot": null
+  },
+  {
+    "view": "phone",
+    "case": "paid-member",
+    "essMock": "ok",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "Held ESS",
+        "value": "5"
+      },
+      {
+        "label": "Ledger row",
+        "value": "Present"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 358,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-paid-member.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-paid-member-panel.png"
+  },
+  {
+    "view": "phone",
+    "case": "moderator",
+    "essMock": "ok",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "Held ESS",
+        "value": "5"
+      },
+      {
+        "label": "Ledger row",
+        "value": "Present"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 358,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-moderator.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-moderator-panel.png"
+  },
+  {
+    "view": "phone",
+    "case": "admin",
+    "essMock": "ok",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "Held ESS",
+        "value": "5"
+      },
+      {
+        "label": "Ledger row",
+        "value": "Present"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 358,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-admin.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-admin-panel.png"
+  },
+  {
+    "view": "phone",
+    "case": "owner",
+    "essMock": "ok",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "Held ESS",
+        "value": "5"
+      },
+      {
+        "label": "Ledger row",
+        "value": "Present"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 358,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-owner.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-owner-panel.png"
+  },
+  {
+    "view": "phone",
+    "case": "paid-member-ess-no-session",
+    "essMock": "no-session",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "In-game ESS wallet",
+        "value": "Not read"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 358,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-paid-member-ess-no-session.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-paid-member-ess-no-session-panel.png"
+  },
+  {
+    "view": "phone",
+    "case": "paid-member-ess-failed",
+    "essMock": "fail",
+    "landed": "/dragon/",
+    "writes": [],
+    "authCalls": [
+      "GET /api/me",
+      "GET /api/me",
+      "GET /api/ess/me",
+      "GET /api/calendar/posts",
+      "GET /api/offers"
+    ],
+    "roomShown": true,
+    "bankTitle": "ESS bank",
+    "bankVisible": true,
+    "bankCards": [
+      {
+        "label": "In-game ESS wallet",
+        "value": "Not read"
+      }
+    ],
+    "bankControls": 0,
+    "bankWidth": 358,
+    "bar": [
+      "Webverse",
+      "My Cave",
+      "Visit-a-cave",
+      "Grand Exchange",
+      "Valhalla",
+      "DRAGON",
+      "Loading"
+    ],
+    "overflow": false,
+    "screenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-paid-member-ess-failed.png",
+    "panelScreenshot": "/workspace/dragon-room-member-access-2026-12-27/checks/ess-bank-phone-paid-member-ess-failed-panel.png"
+  }
+]

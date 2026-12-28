@@ -214,3 +214,64 @@ test("room UI renders from fake reads in a tiny DOM and never touches the networ
   assert.equal(nodes["dg-locks"].children.length, 5);
   assert.match(nodes["dg-status"].textContent, /Read-only: nothing was changed\./);
 });
+
+// ESS bank, local draft 2026-12-27 (owner 10:11 PM CT: the ESS bank in DRAGON's room holds the in-game ESS wallet).
+test("ESS bank: the room has a section named ESS bank with its own read-only wallet box", () => {
+  const html = read("dragon/index.html");
+  assert.match(html, /<h2 id="dg-bank-title">ESS bank<\/h2>/);
+  assert.match(html, /id="dg-bank"/);
+  assert.ok(html.indexOf('id="dg-ess-bank"') > html.indexOf('id="dg-wallets"'), "the bank sits after the Wallets panel");
+  assert.doesNotMatch(html.slice(html.indexOf('id="dg-ess-bank"'), html.indexOf('dg-cal-title')), /<button|<a |<form|<input/i);
+});
+
+test("ESS bank: shows the member's own held ESS and the ledger row when the answer says", () => {
+  const b = D.essBank({ signedIn: true, held_ess: 4, seat_essence: 12, tier: "Sprout", hasRow: true });
+  assert.equal(b.read, true);
+  assert.deepEqual(b.rows.map((r) => [r.label, r.value]), [["Held ESS", "4"], ["Ledger row", "Present"]]);
+  assert.deepEqual(D.essBank({ signedIn: true, held_ess: 0, hasRow: false }).rows.map((r) => r.value), ["0", "None yet"]);
+  assert.deepEqual(D.essBank({ signedIn: true, held_ess: 3 }).rows.map((r) => r.label), ["Held ESS"], "no ledger row line when the answer does not say");
+});
+
+test("ESS bank: no session, a failed read, or a missing balance says Not read and never invents a balance", () => {
+  for (const ess of [null, undefined, {}, { signedIn: false }, { signedIn: "true", held_ess: 9 }, "x"]) {
+    const b = D.essBank(ess);
+    assert.equal(b.read, false, JSON.stringify(ess));
+    assert.deepEqual(b.rows.map((r) => r.value), ["Not read"], JSON.stringify(ess));
+  }
+  for (const held of [undefined, null, "", "abc", -2, NaN, Infinity, {}, true]) {
+    const b = D.essBank({ signedIn: true, held_ess: held, hasRow: true });
+    assert.equal(b.rows[0].value, "Not read", JSON.stringify(held));
+    assert.equal(b.read, false);
+  }
+});
+
+test("ESS bank: the room UI fills the bank from the same /api/ess/me read, with no extra request", async () => {
+  async function run(essAnswer) {
+    const nodes = {};
+    const mk = (tag) => ({ tagName: tag, children: [], className: "", textContent: "", get firstChild() { return this.children[0] || null; },
+      appendChild(c) { this.children.push(c); return c; }, removeChild(c) { this.children.splice(this.children.indexOf(c), 1); }, addEventListener() {} });
+    for (const id of ["dg-wallets", "dg-bank", "dg-cal-upcoming", "dg-cal-past", "dg-doors", "dg-doors-count", "dg-locks", "dg-teks", "dg-status", "dg-refresh"]) nodes[id] = mk("div");
+    const seen = [];
+    const ctx = { window: { CKWDragonRoom: D }, Intl, Date, Promise,
+      document: { documentElement: { getAttribute: () => "open" }, getElementById: (id) => nodes[id] || null, createElement: mk, addEventListener() {} },
+      fetch: (u, o) => { const p = u.replace("https://auth.cloverkingdom.net", ""); seen.push([p, o.method]);
+        if (p === "/api/ess/me" && essAnswer === "fail") return Promise.reject(new Error("offline"));
+        const body = p === "/api/ess/me" ? essAnswer : p === "/api/calendar/posts" ? { ok: true, posts: [] } : { ok: true, offers: [] };
+        return Promise.resolve({ json: () => Promise.resolve(body) }); } };
+    vm.createContext(ctx);
+    vm.runInContext(read("dragon/room.js"), ctx);
+    await new Promise((r) => setTimeout(r, 10));
+    const text = (n) => n.textContent + n.children.map(text).join("|");
+    return { seen, bank: text(nodes["dg-bank"]) };
+  }
+  const ok = await run({ signedIn: true, held_ess: 5, hasRow: true });
+  assert.deepEqual(ok.seen.map((s) => s[0]), ["/api/ess/me", "/api/calendar/posts", "/api/offers"]);
+  assert.ok(ok.seen.every((s) => s[1] === "GET"));
+  assert.match(ok.bank, /Held ESS\|5/);
+  assert.match(ok.bank, /Ledger row\|Present/);
+  const guest = await run({ signedIn: false });
+  assert.match(guest.bank, /Not read/);
+  assert.doesNotMatch(guest.bank, /Held ESS/);
+  const fail = await run("fail");
+  assert.match(fail.bank, /Not read/);
+});

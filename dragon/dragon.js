@@ -60,6 +60,30 @@
     ];
   }
 
+  /* ---------- ESS bank (local draft, 2026-12-27) ----------
+     The owner at 10:11 PM CT: in DRAGON's room there will be the ESS bank, where an in-game ESS wallet is set up.
+     This draft shows the signed-in member's own in-game ESS wallet from the room's existing read of /api/ess/me:
+     held ESS, and the ledger row when the answer says whether there is one. Read-only. No buying, investing, trading,
+     minting, charging or crypto wallet. If there is no session, the read fails, or held ESS is not a real number,
+     it says "Not read". It never turns a missing number into 0. */
+  function heldEssText(v) {
+    if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? String(Math.floor(v)) : null;
+    if (typeof v === "string" && /^\d+(\.\d+)?$/.test(v.trim())) return String(Math.floor(Number(v.trim())));
+    return null;
+  }
+  function essBank(ess) {
+    var notRead = { read: false, rows: [{ label: "In-game ESS wallet", value: "Not read",
+      note: "No session, or the Essence read did not answer. No balance is shown." }] };
+    if (!ess || typeof ess !== "object" || ess.signedIn !== true) return notRead;
+    var held = heldEssText(ess.held_ess);
+    var rows = [{ label: "Held ESS", value: held == null ? "Not read" : held,
+      note: held == null ? "The Essence read did not include a held ESS balance. No balance is shown."
+        : "Your own held ESS from the Essence ledger." }];
+    if (ess.hasRow === true) rows.push({ label: "Ledger row", value: "Present", note: "This seat has a row in the Essence ledger." });
+    else if (ess.hasRow === false) rows.push({ label: "Ledger row", value: "None yet", note: "No ledger row is present for this seat yet." });
+    return { read: held != null, rows: rows };
+  }
+
   /* ---------- live money doors ---------- */
   function safeStripe(u) {
     try { var x = new URL(String(u)); return x.protocol === "https:" && x.hostname === "buy.stripe.com" ? x.href : null; } catch (_) { return null; }
@@ -94,7 +118,7 @@
   ];
 
   var api = { NOTICE_KEY: NOTICE_KEY, NOTICE_TEXT: NOTICE_TEXT, accessDecision: accessDecision, isMoneyPost: isMoneyPost,
-    moneyCalendar: moneyCalendar, walletRows: walletRows, moneyDoors: moneyDoors, safeStripe: safeStripe, LOCKS: LOCKS, MONEY_TEKS: MONEY_TEKS };
+    moneyCalendar: moneyCalendar, walletRows: walletRows, essBank: essBank, heldEssText: heldEssText, moneyDoors: moneyDoors, safeStripe: safeStripe, LOCKS: LOCKS, MONEY_TEKS: MONEY_TEKS };
   root.CKWDragonRoom = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

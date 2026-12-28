@@ -46,3 +46,6 @@ html, body { margin: 0; background: #0a0606; color: #f1e3cf; font: 16px/1.5 syst
   .dg-vista { padding: 16px; }
   .dg-cal-date { min-width: 0; width: 100%; }
 }
+.dg-bank { border-color: #8a5a1e; background: linear-gradient(#1d1008, #140a07); }
+.dg-bank h2 { color: #f6c453; }
+.dg-bank-card { border-color: #8a5a1e; }
