@@ -17,6 +17,8 @@ DISCORD_CLIENT_ID = "1569761836360798308"
 PAID_LOGIN_GATE = "on"
 # Live $33/mo checkout is open. Needs the STRIPE_SECRET_KEY_LIVE secret.
 STRIPE_LIVE_CHARGES = "1"
+# Knight 2026-12-28: Paragon C:/D:/E: disk sizes are owner-only ("owner" | "members" | "everyone").
+PARAGON_CAPACITY_VISIBILITY = "owner"
 # STRIPE_PRICE_ID_TEST is required for test-mode checkout (never use the live price with a test key).
 # Live catalog price (used only with a live key after go-live): price_1UgzW4Fk3QjSH3ekTmwqlaEs
 # Secrets (never commit). Put these with the secure form / wrangler secret put, never in this file:

@@ -88,8 +88,10 @@ test("owner refresh: the owner gets the latest posted reading with its age; type
   assert.equal(j.stale, false);
   assert.equal(j.diskReadTriggered, false);
   assert.deepEqual(j.volumes.map((v) => [v.disk, v.usedBytes]), rep.volumes.map((v) => [v.disk, v.usedBytes]));
-  const g = await (await call(env, "GET", "/api/paragon-capacity")).json();
+  const g = await (await call(env, "GET", "/api/paragon-capacity", { tok })).json(); /* Knight 2026-12-28: owner-only by default */
   assert.deepEqual(g.volumes.map((v) => v.usedBytes), rep.volumes.map((v) => v.usedBytes));
+  const guest = await (await call(env, "GET", "/api/paragon-capacity")).json();
+  assert.deepEqual(guest.volumes, [], "a Guest no longer sees the sizes");
 });
 
 test("owner refresh: a reading older than 30 minutes is reported stale", async () => {

@@ -5,7 +5,8 @@
 //                                     no paths, no file names, no machine names.
 // GET  /api/paragon-capacity       -> the page reads this. Returns { readAt, receivedAt, volumes: [{ disk, source: "paragon-volume",
 //                                     totalBytes, usedBytes }] } in the shape base/disk-capacity.js accepts, or { volumes: [] }.
-// Visibility switch: Worker var PARAGON_CAPACITY_VISIBILITY = "everyone" (default, same as today's shelves) | "members" | "owner".
+// Visibility switch: Worker var PARAGON_CAPACITY_VISIBILITY = "owner" (default since Knight 2026-12-28) | "members" | "everyone".
+// An unknown value falls back to "owner" (fail closed).
 // A viewer who may not see it gets { volumes: [] }, so the tags stay plain letters. No timer runs anywhere in the Worker.
 
 export const MAX_BODY = 4096;
@@ -15,8 +16,8 @@ export const DISKS = ["C", "D", "E"];
 const TABLE_SQL = "CREATE TABLE IF NOT EXISTS paragon_disk_capacity (id INTEGER PRIMARY KEY CHECK (id = 1), read_at TEXT NOT NULL, received_at TEXT NOT NULL, volumes_json TEXT NOT NULL)";
 
 export function visibility(env) {
-  const v = String((env && env.PARAGON_CAPACITY_VISIBILITY) || "everyone").toLowerCase();
-  return v === "members" || v === "owner" ? v : "everyone";
+  const v = String((env && env.PARAGON_CAPACITY_VISIBILITY) || "owner").toLowerCase();
+  return v === "members" || v === "everyone" ? v : "owner";
 }
 
 function safeEqual(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }

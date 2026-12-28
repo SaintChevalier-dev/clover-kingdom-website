@@ -65,7 +65,8 @@ test("POST with the key stores the Paragon reading; GET returns it in the page's
   assert.deepEqual(empty.volumes, []);
   const p = await call(env, "POST", "/internal/paragon-capacity", { body: report(), key: KEY });
   assert.equal(p.status, 200);
-  const r = await call(env, "GET", "/api/paragon-capacity");
+  const ownerTok = await addSession(env.DB.__self, OWNER_DISCORD_ID); /* Knight 2026-12-28: default visibility is owner-only */
+  const r = await call(env, "GET", "/api/paragon-capacity", { tok: ownerTok });
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("Access-Control-Allow-Origin"), SITE);
   assert.equal(r.headers.get("Cache-Control"), "no-store");
@@ -94,9 +95,10 @@ test("POST validates: bad json, bad disk, bad sizes, missing or future readAt; a
 });
 
 test("Dec 24 2026: a reading older than 30 minutes reaches the page and the page shows it (last reading stays)", async () => {
-  const { env } = makeEnv();
+  const { db, env } = makeEnv();
   await call(env, "POST", "/internal/paragon-capacity", { body: report(new Date(Date.now() - 31 * 60e3).toISOString()), key: KEY });
-  const g = await (await call(env, "GET", "/api/paragon-capacity")).json();
+  const ownerTok = await addSession(db, OWNER_DISCORD_ID);
+  const g = await (await call(env, "GET", "/api/paragon-capacity", { tok: ownerTok })).json();
   assert.equal(g.volumes.length, 3);
   const { capacityFrom, tagLabel } = await import("../../../base/disk-capacity.js");
   const view = capacityFrom(g);
@@ -104,13 +106,19 @@ test("Dec 24 2026: a reading older than 30 minutes reaches the page and the page
   assert.match(tagLabel("D", view.disks.D), /^D \d+(\.\d)?%$/);
 });
 
-test("visibility switch: default everyone; members = paid Members and owner; owner = owner keys only", async () => {
-  assert.equal(visibility({}), "everyone");
+test("visibility switch: default owner (Knight 2026-12-28); members = paid Members and owner; owner = owner keys only", async () => {
+  assert.equal(visibility({}), "owner");
   assert.equal(visibility({ PARAGON_CAPACITY_VISIBILITY: "Members" }), "members");
-  assert.equal(visibility({ PARAGON_CAPACITY_VISIBILITY: "weird" }), "everyone");
+  assert.equal(visibility({ PARAGON_CAPACITY_VISIBILITY: "Everyone" }), "everyone");
+  assert.equal(visibility({ PARAGON_CAPACITY_VISIBILITY: "weird" }), "owner", "an unknown value fails closed");
   function makeEnvWith(extra) { const { env } = makeEnv(extra); return env; }
-  // everyone
+  // default (owner): a Guest gets nothing
   let env = makeEnvWith({});
+  await call(env, "POST", "/internal/paragon-capacity", { body: report(), key: KEY });
+  let gDefault = await (await call(env, "GET", "/api/paragon-capacity")).json();
+  assert.deepEqual(gDefault.volumes, []); assert.equal(gDefault.visible, false);
+  // everyone (only when set on purpose)
+  env = makeEnvWith({ PARAGON_CAPACITY_VISIBILITY: "everyone" });
   await call(env, "POST", "/internal/paragon-capacity", { body: report(), key: KEY });
   assert.equal((await (await call(env, "GET", "/api/paragon-capacity")).json()).volumes.length, 3);
   // members
@@ -141,4 +149,19 @@ test("OPTIONS preflight on the read route still answers CORS", async () => {
   const r = await call(env, "OPTIONS", "/api/paragon-capacity");
   assert.equal(r.status, 204);
   assert.equal((await call(env, "GET", "/internal/paragon-capacity")).status, 405);
+});
+
+test("Knight 2026-12-28: default owner-only; Guest and signed-in non-owner get no sizes, owner gets them; wrangler.toml sets owner", async () => {
+  const { db, env } = makeEnv();
+  await call(env, "POST", "/internal/paragon-capacity", { body: report(), key: KEY });
+  const guest = await (await call(env, "GET", "/api/paragon-capacity")).json();
+  assert.deepEqual(guest.volumes, []); assert.equal(guest.visible, false);
+  const memberTok = await addSession(db, "member-456");
+  const member = await (await call(env, "GET", "/api/paragon-capacity", { tok: memberTok })).json();
+  assert.deepEqual(member.volumes, [], "a signed-in non-owner does not see sizes");
+  const ownerTok = await addSession(db, OWNER_DISCORD_ID);
+  const owner = await (await call(env, "GET", "/api/paragon-capacity", { tok: ownerTok })).json();
+  assert.equal(owner.volumes.length, 3, "the owner sees the sizes");
+  const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  assert.match(toml, /^PARAGON_CAPACITY_VISIBILITY = "owner"$/m);
 });

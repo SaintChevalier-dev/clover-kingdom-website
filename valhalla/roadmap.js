@@ -16,6 +16,10 @@
   function accessDecision(me) {
     if (!me || typeof me !== "object" || !me.signedIn) return { allowed: false, tier: "Guest", reason: "guest" };
     if (me.guestLocked || me.banned) return { allowed: false, tier: "Guest", reason: "locked" };
+    /* Knight 2026-12-28: a revoked membership or a revoked seat key is refused, even for staff, a paid Member or the owner.
+       /api/me may carry revoked, seatKeyRevoked, or seatKey: { revoked: true } (seat-key fields). */
+    if (me.revoked === true || me.seatKeyRevoked === true || (me.seatKey && typeof me.seatKey === "object" && me.seatKey.revoked === true))
+      return { allowed: false, tier: "Guest", reason: "revoked" };
     var staff = me.staff === "admin" || me.staff === "moderator" ? me.staff : null;
     var tierName = me.tier === "admin" || me.tier === "moderator" || me.tier === "member" ? me.tier : null;
     var paid = !!(me.isOwner || me.membershipPaid || me.webverse || me.mode === "member" ||
