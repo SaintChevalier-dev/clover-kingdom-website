@@ -891,7 +891,9 @@ function setMembershipChrome(me) {
   /* Manage membership (Saint Chevalier 2026-12-24 ~10:55 AM CT): shown for a Guest and for a logged-in account that is not a Member;
      hidden for the owner account and for anyone who is a Member. */
   const showManage = !(me && me.signedIn && (me.isOwner || paid));
-  if (manageBtn) manageBtn.hidden = !showManage;
+  /* 2026-12-27 (Jacob, phone): the main-screen Manage membership button goes away for good. Manage membership stays
+     reachable as an item inside the Essence Tracks dropdown (manage-membership-menu-btn, base/member-panel.js). */
+  if (manageBtn) manageBtn.hidden = true;
   /* an active Member never sees "Join for $33/month" again (2026-12-13): the modal shows Close (and Manage membership) only */
   if (membershipJoinBtn) membershipJoinBtn.hidden = signed && paid;
   const mm = document.getElementById("membership-manage-btn");
@@ -1929,7 +1931,15 @@ if (form) form.addEventListener("submit", async (e) => {
   /* No suggestions (owner, 2026-12-23 1:25 AM CT): no "Tell me more" offer chip and no buy / checkout chips under Sage's reply. */
   /* Universe item finder (2026-12-13): find: { query } from ck-sage-live -> base/www-find.js asks the Kingdom catalogue first, then the
      open web, and draws real results with the seller's own link. Only on a real turn, never while a topic is tabled. */
-  if (!locked && realTurn && data_last && data_last.find && typeof data_last.find.query === "string" && window.ckwUniverseFind) { try { window.ckwUniverseFind.show(log, data_last.find.query.slice(0, 120)); } catch (_) {} }
+  /* 2026-12-28: a compare/recommend ask that the live finder skipped still runs the WWW finder here.
+     The portal is never parked by this path. Parking happens only when the person clicks "Leave this on the WWW". */
+  const F = window.ckwUniverseFind;
+  const serverFind = !locked && realTurn && data_last && data_last.find && typeof data_last.find.query === "string" ? data_last.find.query.slice(0, 120) : null;
+  const cmp = !locked && realTurn && F && typeof F.compareIntent === "function" ? F.compareIntent(q) : null;
+  let findQuery = serverFind;
+  if (!findQuery && cmp) findQuery = cmp.query || (typeof F.lastQuery === "function" ? F.lastQuery() : "") || null;
+  if (findQuery && F && typeof F.show === "function") { try { F.show(log, findQuery, { ask: q, replyEl: last }); } catch (_) {} }
+  else if (cmp && !findQuery && last) { try { last.textContent = "Tell me what you want compared, and I'll look it up on the WWW."; } catch (_) {} }
   /* No suggestions (owner, 2026-12-23 1:25 AM CT): no next-step chips ("Become a member", "Explore the offers", "See Essence Tracks",
      "Report an issue", "Explore the Kingdom") and no place chips under Sage's reply. A goto still moves the view, on every screen size,
      so asking Sage to go somewhere still works without a button. */

@@ -19,5 +19,5 @@ test("buy-for-you UI: hidden unless the auth Worker says live; guided checkout o
   assert.match(f, /the Kingdom never sees them/);
   assert.match(f, /Guests can use this for items up to \$500/);
   assert.doesNotMatch(f, /address|zip code|card number/i.source ? /name = "(address|card|zip)"/ : /x/);
-  assert.match(rd("index.html"), /www-find\.js\?v=3/);
+  assert.match(rd("index.html"), /www-find\.js\?v=4/);
 });

@@ -218,7 +218,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   top: 100%;
   right: 0;
   margin-top: 4px;
-  background: rgba(10,10,11,.6);
+  background: #0a0a0b; /* 2026-12-27: solid so the main-screen buttons do not show through the Essence Tracks menu */
   border: 1px solid rgba(201,164,76,.5);
   border-radius: 4px;
   min-width: 100px;
