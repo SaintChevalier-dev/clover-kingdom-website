@@ -43,8 +43,8 @@ test("VRA-69 payload: roundTable field, plain message, only tabled turns as hist
   assert.match(b, /if \(locked && findQuery\) \{ const t = rtLockedTopic\(\); if \(t\) findQuery = rtAnchor\(t, findQuery\); \}/);
   assert.match(read("base/www-find.js"), /const q = txt\(query, 200\);/);
   const idx = read("index.html");
-  assert.match(idx, /base\.js\?v=86/); assert.match(idx, /round-table-scroll\.js\?v=5/); assert.match(idx, /round-table-scroll\.css\?v=4/);
-  assert.match(read("lobby/index.html"), /base\.js\?v=81/); assert.match(read("sage/index.html"), /base\.js\?v=81/);
+  assert.match(idx, /base\.js\?v=87/); assert.match(idx, /round-table-scroll\.js\?v=5/); assert.match(idx, /round-table-scroll\.css\?v=4/);
+  assert.match(read("lobby/index.html"), /base\.js\?v=82/); assert.match(read("sage/index.html"), /base\.js\?v=82/);
 });
 
 test("VRA-69 rtAnchor: \"<topic>\" <query>, quotes stripped from topic, capped at 200", () => {

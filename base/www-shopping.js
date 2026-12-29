@@ -61,6 +61,28 @@ export function safetyCheck(url) {
   return checks.get(key);
 }
 
+/* 2026-12-29: one crisp safety badge per WWW card.
+   ok      ✓  safe / verified signals
+   unknown ○  unable to detect / unverified (includes caution: not confirmed either way)
+   unsafe  ✕  definitely not safe, tread carefully (warning signs or blocked) */
+export const SAFETY_BADGE = {
+  ok: { mark: "✓", label: "Safe signals", title: "Safety check passed: no warning signs found. A safety-signal check, not a guarantee." },
+  unknown: { mark: "○", label: "Not verified", title: "Safety couldn't be verified for this page." },
+  unsafe: { mark: "✕", label: "Not safe", title: "Warning signs found. Tread carefully." },
+};
+export function safetyClass(v) {
+  if (!v || !v.ok) return "unknown";
+  if (v.verdict === "passed") return "ok";
+  if (v.verdict === "warning" || v.verdict === "blocked") return "unsafe";
+  return "unknown";
+}
+export function safetyBadge(v) {
+  const cls = safetyClass(v);
+  const b = SAFETY_BADGE[cls];
+  const verdict = v && v.ok ? String(v.verdict || "unverified") : "unavailable";
+  return { cls, mark: b.mark, label: b.label, title: b.title, verdict };
+}
+
 export const VERDICT_LABEL = { passed: "Safety check passed", caution: "Safety check: caution", warning: "Safety check: warning signs", blocked: "Safety check: blocked", unverified: "Safety check: couldn't verify" };
 export function verdictLines(v) {
   if (!v || !v.ok) return ["The safety check couldn't run just now, so the WWW item wasn't left on that page."];
@@ -100,17 +122,28 @@ export async function handoff(card, item, opts = {}) {
   const parkUrl = httpsUrl(v && v.final_url) || httpsUrl(item.url);
   const verdict = v && v.ok ? v.verdict : "unavailable";
   panel.setAttribute("data-verdict", verdict);
-  const head = el("span", "www-handoff-title", "WWW item · " + (VERDICT_LABEL[verdict] || "Safety check unavailable"));
-  head.setAttribute("data-verdict", verdict); panel.appendChild(head);
-  verdictLines(v).forEach((l) => panel.appendChild(el("span", "www-safety-line", l)));
+  const sb = safetyBadge(v);
+  panel.setAttribute("data-safety", sb.cls);
+  const head = el("span", "www-handoff-title www-safety-badge");
+  head.setAttribute("data-verdict", verdict); head.setAttribute("data-safety", sb.cls);
+  head.setAttribute("title", sb.title);
+  const mark = el("span", "www-safety-mark", sb.mark); mark.setAttribute("aria-hidden", "true");
+  head.append(mark, el("span", "www-safety-label", sb.label));
+  head.setAttribute("aria-label", "Safety: " + sb.label + ". " + sb.title);
+  panel.appendChild(head);
+  const det = el("details", "www-safety-details");
+  det.appendChild(el("summary", "www-safety-summary", "Safety details"));
+  det.appendChild(el("span", "www-safety-line", VERDICT_LABEL[verdict] || "Safety check unavailable"));
+  verdictLines(v).forEach((l) => det.appendChild(el("span", "www-safety-line", l)));
+  panel.appendChild(det);
   const safe = !!(v && v.ok && v.safe_to_park && parkUrl);
   if (safe) {
     panel.setAttribute("data-www-item", "parked");
-    const parked = parkPortal(parkUrl, item.name, opts.auto !== false);
-    panel.appendChild(el("span", "www-parked-line", "The WWW item is left on " + txt(v.final_domain, 120) + ", on this exact page" + (parked ? " (parked in the WWW portal)" : "") + "."));
+    const parked = opts.noPark ? null : parkPortal(parkUrl, item.name, opts.auto !== false);
+    const pl = el("span", "www-parked-line", "Left on the WWW: " + txt(v.final_domain, 120)); pl.hidden = true; panel.appendChild(pl);
     const row = el("span", "find-row www-choices");
     const use = btn("Use in WWW", "www-use");
-    const direct = extLink(parkUrl, "Go to Website Directly", "www-direct");
+    const direct = extLink(parkUrl, "Open seller", "www-direct");
     const stage = el("div", "www-stage"); stage.hidden = true;
     use.addEventListener("click", () => {
       stage.hidden = false; stage.textContent = "";
@@ -133,7 +166,7 @@ export async function handoff(card, item, opts = {}) {
     panel.append(row, stage);
   } else {
     panel.setAttribute("data-www-item", "not_parked");
-    panel.appendChild(el("span", "www-parked-line", "The WWW item was not left on this page."));
+    if (sb.cls === "unsafe") panel.appendChild(el("span", "www-parked-line", "Not left on this page: warning signs found."));
     if (parkUrl && v && v.ok && v.verdict === "caution") panel.appendChild(extLink(parkUrl, "Open " + txt(v.final_domain, 120) + " yourself", "www-direct"));
   }
   const member = await isMember();
@@ -144,13 +177,71 @@ export async function handoff(card, item, opts = {}) {
   } else if (!member && opts.buyAsk) {
     panel.appendChild(el("span", "www-member-perk", MEMBER_PERK_LINE));
   }
-  panel.appendChild(el("span", "www-third-party", THIRD_PARTY_NOTICE));
+  const tp = el("details", "www-third-party-details");
+  tp.appendChild(el("summary", null, "About third-party sites"));
+  tp.appendChild(el("span", "www-third-party", THIRD_PARTY_NOTICE));
+  panel.appendChild(tp);
+  try { await streamlineCard(card); } catch (_) {}
   return { verdict, parked: safe, panel };
 }
 
 export function buyIntent(text) {
   const s = String(text || "");
   return /\b(?:buy|purchase|order)\b/i.test(s) && !/\b(?:compare|which one)\b/i.test(s);
+}
+
+/* 2026-12-29: streamlined card actions.
+   Guest: safety badge + "Open seller".
+   Member / owner: primary "Buy with Sage" + "Open seller" + a compact "More" menu (WWW view, catalogue, Kingdom checkout, consumable tracking).
+   Secondary actions move into the menu; duplicates are hidden. */
+const moved = new WeakSet();
+function menuItem(node) { node.classList.add("www-more-item"); return node; }
+export async function streamlineCard(card) {
+  if (!card) return;
+  const member = await isMember();
+  card.setAttribute("data-viewer", member ? "member" : "guest");
+  card.classList.add("www-streamlined");
+  const mainRow = card.querySelector(":scope > .find-row");
+  const seller = card.querySelector("a.find-buy:not(.www-direct)") || card.querySelector("a.find-buy");
+  if (seller && !seller.hasAttribute("data-open-seller")) { seller.setAttribute("data-open-seller", "1"); seller.textContent = "Open seller"; seller.classList.add("www-open-seller"); }
+  let actions = card.querySelector(":scope > .www-actions");
+  if (!actions) { actions = el("span", "find-row www-actions"); if (mainRow) mainRow.insertAdjacentElement("afterend", actions); else card.appendChild(actions); }
+  let more = actions.querySelector(".www-more");
+  if (!more) {
+    more = el("details", "www-more");
+    more.appendChild(el("summary", "offer-chip find-btn www-more-toggle", "More"));
+    more.appendChild(el("span", "www-more-list"));
+  }
+  const list = more.querySelector(".www-more-list");
+  const move = (n) => { if (n && !moved.has(n)) { moved.add(n); list.appendChild(menuItem(n)); } };
+  const panel = card.querySelector(".www-handoff");
+  card.querySelectorAll(".www-direct").forEach((a) => { if (seller && a !== seller) a.hidden = true; else a.textContent = "Open seller"; });
+  const buySage = panel ? panel.querySelector(".www-buy-sage") : null;
+  if (member && buySage && buySage.parentNode !== actions) actions.appendChild(buySage);
+  if (buySage) buySage.classList.add("www-primary");
+  if (seller && seller.parentNode !== actions) actions.appendChild(seller);
+  if (member && buySage && actions.firstChild !== buySage) actions.insertBefore(buySage, actions.firstChild);
+  if (panel) {
+    const use = panel.querySelector(".www-use");
+    if (use) { if (member) move(use); else use.hidden = true; }
+    const stage = panel.querySelector(".www-stage"); if (stage && stage.parentNode === panel) card.appendChild(stage);
+  }
+  card.querySelectorAll(".find-park, .www-check").forEach((b) => { if (member) move(b); else b.hidden = true; });
+  if (member) card.querySelectorAll(".find-add, .find-own, .find-xp, .find-kingdom-buy, .find-kingdom-track, .find-assist").forEach((b) => move(b));
+  if (!member) card.querySelectorAll(".find-add, .find-assist").forEach((n) => { n.hidden = true; });
+  card.querySelectorAll(".find-member-only").forEach((n) => { n.hidden = true; });
+  /* member buttons (member-checkout.js) and the assist button arrive asynchronously: fold them in when they land */
+  if (!card.__wwwWatch && typeof MutationObserver === "function") {
+    card.__wwwWatch = true;
+    let queued = false;
+    new MutationObserver(() => {
+      if (queued) return; queued = true;
+      setTimeout(() => { queued = false; const late = [...card.querySelectorAll(".find-add, .find-own, .find-xp, .find-kingdom-buy, .find-kingdom-track, .find-assist, .www-check")].some((n) => !moved.has(n) && !n.hidden && !n.closest(".www-more")); if (late) streamlineCard(card).catch(() => {}); }, 30);
+    }).observe(card, { childList: true, subtree: true });
+  }
+  if (list.children.length) { if (more.parentNode !== actions) actions.appendChild(more); } else if (more.parentNode) more.remove();
+  if (mainRow && ![...mainRow.children].some((n) => !n.hidden)) mainRow.hidden = true;
+  card.setAttribute("data-streamlined", "1");
 }
 
 /* Called by www-find.js after results are drawn. Safety-checks every drawn result; auto-parks the first safe one. */
@@ -173,14 +264,11 @@ export async function afterResults(box, ask) {
       nb.addEventListener("click", () => handoff(c, item, { rerun: true, buyAsk }));
       park.replaceWith(nb);
     }
-    if (!autoDone) {
-      const res = await handoff(c, item, { buyAsk });
-      if (res && res.parked) autoDone = true;
-    } else {
-      const b = btn("Check this page", "www-check");
-      b.addEventListener("click", () => { b.remove(); handoff(c, item, { buyAsk }); });
-      (c.querySelector(".find-row") || c).appendChild(b);
-    }
+    /* 2026-12-29: every card gets its safety badge. Only the first safe page is parked, as before. */
+    const parkedBefore = autoDone;
+    const res = await handoff(c, item, { buyAsk, noPark: parkedBefore });
+    if (res && res.parked) autoDone = true;
+    try { await streamlineCard(c); } catch (_) {}
   }
 }
 
@@ -336,6 +424,6 @@ export async function openPurchase(host, item) {
   return card;
 }
 
-const api = { handoff, afterResults, safetyCheck, verdictLines, frameDecision, buyIntent, openPurchase, statusView, isMember, THIRD_PARTY_NOTICE, MEMBER_PERK_LINE };
+const api = { safetyClass, safetyBadge, streamlineCard, handoff, afterResults, safetyCheck, verdictLines, frameDecision, buyIntent, openPurchase, statusView, isMember, THIRD_PARTY_NOTICE, MEMBER_PERK_LINE };
 try { window.ckwWwwShopping = api; } catch (_) {}
 export default api;

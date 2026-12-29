@@ -26,6 +26,166 @@
   function localKey() { return "ckw-si-scroll:" + ((me && me.scrollAccount) || "local") + ":" + archetype; }
   function signedIn() { return !!(me && me.signedIn); }
 
+
+  /* 2026-12-29 stashed card fix. WWW find cards and Job-First briefs are structured blocks. Saving only textContent
+     mashed them into one plain line ("From the WWWMouthology ToothpasteFrom the listing:..."). Now each structured
+     message is saved as readable text PLUS a compact structured payload after a marker; restore re-draws the structure
+     with DOM builders (textContent only, links re-checked https). The payload rides inside "text" because the saved
+     Scroll keeps only who / text / cls. Legacy mashed text (saved before this fix) is split back into readable lines. */
+  var STRUCT_MARK = "\u2063ckw-struct1:";
+  function visibleText(n) {
+    var c = n.cloneNode(true);
+    var drop = c.querySelectorAll("details:not([open]) > :not(summary), [hidden], script, style, iframe");
+    for (var i = 0; i < drop.length; i++) drop[i].parentNode.removeChild(drop[i]);
+    var blocks = c.querySelectorAll("div, span, p, li, ol, strong, a, button, summary, details");
+    for (var j = 0; j < blocks.length; j++) blocks[j].insertAdjacentText("beforebegin", "\n");
+    return (c.textContent || "").split("\n").map(function (l) { return l.replace(/\s+/g, " ").trim(); }).filter(Boolean).join("\n").slice(0, 3000);
+  }
+  function httpsOnly(u) { try { var x = new URL(String(u || "")); return x.protocol === "https:" && !x.username && !x.password ? x.href.slice(0, 600) : null; } catch (_) { return null; } }
+  function briefData(b) {
+    if (!b) return null;
+    var checks = [];
+    var lis = b.querySelectorAll(".job-first-check");
+    for (var i = 0; i < lis.length && i < 5; i++) {
+      var li = lis[i], t = li.querySelector(".job-first-check-title"), st = li.querySelector(".job-first-check-status"), no = li.querySelector(".job-first-check-note");
+      checks.push({ id: li.getAttribute("data-check") || "", title: t ? t.textContent : "", statusText: st ? st.textContent : "", note: no ? no.textContent : "" });
+    }
+    return { job: b.getAttribute("data-job") || "", item: b.getAttribute("data-item") || "", checks: checks };
+  }
+  function cardData(c) {
+    var name = c.querySelector(".find-name"), why = c.querySelector(".find-why"), price = c.querySelector(".find-price"), tag = c.querySelector(".find-tag");
+    var a = c.querySelector("a.find-buy") || c.querySelector("a[href]");
+    var panel = c.querySelector(".www-handoff");
+    var safety = null;
+    if (panel && panel.getAttribute("data-safety")) {
+      var lines = [];
+      var ls = panel.querySelectorAll(".www-safety-line");
+      for (var i = 0; i < ls.length && i < 8; i++) lines.push((ls[i].textContent || "").slice(0, 260));
+      safety = { cls: panel.getAttribute("data-safety"), verdict: panel.getAttribute("data-verdict") || "", lines: lines };
+    }
+    return {
+      kind: c.classList.contains("find-community") ? "community" : "web",
+      tag: tag ? tag.textContent : "",
+      name: name ? name.textContent : "",
+      why: why ? why.textContent.slice(0, 240) : "",
+      price: price ? price.textContent : "",
+      url: a ? httpsOnly(a.getAttribute("href")) : null,
+      safety: safety
+    };
+  }
+  function structureOf(n) {
+    var isFind = n.classList.contains("msg-find");
+    var isBrief = n.classList.contains("job-first");
+    if (!isFind && !isBrief) return null;
+    if (isBrief) return { t: "brief", brief: briefData(n) };
+    var st = { t: "find", query: n.getAttribute("data-find") || "", brief: briefData(n.querySelector(".job-first")), parts: [] };
+    var kids = n.children;
+    for (var i = 0; i < kids.length; i++) {
+      var k = kids[i];
+      if (k.classList.contains("job-first")) continue;
+      if (k.classList.contains("find-card")) st.parts.push({ card: cardData(k) });
+      else if (k.classList.contains("find-compare")) {
+        var lines = [];
+        var cl = k.querySelectorAll(".find-compare-line");
+        for (var j = 0; j < cl.length && j < 12; j++) lines.push((cl[j].textContent || "").slice(0, 400));
+        st.parts.push({ compare: lines });
+      } else if (k.classList.contains("find-tail") || k.classList.contains("find-form") || k.hidden) continue;
+      else { var tx = (k.textContent || "").replace(/\s+/g, " ").trim(); if (tx) st.parts.push({ line: tx.slice(0, 400), head: k.classList.contains("find-head") }); }
+    }
+    return st;
+  }
+  function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; }
+  var BADGE = { ok: ["\u2713", "Safe signals"], unknown: ["\u25cb", "Not verified"], unsafe: ["\u2715", "Not safe"] };
+  function drawBrief(b) {
+    if (!b || !b.job) return null;
+    var box = mk("div", "job-first");
+    box.setAttribute("data-job-first", "1"); box.setAttribute("data-job", b.job);
+    var head = mk("div", "job-first-head");
+    head.appendChild(mk("span", "job-first-kicker", "Job-First"));
+    head.appendChild(mk("strong", "job-first-job", "Job: " + b.job));
+    if (b.item) head.appendChild(mk("span", "job-first-item", "Item: " + b.item));
+    box.appendChild(head);
+    var ol = mk("ol", "job-first-checks");
+    (b.checks || []).slice(0, 5).forEach(function (c) {
+      var li = mk("li", "job-first-check");
+      if (c.id) li.setAttribute("data-check", c.id);
+      li.appendChild(mk("span", "job-first-check-title", c.title));
+      if (c.statusText) li.appendChild(mk("span", "job-first-check-status", c.statusText));
+      if (c.note) li.appendChild(mk("span", "job-first-check-note", c.note));
+      ol.appendChild(li);
+    });
+    box.appendChild(ol);
+    return box;
+  }
+  function drawCard(c) {
+    var card = mk("div", "find-card " + (c.kind === "community" ? "find-community" : "find-web") + " www-restored");
+    if (c.tag) card.appendChild(mk("span", "find-tag", c.tag));
+    card.appendChild(mk("strong", "find-name", c.name));
+    if (c.why) card.appendChild(mk("span", "find-why", c.why));
+    if (c.price) card.appendChild(mk("span", "find-price", c.price));
+    if (c.safety && BADGE[c.safety.cls]) {
+      var panel = mk("div", "www-handoff");
+      panel.setAttribute("data-safety", c.safety.cls); panel.setAttribute("data-verdict", c.safety.verdict || "");
+      var badge = mk("span", "www-handoff-title www-safety-badge");
+      badge.setAttribute("data-safety", c.safety.cls);
+      var m = mk("span", "www-safety-mark", BADGE[c.safety.cls][0]); m.setAttribute("aria-hidden", "true");
+      badge.appendChild(m); badge.appendChild(mk("span", "www-safety-label", BADGE[c.safety.cls][1]));
+      panel.appendChild(badge);
+      if (c.safety.lines && c.safety.lines.length) {
+        var d = mk("details", "www-safety-details");
+        d.appendChild(mk("summary", "www-safety-summary", "Safety details"));
+        c.safety.lines.forEach(function (l) { d.appendChild(mk("span", "www-safety-line", l)); });
+        panel.appendChild(d);
+      }
+      card.appendChild(panel);
+    }
+    var url = httpsOnly(c.url);
+    if (url) {
+      var row = mk("span", "find-row www-actions");
+      var a = mk("a", "offer-chip find-buy www-open-seller", "Open seller");
+      a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer nofollow ugc";
+      row.appendChild(a); card.appendChild(row);
+    }
+    return card;
+  }
+  function drawStruct(p, cls, who) {
+    var node;
+    if (p.t === "brief") {
+      node = drawBrief(p.brief) || mk("p");
+      node.classList.add("msg");
+    } else {
+      node = mk("div", "msg msg-find");
+      if (p.query) node.setAttribute("data-find", p.query);
+      var jb = drawBrief(p.brief); if (jb) node.appendChild(jb);
+      (p.parts || []).forEach(function (part) {
+        if (!part) return;
+        if (part.card) node.appendChild(drawCard(part.card));
+        else if (part.compare) { var cb = mk("div", "find-compare"); part.compare.forEach(function (l) { cb.appendChild(mk("span", "find-compare-line", l)); }); node.appendChild(cb); }
+        else if (part.line) node.appendChild(mk("span", part.head ? "find-head" : "find-status", part.line));
+      });
+    }
+    node.className = cls && /^msg[a-z0-9 _-]*$/i.test(cls) ? cls + (node.classList.contains("msg-find") || p.t === "brief" ? "" : "") : node.className;
+    /* Keep restored sections separate in extracted and copied text. Flex ignores whitespace-only nodes. */
+    if (p.t !== "brief") {
+      var restoredChildren = Array.prototype.slice.call(node.children);
+      for (var ri = 1; ri < restoredChildren.length; ri++) node.insertBefore(document.createTextNode("\n"), restoredChildren[ri]);
+    }
+    node.setAttribute("data-restored-struct", p.t);
+    return node;
+  }
+  var LEGACY_LABELS = ["From the Kingdom catalogue", "From the WWW", "From the listing:", "Listing shows", "Community item", "WWW item", "Safety check", "The WWW item", "Buy direct at", "Check & leave on the WWW", "Leave this on the WWW", "Use in WWW", "Go to Website Directly", "Add to the Kingdom catalogue", "Buy in Kingdom", "Track as Consumable", "Buy with Sage", "Check this page", "Found one yourself?", "You buy directly from the seller", "Job-First", "Job:"];
+  function legacyUnmash(text) {
+    var t = String(text || "");
+    if (!/From the WWW|From the Kingdom catalogue|WWW item \u00b7/.test(t)) return null;
+    for (var i = 0; i < LEGACY_LABELS.length; i++) {
+      var lab = LEGACY_LABELS[i];
+      t = t.split(lab).join("\n" + lab);
+      if (lab === "From the WWW" || lab === "From the Kingdom catalogue") t = t.split(lab).join(lab + "\n");
+    }
+    t = t.replace(/\n(From the listing:)/g, "\n$1").replace(/(\S)(Buy direct at)/g, "$1\n$2");
+    return t.split("\n").map(function (l) { return l.trim(); }).filter(Boolean).join("\n");
+  }
+
   function readLog() {
     if (!log) return [];
     var out = [];
@@ -33,7 +193,17 @@
     for (var i = 0; i < nodes.length; i++) {
       var n = nodes[i];
       var who = n.classList.contains("msg-you") ? "you" : "sage";
-      var text = (n.textContent || "").trim();
+      var st = null;
+      try { st = structureOf(n); } catch (_) { st = null; }
+      var text = st ? visibleText(n) : (n.textContent || "").trim();
+      if (st) {
+        var payload = "";
+        try { payload = JSON.stringify(st); } catch (_) { payload = ""; }
+        if (payload && payload.length + STRUCT_MARK.length < 3900) {
+          var room = 4000 - payload.length - STRUCT_MARK.length;
+          text = text.slice(0, room).trim() + STRUCT_MARK + payload;
+        }
+      }
       if (text) out.push({ who: who, text: text.slice(0, 4000), cls: n.className });
     }
     return out.slice(-400);
@@ -43,9 +213,21 @@
     applying = true;
     while (log.firstChild) log.removeChild(log.firstChild);
     (messages || []).forEach(function (m) {
+      var raw = String(m.text == null ? "" : m.text);
+      var at = raw.indexOf(STRUCT_MARK);
+      if (at >= 0) {
+        var parsed = null;
+        try { parsed = JSON.parse(raw.slice(at + STRUCT_MARK.length)); } catch (_) { parsed = null; }
+        if (parsed && (parsed.t === "find" || parsed.t === "brief")) {
+          try { log.appendChild(drawStruct(parsed, m.cls, m.who)); return; } catch (_) {}
+        }
+        raw = raw.slice(0, at);
+      }
       var p = document.createElement("p");
       p.className = m.cls && /^msg[a-z0-9 _-]*$/i.test(m.cls) ? m.cls : "msg msg-" + (m.who === "you" ? "you" : "sage");
-      p.textContent = m.text;
+      var legacy = m.cls && /msg-find/.test(m.cls) ? legacyUnmash(raw) : null;
+      if (legacy) { p.textContent = legacy; p.setAttribute("data-legacy-unmashed", "1"); }
+      else p.textContent = raw;
       log.appendChild(p);
     });
     log.scrollTop = log.scrollHeight;
@@ -89,7 +271,7 @@
     if (!held || !log) return;
     var nodes = log.querySelectorAll(".msg");
     if (nodes.length !== held.length + 1) return;
-    for (var i = 0; i < held.length; i++) if ((nodes[i].textContent || "").trim() !== held[i].text) return;
+    for (var i = 0; i < held.length; i++) { if (held[i].struct) { if (nodes[i].getAttribute("data-restored-struct")) continue; return; } if ((nodes[i].textContent || "").trim() !== held[i].text) return; }
     var last = nodes[nodes.length - 1];
     if (last.classList.contains("msg-sage") && held.every(function (m) { return m.text !== (last.textContent || "").trim(); })) {
       applying = true; last.remove(); applying = false;
@@ -105,7 +287,7 @@
         if (!messages) messages = loadLocal();
         if (messages && messages.length) {
           paint(messages);
-          held = messages.map(function (m) { return { text: String(m.text || "").trim() }; });
+          held = messages.map(function (m) { var t = String(m.text || ""); var k = t.indexOf(STRUCT_MARK); return { text: (k >= 0 ? t.slice(0, k) : t).trim(), struct: k >= 0 }; });
           setTimeout(dropLateGreeting, 0);
           scroll.setAttribute("data-scroll-restored", "1");
           saveLocal(messages);

@@ -1988,7 +1988,9 @@ if (form) form.addEventListener("submit", async (e) => {
   if (!findQuery && cmp) findQuery = cmp.query || (typeof F.lastQuery === "function" ? F.lastQuery() : "") || null;
   if (locked && findQuery) { const t = rtLockedTopic(); if (t) findQuery = rtAnchor(t, findQuery); }
   const findLog = locked ? (document.getElementById("rt-table-log") || log) : log;
-  if (findQuery && F && typeof F.show === "function") { try { F.show(findLog, findQuery, { ask: q, replyEl: last }); } catch (_) {} }
+  const jobFirst = realTurn && !locked && data_last && data_last.jobFirst && data_last.jobFirst.active === true ? data_last.jobFirst : null; /* 2026-12-29 Job-First brief */
+  if (findQuery && F && typeof F.show === "function") { try { F.show(findLog, findQuery, { ask: q, replyEl: last, jobFirst }); } catch (_) {} }
+  else if (jobFirst && F && typeof F.placeBrief === "function") { try { F.placeBrief(findLog, jobFirst, last && last.nextSibling); } catch (_) {} }
   else if (cmp && !findQuery && last) { try { last.textContent = "Tell me what you want compared, and I'll look it up on the WWW."; } catch (_) {} }
   /* No suggestions (owner, 2026-12-23 1:25 AM CT): no next-step chips ("Become a member", "Explore the offers", "See Essence Tracks",
      "Report an issue", "Explore the Kingdom") and no place chips under Sage's reply. A goto still moves the view, on every screen size,

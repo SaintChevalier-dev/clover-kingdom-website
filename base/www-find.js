@@ -6,7 +6,7 @@
    Buying, delivery, shipping and returns are between the person and the seller's site; the Kingdom is not part of that order.
    All text goes in with textContent; links are re-checked (https only) before they are drawn. */
 import { decorate as kingdomCheckoutDecorate } from "./member-checkout.js?v=1";
-import { afterResults as wwwShoppingAfterResults } from "./www-shopping.js?v=1";
+import { afterResults as wwwShoppingAfterResults } from "./www-shopping.js?v=2";
 const AUTH = "https://auth.cloverkingdom.net";
 const VISIT = (crypto && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + String(Date.now())).replace(/[^A-Za-z0-9-]/g, "").slice(0, 64);
 export const DELIVERY_NOTE = "You buy directly from the seller. Delivery, shipping and returns are between you and the seller's site; the Kingdom isn't part of that order.";
@@ -295,11 +295,52 @@ function webCard(res, query) {
   return c;
 }
 
+
+/* 2026-12-29 Job-First brief: ck-sage-live returns jobFirst { active, item, job, checks[] } on shopping asks.
+   Drawn with textContent only, above the product cards, inside the find box so it stashes with the cards. */
+const JF_STATUS = { to_verify: "to verify", to_compare: "to compare", to_consider: "to consider", optional: "optional", skip_unless_asked: "skip unless asked", asked_explicitly: "you asked for it" };
+export function jobFirstBriefEl(jf) {
+  if (!jf || jf.active !== true) return null;
+  const job = txt(jf.job, 120), item = txt(jf.item, 80);
+  if (!job) return null;
+  const box = el("div", "job-first");
+  box.setAttribute("data-job-first", "1");
+  box.setAttribute("data-job", job);
+  if (item) box.setAttribute("data-item", item);
+  box.setAttribute("role", "group"); box.setAttribute("aria-label", "Job-First brief");
+  const head = el("div", "job-first-head");
+  head.appendChild(el("span", "job-first-kicker", "Job-First"));
+  head.appendChild(el("strong", "job-first-job", "Job: " + job));
+  if (item) head.appendChild(el("span", "job-first-item", "Item: " + item));
+  box.appendChild(head);
+  const ol = el("ol", "job-first-checks");
+  (Array.isArray(jf.checks) ? jf.checks : []).slice(0, 5).forEach((c) => {
+    if (!c || typeof c !== "object") return;
+    const li = el("li", "job-first-check");
+    if (c.id) li.setAttribute("data-check", txt(c.id, 40));
+    li.appendChild(el("span", "job-first-check-title", txt(c.title, 80)));
+    const st = JF_STATUS[c.status] || "";
+    if (st) li.appendChild(el("span", "job-first-check-status", st));
+    if (c.note) li.appendChild(el("span", "job-first-check-note", txt(c.note, 400)));
+    ol.appendChild(li);
+  });
+  box.appendChild(ol);
+  box.appendChild(el("span", "job-first-rule", "Prices, certifications and specs count only when a listing or source shows them."));
+  return box;
+}
+function placeBrief(log, jf, before) {
+  const b = jobFirstBriefEl(jf); if (!b || !log) return null;
+  b.classList.add("msg"); /* standalone brief is its own Scroll message so it stashes */
+  if (before && before.parentNode === log) log.insertBefore(b, before); else log.appendChild(b);
+  return b;
+}
+
 /* -> the drawn box (or null). Shows results under Sage's reply and on the Universe screen. */
 export async function show(log, query, opts) {
   if (!log || !query) return null;
   const q = txt(query, 200); /* VRA-69: QUERY_MAX 200 so a topic-anchored query keeps the visitor's words */
   const box = el("div", "msg msg-find"); box.setAttribute("data-find", q);
+  if (opts && opts.jobFirst) { const jb = jobFirstBriefEl(opts.jobFirst); if (jb) box.appendChild(jb); }
   const status = el("span", "find-status", "Checking the Kingdom catalogue" + (opts && opts.web ? " and the open web" : "") + "\u2026"); box.appendChild(status);
   const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
   log.appendChild(box); if (near) log.scrollTop = log.scrollHeight;
@@ -363,6 +404,6 @@ export async function show(log, query, opts) {
   if (near) log.scrollTop = log.scrollHeight;
   return box;
 }
-const api = { show, countLine, safeLink, compareIntent, compareResults, searchKind, weakMatch, lastQuery, parkOnWww };
+const api = { jobFirstBriefEl, placeBrief, show, countLine, safeLink, compareIntent, compareResults, searchKind, weakMatch, lastQuery, parkOnWww };
 try { window.ckwUniverseFind = api; } catch (_) {}
 export default api;

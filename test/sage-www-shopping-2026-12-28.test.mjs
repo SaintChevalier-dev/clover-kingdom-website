@@ -6,10 +6,10 @@ const rd = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8");
 
 test("www-find hands drawn results to the WWW shopping module after the safety-checked flow", () => {
   const f = rd("base/www-find.js");
-  assert.match(f, /www-shopping\.js\?v=1/);
+  assert.match(f, /www-shopping\.js\?v=2/);
   assert.match(f, /await wwwShoppingAfterResults\(box, ask\)/);
-  assert.match(rd("index.html"), /\/base\/www-find\.js\?v=6/);
-  assert.match(rd("index.html"), /\/base\/sage-book\.css\?v=27/);
+  assert.match(rd("index.html"), /\/base\/www-find\.js\?v=7/);
+  assert.match(rd("index.html"), /\/base\/sage-book\.css\?v=28/);
 });
 
 test("guest handoff: safety check first, parked WWW item, two choices, third-party separation notice", () => {
