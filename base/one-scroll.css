@@ -1,5 +1,9 @@
 /* Circular refresh on the Scroll + confirmation (lock 2026-12-28 11:00 PM CT). */
-.sage-scroll { position: relative; }
+/* Keep the Scroll position:fixed from sage-book.css. This file loads after it, so
+   position:relative here pulled the open Scroll back into the centred 640px column:
+   half of that column (~320px), shifted down by top, and free to grow past the viewport.
+   The circular refresh button is position:absolute, and position:fixed is already a
+   positioned ancestor, so it still sits on the Scroll. */
 .si-scroll-refresh {
   position: absolute;
   top: 10px;
