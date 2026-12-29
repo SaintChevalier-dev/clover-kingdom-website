@@ -75,7 +75,7 @@ function apply() {
 /* Put the scroll beside the book: right if it fits, else left; if neither, above or below. */
 function place() {
   if (scroll.hidden) return;
-  if (document.body.classList.contains("sage-open")) { scroll.removeAttribute("style"); scroll.setAttribute("data-side", "center"); syncChatLayout(); dock(); return; } /* focus mode: CSS places it */
+  if (document.body.classList.contains("sage-open")) { scroll.removeAttribute("style"); scroll.setAttribute("data-side", "center"); syncChatLayout(); if (window.CKWScrollMove) window.CKWScrollMove.applySaved(); /* re-apply a moved Scroll position (scroll-move.js) */ dock(); return; } /* focus mode: CSS places it */
   const W = vw(), H = vh(), b = book.getBoundingClientRect();
   const sw = Math.min(360, W - 2 * EDGE);
   scroll.style.width = sw + "px";

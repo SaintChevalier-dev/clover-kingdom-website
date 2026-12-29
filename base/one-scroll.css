@@ -45,3 +45,34 @@
 .si-scroll-confirm-q { font-weight: 700; margin: 0 0 8px; }
 .si-scroll-confirm-note { margin: 0 0 14px; font-size: 0.95em; }
 .si-scroll-confirm-actions { display: flex; gap: 8px; justify-content: center; }
+
+/* Movable open Scroll + snap-lock to default (2026-12-29). Wide screens only; never sets position on .sage-scroll. */
+.si-scroll-dock {
+  position: absolute;
+  top: 10px;
+  right: 84px;
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(120, 80, 30, 0.45);
+  background: rgba(255, 248, 230, 0.92);
+  color: #5a3b16;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.si-scroll-dock[hidden] { display: none; }
+.si-scroll-dock:hover, .si-scroll-dock:focus-visible { background: #fff; outline: 2px solid #8a6a3a; }
+.si-scroll-dock.is-moved { background: #ffe3a0; border-color: #8a5a1c; box-shadow: 0 0 0 2px rgba(201, 164, 76, 0.55); }
+@media (min-width: 900px) {
+  body.sage-open #sage-scroll > .scroll-rod:first-child { cursor: grab; touch-action: none; }
+  body.sage-open #sage-scroll.sage-scroll-moving > .scroll-rod:first-child { cursor: grabbing; }
+  body.sage-open #sage-scroll.sage-scroll-moving { user-select: none; -webkit-user-select: none; }
+  body.sage-open #sage-scroll.sage-scroll-snap-ready { outline: 2px dashed rgba(201, 164, 76, 0.9); outline-offset: 2px; }
+}
+@media (max-width: 899px) {
+  .si-scroll-dock { display: none; }
+}
