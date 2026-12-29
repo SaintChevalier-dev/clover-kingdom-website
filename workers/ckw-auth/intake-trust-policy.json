@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "note": "Starter weights. Change these numbers when the owner writes the real policy. The Worker reads this file on each intake.",
+  "member_days_split": 30,
+  "tiers": {
+    "stranger": { "label": "stranger", "weight": 10 },
+    "returning_visitor": { "label": "returning visitor", "weight": 22 },
+    "referred": { "label": "referred", "weight": 38 },
+    "member_under_30_days": { "label": "member under 30 days", "weight": 42 },
+    "member_30_days_or_more": { "label": "member 30 days or more", "weight": 62 },
+    "known_circle": { "label": "known circle", "weight": 90 }
+  },
+  "found_via_weight": {
+    "x_post": 4,
+    "site": 6,
+    "referral": 12,
+    "other": 0
+  },
+  "x_handle_weight": 4,
+  "follow_up_weight": 4,
+  "flag_at_or_above": 50,
+  "always_flag_tiers": ["known_circle", "member_30_days_or_more"],
+  "known_circle": {
+    "member_ids": [],
+    "x_handles": []
+  },
+  "email_max_per_hour": 4,
+  "email_batch_minutes": 10
+}

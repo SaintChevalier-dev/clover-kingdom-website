@@ -1,0 +1,18 @@
+.intake label { display: block; margin: 14px 0; color: #f3e7c4; }
+.intake input, .intake select, .intake textarea {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 6px;
+  background: #141418; color: #e8e4d8; border: 1px solid #2a2a2e; border-radius: 8px;
+  padding: 10px 12px; font: inherit;
+}
+.intake textarea { resize: vertical; min-height: 8em; }
+.intake button {
+  font: inherit; margin: 8px 8px 0 0; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid #c9a44c; background: transparent; color: #f3e7c4; cursor: pointer;
+}
+.intake button:hover, .intake button:focus-visible { background: #1c1a14; outline: 2px solid #c9a44c; outline-offset: 2px; }
+.intake-optional { color: #b9b3a3; font-weight: 400; }
+.intake-note, .intake-who { color: #b9b3a3; font-size: 14px; }
+.intake-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.intake-back { border-color: #2a2a2e; }
+#intake-status { min-height: 1.4em; color: #e8c877; }
+#intake-done { color: #f3e7c4; }

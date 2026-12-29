@@ -41,6 +41,7 @@ The front door (https://cloverkingdom.net/) is a small page: optional Discord lo
 - https://cloverkingdom.net/tek-tribe/party-painting/ - Tek Tribe party painting: paint your top three Grok Bots as a party, upgrade only on real receipts
 - https://cloverkingdom.net/offers/ - Offers
 - https://cloverkingdom.net/privacy/ - Privacy
+- https://cloverkingdom.net/intake/ - Talk with an SI. Leave a name, how you found the Kingdom, and what you want.
 
 ## Joining
 Guests can explore the Webverse and talk with Sage; a Guest visit resets when the page is refreshed or closed.

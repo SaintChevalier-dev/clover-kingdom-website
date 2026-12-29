@@ -17,6 +17,7 @@ import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID, bindOwne
 import { handleSiBridge } from "./si-bridge.js";
 import { TIERS, STAFF_CODES, staffRankOf, siAccountFor, tierFromMe, logStaff, publicStaffLog, fullStaffLog, listRanks, listSiAccounts, grantRank, revokeRank, checkSiLogin, rankLevel } from "./ranks.js";
 import { submitBugReport, listBugReports } from "./bug-reports.js";
+import { askSiFollowUp, submitIntake, listIntakes, markIntakeHandled, flushOwnerNotices, validateIntake } from "./intake.js";
 import { applyPenalty, liftPenalty, listPenalties, searchMembers, guestLockStatus, recordIpSeen, ipIsBlocked, edgeInfo, BLOCK_MESSAGE } from "./penalties.js";
 import { submitUniverseSearch } from "./universe-search.js";
 import { universeFind, submitCatalog, ownCatalog, noteCatalog, catalogQueue, reviewCatalog, CATALOG_VERSION } from "./catalog.js";
@@ -69,6 +70,7 @@ import { slotRootFor } from "./account-slots.js";
 // Owner keys stay exempt from the Sage lease and are not given a special rate-limit bypass in this Worker (design choice for Saint Chevalier; SL12/SL16 left as is).
 // GET|POST /api/round-table/scrolls, DELETE /api/round-table/scrolls/:id (a paid Member's own tabled Round Table Scrolls; migration 0016, 2026-12-13).
 // The only delete route is a Member removing their own saved scroll. Quests archive by flag. Polls, seat votes and SI feed items stay read-only.
+// POST /api/intake/follow-up, POST /api/intake (SI intake; guests and members). GET /api/owner/intakes, POST /api/owner/intakes/handled (owner only).
 // Tokens: the Discord access token is used once in memory; the refresh token is never read or stored.
 const COOKIE = "__Host-ckw_session";
 const FLOW = "__Host-ckw_oauth";
@@ -1983,6 +1985,53 @@ async function route(req, env) {
     const out = await createReply(env, calReply[1], who, g.body, now());
     if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
     return json(env, { ok: true, reply: out.reply }, 201);
+  }
+  // SI intake (intake.js, migration 0038). Guests and members can write in; only the owner reads the list.
+  if (k === "POST /api/intake/follow-up" || k === "POST /api/intake") {
+    if (await limited(env, req, k === "POST /api/intake" ? "/api/intake" : "/api/intake/follow-up")) return json(env, { ok: false, error: "rate_limited" }, 429);
+    if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
+    const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    if (ct !== "application/json") return json(env, { ok: false, error: "bad_content_type" }, 415);
+    const declared = Number(req.headers.get("Content-Length") || "0");
+    if (declared > 8192) return json(env, { ok: false, error: "too_large" }, 413);
+    const raw = await req.text();
+    if (raw.length > 8192) return json(env, { ok: false, error: "too_large" }, 413);
+    let body;
+    try { body = JSON.parse(raw); } catch (_) { return json(env, { ok: false, error: "bad_json" }, 400); }
+    if (k === "POST /api/intake/follow-up") {
+      const v = validateIntake(body);
+      if (v.error) return json(env, { ok: false, error: v.error }, 400);
+      if (v.honeypot) return json(env, { ok: true, questions: [] });
+      const asked = await askSiFollowUp(v, env);
+      return json(env, { ok: true, source: asked.source, questions: asked.questions });
+    }
+    let m = null;
+    try { m = await sessionMember(env, req); } catch (_) { m = null; }
+    let out;
+    try { out = await submitIntake(env, { member: m, ip: req.headers.get("CF-Connecting-IP") || "unknown", body }); }
+    catch (_) { return json(env, { ok: false, error: "intake_unavailable" }, 503); }
+    if (out.error) { const r = json(env, { ok: false, error: out.error }, out.status || 400); if (out.retryAfter) r.headers.set("Retry-After", String(out.retryAfter)); return r; }
+    return json(env, { ok: true, id: out.id }, 201);
+  }
+  if (k === "GET /api/owner/intakes") {
+    const m = await sessionMember(env, req);
+    if (!m) return json(env, { signedIn: false }, 401);
+    if (!isOwnerKey(m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    try { await flushOwnerNotices(env); } catch (_) { /* list still loads if mail waits */ }
+    let intakes;
+    try { intakes = await listIntakes(env, { limit: url.searchParams.get("limit") }); }
+    catch (_) { return json(env, { ok: false, error: "intake_unavailable" }, 503); }
+    const r = json(env, { ok: true, intakes, total: intakes.length });
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
+  }
+  if (k === "POST /api/owner/intakes/handled") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    const out = await markIntakeHandled(env, { id: g.body.id });
+    if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
+    return json(env, { ok: true, id: out.id, handled: true });
   }
   return json(env, { error: "not_found" }, 404);
 }
