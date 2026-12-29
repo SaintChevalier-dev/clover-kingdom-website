@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-8c01976e2169",
-      "target": "github",
-      "title": "STAGED DRAFT: keep shelf bars visible at the last…",
-      "ts": "2026-12-24T03:07:15-06:00"
-    },
-    {
       "id": "commit-c87bf1218c0a",
       "target": "github",
       "title": "Keep Sage dictation on until the mic is pressed again",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "Make the open Webverse Scroll movable with snap-lock…",
       "ts": "2026-12-29T10:28:06-06:00"
+    },
+    {
+      "id": "commit-cdf7b179a0e4",
+      "target": "github",
+      "title": "ESS Step 1: match hashed email login keys on pending…",
+      "ts": "2026-12-29T10:40:32-06:00"
     }
   ]
 }
