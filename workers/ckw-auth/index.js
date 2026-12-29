@@ -13,7 +13,8 @@ import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { safeName, listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
 import { handleMemberRooms, MEMBER_ROOMS_NOTE } from "./member-rooms.js";
-import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID } from "./owner-keys.js";
+import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID, bindOwnerEnv } from "./owner-keys.js";
+import { handleSiBridge } from "./si-bridge.js";
 import { TIERS, STAFF_CODES, staffRankOf, siAccountFor, tierFromMe, logStaff, publicStaffLog, fullStaffLog, listRanks, listSiAccounts, grantRank, revokeRank, checkSiLogin, rankLevel } from "./ranks.js";
 import { submitBugReport, listBugReports } from "./bug-reports.js";
 import { applyPenalty, liftPenalty, listPenalties, searchMembers, guestLockStatus, recordIpSeen, ipIsBlocked, edgeInfo, BLOCK_MESSAGE } from "./penalties.js";
@@ -1172,9 +1173,33 @@ async function calendarWriter(env, m) {
   return { memberKey: m.discord_id, name: String(m.display_name || (owner ? "Wizard King" : "Member")), owner };
 }
 
+async function siBridgeRoute(env, req, url) {
+  if (req.method === "OPTIONS") return null;
+  let out;
+  try {
+    out = await handleSiBridge(env, req, url, {
+      sessionMember,
+      isOwnerKey,
+      activeMember: async (memberKey) => (await memberIdentity(env, { discord_id: memberKey, display_name: null })).mode === "member",
+    });
+  } catch (err) {
+    if (err instanceof RevocationCheckUnavailable) throw err;
+    return json(env, { ok: false, error: "si_bridge_unavailable" }, 503);
+  }
+  if (!out) return null;
+  const r = json(env, out.body, out.status);
+  if (out.headers) for (const [h, v] of Object.entries(out.headers)) r.headers.set(h, v);
+  return cors(env, r);
+}
+
 async function route(req, env) {
   const url = new URL(req.url);
   const k = req.method + " " + url.pathname;
+  // Member external-AI room bridge (VRA-72, staged): Member SI Seat Keys and the bearer-key room bridge.
+  if (url.pathname === "/api/member/si-keys" || url.pathname.startsWith("/api/member/si-keys/") || url.pathname.startsWith("/api/room-bridge/")) {
+    const out = await siBridgeRoute(env, req, url);
+    if (out) return out;
+  }
   /* Paragon bookshelf disk readings (draft 2026-12-22): secret-guarded write from Paragon, read by the hall page. */
   if (req.method !== "OPTIONS" && (url.pathname === "/internal/paragon-capacity" || url.pathname === "/api/paragon-capacity")) {
     const deps = { json, sessionMember, libraryAccess, isOwnerKey };
@@ -2072,6 +2097,7 @@ async function memberCheckoutRoute(env, req, url, k) {
 export default {
   async fetch(req, env) {
     try {
+      await bindOwnerEnv(env);
       const gate = await networkGate(req, env);
       if (gate) return secure(gate);
       return secure(await route(req, env));
