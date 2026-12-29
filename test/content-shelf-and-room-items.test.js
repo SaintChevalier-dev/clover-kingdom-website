@@ -187,8 +187,8 @@ test("base.js: room-item intents run after web search and before the server, ins
 
 test("cache-busted tags: content-shelf css/js, base.js, sage-3d.js, sage-portal.js, hall and shelves", () => {
   const idx = read("index.html");
-  assert.match(idx, /<link rel="stylesheet" href="\/base\/content-shelf\.css\?v=1">/);
-  assert.match(idx, /<script type="module" src="\/base\/content-shelf\.js\?v=(3|4|5)"><\/script>/);
+  assert.match(idx, /<link rel="stylesheet" href="\/base\/content-shelf\.css\?v=2">/);
+  assert.match(idx, /<script type="module" src="\/base\/content-shelf\.js\?v=(3|4|5|6)"><\/script>/);
   assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9]|8[0-9])/); assert.match(idx, /sage-3d\.js\?v=(11[2-9]|12[0-9])/); assert.match(idx, /sage-portal\.js\?v=5/);
   assert.match(read("base/sage-portal.js"), /sage-portal-core\.js\?v=3/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5|6)/);
   assert.match(idx, /connect-src (?:https:\/\/cloudflareinsights\.com )?'self'/); assert.doesNotMatch(idx, /content-shelf\.json/, "the data file is fetched, not inlined");
