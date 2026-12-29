@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; connect-src https://cloudflareinsights.com 'self' https://auth.cloverkingdom.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; connect-src https://cloudflareinsights.com 'self' https://auth.cloverkingdom.net https://ck-sage-live.cloverkingdom.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
   <meta name="robots" content="noindex, nofollow">
   <title>Valhalla's Roadmap Room - Clover Kingdom</title>
   <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
@@ -30,8 +30,37 @@
           <button type="button" id="br-reset">Reset View</button>
           <a class="br-back" href="/" id="br-back-room1">Back to Room 1</a>
         </div>
-        <p class="br-hint" id="br-hint">Drag to orbit the holo-table. Tap a star to inspect it.</p>
+        <div class="br-talk" id="br-talk" role="group" aria-label="Talk 1-on-1">
+          <span class="br-talk-label">Talk 1-on-1:</span>
+          <button type="button" class="br-talk-pill" data-talk="valhalla" aria-pressed="false" aria-controls="br-chat">Valhalla</button>
+          <button type="button" class="br-talk-pill" data-talk="saint-chevalier" aria-pressed="false" aria-controls="br-chat">Saint Chevalier</button>
+          <button type="button" class="br-talk-pill" data-talk="sage" aria-pressed="false" aria-controls="br-chat">Sage</button>
+        </div>
+        <p class="br-hint" id="br-hint">Drag to orbit the holo-table. Tap a star to inspect it. Tap Valhalla, Saint Chevalier or Sage to talk 1-on-1.</p>
       </div>
+      <aside class="br-chat" id="br-chat" hidden aria-labelledby="br-chat-title">
+        <div class="br-chat-head">
+          <div>
+            <h2 id="br-chat-title">1-on-1</h2>
+            <p class="br-chat-sub" id="br-chat-sub"></p>
+          </div>
+          <button type="button" id="br-chat-close" aria-label="Close the 1-on-1 chat">Close</button>
+        </div>
+        <div class="br-chat-tabs" role="tablist" aria-label="Choose who to talk with 1-on-1">
+          <button type="button" role="tab" id="br-chat-tab-valhalla" data-talk="valhalla" aria-selected="false">Valhalla</button>
+          <button type="button" role="tab" id="br-chat-tab-saint-chevalier" data-talk="saint-chevalier" aria-selected="false">Saint Chevalier</button>
+          <button type="button" role="tab" id="br-chat-tab-sage" data-talk="sage" aria-selected="false">Sage</button>
+        </div>
+        <div class="br-chat-log" id="br-chat-log" role="log" aria-live="polite"></div>
+        <form id="br-chat-form" autocomplete="off">
+          <label class="br-chat-label" for="br-chat-input">Your message</label>
+          <div class="br-chat-row">
+            <input type="text" id="br-chat-input" maxlength="400" placeholder="Say something">
+            <button type="submit" id="br-chat-send">Send</button>
+          </div>
+        </form>
+        <p class="br-chat-status" id="br-chat-status" role="status" aria-live="polite"></p>
+      </aside>
     </div>
     <div class="br-console" id="br-console">
     <div class="br-console-head">
@@ -98,7 +127,7 @@
         <figcaption><strong>Saint Chevalier</strong><span>Sets the standards</span></figcaption>
       </figure>
     </div>
-    <p class="st-art-note">Figures: the approved planetarium cutouts of Valhalla and Saint Chevalier. Sage is the teacher of the first room and is not drawn here.</p>
+    <p class="st-art-note">Figures: the approved planetarium cutouts of Valhalla and Saint Chevalier, and Sage's approved v06 look. Sage travels with you into every room, alongside Valhalla and Saint Chevalier.</p>
 
     <section class="vh-station st-station" aria-labelledby="vh-station-title">
       <h2 id="vh-station-title">Roadmap generator station</h2>
@@ -148,6 +177,7 @@
   <script src="/valhalla/map-switcher.js"></script>
   <script src="/valhalla/star.js"></script>
   <script type="module" src="/valhalla/bridge-3d.js"></script>
+  <script src="/valhalla/bridge-talk.js"></script>
   <script src="/my-cave/room-bar.js"></script>
 </body>
 </html>

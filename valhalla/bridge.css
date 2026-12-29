@@ -65,3 +65,54 @@ html[data-bridge="3d"] .vh-fields { flex-wrap: wrap; }
   html[data-bridge="3d"] .br-console { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 56vh; border-left: 0; border-top: 1px solid rgba(150, 120, 230, 0.5); border-radius: 14px 14px 0 0; padding: 10px 12px 24px; }
   html[data-bridge="3d"] .br-hint { display: none; }
 }
+
+/* Talk 1-on-1 pill bar and the 1-on-1 Archetype Chat Drawer, 2026-12-29 */
+.br-talk, .br-chat { display: none; }
+html[data-bridge="3d"] .br-talk {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 5px 8px; border-radius: 999px; background: rgba(6, 9, 18, 0.72); border: 1px solid rgba(201, 162, 78, 0.5);
+}
+/* desktop: centred under the title row, always above the chat drawer and the Map Console */
+html[data-bridge="3d"] .br-hud { flex-wrap: wrap; }
+html[data-bridge="3d"] .br-talk { order: 3; position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 9; }
+.br-talk-label { font-size: 12.5px; color: #f1e6c0; padding: 0 4px; letter-spacing: 0.03em; }
+.br-talk-pill, .br-chat-tabs button, .br-chat-head button, #br-chat-send {
+  font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 999px; cursor: pointer;
+  color: #e6ecf7; background: rgba(14, 22, 40, 0.85); border: 1px solid rgba(110, 150, 220, 0.6);
+}
+.br-talk-pill[data-talk="sage"] { border-color: rgba(242, 207, 126, 0.75); }
+.br-talk-pill[aria-pressed="true"], .br-chat-tabs button[aria-selected="true"] { background: rgba(120, 86, 210, 0.55); border-color: #d8c4ff; color: #fff; }
+.br-talk-pill:hover, .br-chat-tabs button:hover { background: rgba(30, 44, 76, 0.95); }
+
+html[data-bridge="3d"] .br-chat {
+  display: flex; flex-direction: column; position: absolute; top: 104px; left: 0; bottom: 0; z-index: 8;
+  width: min(420px, 94vw); box-sizing: border-box; padding: 12px 14px 14px;
+  background: linear-gradient(180deg, rgba(8, 10, 20, 0.95), rgba(5, 7, 14, 0.97));
+  border-right: 1px solid rgba(201, 162, 78, 0.45); box-shadow: 18px 0 40px rgba(0, 0, 0, 0.55); backdrop-filter: blur(10px);
+}
+html[data-bridge="3d"] .br-chat[hidden] { display: none; }
+.br-chat-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid rgba(150, 120, 230, 0.3); }
+.br-chat-head h2 { margin: 0; font-size: 18px; color: #f1e6c0; }
+.br-chat-sub { margin: 2px 0 0; font-size: 12px; color: #b9cdf0; }
+.br-chat-head button { border-radius: 6px; }
+.br-chat-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 8px; }
+.br-chat-log { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; min-height: 80px; }
+.br-chat-empty, .br-chat-wait { margin: 0; font-size: 13px; color: #9fb0c8; }
+.br-chat-msg { max-width: 92%; padding: 7px 10px; border-radius: 10px; background: rgba(20, 28, 48, 0.85); border: 1px solid rgba(120, 150, 210, 0.3); }
+.br-chat-msg.is-user { align-self: flex-end; background: rgba(70, 50, 130, 0.55); border-color: rgba(185, 140, 255, 0.5); }
+.br-chat-msg.is-note { align-self: stretch; max-width: none; background: rgba(60, 40, 20, 0.55); border-color: rgba(242, 207, 126, 0.45); }
+.br-chat-who { display: block; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #f2cf7e; margin-bottom: 2px; }
+.br-chat-text { margin: 0; font-size: 14px; line-height: 1.4; color: #e6ecf7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.br-chat-label { display: block; font-size: 12px; color: #b9cdf0; margin: 8px 0 4px; }
+.br-chat-row { display: flex; gap: 6px; }
+#br-chat-input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 6px; color: #f4f7ff; background: rgba(4, 7, 14, 0.9); border: 1px solid rgba(110, 150, 220, 0.6); }
+#br-chat-send { border-radius: 6px; }
+#br-chat-send:disabled { opacity: 0.55; cursor: default; }
+.br-chat-status { margin: 6px 0 0; font-size: 12.5px; color: #f2cf7e; min-height: 1em; }
+
+@media (max-width: 760px) {
+  html[data-bridge="3d"] .br-talk { position: static; transform: none; order: 3; justify-content: center; border-radius: 14px; padding: 4px 6px; }
+  .br-talk-label { font-size: 12px; }
+  .br-talk-pill { font-size: 12px; padding: 5px 9px; }
+  html[data-bridge="3d"] .br-chat { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 58vh; border-right: 0; border-top: 1px solid rgba(201, 162, 78, 0.5); border-radius: 14px 14px 0 0; }
+}

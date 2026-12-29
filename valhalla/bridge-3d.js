@@ -2,7 +2,7 @@
    A full-viewport Three.js bridge inside the Valhalla Spaceship: dark gunmetal / titanium armoured hull ribs, an illuminated
    deck grid with cyan, violet and gold accent strips, a sweeping curved forward viewport onto deep space (drifting starfield and
    a violet-gold nebula), angled side consoles, and the central holographic star-map table that projects the live active map as a
-   floating 3D constellation. Valhalla and Saint Chevalier stand on bridge pedestals either side of the table (approved cutouts).
+   floating 3D constellation. Valhalla and Saint Chevalier stand on bridge pedestals either side of the table (approved cutouts), and Sage stands on a warm gold companion pedestal at the front-left, because Sage travels with the person into every room (2026-12-29). Clicking an archetype, or its HUD pill, opens that archetype's 1-on-1 chat.
    Uses the same vendored local three.js as Room 1 (/base/vendor/three.module.min.js): no CDN, CSP-safe.
    The map comes from star.js through the "ckw:valhalla-map" event; a click on a 3D star sends "ckw:valhalla-pick", so the
    switcher, inspector, desire generator, guardrails and gate all stay exactly as they are. If WebGL is unavailable the page
@@ -73,14 +73,29 @@ function spaceTexture() {
   });
 }
 function labelSprite(text, color, scale) {
-  const t = canvasTexture(512, 96, (g) => {
-    g.clearRect(0, 0, 512, 96);
-    g.font = "600 40px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.lineWidth = 8; g.strokeStyle = "rgba(2,4,10,0.9)"; g.strokeText(text, 256, 50);
-    g.fillStyle = color; g.fillText(text, 256, 50);
+  /* Fit the whole text with generous horizontal padding: shrink the font only if it would not fit, never clip. */
+  const W = 1024, H = 112, PAD = 72;
+  let fontPx = 44;
+  const t = canvasTexture(W, H, (g) => {
+    g.clearRect(0, 0, W, H);
+    g.font = "600 " + fontPx + "px system-ui, sans-serif";
+    let tw = g.measureText(text).width;
+    if (tw + g.lineWidth > W - PAD * 2) {
+      fontPx = Math.max(22, Math.floor(fontPx * (W - PAD * 2) / (tw + 10)));
+      g.font = "600 " + fontPx + "px system-ui, sans-serif";
+      tw = g.measureText(text).width;
+    }
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineWidth = 9; g.strokeStyle = "rgba(2,4,10,0.9)"; g.strokeText(text, W / 2, H / 2 + 2);
+    g.fillStyle = color; g.fillText(text, W / 2, H / 2 + 2);
+    g.__fit = { textWidth: tw, fontPx };
   });
+  const sc = scale || 1.5;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
-  s.scale.set(scale || 1.5, (scale || 1.5) * 96 / 512, 1);
+  /* same world height per label as before (scale * 96/512), width follows the wider canvas */
+  const hgt = sc * 96 / 512;
+  s.scale.set(hgt * W / H, hgt, 1);
+  s.userData.label = text;
   return s;
 }
 function shortLabel(s) { s = String(s || ""); return s.length > 20 ? s.slice(0, 18) + "\u2026" : s; }
@@ -361,29 +376,51 @@ function start() {
     });
   }
 
-  /* ---------- Valhalla and Saint Chevalier on bridge pedestals ---------- */
+  /* ---------- Valhalla, Saint Chevalier and Sage on bridge pedestals ----------
+     Rule (2026-12-29): Sage travels with the person into every room, so all 3 SI archetypes stand on the bridge.
+     Each pedestal and figure is a click target that opens that archetype's 1-on-1 chat. */
   const figures = [];
+  const archetypeRoots = {};
+  const figureHits = [];
   const portrait = window.innerWidth / window.innerHeight < 0.8;
-  function figure(url, x, color, name, role) {
-    const g = new THREE.Group(); g.position.set(x, 0, 0.9); scene.add(g);
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 0.22, 40), new THREE.MeshStandardMaterial({ color: 0x1a1f2a, roughness: 0.35, metalness: 0.9 }));
+  function figure(id, url, x, z, color, name, role, opts) {
+    opts = opts || {};
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.name = "archetype-" + id; scene.add(g);
+    const pedScale = opts.pedScale || 1;
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.95 * pedScale, 1.1 * pedScale, 0.22, 40), new THREE.MeshStandardMaterial({ color: 0x1a1f2a, roughness: 0.35, metalness: 0.9 }));
     ped.position.y = 0.11; g.add(ped);
-    const pr = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.035, 8, 64), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+    const ringM = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+    const pr = new THREE.Mesh(new THREE.TorusGeometry(0.98 * pedScale, opts.ringTube || 0.035, 8, 64), ringM);
     pr.rotation.x = Math.PI / 2; pr.position.y = 0.23; g.add(pr);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 3.4, 32, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.85 * pedScale, 0.95 * pedScale, 3.4, 32, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
     shaft.position.y = 1.9; g.add(shaft);
+    const figH = opts.height || 3.1;
+    const entry = { id, group: g, ring: pr, ringColor: color, mesh: null, name, role };
     new THREE.TextureLoader().load(url, (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       const aspect = tex.image.width / tex.image.height;
-      const h = 3.1, w = h * aspect;
+      const h = figH, w = h * aspect;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, toneMapped: false }));
-      m.position.y = 0.22 + h / 2; g.add(m); figures.push(m);
+      m.position.y = 0.22 + h / 2; m.userData.archetype = id; g.add(m); entry.mesh = m; figureHits.push(m);
     });
-    const tag = labelSprite(name, "#f1e6c0", 1.6); tag.position.set(0, 3.62, 0); g.add(tag);
-    const sub = labelSprite(role, "#9fb0c8", 1.5); sub.position.set(0, 3.36, 0); g.add(sub);
+    /* invisible hit volume around the pedestal and figure so a tap anywhere on them opens the 1-on-1 chat */
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.15 * pedScale + 0.25, 1.15 * pedScale + 0.25, figH + 0.4, 12), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    hit.position.y = (figH + 0.4) / 2; hit.userData.archetype = id; g.add(hit); figureHits.push(hit);
+    ped.userData.archetype = id; figureHits.push(ped);
+    const tagY = 0.22 + figH + 0.3;
+    const tag = labelSprite(name, "#f1e6c0", 1.6); tag.position.set(0, tagY + 0.26, 0); g.add(tag);
+    const sub = labelSprite(role, "#9fb0c8", 1.5); sub.position.set(0, tagY, 0); g.add(sub);
+    /* phones: nudge side labels inward so the screen edge never clips them */
+    if (portrait && Math.abs(x) > 2.5) { const dx = x < 0 ? 0.62 : -1.15; tag.position.x += dx; sub.position.x += dx; }
+    if (portrait) { tag.scale.multiplyScalar(0.86); sub.scale.multiplyScalar(0.86); }
+    entry.labels = [tag, sub];
+    figures.push(g); archetypeRoots[id] = entry;
+    return entry;
   }
-  figure("/valhalla/art/valhalla-cut.png", portrait ? -3.2 : -4.3, 0x9d6bff, "Valhalla", "Generates and updates the map");
-  figure("/valhalla/art/saint-chevalier-cut.png", portrait ? 3.2 : 4.3, 0xe0a050, "Saint Chevalier", "Sets the standards");
+  figure("valhalla", "/valhalla/art/valhalla-cut.png", portrait ? -3.2 : -4.3, 0.9, 0x9d6bff, "Valhalla", "Generates and updates the map");
+  figure("saint-chevalier", "/valhalla/art/saint-chevalier-cut.png", portrait ? 3.2 : 4.3, 0.9, 0xe0a050, "Saint Chevalier", "Sets the standards");
+  /* Sage: companion pedestal at the front-right of the bridge deck, warm gold ring, Sage's approved v06 look cut out from the repo reference. */
+  figure("sage", "/valhalla/art/sage-cut.png", portrait ? 1.35 : 3.35, portrait ? 4.3 : 2.7, 0xf2cf7e, "Sage", "Travels with you · Teacher", { height: portrait ? 1.65 : 1.55, pedScale: 0.86, ringTube: 0.05 });
 
   /* ---------- lights ---------- */
   scene.add(new THREE.HemisphereLight(0x9fb8e8, 0x0a0c14, 0.9));
@@ -423,7 +460,11 @@ function start() {
   canvas.addEventListener("pointermove", (e) => {
     if (!down || e.pointerId !== down.id) {
       /* hover cursor */
-      if (e.pointerType === "mouse") { canvas.style.cursor = pickAt(e) >= 0 ? "pointer" : "grab"; }
+      if (e.pointerType === "mouse") {
+        const a = archetypeAt(e);
+        setHover(a);
+        canvas.style.cursor = a || pickAt(e) >= 0 ? "pointer" : "grab";
+      }
       return;
     }
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
@@ -433,17 +474,47 @@ function start() {
       orbit.phi = THREE.MathUtils.clamp(down.phi - dy * 0.004, 0.72, 1.42);
     }
   });
-  function pickAt(e) {
+  function setRay(e) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+  }
+  function pickAt(e) {
+    setRay(e);
     const hits = ray.intersectObjects(pickables, false);
     return hits.length ? hits[0].object.userData.step : -1;
+  }
+  /* archetype under the pointer (pedestal, figure or its hit volume), nearest first */
+  function archetypeAt(e) {
+    setRay(e);
+    const hits = ray.intersectObjects(figureHits, false);
+    for (const h of hits) if (h.object.userData.archetype) return h.object.userData.archetype;
+    return null;
+  }
+  let hoveredArchetype = null;
+  function setHover(id) {
+    if (hoveredArchetype === id) return;
+    if (hoveredArchetype && archetypeRoots[hoveredArchetype]) {
+      const prev = archetypeRoots[hoveredArchetype];
+      prev.ring.material.color.setHex(prev.ringColor); prev.ring.scale.set(1, 1, 1);
+    }
+    hoveredArchetype = id;
+    if (id && archetypeRoots[id]) {
+      const cur = archetypeRoots[id];
+      cur.ring.material.color.setHex(0xffffff); cur.ring.scale.set(1.08, 1.08, 1.08);
+    }
+    canvas.setAttribute("data-hover-archetype", id || "");
+  }
+  function openTalk(id, via) {
+    if (!id) return;
+    document.dispatchEvent(new CustomEvent("ckw:bridge-talk", { detail: { archetype: id, via: via || "figure" } }));
   }
   canvas.addEventListener("pointerup", (e) => {
     if (!down || e.pointerId !== down.id) return;
     const wasDrag = down.moved; down = null;
     if (wasDrag) return;
+    const who = archetypeAt(e);
+    if (who) { openTalk(who, "figure"); return; }
     const i = pickAt(e);
     if (i >= 0) {
       document.dispatchEvent(new CustomEvent("ckw:valhalla-pick", { detail: { index: i } }));
@@ -451,6 +522,7 @@ function start() {
     }
   });
   canvas.addEventListener("pointercancel", () => { down = null; });
+  canvas.addEventListener("pointerleave", () => setHover(null));
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); orbit.radius = THREE.MathUtils.clamp(orbit.radius + e.deltaY * 0.006, 6.2, 24); }, { passive: false });
 
   function resize() {
@@ -506,7 +578,7 @@ function start() {
       s.star.quaternion.copy(camera.quaternion);
       if (s.ring && !reduce) { const k = 1 + Math.sin(t * 3) * 0.12; s.ring.scale.set(k, k, k); s.ring.quaternion.copy(camera.quaternion); }
     });
-    figures.forEach((m) => { m.rotation.y = Math.atan2(camera.position.x - m.parent.position.x, camera.position.z - m.parent.position.z); });
+    Object.values(archetypeRoots).forEach((e) => { if (e.mesh) e.mesh.rotation.y = Math.atan2(camera.position.x - e.group.position.x, camera.position.z - e.group.position.z); });
     projRing.rotation.z = t * 0.4;
     applyCamera(t);
     renderer.render(scene, camera);
@@ -533,12 +605,47 @@ function start() {
       return { castle: { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height, z: c.z }, children: vista.children.length, cam: camera.position.toArray().map((n) => +n.toFixed(2)) };
     },
     figureScreen: (k) => {
-      const m = figures[k]; if (!m) return null;
+      const e = typeof k === "string" ? archetypeRoots[k] : figures[k] && archetypeRoots[Object.keys(archetypeRoots)[k]];
+      const m = e && e.mesh; if (!m) return null;
       const v = m.getWorldPosition(new THREE.Vector3()).project(camera);
       const r = canvas.getBoundingClientRect();
       return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
     },
-    resetView
+    resetView,
+    archetypes: () => Object.keys(archetypeRoots),
+    figureLoaded: (id) => !!(archetypeRoots[id] && archetypeRoots[id].mesh),
+    labelScreen: (id) => {
+      const e = archetypeRoots[id]; if (!e) return null;
+      const r = canvas.getBoundingClientRect();
+      return e.labels.map((l) => {
+        const c = l.getWorldPosition(new THREE.Vector3()).project(camera);
+        const half = l.scale.x / 2;
+        const wp = l.getWorldPosition(new THREE.Vector3());
+        const right = camera.getWorldDirection(new THREE.Vector3()).cross(camera.up).normalize();
+        const a = wp.clone().addScaledVector(right, -half).project(camera), b = wp.clone().addScaledVector(right, half).project(camera);
+        return { text: l.userData.label, left: r.left + (a.x + 1) / 2 * r.width, right: r.left + (b.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
+      });
+    },
+    figureBox: (id) => {
+      const e = archetypeRoots[id]; if (!e || !e.mesh) return null;
+      const r = canvas.getBoundingClientRect();
+      e.mesh.updateWorldMatrix(true, false);
+      const pos = e.mesh.geometry.getAttribute("position");
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < pos.count; i++) {
+        const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(e.mesh.matrixWorld).project(camera);
+        const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height;
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      }
+      return { minX, maxX, minY, maxY };
+    },
+    pedestalScreen: (id) => {
+      const e = archetypeRoots[id]; if (!e) return null;
+      const v = e.group.getWorldPosition(new THREE.Vector3()).project(camera);
+      const r = canvas.getBoundingClientRect();
+      return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+    },
+    hover: () => hoveredArchetype
   };
 }
 

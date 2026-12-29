@@ -71,3 +71,66 @@ test("Room 2 gate, revocation and Zero-Loophole Desire Guardrail are unchanged",
   assert.equal(R.accessDecision({ signedIn: true, isOwner: true, revoked: true }).allowed, false);
   assert.match(read("valhalla/gate.js"), /location\.replace\("\/\?roomNotice=valhalla"\)/);
 });
+
+// 2026-12-29: Sage travels with the person into every room, so all 3 SI archetypes stand on the Room 2 bridge, each with a 1-on-1 chat.
+const { existsSync } = require("node:fs");
+
+test("Valhalla, Saint Chevalier and Sage all stand on the Spaceship Command Bridge", () => {
+  const b = read("valhalla/bridge-3d.js");
+  for (const id of ["valhalla", "saint-chevalier", "sage"]) assert.match(b, new RegExp('figure\\("' + id + '"'), id + " pedestal");
+  assert.match(b, /\/valhalla\/art\/sage-cut\.png/);
+  assert.ok(existsSync(join(root, "valhalla", "art", "sage-cut.png")), "Sage cutout exists");
+  assert.equal(readFileSync(join(root, "valhalla", "art", "sage-cut.png")).readUInt8(25), 6, "Sage cutout is RGBA with transparency");
+  assert.ok(b.includes("Sage") && b.includes("Travels with you \u00b7 Teacher"));
+  assert.match(b, /0xf2cf7e, "Sage"/, "Sage has the warm gold pedestal ring");
+  const html = read("valhalla/index.html");
+  assert.doesNotMatch(html, /Sage is the teacher of the first room and is not drawn here/);
+  assert.match(html, /Sage travels with you into every room, alongside Valhalla and Saint Chevalier/);
+});
+
+test("pedestal labels fit their text with horizontal padding instead of clipping", () => {
+  const b = read("valhalla/bridge-3d.js");
+  assert.match(b, /measureText\(text\)/);
+  assert.match(b, /PAD = 72/);
+  assert.match(b, /"Generates and updates the map"/);
+});
+
+test("each archetype is clickable in 3D and from the Talk 1-on-1 pill bar, with separate 1-on-1 threads", () => {
+  const html = read("valhalla/index.html"), b = read("valhalla/bridge-3d.js"), t = read("valhalla/bridge-talk.js");
+  assert.match(html, /<script src="\/valhalla\/bridge-talk\.js"><\/script>/);
+  assert.match(html, /Talk 1-on-1:/);
+  for (const id of ["valhalla", "saint-chevalier", "sage"]) {
+    assert.match(html, new RegExp('class="br-talk-pill" data-talk="' + id + '"'));
+    assert.match(html, new RegExp('id="br-chat-tab-' + id + '"'));
+  }
+  for (const id of ["br-chat", "br-chat-log", "br-chat-form", "br-chat-input", "br-chat-send", "br-chat-close"]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(b, /userData\.archetype = id/);
+  assert.match(b, /ckw:bridge-talk/);
+  assert.match(b, /style\.cursor = a \|\| pickAt\(e\) >= 0 \? "pointer"/);
+  assert.match(t, /ckw:bridge-talk/);
+  assert.match(t, /threads = \{ "valhalla": \[\], "saint-chevalier": \[\], "sage": \[\] \}/);
+});
+
+test("1-on-1 chat uses the real live chat endpoint Room 1 uses, sends the archetype and room context, and never invents a reply", () => {
+  const t = read("valhalla/bridge-talk.js"), html = read("valhalla/index.html");
+  assert.match(read("base/base.js"), /https:\/\/ck-sage-live\.cloverkingdom\.workers\.dev\/chat/);
+  assert.match(t, /https:\/\/ck-sage-live\.cloverkingdom\.workers\.dev\/chat/);
+  assert.match(html, /connect-src[^\"]*https:\/\/ck-sage-live\.cloverkingdom\.workers\.dev/);
+  assert.match(t, /archetype: id/);
+  assert.match(t, /room: \{ id: "valhalla"/);
+  assert.match(t, /could not be reached\. Your message was not answered/);
+  assert.match(t, /did not return a reply/);
+  assert.match(t, /textContent/);
+});
+
+test("CSP-safe and public seal hold for the 1-on-1 chat and Sage cutout reference", () => {
+  const html = read("valhalla/index.html");
+  assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)[^>]*>/i);
+  assert.doesNotMatch(html, /\son[a-z]+="/i);
+  const banned = new RegExp(["Jac" + "ob", "Cheval" + "ierlabs", "scroll" + "asi", "school" + "isi", "scroll" + "light", "Brook" + "shire", "/work" + "space", "/ho" + "me/", "sk_" + "live", "gh" + "[pous]_"].join("|"), "i");
+  for (const f of ["valhalla/bridge-talk.js", "valhalla/bridge-3d.js", "valhalla/bridge.css", "valhalla/index.html"]) {
+    const src = read(f);
+    assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/i, f);
+    assert.doesNotMatch(src, banned, f);
+  }
+});
