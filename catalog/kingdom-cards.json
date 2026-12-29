@@ -281,13 +281,16 @@
         "hardbound",
         "leather",
         "medieval",
-        "blank",
         "ruled",
         "custom"
       ],
       "source_ref": "catalog.json#/items/hardbound-medieval-latch",
       "maker_ref": "person-hardbound-journal",
-      "place_ref": "place-hardbound-medieval-latch"
+      "place_ref": "place-hardbound-medieval-latch",
+      "page_type": [
+        "ruled"
+      ],
+      "latch_confirmed": true
     },
     {
       "id": "lapulia-grimoire-clasps",
@@ -341,7 +344,11 @@
       ],
       "source_ref": "catalog.json#/items/lapulia-grimoire-clasps",
       "maker_ref": "person-lapulia-book-of-shadows",
-      "place_ref": "place-lapulia-grimoire-clasps"
+      "place_ref": "place-lapulia-grimoire-clasps",
+      "page_type": [
+        "blank"
+      ],
+      "latch_confirmed": null
     },
     {
       "id": "lulu-custom-notebooks",
@@ -395,7 +402,9 @@
       ],
       "source_ref": "catalog.json#/items/lulu-custom-notebooks",
       "maker_ref": "person-lulu",
-      "place_ref": "place-lulu-custom-notebooks"
+      "place_ref": "place-lulu-custom-notebooks",
+      "page_type": [],
+      "latch_confirmed": false
     },
     {
       "id": "printful-custom-notebooks",
@@ -452,7 +461,11 @@
       ],
       "source_ref": "catalog.json#/items/printful-custom-notebooks",
       "maker_ref": "person-printful",
-      "place_ref": "place-printful-custom-notebooks"
+      "place_ref": "place-printful-custom-notebooks",
+      "page_type": [
+        "lined"
+      ],
+      "latch_confirmed": false
     },
     {
       "id": "astera-journal",
@@ -507,7 +520,11 @@
       ],
       "source_ref": "catalog.json#/items/astera-journal",
       "maker_ref": "person-astera-journal",
-      "place_ref": "place-astera-journal"
+      "place_ref": "place-astera-journal",
+      "page_type": [
+        "blank"
+      ],
+      "latch_confirmed": false
     },
     {
       "id": "agendio-planners",
@@ -565,7 +582,9 @@
       ],
       "source_ref": "catalog.json#/items/agendio-planners",
       "maker_ref": "person-agendio",
-      "place_ref": "place-agendio-planners"
+      "place_ref": "place-agendio-planners",
+      "page_type": [],
+      "latch_confirmed": false
     },
     {
       "id": "blurb-notebooks",
@@ -621,7 +640,14 @@
       ],
       "source_ref": "catalog.json#/items/blurb-notebooks",
       "maker_ref": "person-blurb",
-      "place_ref": "place-blurb-notebooks"
+      "place_ref": "place-blurb-notebooks",
+      "page_type": [
+        "blank",
+        "lined",
+        "square",
+        "dotted"
+      ],
+      "latch_confirmed": false
     }
   ]
 }

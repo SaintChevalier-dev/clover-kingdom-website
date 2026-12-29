@@ -59,7 +59,7 @@ const req = (env, method, path, { tok, body, origin = SITE } = {}) => {
 const POST = { id: "post-2026-12-12-webverse-phase-1", kind: "announcement", post_date: "2026-12-12", post_time: "10:17 AM CT", title: "Webverse Phase 1 is Live",
   body: "Member login and the live Agentic Calendar Feed are open.", author_name: "Clover Kingdom", link_label: "Become a member", link_url: "https://cloverkingdom.net" };
 async function ownerEnv() {
-  const env = newEnv(); addMember(env, OWNER, { name: "Jacob" });
+  const env = newEnv(); addMember(env, OWNER, { name: "Saint Chevalier" });
   const tok = await session(env, OWNER, "owner-tok");
   return { env, tok };
 }

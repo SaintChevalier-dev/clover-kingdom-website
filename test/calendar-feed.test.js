@@ -110,6 +110,6 @@ test("Dec 13 activities: event_date wins, Members rows go emerald, Month view + 
   const m = await import(join(root, "base/sage-calendar-feed.js"));
   assert.match(m.longDate("2026-12-12"), /^Saturday, Dec 12, 2026$/);
   assert.equal(m.rosterLine({ signup_count: 0, signups: [] }), "No one has signed up yet.");
-  assert.equal(m.rosterLine({ signup_count: 2, signups: [{ display_name: "Jacob" }, { display_name: "Lou" }] }), "Signed up (2): Jacob, Lou");
+  assert.equal(m.rosterLine({ signup_count: 2, signups: [{ display_name: "Saint Chevalier" }, { display_name: "Lou" }] }), "Signed up (2): Saint Chevalier, Lou");
   assert.match(read("base/sage-calendar-feed.css"), /\.cf-dot-mem \{ background: #34d3a0/);
 });

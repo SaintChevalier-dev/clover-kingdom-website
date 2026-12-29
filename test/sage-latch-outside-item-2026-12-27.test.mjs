@@ -1,4 +1,4 @@
-// LOCAL ONLY 2026-12-27. Jacob's 9:14 and 9:15 AM CT latch-book playtest as unit checks.
+// LOCAL ONLY 2026-12-27. Saint Chevalier's 9:14 and 9:15 AM CT latch-book playtest as unit checks.
 import { guardReply } from "../base/sage-guard.js";
 import { matchDoor, offer } from "../base/sage-offer-engine.js";
 import test from "node:test";

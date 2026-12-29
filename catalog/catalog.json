@@ -32,10 +32,13 @@
         "hardbound",
         "leather",
         "medieval",
-        "blank",
         "ruled",
         "custom"
-      ]
+      ],
+      "page_type": [
+        "ruled"
+      ],
+      "latch_confirmed": true
     },
     {
       "id": "lapulia-grimoire-clasps",
@@ -65,7 +68,11 @@
         "latch",
         "design",
         "specification"
-      ]
+      ],
+      "page_type": [
+        "blank"
+      ],
+      "latch_confirmed": null
     },
     {
       "id": "lulu-custom-notebooks",
@@ -95,7 +102,9 @@
         "pages",
         "cover",
         "print"
-      ]
+      ],
+      "page_type": [],
+      "latch_confirmed": false
     },
     {
       "id": "printful-custom-notebooks",
@@ -125,7 +134,11 @@
         "design",
         "elastic",
         "lined"
-      ]
+      ],
+      "page_type": [
+        "lined"
+      ],
+      "latch_confirmed": false
     },
     {
       "id": "astera-journal",
@@ -156,7 +169,11 @@
         "cover",
         "planner",
         "diary"
-      ]
+      ],
+      "page_type": [
+        "blank"
+      ],
+      "latch_confirmed": false
     },
     {
       "id": "agendio-planners",
@@ -187,7 +204,9 @@
         "hard",
         "cover",
         "leather"
-      ]
+      ],
+      "page_type": [],
+      "latch_confirmed": false
     },
     {
       "id": "blurb-notebooks",
@@ -219,7 +238,14 @@
         "dotted",
         "pages",
         "cover"
-      ]
+      ],
+      "page_type": [
+        "blank",
+        "lined",
+        "square",
+        "dotted"
+      ],
+      "latch_confirmed": false
     }
   ]
 }

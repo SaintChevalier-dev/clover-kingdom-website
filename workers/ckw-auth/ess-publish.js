@@ -8,7 +8,7 @@
 // Sealed rules applied here (ESS_LOCKS_SEALED 2026-12-08, ESS_LEDGER_FORMAT_V1 section 8, ledger/config.json locks-v1):
 //   supply   = count of sealed money-path events, 1 ESS each. No pre-mint, no free issuance.
 //   held_ess = an entity's sealed money-path events minus its sealed redeem events.
-//   a money-path event counts only when: status "sealed", approved_by exactly "Jacob" with a non-empty approval_ref,
+//   a money-path event counts only when: status "sealed", approved_by exactly the owner's seal name with a non-empty approval_ref,
 //     kind one of sale-closed / product-shipped / unblock-sale / equivalent, and (sale-closed) exactly one sealed
 //     revenue row linked to it. Owner test charges are refused by ess.js before a row is written, and the buyer flag is
 //     not stored on the row, so the linked revenue row is the check available here.

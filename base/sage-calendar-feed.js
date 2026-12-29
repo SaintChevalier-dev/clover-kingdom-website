@@ -48,7 +48,7 @@ function prettyStamp(iso) {
   try { return new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch (_) { return ""; }
 }
 export function safeLink(u) { return typeof u === "string" && /^https:\/\/[^\s/]+\.[^\s]+$/i.test(u) && !/^https:\/\/[^/]*@/i.test(u) ? u : ""; }
-/* "Signed up (3): Jacob, Lou, Member" (names only; an RSVP roster, not a metric) */
+/* "Signed up (3): Saint Chevalier, Lou, Member" (names only; an RSVP roster, not a metric) */
 export function rosterLine(post) {
   const s = Array.isArray(post && post.signups) ? post.signups : [];
   const n = Number(post && post.signup_count) || s.length;

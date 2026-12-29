@@ -24,6 +24,51 @@
   }
   function wantsLatch(qTokens) { return qTokens.some(function (w) { return LATCH[w]; }); }
   function wantsHard(qTokens) { return qTokens.some(function (w) { return HARD[w]; }); }
+  var BLANK = { blank:1, unlined:1 };
+  var RULED = { ruled:1, lined:1 };
+  var STRICT_LATCH = { latch:1, latches:1, latching:1, latched:1 };
+  var CLASP = { clasp:1, clasps:1 };
+
+  function pageTypes(item) { return Array.isArray(item.page_type) ? item.page_type : []; }
+  function requirements(queryText) {
+    var q = tokens(queryText), req = [];
+    function any(words) { return q.some(function (w) { return words[w]; }); }
+    function pages(list, label) {
+      return function (item) {
+        var p = pageTypes(item);
+        if (p.some(function (x) { return list.indexOf(x) >= 0; })) return "yes";
+        return p.length ? "no" : "unknown";
+      };
+    }
+    if (any(BLANK)) req.push({ label:"blank pages", check:pages(["blank"], "blank pages") });
+    if (any(RULED)) req.push({ label:"ruled or lined pages", check:pages(["ruled","lined"], "ruled or lined pages") });
+    if (q.some(function (w) { return w === "hardcover" || w === "hardbound"; })) {
+      req.push({ label:"hardcover", check:function (item) {
+        return item.hardcover === true ? "yes" : item.hardcover === false ? "no" : "unknown";
+      }});
+    }
+    if (any(STRICT_LATCH)) {
+      req.push({ label:"latch", check:function (item) {
+        return item.latch_confirmed === true ? "yes" : item.latch_confirmed === false ? "no" : "unknown";
+      }});
+    } else if (any(CLASP)) {
+      req.push({ label:"clasp", check:function (item) {
+        if (item.latch_confirmed === true) return "yes";
+        if (item.kind === "clasp") return "yes";
+        return item.latch_confirmed === false ? "no" : "unknown";
+      }});
+    }
+    return req;
+  }
+  function assess(queryText, item) {
+    var req = requirements(queryText);
+    var details = req.map(function (r) { return { label:r.label, state:r.check(item) }; });
+    return {
+      details:details,
+      confirmed:details.filter(function (d) { return d.state === "yes"; }).length,
+      exact:req.length > 0 && details.every(function (d) { return d.state === "yes"; })
+    };
+  }
   function scoreItem(queryText, item) {
     var q = tokens(queryText);
     if (!q.length) return 0;
@@ -32,7 +77,9 @@
     hay.split(/\s+/).forEach(function (w) { set[w] = 1; });
     var hit = 0;
     q.forEach(function (w) {
-      if (set[w]) hit += 1;
+      if (BLANK[w]) { if (pageTypes(item).indexOf("blank") >= 0) hit += 1; }
+      else if (RULED[w]) { if (pageTypes(item).some(function (p) { return p === "ruled" || p === "lined"; })) hit += 1; }
+      else if (set[w]) hit += 1;
       else if (LATCH[w] && (set.latch || set.clasp || set.clasps || set.closure)) hit += 1;
       else if (HARD[w] && (set.hardcover || set.hardbound || set.hard)) hit += 1;
     });
@@ -48,9 +95,21 @@
   function searchItems(queryText) {
     var q = tokens(queryText);
     if (!q.length) return doc.items.map(function (item) { return { item: item, score: 0 }; });
-    return doc.items.map(function (item) { return { item: item, score: scoreItem(queryText, item) }; })
-      .filter(function (row) { return row.score > 0; })
-      .sort(function (a, b) { return b.score - a.score; });
+    var req = requirements(queryText);
+    return doc.items.map(function (item) {
+      return { item: item, score: scoreItem(queryText, item), assessment: assess(queryText, item) };
+    })
+      .filter(function (row) {
+        if (req.length) return row.assessment.confirmed > 0;
+        return row.score > 0;
+      })
+      .sort(function (a, b) {
+        if (req.length) {
+          if (a.assessment.exact !== b.assessment.exact) return a.assessment.exact ? -1 : 1;
+          if (a.assessment.confirmed !== b.assessment.confirmed) return b.assessment.confirmed - a.assessment.confirmed;
+        }
+        return b.score - a.score;
+      });
   }
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -107,6 +166,7 @@
     field(dl, "Name", item.name);
     field(dl, "Description", item.description);
     field(dl, "Type", item.type);
+    field(dl, "Pages", Array.isArray(item.page_type) && item.page_type.length ? item.page_type.join(", ") : "unknown");
     field(dl, "Status", item.status);
     field(dl, "Condition", item.condition);
     field(dl, "Quantity", item.quantity);
@@ -205,7 +265,15 @@
 
     if (query) {
       var latchAsk = wantsLatch(tokens(query));
-      if (hits.length) {
+      var req = requirements(query);
+      if (req.length) {
+        var exactCount = hits.filter(function (row) { return row.assessment.exact; }).length;
+        var wanted = req.map(function (r) { return r.label; }).join(", ");
+        var message = exactCount
+          ? exactCount + " catalog item" + (exactCount === 1 ? " is" : "s are") + " confirmed to have all requested features: " + wanted + "."
+          : "No exact match in the Clover Kingdom catalog. No item is confirmed to have all requested features: " + wanted + "." + (hits.length ? " The items below match only some of them." : "");
+        reply.appendChild(el("p", {}, [el("strong", { text: "Sage · catalog first. " }), document.createTextNode(message + " These are places to look, not something Sage is selling.")]));
+      } else if (hits.length) {
         var lead = latchAsk
           ? "In the Clover Kingdom catalog first: latch and clasp cards that match “" + query + "”."
           : "In the Clover Kingdom catalog first: " + hits.length + " card" + (hits.length === 1 ? "" : "s") + " matching “" + query + "”.";
@@ -224,7 +292,19 @@
     if (tab === "items") {
       hits.forEach(function (row, i) {
         var latchHit = query && wantsLatch(tokens(query)) && (row.item.latch === "closest" || row.item.latch === "unconfirmed");
-        cards.appendChild(itemCard(row.item, { match: !!query, latchHit: latchHit, rank: query ? "Catalog match " + (i + 1) : "" }));
+        var rank = query ? "Catalog match " + (i + 1) : "";
+        if (query && row.assessment && row.assessment.details.length) {
+          var a = row.assessment;
+          if (a.exact) rank += " · Exact match";
+          else {
+            var missing = a.details.filter(function (d) { return d.state !== "yes"; }).map(function (d) {
+              return d.label + (d.state === "unknown" ? " unconfirmed" : " does not match");
+            });
+            rank += " · Partial match: " + missing.join("; ");
+          }
+          latchHit = a.exact && latchHit;
+        }
+        cards.appendChild(itemCard(row.item, { match: !!query && (!row.assessment || !row.assessment.details.length || row.assessment.exact), latchHit: latchHit, rank: rank }));
       });
     } else if (tab === "people") {
       doc.people.forEach(function (person) {
