@@ -75,7 +75,7 @@
   async function acquire(opts) {
     if (opts && opts.session) sessionId = opts.session;
     try { await postLease(!!(opts && opts.take)); } catch (_) {}
-    if (!beatTimer) beatTimer = setInterval(function () { postLease(false); }, BEAT_MS);
+    if (!beatTimer) beatTimer = setInterval(function () { postLease(false).catch(function () {}); }, BEAT_MS);
   }
   async function takeHere() {
     await acquire({ take: true, session: sessionId });

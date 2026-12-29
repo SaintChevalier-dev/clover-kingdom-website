@@ -5,10 +5,10 @@ const rd = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8");
 
 test("universe finder (2026-12-13): base.js hands find.query to www-find.js only on a real, untabled turn", () => {
   const base = rd("base/base.js");
-  assert.match(base, /!locked && realTurn && data_last && data_last\.find && typeof data_last\.find\.query === "string"/);
+  assert.match(base, /realTurn && data_last && data_last\.find && typeof data_last\.find\.query === "string"/);
   assert.doesNotMatch(base, /showNextSteps\(q, [al]/, "no next-step suggestion chips at all (owner 2026-12-23)");
   const html = rd("index.html");
-  assert.match(html, /base\/www-find\.js\?v=4/); assert.match(html, /base\.js\?v=(69|7[0-9]|8[0-9])/); assert.match(html, /sage-book\.css\?v=(22|23|24|25|26)/);
+  assert.match(html, /base\/www-find\.js\?v=6/); assert.match(html, /base\.js\?v=(69|7[0-9]|8[0-9])/); assert.match(html, /sage-book\.css\?v=(22|23|24|25|26|27)/);
 });
 test("universe finder: real links only, seller's own link, Kingdom never the merchant, Guests keep nothing", () => {
   const f = rd("base/www-find.js");

@@ -6,6 +6,7 @@
    Buying, delivery, shipping and returns are between the person and the seller's site; the Kingdom is not part of that order.
    All text goes in with textContent; links are re-checked (https only) before they are drawn. */
 import { decorate as kingdomCheckoutDecorate } from "./member-checkout.js?v=1";
+import { afterResults as wwwShoppingAfterResults } from "./www-shopping.js?v=1";
 const AUTH = "https://auth.cloverkingdom.net";
 const VISIT = (crypto && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + String(Date.now())).replace(/[^A-Za-z0-9-]/g, "").slice(0, 64);
 export const DELIVERY_NOTE = "You buy directly from the seller. Delivery, shipping and returns are between you and the seller's site; the Kingdom isn't part of that order.";
@@ -297,7 +298,7 @@ function webCard(res, query) {
 /* -> the drawn box (or null). Shows results under Sage's reply and on the Universe screen. */
 export async function show(log, query, opts) {
   if (!log || !query) return null;
-  const q = txt(query, 120);
+  const q = txt(query, 200); /* VRA-69: QUERY_MAX 200 so a topic-anchored query keeps the visitor's words */
   const box = el("div", "msg msg-find"); box.setAttribute("data-find", q);
   const status = el("span", "find-status", "Checking the Kingdom catalogue" + (opts && opts.web ? " and the open web" : "") + "\u2026"); box.appendChild(status);
   const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
@@ -357,6 +358,8 @@ export async function show(log, query, opts) {
   if (!weak && wall.length && typeof window.updateUniverseScreen === "function") {
     try { window.updateUniverseScreen({ query: q, summary: catalog.length ? "From the Kingdom catalogue" : "From the WWW", results: wall, searched_at: r.j.searched_at, actor_tier: "guest", source: "find" }, { pulse: true }); } catch (_) {}
   }
+  /* 2026-12-28: safety-check the found pages, then leave the WWW item parked on the first safe one (www-shopping.js). */
+  if (!weak) { try { await wwwShoppingAfterResults(box, ask); } catch (_) {} }
   if (near) log.scrollTop = log.scrollHeight;
   return box;
 }

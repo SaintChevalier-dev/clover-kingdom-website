@@ -10,7 +10,8 @@
 // GET /api/ess/me uses (ess-me.js lookupOwnMk: ess_accounts.mk and ess_mk_map, across the login key and its directly
 // linked member_aliases, MK0001 / MK-0001 / MK#0001 normalized). Lookup keys, in order:
 //   1. the server-written metadata.member_key on the Checkout Session (site Membership, offer and member item checkouts)
-//   2. em:<lowercased buyer email> (customer_details.email / customer_email), when there is no metadata.member_key, or
+//   2. the buyer email login key (customer_details.email / customer_email): em:<sha256 base64url of the lowercased
+//      trimmed email>, the real email login key, then the legacy plain em:<email> spelling. Used when there is no metadata.member_key, or
 //      when that member key has no recorded MK#. If the member key and the email point at different MK#s, mk stays NULL.
 // The email is used only as a lookup key and is never stored. client_reference_id is never used.
 // Conservative: no recorded MK#, or records that point at two different MK#s, leaves mk NULL (never guessed).
@@ -77,14 +78,47 @@ export function doorForSession(session) {
   return "";
 }
 
-function buyerEmailKey(session) {
+function buyerEmail(session) {
   const cd = session && session.customer_details && typeof session.customer_details === "object" ? session.customer_details : {};
   for (const v of [cd.email, session && session.customer_email]) {
     if (typeof v !== "string") continue;
     const e = v.trim().toLowerCase();
-    if (e && e.length <= 250 && /^[^\s@]+@[^\s@]+$/.test(e)) return "em:" + e;
+    if (e && e.length <= 250 && /^[^\s@]+@[^\s@]+$/.test(e)) return e;
   }
   return "";
+}
+
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+// Email login keys are "em:" + base64url(SHA-256(trimmed lowercased email)), the same helper email verify uses
+// (index.js) and owner-keys.js uses. Fixed 2026-12-29: this lookup used "em:" + the plain email, which never matched
+// a real email login.
+export async function emailLoginKey(email) {
+  return "em:" + b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email)));
+}
+
+// Lookup keys for the buyer email, in order: the real hashed email login key, then the legacy plain "em:<email>"
+// spelling (older test rows / hand-recorded rows). The email itself is never stored.
+async function buyerEmailKeys(session) {
+  const email = buyerEmail(session);
+  if (!email) return [];
+  const hashed = await emailLoginKey(email);
+  const legacy = "em:" + email;
+  return hashed === legacy ? [hashed] : [hashed, legacy];
+}
+
+// One MK# answer across several login keys. Conservative: any key whose own records conflict, or keys that point at
+// different MK#s, is a conflict (mk NULL, never guessed).
+async function lookupMkAcross(env, keys) {
+  const found = new Set();
+  for (const k of keys) {
+    const got = await lookupOwnMk(env, k);
+    if (got && got.conflict) return { mk: null, conflict: true };
+    const mk = got && got.mk ? normMk(got.mk) : null;
+    if (mk) found.add(mk);
+  }
+  if (found.size > 1) return { mk: null, conflict: true };
+  return { mk: found.size === 1 ? [...found][0] : null, conflict: false };
 }
 
 // The recorded MK# (normalized, e.g. MK0001) for this Checkout Session's buyer, or null. Never throws.
@@ -94,25 +128,25 @@ export async function mkForPendingSale(env, session, fallbackMemberKey = "") {
     const meta = session.metadata && typeof session.metadata === "object" ? session.metadata : {};
     let key = typeof meta.member_key === "string" ? meta.member_key.trim().slice(0, 200) : "";
     if (!key && typeof fallbackMemberKey === "string") key = fallbackMemberKey.trim().slice(0, 200);
-    const emailKey = buyerEmailKey(session);
+    const emailKeys = (await buyerEmailKeys(session)).filter((k) => k !== key);
     if (!key) {
-      if (!emailKey) return null;
-      const byEmail = await lookupOwnMk(env, emailKey);
+      if (!emailKeys.length) return null;
+      const byEmail = await lookupMkAcross(env, emailKeys);
       return byEmail && !byEmail.conflict && byEmail.mk ? normMk(byEmail.mk) : null;
     }
     const got = await lookupOwnMk(env, key);
     if (!got || got.conflict) return null;
     if (got.mk) {
       // The member key has a recorded MK#. If the buyer email is recorded to a different MK#, the records disagree: NULL.
-      if (emailKey && emailKey !== key) {
-        const byEmail = await lookupOwnMk(env, emailKey);
+      if (emailKeys.length) {
+        const byEmail = await lookupMkAcross(env, emailKeys);
         if (byEmail && (byEmail.conflict || (byEmail.mk && normMk(byEmail.mk) !== normMk(got.mk)))) return null;
       }
       return normMk(got.mk);
     }
-    // Member key has no recorded MK#: fall back to em:<lowercased buyer email>.
-    if (!emailKey || emailKey === key) return null;
-    const byEmail = await lookupOwnMk(env, emailKey);
+    // Member key has no recorded MK#: fall back to the buyer email login key (hashed, then legacy plain).
+    if (!emailKeys.length) return null;
+    const byEmail = await lookupMkAcross(env, emailKeys);
     return byEmail && !byEmail.conflict && byEmail.mk ? normMk(byEmail.mk) : null;
   } catch (_) {
     return null;

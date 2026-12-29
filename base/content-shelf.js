@@ -39,6 +39,10 @@ function build() {
     b.addEventListener("click", () => show(id)); tabs.appendChild(b);
   });
   panel.appendChild(tabs);
+  /* 2026-12-29: the full CKC (Clover Kingdom Content) library: trading cards, SI archetype character sheets, pictures, videos, songs, repos, posts. */
+  const lib = el("a", "cs-library", "Open Full CKC Library →"); lib.id = "cs-open-library"; lib.href = "/ckc/";
+  lib.setAttribute("aria-label", "Open the full CKC library: Clover Kingdom Content");
+  panel.appendChild(lib);
   const body = el("div", "cs-body"); body.id = "cs-body"; body.setAttribute("role", "tabpanel"); panel.appendChild(body);
   const foot = el("div", "cs-foot");
   const ask = el("button", "cs-ask", "Ask Sage about this"); ask.type = "button"; ask.id = "cs-ask";

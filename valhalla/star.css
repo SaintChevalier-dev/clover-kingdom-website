@@ -83,3 +83,23 @@ html, body { background: #04060d; }
   .st-map-wrap { grid-column: 1 / -1; grid-row: 1; }
   .st-figure img { max-width: 150px; }
 }
+
+/* Map switcher and custom map upload, 2026-12-29. */
+.st-switcher { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #3a4d73; border-radius: 8px; background: rgba(10, 16, 32, 0.9); }
+.st-switcher h2 { margin: 0 0 8px; font-size: 18px; color: #dce8ff; }
+.st-switcher-row { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+.st-switcher-label, .st-upload-label { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: #a9c3ee; min-width: 0; max-width: 100%; }
+.st-switcher select { max-width: 100%; min-width: 240px; }
+.st-upload-label input[type="file"] { max-width: 100%; color: #c9d6ee; font: inherit; font-size: 13px; }
+.st-upload-label input[type="file"]::file-selector-button { background: #14233d; color: #e6ecf7; border: 1px solid #4b6a9a; border-radius: 3px; padding: 6px 12px; font: inherit; cursor: pointer; margin-right: 8px; }
+#st-map-remove { border-color: #7a4b4b; }
+.st-switcher-note { margin: 8px 0 0; font-size: 12.5px; color: #8b9bb8; }
+.st-switcher-status { margin: 6px 0 0; min-height: 1.2em; font-size: 13.5px; }
+.st-switcher-status[data-kind="warn"] { color: #e8c46a; }
+.st-switcher-status[data-kind="ok"] { color: #9fe3b0; }
+.st-inspect dd { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .st-switcher-row { flex-direction: column; align-items: stretch; }
+  .st-switcher select { min-width: 0; width: 100%; }
+  #st-map-remove { align-self: flex-start; }
+}

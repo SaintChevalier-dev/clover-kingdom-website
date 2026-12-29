@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://js.stripe.com; style-src 'self'; frame-src https://js.stripe.com https://hooks.stripe.com; connect-src https://api.stripe.com; img-src https://*.stripe.com; base-uri 'none'; form-action 'none'">
+  <title>Secure card payment</title>
+  <link rel="stylesheet" href="/base/member-pay.css?v=1">
+</head>
+<body>
+  <div id="pay-element" aria-label="Card details (secure Stripe form)"></div>
+  <button id="pay-go" type="button" hidden>Authorize payment</button>
+  <p id="pay-status" role="status">Loading Stripe's secure form…</p>
+  <script src="/base/member-pay.js?v=1"></script>
+</body>
+</html>

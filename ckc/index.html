@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; media-src 'self'; connect-src https://cloudflareinsights.com 'self' https://auth.cloverkingdom.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta name="robots" content="index, follow">
+  <meta name="description" content="CKC, Clover Kingdom Content: the Kingdom's trading cards, SI archetype character sheets, pictures, videos, songs, open-source repos, and posts and drops.">
+  <link rel="canonical" href="https://cloverkingdom.net/ckc/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Clover Kingdom">
+  <meta property="og:title" content="CKC - Clover Kingdom Content">
+  <meta property="og:description" content="Trading cards, SI archetype character sheets, pictures, videos, songs, open-source repos, and posts and drops.">
+  <meta property="og:url" content="https://cloverkingdom.net/ckc/">
+  <meta property="og:image" content="https://cloverkingdom.net/images/crest-hero.jpg">
+  <meta name="theme-color" content="#0b0906">
+  <title>CKC - Clover Kingdom Content</title>
+  <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
+  <link rel="stylesheet" href="/ckc/ckc.css?v=1">
+  <script type="module" src="/ckc/ckc.js?v=1"></script>
+</head>
+<body>
+  <header class="ckc-top">
+    <a class="ckc-brand" href="/">
+      <img src="/images/logo-crimson-seal-144.png" alt="" width="40" height="40">
+      <span>Clover Kingdom</span>
+    </a>
+    <nav class="ckc-nav" aria-label="CKC navigation">
+      <a href="/" id="ckc-back-hall">&larr; Back to the Hall</a>
+      <a href="/seats/">The seats</a>
+    </nav>
+  </header>
+
+  <main class="ckc-main">
+    <section class="ckc-hero" aria-labelledby="ckc-title">
+      <p class="ckc-eyebrow">CKC &middot; the Kingdom's own shelf</p>
+      <h1 id="ckc-title">Clover Kingdom Content</h1>
+      <p class="ckc-lead">The Kingdom's trading cards and the character sheets for the SI archetype avatars, plus pictures, videos, songs, open-source repos, and posts and drops. Only real saved Kingdom work is shown here.</p>
+    </section>
+
+    <div class="ckc-tabs" role="tablist" aria-label="CKC sections" id="ckc-tabs"></div>
+
+    <section class="ckc-panel" id="ckc-panel-cards" role="tabpanel" aria-labelledby="ckc-tab-cards" data-panel="cards">
+      <h2 class="ckc-h2">Trading Cards</h2>
+      <p class="ckc-intro">Every Clover Kingdom trading card saved so far, 001 to 015. Click a card to see it full size. The badge says whether the card is approved or still awaiting the owner's look.</p>
+      <ul class="ckc-legend" aria-label="Badge legend">
+        <li><span class="ckc-badge is-approved">Approved</span> locked or done</li>
+        <li><span class="ckc-badge is-review">Awaiting look</span> drawn, not yet approved</li>
+      </ul>
+      <ul class="ckc-grid ckc-card-grid" id="ckc-cards"></ul>
+    </section>
+
+    <section class="ckc-panel" id="ckc-panel-sheets" role="tabpanel" aria-labelledby="ckc-tab-sheets" data-panel="sheets" hidden>
+      <h2 class="ckc-h2">Character Sheets</h2>
+      <p class="ckc-intro">The official character sheets for the SI archetype avatars. Open a sheet to read the archetype's lane, look status, and look details.</p>
+      <ul class="ckc-grid ckc-sheet-grid" id="ckc-sheets"></ul>
+    </section>
+
+    <section class="ckc-panel" id="ckc-panel-pictures" role="tabpanel" aria-labelledby="ckc-tab-pictures" data-panel="pictures" hidden>
+      <h2 class="ckc-h2">Pictures</h2>
+      <p class="ckc-intro">Saved Kingdom avatar art and the crest. Click a picture to see it full size.</p>
+      <ul class="ckc-grid ckc-pic-grid" id="ckc-pictures"></ul>
+    </section>
+
+    <section class="ckc-panel" id="ckc-panel-videos" role="tabpanel" aria-labelledby="ckc-tab-videos" data-panel="videos" hidden>
+      <h2 class="ckc-h2">Videos</h2>
+      <ul class="ckc-grid ckc-video-grid" id="ckc-videos"></ul>
+    </section>
+
+    <section class="ckc-panel" id="ckc-panel-songs" role="tabpanel" aria-labelledby="ckc-tab-songs" data-panel="songs" hidden>
+      <h2 class="ckc-h2">Songs</h2>
+      <div id="ckc-songs"></div>
+    </section>
+
+    <section class="ckc-panel" id="ckc-panel-repos" role="tabpanel" aria-labelledby="ckc-tab-repos" data-panel="repos" hidden>
+      <h2 class="ckc-h2">Open-Source Repos</h2>
+      <p class="ckc-intro">Open-source repositories you can read, run and playtest. The ultimate builds stay private; these are the open ones.</p>
+      <ul class="ckc-list" id="ckc-repos"></ul>
+    </section>
+
+    <section class="ckc-panel" id="ckc-panel-posts" role="tabpanel" aria-labelledby="ckc-tab-posts" data-panel="posts" hidden>
+      <h2 class="ckc-h2">Posts &amp; Drops</h2>
+      <p class="ckc-intro">Updates from the Kingdom, written here first.</p>
+      <ul class="ckc-list" id="ckc-posts"></ul>
+    </section>
+  </main>
+
+  <footer class="ckc-foot">
+    <p>Clover Kingdom Content &middot; <a href="/">Back to the Hall</a></p>
+  </footer>
+
+  <dialog class="ckc-lightbox" id="ckc-lightbox" aria-labelledby="ckc-lb-title">
+    <div class="ckc-lb-bar">
+      <p class="ckc-lb-title" id="ckc-lb-title"></p>
+      <button type="button" class="ckc-lb-close" id="ckc-lb-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="ckc-lb-stage">
+      <button type="button" class="ckc-lb-nav" id="ckc-lb-prev" aria-label="Previous">&lsaquo;</button>
+      <img id="ckc-lb-img" alt="">
+      <button type="button" class="ckc-lb-nav" id="ckc-lb-next" aria-label="Next">&rsaquo;</button>
+    </div>
+    <div class="ckc-lb-meta" id="ckc-lb-meta"></div>
+  </dialog>
+
+  <dialog class="ckc-sheetview" id="ckc-sheetview" aria-labelledby="ckc-sv-title">
+    <div class="ckc-lb-bar">
+      <p class="ckc-lb-title" id="ckc-sv-title"></p>
+      <button type="button" class="ckc-lb-close" id="ckc-sv-close" aria-label="Close character sheet">&times;</button>
+    </div>
+    <div class="ckc-sv-body" id="ckc-sv-body"></div>
+  </dialog>
+
+  <noscript><p class="ckc-noscript">CKC needs JavaScript to show the tabs. <a href="/">Back to the Hall</a></p></noscript>
+</body>
+</html>

@@ -1177,7 +1177,25 @@ function roomCore() { if (!roomCoreP) roomCoreP = import("./content-shelf-core.j
 /* Round Table "Table a Topic" focus lock (2026-12-13): the pure intents and the prompt frame live in round-table-core.js (tested); the scroll
    itself is round-table-scroll.js (window.CKWRoundTable). While a topic is tabled every message stays on it; see the submit handler. */
 let tableCoreP = null;
-function tableCore() { if (!tableCoreP) tableCoreP = import("./round-table-core.js?v=3").catch(() => null); return tableCoreP; }
+function tableCore() { if (!tableCoreP) tableCoreP = import("./round-table-core.js?v=4").catch(() => null); return tableCoreP; }
+/* VRA-69 (2026-12-29): topic-anchored research. While a topic is tabled, web search and item finder queries are anchored to it:
+   "<topic>" <query>, capped at QUERY_MAX (200). */
+const RT_QUERY_MAX = 200;
+function rtAnchor(topic, query) {
+  const t = String(topic == null ? "" : topic).replace(/["\u201c\u201d]/g, "").replace(/\s+/g, " ").trim();
+  const q = String(query == null ? "" : query).replace(/\s+/g, " ").trim();
+  if (!t) return q.slice(0, RT_QUERY_MAX);
+  return ('"' + t + '" ' + q).trim().slice(0, RT_QUERY_MAX).trim();
+}
+function rtLockedTopic() { const RT = window.CKWRoundTable; try { return RT && RT.isLocked() ? String(RT.topic() || "") : ""; } catch (_) { return ""; } }
+/* the tabled topic's own turns as /chat history ({role, content}), last 6 */
+function rtHistory() {
+  const RT = window.CKWRoundTable; let turns = [];
+  try { turns = RT && typeof RT.turns === "function" ? RT.turns() : []; } catch (_) { turns = []; }
+  const h = [];
+  (Array.isArray(turns) ? turns : []).forEach((x) => { if (!x) return; if (x.user) h.push({ role: "user", content: String(x.user).slice(0, 600) }); if (x.sage) h.push({ role: "assistant", content: String(x.sage).slice(0, 600) }); });
+  return h.slice(-6);
+}
 function sayWithLinks(text, links) {
   const p = say("sage", text);
   if (!p || !links || !links.length) return p;
@@ -1332,6 +1350,10 @@ async function askLive(userText, who, pageEvent, historyText) {
   const t = setTimeout(() => ctl.abort(), 15000);
   try {
     const body = { message: cutToSageCap(userText), history: liveHistory.slice(-6), session: PAGE_SESSION, page: location.pathname.indexOf("/sage") === 0 ? "sage" : "base" };
+    /* VRA-69: while a topic is tabled the topic travels as its own field (roundTable: { topic }); the message stays the visitor's plain words,
+       and history is only the tabled topic's turns. Tabled turns never enter the open-room history. */
+    const rtTopic = rtLockedTopic();
+    if (rtTopic) { body.roundTable = { topic: rtTopic.slice(0, 140) }; body.history = rtHistory(); }
     if (who) body.visitor = who;
     if (pageEvent) body.pageEvent = pageEvent;
     /* When a tabled topic frames the prompt, Sage signs the Essence ticket for the visitor's own words (she checks they are inside the message). */
@@ -1346,7 +1368,7 @@ async function askLive(userText, who, pageEvent, historyText) {
     try { if (window.CKWSageLease) window.CKWSageLease.handle(data, r.status); } catch (_) {}
     if (r.status === 409 && data && data.error === "lease_elsewhere") return data;
     if (!data || typeof data.reply !== "string" || data.fallback || (r.status >= 400 && r.status !== 429)) return null;
-    if (data.live && !data.limited) {
+    if (data.live && !data.limited && !rtTopic) {
       liveHistory.push({ role: "user", content: String(historyText != null ? historyText : userText).slice(0, 600) }, { role: "assistant", content: data.reply.slice(0, 600) });
       if (liveHistory.length > 6) liveHistory.splice(0, liveHistory.length - 6);
     }
@@ -1725,12 +1747,11 @@ function showNextSteps(q, reply, used, forced) {
 }
 async function answer(q, pageEvent) {
   data_last = null;
-  const RTL = window.CKWRoundTable, framed = !CRISIS_RE.test(q) && RTL && RTL.isLocked() ? RTL.frame(q) : null; /* a tabled topic frames the prompt; crisis text is never framed */
   const who = visitor();
   const written = answerAsSage(q);
   let reply = written, live = false, to = who ? "" : "guest", verified = false, noted = false;
   if (!CRISIS_RE.test(q)) {
-    const data = await askLive(framed || q, who, pageEvent, q); data_last = data;
+    const data = await askLive(q, who, pageEvent, q); data_last = data; /* VRA-69: plain visitor words; a tabled topic goes as roundTable: { topic } */
     if (data && data.reply) { reply = data.reply; live = !!data.live && !data.limited; to = data.to || to; verified = data.verified === true; noted = data.noted === true; }
     if (data && data.limited && data.limited !== "lease") reply = data.reply + " " + written;
   }
@@ -1854,8 +1875,10 @@ if (form) form.addEventListener("submit", async (e) => {
   }
   /* "search the web for ..." / "look up ..." / "google ..." / "what's the latest on ..." (2026-12-13): Sage runs a live web search through the auth Worker,
      answers with the top sources as links, and the result lands on the 3D UNIVERSE screen (window.updateUniverseScreen, done by universe-search.js). */
-  const UT = !locked && !CRISIS_RE.test(q) ? universeSearchTool() : null;
-  const sq = UT ? UT.intent(q) : null;
+  /* VRA-69: web search stays on while a topic is tabled; its query is anchored to the tabled topic. */
+  const UT = !CRISIS_RE.test(q) ? universeSearchTool() : null;
+  let sq = UT ? UT.intent(q) : null;
+  if (sq && locked) { const t = rtLockedTopic(); if (t) sq = typeof sq === "string" ? rtAnchor(t, sq) : Object.assign({}, sq, { query: rtAnchor(t, sq.query) }); }
   if (sq) {
     act("think");
     const sp = document.createElement("p"); sp.className = "msg msg-sage msg-thinking"; sp.textContent = "Sage is searching the WWW\u2026";
@@ -1958,11 +1981,14 @@ if (form) form.addEventListener("submit", async (e) => {
   /* 2026-12-28: a compare/recommend ask that the live finder skipped still runs the WWW finder here.
      The portal is never parked by this path. Parking happens only when the person clicks "Leave this on the WWW". */
   const F = window.ckwUniverseFind;
-  const serverFind = !locked && realTurn && data_last && data_last.find && typeof data_last.find.query === "string" ? data_last.find.query.slice(0, 120) : null;
-  const cmp = !locked && realTurn && F && typeof F.compareIntent === "function" ? F.compareIntent(q) : null;
+  /* VRA-69: the item finder stays on while a topic is tabled; its query is anchored to the tabled topic. */
+  const serverFind = realTurn && data_last && data_last.find && typeof data_last.find.query === "string" ? data_last.find.query.slice(0, 120) : null;
+  const cmp = realTurn && F && typeof F.compareIntent === "function" ? F.compareIntent(q) : null;
   let findQuery = serverFind;
   if (!findQuery && cmp) findQuery = cmp.query || (typeof F.lastQuery === "function" ? F.lastQuery() : "") || null;
-  if (findQuery && F && typeof F.show === "function") { try { F.show(log, findQuery, { ask: q, replyEl: last }); } catch (_) {} }
+  if (locked && findQuery) { const t = rtLockedTopic(); if (t) findQuery = rtAnchor(t, findQuery); }
+  const findLog = locked ? (document.getElementById("rt-table-log") || log) : log;
+  if (findQuery && F && typeof F.show === "function") { try { F.show(findLog, findQuery, { ask: q, replyEl: last }); } catch (_) {} }
   else if (cmp && !findQuery && last) { try { last.textContent = "Tell me what you want compared, and I'll look it up on the WWW."; } catch (_) {} }
   /* No suggestions (owner, 2026-12-23 1:25 AM CT): no next-step chips ("Become a member", "Explore the offers", "See Essence Tracks",
      "Report an issue", "Explore the Kingdom") and no place chips under Sage's reply. A goto still moves the view, on every screen size,

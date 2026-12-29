@@ -9,7 +9,7 @@
    "Saved Scrolls" strip (GET auth.cloverkingdom.net/api/round-table/scrolls); tabling a topic or finishing a tabled turn saves it (POST, cookie
    on the auth domain, member id from the session only) and shows "Saved to your Member Scroll"; tapping a saved scroll resumes its topic and
    turns and re-locks Sage on it. Guests keep the local-only scroll with one quiet line inviting them to sign in. */
-import { sanitizeTopic, frameMessage, lockedReply, openReply, BADGE_OPEN, BADGE_LOCKED, NOTICE_LEFT, TOPIC_MAX } from "./round-table-core.js?v=3";
+import { sanitizeTopic, frameMessage, lockedReply, openReply, BADGE_OPEN, BADGE_LOCKED, NOTICE_LEFT, NOTICE_CLEARED, TOPIC_MAX } from "./round-table-core.js?v=4";
 
 const LOG_MAX = 60;
 const AUTH = "https://auth.cloverkingdom.net";
@@ -26,6 +26,64 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 function state() { return { open: S.open, locked: S.locked, topic: S.topic, turns: S.log.filter((x) => x.k === "turn").length, badge: S.locked ? BADGE_LOCKED : BADGE_OPEN }; }
 function emit() { try { window.dispatchEvent(new CustomEvent("ckw:round-table", { detail: state() })); } catch (_) {} }
 function narrow() { try { return !!(window.matchMedia && window.matchMedia("(max-width: 899px)").matches); } catch (_) { return false; } }
+/* VRA-69 (2026-12-29): distinct Round Table workspace. While a topic is tabled (body.rt-locked) the chat pane shows #rt-table-log in the
+   exact space #sage-log had: a "Tabled: <topic>" header plus that tabled topic's exchanges. #sage-log is hidden, never emptied, so clearing
+   the topic brings the open-room chat back untouched. Messages base.js writes into #sage-log while locked are moved here (observer below). */
+const PLACEHOLDER_OPEN = "Ask Sage something";
+let tableLog = null, tableGen = -1, watchingLog = false;
+function sageLogEl() { return document.getElementById("sage-log"); }
+function ensureTableLog() {
+  if (tableLog && tableLog.parentNode) return tableLog;
+  const sageLog = sageLogEl(); if (!sageLog || !sageLog.parentNode) return null;
+  const t = document.createElement("div");
+  t.className = (sageLog.className || "sage-log") + " rt-table-log"; t.id = "rt-table-log"; t.hidden = true;
+  t.setAttribute("role", "log"); t.setAttribute("aria-live", "polite"); t.setAttribute("aria-label", "Round Table conversation"); t.setAttribute("tabindex", "0");
+  sageLog.parentNode.insertBefore(t, sageLog.nextSibling);
+  tableLog = t;
+  return t;
+}
+function headerNode(topic) { const h = el("p", "rt-table-head", "Tabled: \u201C" + topic + "\u201D"); h.setAttribute("data-rt-head", "1"); return h; }
+function turnNodes(you, sage) {
+  const out = [];
+  if (you) { const y = el("p", "msg msg-you", you); y.setAttribute("data-rt-turn", "you"); out.push(y); }
+  if (sage) { const a = el("p", "msg msg-sage", sage); a.setAttribute("data-rt-turn", "sage"); out.push(a); }
+  return out;
+}
+function syncTableLog() {
+  const t = ensureTableLog(); if (!t) return;
+  const locked = S.open && S.locked;
+  t.hidden = !locked;
+  if (!locked) { tableGen = -1; return; }
+  if (tableGen !== S.gen) {
+    tableGen = S.gen;
+    t.textContent = "";
+    t.appendChild(headerNode(S.topic));
+    /* resumed Member scrolls and topics tabled again carry their earlier exchanges */
+    S.log.forEach((e) => { if (e.k === "turn") turnNodes(e.you, e.sage).forEach((n) => t.appendChild(n)); });
+  } else {
+    const h = t.children[0];
+    if (h && h.getAttribute && h.getAttribute("data-rt-head")) h.textContent = "Tabled: \u201C" + S.topic + "\u201D";
+  }
+  t.scrollTop = t.scrollHeight;
+  watchSageLog();
+}
+function watchSageLog() {
+  const sageLog = sageLogEl();
+  if (watchingLog || !sageLog || typeof MutationObserver === "undefined") return;
+  watchingLog = true;
+  new MutationObserver((muts) => {
+    if (!(S.open && S.locked)) return;
+    const t = ensureTableLog(); if (!t) return;
+    let moved = false;
+    muts.forEach((m) => Array.prototype.forEach.call(m.addedNodes || [], (n) => { if (n.parentNode === sageLog) { t.appendChild(n); moved = true; } }));
+    if (moved) t.scrollTop = t.scrollHeight;
+  }).observe(sageLog, { childList: true });
+}
+function syncPlaceholder() {
+  const inp = document.getElementById("sage-input"); if (!inp || !inp.setAttribute) return;
+  inp.setAttribute("placeholder", S.open && S.locked ? "At the table: " + S.topic + "\u2026" : PLACEHOLDER_OPEN);
+}
+
 function chatSay(text) {
   try { const C = window.CKWSageChat; const p = C && C.say ? C.say("sage", text) : null; if (p && p.setAttribute) { p.setAttribute("data-source", "round-table"); p.setAttribute("data-board", "skip"); } return p; } catch (_) { return null; }
 }
@@ -94,6 +152,8 @@ function render() {
   S.log.forEach((e) => u.log.appendChild(entryNode(e)));
   u.log.scrollTop = u.log.scrollHeight;
   if (document.body) { document.body.classList.toggle("rt-open", S.open); document.body.classList.toggle("rt-locked", S.locked); }
+  syncTableLog();
+  syncPlaceholder();
   renderMember();
 }
 
@@ -257,7 +317,7 @@ function clearTopic() {
   S.locked = false; S.topic = ""; S.log = []; S.turns = []; S.gen += 1;
   if (ui) { ui.inp.value = ""; ui.savedNote.hidden = true; }
   note(""); render(); emit();
-  chatSay(NOTICE_LEFT);
+  chatSay(NOTICE_CLEARED);
   try { if (ui && ui.inp && ui.inp.focus) ui.inp.focus({ preventScroll: true }); } catch (_) {}
   return state();
 }
@@ -277,6 +337,8 @@ function breakTable(opts) {
 }
 
 function frame(text) { return S.open && S.locked ? frameMessage(S.topic, text) : null; }
+/* VRA-69: the tabled topic's own turns, for the /chat history while locked (never the open-room history). */
+function turns() { return S.open && S.locked ? S.turns.map((x) => ({ user: x.user, sage: x.sage })) : []; }
 
 /* leaving the chat (or its X) while a topic is tabled breaks the table: nothing stays locked behind a closed chat */
 function watch() {
@@ -297,6 +359,6 @@ window.addEventListener("ckw:me", () => { if (!isMember()) { S.saved = []; S.sav
 try { window.matchMedia && window.matchMedia("(max-width: 899px)").addEventListener("change", () => { if (S.open) dock(); }); } catch (_) {}
 
 window.openRoundTable = (topic) => open(topic ? { topic: topic, announce: true } : { announce: true });
-window.CKWRoundTable = { open, table, clearTopic, breakTable, logTurn, frame, isOpen: () => S.open, isLocked: () => S.open && S.locked, topic: () => S.topic, state,
+window.CKWRoundTable = { open, table, clearTopic, breakTable, logTurn, frame, turns, isOpen: () => S.open, isLocked: () => S.open && S.locked, topic: () => S.topic, state,
   loadSaved, resume, removeSaved, saved: () => S.saved.slice(), scrollId: () => idByGen[S.gen] || null, whenSaved: () => saveChain };
 export { open, table, breakTable, logTurn, frame, state, loadSaved, resume, removeSaved };

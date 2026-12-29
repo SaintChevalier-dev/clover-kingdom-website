@@ -2,84 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-a33b285e686e",
-      "target": "github",
-      "title": "Wire Spark and Guided to auto-deliver: update…",
-      "ts": "2026-12-19T21:24:41-06:00"
-    },
-    {
-      "id": "commit-7eb0f435c846",
-      "target": "github",
-      "title": "Add unified offers storefront and paid template gating",
-      "ts": "2026-12-20T14:24:11Z"
-    },
-    {
-      "id": "commit-ef3710f37673",
-      "target": "github",
-      "title": "Wire Webverse offers, allow RUM, add favicon",
-      "ts": "2026-12-20T15:40:16Z"
-    },
-    {
-      "id": "commit-5380499279d3",
-      "target": "github",
-      "title": "Replace user-facing UNIVERSE wording with WWW.",
-      "ts": "2026-12-20T17:25:07Z"
-    },
-    {
-      "id": "commit-543668bb8c5e",
-      "target": "github",
-      "title": "Remove the Offers button from the Webverse front page",
-      "ts": "2026-12-22T13:02:58-06:00"
-    },
-    {
-      "id": "commit-ed8f1986beea",
-      "target": "github",
-      "title": "Remove the Offers link from the Essence Tracks menu",
-      "ts": "2026-12-22T13:06:05-06:00"
-    },
-    {
-      "id": "commit-bf15229c8a8f",
-      "target": "github",
-      "title": "Restore the study room in the hall",
-      "ts": "2026-12-22T14:12:26-06:00"
-    },
-    {
-      "id": "commit-8eadf33842dd",
-      "target": "github",
-      "title": "Remove Meet the archetypes and the archetypes pages…",
-      "ts": "2026-12-23T00:49:37-06:00"
-    },
-    {
-      "id": "commit-39c0470d12a0",
-      "target": "github",
-      "title": "Paragon bookshelves: show disk percentages, left shelf…",
-      "ts": "2026-12-23T03:01:30-06:00"
-    },
-    {
-      "id": "commit-83a6318dc10b",
-      "target": "github",
-      "title": "Paragon bookshelves: per-disk percent bars on the…",
-      "ts": "2026-12-23T03:18:00-06:00"
-    },
-    {
-      "id": "commit-8b690a2eb14c",
-      "target": "github",
-      "title": "Remove Sage suggestion buttons from the Webverse…",
-      "ts": "2026-12-24T02:08:41-06:00"
-    },
-    {
-      "id": "commit-cbf9446400a4",
-      "target": "github",
-      "title": "Delete the old classic website; keep Guests in the…",
-      "ts": "2026-12-24T02:27:35-06:00"
-    },
-    {
-      "id": "commit-8c01976e2169",
-      "target": "github",
-      "title": "STAGED DRAFT: keep shelf bars visible at the last…",
-      "ts": "2026-12-24T03:07:15-06:00"
-    },
-    {
       "id": "commit-c87bf1218c0a",
       "target": "github",
       "title": "Keep Sage dictation on until the mic is pressed again",
@@ -300,6 +222,84 @@
       "target": "github",
       "title": "Catalog: add visibility settings and seller details",
       "ts": "2026-12-29T08:42:51Z"
+    },
+    {
+      "id": "commit-336658ccbed5",
+      "target": "github",
+      "title": "Sage WWW shopping: safety-checked WWW item handoff for…",
+      "ts": "2026-12-29T04:16:32-06:00"
+    },
+    {
+      "id": "commit-b72af7a5a924",
+      "target": "github",
+      "title": "Room 2 map switcher: built-in Kingdom map catalog,…",
+      "ts": "2026-12-29T04:56:18-06:00"
+    },
+    {
+      "id": "commit-6d171118508f",
+      "target": "github",
+      "title": "CKC page: Clover Kingdom Content library with trading…",
+      "ts": "2026-12-29T05:42:38-06:00"
+    },
+    {
+      "id": "commit-29eeb12ccab9",
+      "target": "github",
+      "title": "Room 2: 3D Spaceship Command Bridge with holo-table…",
+      "ts": "2026-12-29T06:08:45-06:00"
+    },
+    {
+      "id": "commit-de7e00335d4e",
+      "target": "github",
+      "title": "Room 2 bridge: Sage joins Valhalla and Saint Chevalier…",
+      "ts": "2026-12-29T06:31:50-06:00"
+    },
+    {
+      "id": "commit-ad235428e976",
+      "target": "github",
+      "title": "Room 2 bridge chat: clean message with structured…",
+      "ts": "2026-12-29T06:46:56-06:00"
+    },
+    {
+      "id": "commit-1a2cc7abd257",
+      "target": "github",
+      "title": "Distinct Round Table mode: tabled topic takes the chat…",
+      "ts": "2026-12-29T06:54:23-06:00"
+    },
+    {
+      "id": "commit-23b9f3309f0a",
+      "target": "github",
+      "title": "Owner env allowlists + Member external-AI SI room…",
+      "ts": "2026-12-29T06:54:29-06:00"
+    },
+    {
+      "id": "commit-831a5b1f2314",
+      "target": "github",
+      "title": "Local draft: Webverse 1 Scroll per SI archetype,…",
+      "ts": "2026-12-29T01:09:37-06:00"
+    },
+    {
+      "id": "commit-d6e75f95cfa7",
+      "target": "github",
+      "title": "Local draft: Tribe Manager, Member Inbox and in-game…",
+      "ts": "2026-12-29T08:36:40-06:00"
+    },
+    {
+      "id": "commit-0cc1e99e04de",
+      "target": "github",
+      "title": "Fix Webverse Scroll layout after returning from the…",
+      "ts": "2026-12-29T09:48:21-06:00"
+    },
+    {
+      "id": "commit-bcd13d3e64e6",
+      "target": "github",
+      "title": "Make the open Webverse Scroll movable with snap-lock…",
+      "ts": "2026-12-29T10:28:06-06:00"
+    },
+    {
+      "id": "commit-cdf7b179a0e4",
+      "target": "github",
+      "title": "ESS Step 1: match hashed email login keys on pending…",
+      "ts": "2026-12-29T10:40:32-06:00"
     }
   ]
 }

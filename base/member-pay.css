@@ -1,0 +1,5 @@
+html, body { margin: 0; padding: 0; background: transparent; font: 14px system-ui, sans-serif; color: #2b1d0e; }
+#pay-element { min-height: 40px; }
+#pay-go { margin-top: 8px; font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #7a481c; background: #f6e7c1; color: #3d2a12; cursor: pointer; }
+#pay-go[disabled] { opacity: .6; cursor: default; }
+#pay-status { font-size: 12.5px; margin: 6px 0 0; }
