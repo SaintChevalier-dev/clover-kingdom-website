@@ -134,3 +134,105 @@ test("CSP-safe and public seal hold for the 1-on-1 chat and Sage cutout referenc
     assert.doesNotMatch(src, banned, f);
   }
 });
+
+// 2026-12-29 VRA-76: dedicated Worker personas via a structured archetype field, Stage 2 Bridge Handoff cards, and the confer button.
+const vm = require("node:vm");
+
+test("1-on-1 chat sends a clean message with structured archetype and Room 2 map context, no persona prefix hack", () => {
+  const t = read("valhalla/bridge-talk.js");
+  assert.doesNotMatch(t, /Please answer as/);
+  assert.doesNotMatch(t, /var prefix/);
+  assert.match(t, /var message = String\(text\)\.slice\(0, 400\)/);
+  assert.match(t, /archetype: id/);
+  assert.match(t, /room: \{ id: "valhalla", name: "Valhalla Spaceship Command Bridge", map: mapCtx \}/);
+  assert.match(t, /body\.bridgeTrigger = true/);
+});
+
+test("Stage 2 bridgeExchange renders as a Bridge Handoff card, and the confer button shows only for Valhalla and Saint Chevalier", () => {
+  const t = read("valhalla/bridge-talk.js"), css = read("valhalla/bridge.css");
+  assert.match(t, /cleanExchange\(d\.bridgeExchange\)/);
+  assert.match(t, /"br-chat-handoff"/);
+  assert.match(t, /Bridge Handoff/);
+  assert.match(t, /Ask Saint Chevalier \+ Valhalla to confer/);
+  assert.match(t, /current === "valhalla" \|\| current === "saint-chevalier"/);
+  assert.match(css, /\.br-chat-handoff/);
+  assert.match(css, /\.br-chat-confer/);
+});
+
+function fakeEl(tag) {
+  const e = { tagName: tag, children: [], attrs: {}, hidden: false, disabled: false, value: "", className: "", _text: "", listeners: {}, parentNode: null,
+    appendChild(c) { c.parentNode = e; e.children.push(c); return c; },
+    removeChild(c) { e.children = e.children.filter(x => x !== c); },
+    get firstChild() { return e.children[0] || null; },
+    set textContent(v) { e._text = String(v); e.children = []; }, get textContent() { return e._text + e.children.map(c => c.textContent).join(""); },
+    setAttribute(k, v) { e.attrs[k] = String(v); }, getAttribute(k) { return e.attrs[k] == null ? null : e.attrs[k]; }, removeAttribute(k) { delete e.attrs[k]; },
+    addEventListener(k, f) { (e.listeners[k] = e.listeners[k] || []).push(f); },
+    insertBefore(c) { c.parentNode = e; e.children.push(c); },
+    querySelector() { return null; }, focus() {} };
+  return e;
+}
+
+async function runDrawer(responses) {
+  const ids = ["br-chat", "br-chat-log", "br-chat-input", "br-chat-form", "br-chat-title", "br-chat-status", "br-chat-send", "br-chat-close", "br-chat-sub", "br-map-title",
+    "br-chat-tab-valhalla", "br-chat-tab-saint-chevalier", "br-chat-tab-sage"];
+  const byId = {}; ids.forEach(i => { byId[i] = fakeEl("div"); });
+  byId["br-chat"].hidden = true; byId["br-map-title"]._text = "Scroll Lite launch map";
+  const drawer = byId["br-chat"]; drawer.parentNode = fakeEl("div");
+  byId["br-chat-form"].parentNode = drawer;
+  const sent = [];
+  const doc = { readyState: "complete", documentElement: fakeEl("html"),
+    getElementById: i => byId[i] || null, createElement: fakeEl, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
+  const fetchStub = async (url, opt) => {
+    if (String(url).includes("sage-pass")) return { json: async () => null };
+    sent.push(JSON.parse(opt.body));
+    const r = responses.shift();
+    return { status: 200, json: async () => r };
+  };
+  const win = {};
+  vm.runInNewContext(read("valhalla/bridge-talk.js"), { document: doc, window: win, fetch: fetchStub, crypto: require("node:crypto").webcrypto, setTimeout, clearTimeout, AbortController, Uint8Array, Math, Date, Promise, JSON, String, Array });
+  const tick = () => new Promise(r => setTimeout(r, 5));
+  return { byId, sent, api: win.__CKW_BRIDGE_TALK, tick, drawer };
+}
+
+test("drawer behavior: clean payload, Bridge Handoff card from bridgeExchange, confer button sends bridgeTrigger", async () => {
+  const d = await runDrawer([
+    { reply: "Valhalla here. The standard matters.", bridgeExchange: [
+      { speaker: "valhalla", label: "Valhalla", role: "Map engine", text: "Valhalla here. The standard matters." },
+      { speaker: "saint-chevalier", label: "<b>x</b>", role: "Standards", text: "<img src=x onerror=alert(1)> The standard holds for everyone." },
+      { speaker: "intruder", text: "drop me" } ] },
+    { reply: "Conferred." }
+  ]);
+  d.api.open("valhalla", "pill");
+  const confer = d.drawer.children.find(c => c.id === "br-chat-confer");
+  assert.ok(confer, "confer button created");
+  assert.equal(confer.hidden, false, "confer visible for Valhalla");
+  d.byId["br-chat-input"].value = "Does this meet the standard?";
+  d.byId["br-chat-form"].listeners.submit[0]({ preventDefault() {} });
+  await d.tick(); await d.tick();
+  assert.equal(d.sent[0].message, "Does this meet the standard?");
+  assert.equal(d.sent[0].archetype, "valhalla");
+  assert.equal(d.sent[0].room.id, "valhalla");
+  assert.equal(d.sent[0].room.map.title, "Scroll Lite launch map");
+  assert.equal(d.sent[0].bridgeTrigger, undefined);
+  const thread = d.api.thread("valhalla");
+  assert.equal(thread[1].role, "handoff");
+  assert.equal(thread[1].exchange.length, 2, "unknown speaker dropped");
+  assert.equal(thread[1].exchange[1].label, "Saint Chevalier", "label comes from the known speaker, not the response");
+  const logText = d.byId["br-chat-log"].textContent;
+  assert.match(logText, /Bridge Handoff/);
+  assert.match(logText, /<img src=x onerror=alert\(1\)> The standard holds/, "response text kept as plain text");
+  confer.listeners.click[0]();
+  await d.tick(); await d.tick();
+  assert.equal(d.sent[1].bridgeTrigger, true);
+  assert.equal(d.sent[1].archetype, "valhalla");
+  d.api.open("sage", "pill");
+  assert.equal(confer.hidden, true, "confer hidden for Sage");
+});
+
+test("Bridge Handoff code stays CSP-safe and public-sealed", () => {
+  const banned = new RegExp(["Jac" + "ob", "Cheval" + "ierlabs", "scroll" + "asi", "school" + "isi", "scroll" + "light", "/work" + "space", "D:\\\\"].join("|"), "i");
+  for (const f of ["valhalla/bridge-talk.js", "valhalla/bridge.css"]) {
+    assert.doesNotMatch(read(f), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/i, f);
+    assert.doesNotMatch(read(f), banned, f);
+  }
+});
