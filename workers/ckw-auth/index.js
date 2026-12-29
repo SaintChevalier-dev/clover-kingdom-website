@@ -32,6 +32,7 @@ import { listScrolls, saveScroll, deleteScroll, SCROLL_ROUTE, SCROLL_BODY_MAX } 
 import { readOwnEss } from "./ess-me.js";
 import { readOwnCards, addOwnCard, editOwnCard, removeOwnCard, validCardId } from "./cards-me.js";
 import { publishLedger, setMkMap } from "./ess-publish.js";
+import { essAudit } from "./ess-audit.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
   SI_PER_MEMBER_LOGIN,
@@ -1779,6 +1780,16 @@ async function route(req, env) {
     return r;
   }
   if (url.pathname === "/api/ess/me") return json(env, { error: "method_not_allowed" }, 405);
+  // Read-only ESS audit for the owner / HEALER (ess-audit.js, local draft 2026-12-29). Owner session only.
+  // Counts and flags only; SELECT statements only. Never writes, seals, mints or publishes.
+  if (k === "GET /api/owner/ess/audit") {
+    const m = await sessionMember(env, req);
+    if (!m) { const r = json(env, { signedIn: false }, 401); r.headers.set("Cache-Control", "private, no-store"); return r; }
+    if (!isOwnerKey(m.discord_id)) { const r = json(env, { error: "forbidden" }, 403); r.headers.set("Cache-Control", "private, no-store"); return r; }
+    try { const r = json(env, await essAudit(env)); r.headers.set("Cache-Control", "private, no-store"); return r; }
+    catch (_) { return json(env, { ok: false, error: "ess_audit_unavailable" }, 503); }
+  }
+  if (url.pathname === "/api/owner/ess/audit") return json(env, { error: "method_not_allowed" }, 405);
   // Kingdom Cards tracker (cards-me.js, migration 0032; local draft 2026-12-28). Read-only: the signed-in member's own
   // tracked Item and Place Kingdom cards only. People cards and every other card type are never returned. Guests 401.
   // Missing table answers cards: []. No write route.
