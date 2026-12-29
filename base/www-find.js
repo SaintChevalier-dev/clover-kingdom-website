@@ -298,7 +298,7 @@ function webCard(res, query) {
 /* -> the drawn box (or null). Shows results under Sage's reply and on the Universe screen. */
 export async function show(log, query, opts) {
   if (!log || !query) return null;
-  const q = txt(query, 120);
+  const q = txt(query, 200); /* VRA-69: QUERY_MAX 200 so a topic-anchored query keeps the visitor's words */
   const box = el("div", "msg msg-find"); box.setAttribute("data-find", q);
   const status = el("span", "find-status", "Checking the Kingdom catalogue" + (opts && opts.web ? " and the open web" : "") + "\u2026"); box.appendChild(status);
   const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;

@@ -207,9 +207,9 @@ test("portal modal: the LAST WEB SEARCH tops the viewer with clickable cards; th
 test("wiring: Sage's chat runs searches through window.ckwUniverseSearch, links are DOM nodes, tags are cache-busted, CSP already allows the auth Worker", () => {
   const b = read("base/base.js"), idx = read("index.html"), us = read("base/www-search.js"), uni = read("base/sage-universe.js"), p = read("base/sage-portal.js");
   assert.match(b, /function sayWithSources\(text, search\)/); assert.match(b, /a\.target = "_blank"; a\.rel = "noopener noreferrer"/);
-  assert.match(b, /const sq = UT \? UT\.intent\(q\) : null;/); assert.match(b, /UT\.run\(sq, "sage"\)/); assert.match(b, /data-universe/);
-  assert.ok(b.indexOf("const sq = UT") > b.indexOf("TIER_RE.test(q)") && b.indexOf("const sq = UT") < b.indexOf("const res = await answer(q)"), "after the local tier answer, before the live Sage call");
-  const searchBlock = b.slice(b.indexOf("const sq = UT"), b.indexOf("const res = await answer(q)")); assert.doesNotMatch(searchBlock, /innerHTML/);
+  assert.match(b, /let sq = UT \? UT\.intent\(q\) : null;/); assert.match(b, /UT\.run\(sq, "sage"\)/); assert.match(b, /data-universe/);
+  assert.ok(b.indexOf("let sq = UT") > b.indexOf("TIER_RE.test(q)") && b.indexOf("let sq = UT") < b.indexOf("const res = await answer(q)"), "after the local tier answer, before the live Sage call");
+  const searchBlock = b.slice(b.indexOf("let sq = UT"), b.indexOf("const res = await answer(q)")); assert.doesNotMatch(searchBlock, /innerHTML/);
   assert.match(us, /window\.updateUniverseScreen = /); assert.doesNotMatch(us, /\/api\/universe\/last-search/, "private instance: no global last-search fetch"); assert.match(us, /\/api\/universe\/search/);
   assert.match(uni, /addEventListener\("ckw:universe-search"/); assert.match(uni, /showSearch\(s, opts\)/); assert.match(uni, /setPlaque\("WWW"\)/);
   assert.doesNotMatch(p, /innerHTML|eval\(|new Function|fetch\(/);

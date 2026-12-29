@@ -175,7 +175,7 @@ test("content-shelf.js: opens from ckw:content-click and window.openContentShelf
 
 test("base.js: room-item intents run after web search and before the server, inside the existing flow; fallback and tier checks untouched", () => {
   const b = read("base/base.js");
-  const iSearch = b.indexOf("const UT = !locked && !CRISIS_RE.test(q) ? universeSearchTool()"), iRoom = b.indexOf("const RC = await roomCore()"), iNext = b.indexOf("NEXT_RE.test(q) && q.split"), iAns = b.indexOf("const res = await answer(q);");
+  const iSearch = b.indexOf("const UT = !CRISIS_RE.test(q) ? universeSearchTool()"), iRoom = b.indexOf("const RC = await roomCore()"), iNext = b.indexOf("NEXT_RE.test(q) && q.split"), iAns = b.indexOf("const res = await answer(q);");
   assert.ok(iSearch > 0 && iSearch < iRoom && iRoom < iNext && iNext < iAns, "order: web search, room items, what's next, then the server");
   assert.ok(b.indexOf("TIER_RE.test(q) && q.split") < iSearch, "tier check still runs first");
   assert.match(b, /import\("\.\/content-shelf-core\.js\?v=(4|5|6)"\)/); assert.match(b, /RC\.shelfIntent\(q\), ri = tab \? null : RC\.roomIntent\(q\)/);

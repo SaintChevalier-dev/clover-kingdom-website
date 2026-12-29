@@ -13,7 +13,7 @@ test("compare and recommend asks become a WWW finder query, including the phrasi
   assert.equal(m.compareIntent("Where can I buy an insulated coffee mug, and which one is the best value?").query, "insulated coffee mug");
   const base = rd("base/base.js");
   assert.match(base, /F\.compareIntent\(q\)/);
-  assert.match(base, /F\.show\(log, findQuery, \{ ask: q, replyEl: last \}\)/);
+  assert.match(base, /F\.show\(findLog, findQuery, \{ ask: q, replyEl: last \}\)/);
   assert.doesNotMatch(base, /parkOnWww\(/);
 });
 
