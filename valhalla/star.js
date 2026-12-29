@@ -8,6 +8,25 @@
   var KEY = "ckw.valhalla.starmap.v1";
   var NS = "http://www.w3.org/2000/svg";
   var state = { roadmap: null, selected: 0 };
+  /* Map switcher, 2026-12-29: state.roadmap is the generated desire map; view is a built-in or uploaded
+     Kingdom map shown as the main displayed map instead (inspect only). */
+  var view = null;
+  var viewSelected = 0;
+  function shown() { return view || state.roadmap; }
+  function selIndex() { return view ? viewSelected : state.selected; }
+  function toView(entry) {
+    var m = entry.map;
+    var steps = m.steps.map(function (s, i) {
+      return { id: entry.id + "-" + (i + 1), code: String(i + 1), title: s.title, status: s.status === "done" ? "done" : "todo",
+        detail: s.notes || "", owner: s.owner || "", notes: s.notes || "", laneStatus: s.status,
+        branches: [], parties: s.owner ? [s.owner] : [], resources: [], tools: [], locks: {}, gate: null, proof: null };
+    });
+    var current = steps.length;
+    for (var i = 0; i < steps.length; i++) if (m.steps[i].status === "current") { current = i; break; }
+    if (current === steps.length) { for (var j = 0; j < steps.length; j++) if (steps[j].status !== "done") { current = j; break; } }
+    return { inspectOnly: true, kind: entry.kind, mapId: entry.id, title: m.title, summary: m.summary || "", lane: m.lane || "",
+      steps: steps, current: current };
+  }
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -88,15 +107,22 @@
   function drawMap() {
     var root = $("st-svg");
     root.textContent = "";
-    var rm = state.roadmap;
+    var rm = shown();
     background(root);
     $("st-empty").hidden = !!rm;
+    $("st-map-title").textContent = view ? view.title : "Your star map";
     if (!rm) { $("st-map-meta").textContent = "No map yet. Each step of your desire becomes a star."; return; }
     var steps = rm.steps;
     var pos = positions(steps.length);
     var doneCount = steps.filter(function (s) { return s.status === "done"; }).length;
-    $("st-map-meta").textContent = "Desire: " + rm.desire + "  ·  " + doneCount + " of " + steps.length + " stars done" +
-      (rm.current >= steps.length ? "  ·  map complete" : "  ·  you are at star " + (rm.current + 1));
+    if (view) {
+      $("st-map-meta").textContent = (view.kind === "upload" ? "Uploaded map" : "Kingdom map") + (view.summary ? ": " + view.summary : "") +
+        "  ·  " + doneCount + " of " + steps.length + " stars done" +
+        (rm.current >= steps.length ? "  ·  map complete" : "  ·  current star " + (rm.current + 1));
+    } else {
+      $("st-map-meta").textContent = "Desire: " + rm.desire + "  ·  " + doneCount + " of " + steps.length + " stars done" +
+        (rm.current >= steps.length ? "  ·  map complete" : "  ·  you are at star " + (rm.current + 1));
+    }
 
     // desire star at the end label
     for (var i = 0; i < steps.length - 1; i++) {
@@ -107,10 +133,10 @@
     steps.forEach(function (s, i) {
       var p = pos[i];
       var st = stepState(rm, i);
-      var g = svg("g", { "class": "st-star " + st + (i === state.selected ? " selected" : ""), tabindex: "0", role: "button",
+      var g = svg("g", { "class": "st-star " + st + (i === selIndex() ? " selected" : ""), tabindex: "0", role: "button",
         "aria-label": "Star " + s.code + ": " + s.title + " (" + (st === "done" ? "done" : st === "current" ? "you are here" : "ahead") + ")", "data-step": String(i) });
       if (st === "current") g.appendChild(svg("circle", { cx: p.x, cy: p.y, r: 40, "class": "st-glow" }));
-      if (i === state.selected) g.appendChild(svg("circle", { cx: p.x, cy: p.y, r: 34, "class": "st-ring" }));
+      if (i === selIndex()) g.appendChild(svg("circle", { cx: p.x, cy: p.y, r: 34, "class": "st-ring" }));
       g.appendChild(svg("polygon", { points: starPoints(p.x, p.y, st === "current" ? 27 : 22, st === "current" ? 12 : 10), "class": "st-shape" }));
       var num = svg("text", { x: p.x, y: p.y + 5, "class": "st-num", "text-anchor": "middle" });
       num.textContent = st === "done" ? "\u2713" : s.code;
@@ -128,7 +154,7 @@
         here.textContent = "YOU ARE HERE";
         g.appendChild(here);
       }
-      function pick() { state.selected = i; save(); render(); }
+      function pick() { if (view) viewSelected = i; else { state.selected = i; save(); } render(); }
       g.addEventListener("click", pick);
       g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
       root.appendChild(g);
@@ -144,8 +170,34 @@
     if (shownStepId) draft[shownStepId] = { wanted: w.value, got: g.value };
   }
 
+  function renderInspect(rm) {
+    var body = $("st-step");
+    $("st-work").hidden = false;
+    $("st-work-title").textContent = "Inspect this star";
+    body.textContent = "";
+    var i = Math.max(0, Math.min(viewSelected, rm.steps.length - 1));
+    var step = rm.steps[i];
+    shownStepId = null;
+    var st = stepState(rm, i);
+    var head = el("div", "st-step-head");
+    head.appendChild(el("span", "st-step-code", "Star " + step.code + " of " + rm.steps.length));
+    head.appendChild(el("h3", "", step.title));
+    head.appendChild(el("span", "st-badge " + st, st === "done" ? "Done" : st === "current" ? "Current" : "Ahead"));
+    body.appendChild(head);
+    var dl = el("dl", "vh-prt st-prt st-inspect");
+    [["Map", rm.title + (rm.kind === "upload" ? " (uploaded)" : " (Kingdom map)")], ["Status", st === "done" ? "Done" : st === "current" ? "Current" : "Ahead"],
+      ["Owner", step.owner || "Not listed"], ["Notes", step.notes || "No notes on this step."]].forEach(function (row) {
+      dl.appendChild(el("dt", "", row[0]));
+      dl.appendChild(el("dd", "", row[1]));
+    });
+    body.appendChild(dl);
+    body.appendChild(el("p", "st-locked-note", "Kingdom and uploaded maps are shown for inspection. To work a map star by star, generate your own map from a desire below."));
+  }
+
   function renderWork() {
     rememberDraft();
+    if (view) { renderInspect(view); return; }
+    $("st-work-title").textContent = "Work this star";
     var rm = state.roadmap;
     var box = $("st-work");
     var body = $("st-step");
@@ -284,7 +336,8 @@
   function render() {
     drawMap();
     renderWork();
-    $("vh-json").textContent = state.roadmap ? JSON.stringify(state.roadmap, null, 2) : "";
+    var rm = shown();
+    $("vh-json").textContent = rm ? JSON.stringify(rm, null, 2) : "";
   }
 
   function generate(e) {
@@ -299,7 +352,9 @@
         return;
       }
       notice(res.screening.notice, "block");
-      state.roadmap = null; state.selected = 0; save(); render();
+      state.roadmap = null; state.selected = 0; save();
+      if (SW) SW.desireChanged(false, false);
+      render();
       say("valhalla", "I won't lay a path for that. The boundary is the same for everyone in this room.");
       say("saint-chevalier", "Suggestions are where drift starts. The standard holds at the top too.");
       pulse("valhalla"); pulse("saint-chevalier");
@@ -307,12 +362,27 @@
     }
     state.roadmap = res.roadmap;
     state.selected = 0;
+    view = null; viewSelected = 0;
     draft = {}; shownStepId = null;
     notice(res.screening.tier === "redirect" ? res.screening.notice : "Your star map is laid out. Star 1 is lit.", res.screening.tier === "redirect" ? "warn" : "ok");
     say("valhalla", "Here is your map: " + res.roadmap.steps.length + " stars, one path. Open the lit star to work it.");
     say("saint-chevalier", "Begin with star 1: stand where you are, and write your current reality.");
     pulse("valhalla"); pulse("saint-chevalier");
-    save(); render();
+    save();
+    if (SW) SW.desireChanged(true, true);
+    render();
+  }
+
+  var SW = window.CKWValhallaSwitcher || null;
+  function onShow(entry) {
+    if (entry.kind === "builtin" || entry.kind === "upload") {
+      view = toView(entry);
+      viewSelected = Math.min(view.current, view.steps.length - 1);
+      say("valhalla", "Showing " + view.title + ". Open any star to inspect its status, owner and notes.");
+    } else {
+      view = null;
+    }
+    render();
   }
 
   function init() {
@@ -321,11 +391,14 @@
     showRank();
     $("vh-form").addEventListener("submit", generate);
     $("vh-clear").addEventListener("click", function () {
-      state.roadmap = null; state.selected = 0; $("vh-desire").value = ""; notice(""); save(); render();
+      state.roadmap = null; state.selected = 0; $("vh-desire").value = ""; notice(""); save();
+      if (SW) SW.desireChanged(false, false);
+      render();
       say("valhalla", "Name your ultimate desire. I will lay your map out in stars in front of you.");
     });
     if (state.roadmap) $("vh-desire").value = state.roadmap.desire || "";
-    render();
+    if (SW) SW.init({ hasDesire: !!state.roadmap, onShow: onShow });
+    else render();
   }
   document.addEventListener("ckw:valhalla-open", showRank);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

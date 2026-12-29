@@ -30,6 +30,21 @@
       </div>
     </header>
 
+    <section class="st-switcher" id="st-switcher" aria-labelledby="st-switcher-title">
+      <h2 id="st-switcher-title">Map switcher</h2>
+      <div class="st-switcher-row">
+        <label class="st-switcher-label" for="st-map-select">Main displayed map
+          <select id="st-map-select"></select>
+        </label>
+        <label class="st-upload-label" for="st-map-file">Upload map (.md or .json)
+          <input type="file" id="st-map-file" accept=".md,.markdown,.json,text/markdown,application/json">
+        </label>
+        <button type="button" id="st-map-remove" hidden>Remove uploaded map</button>
+      </div>
+      <p class="st-switcher-note">Switch between the built-in Kingdom maps, maps you upload, and your generated desire map. Uploads are read in this browser only (up to 512 KB), shown as plain text, and saved in this browser.</p>
+      <p class="st-switcher-status" id="st-switcher-status" role="status" aria-live="polite"></p>
+    </section>
+
     <div class="st-stage">
       <figure class="st-figure" data-who="valhalla" id="st-fig-valhalla">
         <div class="st-bubble" id="st-say-valhalla">Name your ultimate desire. I will lay your map out in stars in front of you.</div>
@@ -104,6 +119,9 @@
 
   <script src="/valhalla/guardrails.js"></script>
   <script src="/valhalla/roadmap.js"></script>
+  <script src="/valhalla/maps-catalog.js"></script>
+  <script src="/valhalla/map-parser.js"></script>
+  <script src="/valhalla/map-switcher.js"></script>
   <script src="/valhalla/star.js"></script>
   <script src="/my-cave/room-bar.js"></script>
 </body>
