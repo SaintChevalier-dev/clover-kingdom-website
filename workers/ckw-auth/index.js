@@ -21,6 +21,8 @@ import { submitUniverseSearch } from "./universe-search.js";
 import { universeFind, submitCatalog, ownCatalog, noteCatalog, catalogQueue, reviewCatalog, CATALOG_VERSION } from "./catalog.js";
 import { buyStatus, startAssist, finishAssist } from "./buy.js";
 import { createItemCheckout, readOrder, listConsumables, addConsumable, patchConsumable, MEMBER_ONLY_NOTE } from "./checkout.js";
+import { safetyCheck } from "./safety-check.js";
+import { createPurchaseIntent, syncPurchase, readPurchase, fulfillPurchase, fulfillmentQueue, MEMBER_PURCHASE_NOTE } from "./member-purchase.js";
 import {
   listPublicOffers, createOfferCheckout, readOfferDelivery, upsertOfferDelivery, offerIdOk,
 } from "./offers.js";
@@ -1627,6 +1629,29 @@ async function route(req, env) {
     const out = await memberCheckoutRoute(env, req, url, k);
     if (out) return out;
   }
+  // WWW item safety check (safety-check.js, 2026-12-28). Guests and Members alike; nothing is stored.
+  if (k === "POST /api/universe/safety-check") {
+    if (await limited(env, req, "/api/universe/safety-check")) return json(env, { ok: false, error: "rate_limited" }, 429);
+    if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
+    const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    if (ct !== "application/json") return json(env, { ok: false, error: "bad_content_type" }, 415);
+    const raw = await req.text();
+    if (raw.length > 4096) return json(env, { ok: false, error: "too_large" }, 413);
+    let body;
+    try { body = JSON.parse(raw); } catch (_) { return json(env, { ok: false, error: "bad_json" }, 400); }
+    let out;
+    try { out = await safetyCheck(env, { body, siteOrigin: env.SITE_ORIGIN }); }
+    catch (_) { return json(env, { ok: false, error: "safety_check_unavailable" }, 503); }
+    const { status: _ss, ...pub } = out;
+    const r = json(env, out.error ? { ok: false, ...pub } : pub, out.error ? (out.status || 400) : 200);
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
+  }
+  // Member in-chat assisted purchase (member-purchase.js, schema update 0033, 2026-12-28). Members only.
+  if (url.pathname === "/api/member/purchase-intent" || url.pathname.startsWith("/api/member/purchase-orders/") || url.pathname === "/api/owner/purchase-queue" || url.pathname.startsWith("/api/owner/purchase-orders/")) {
+    const out = await memberPurchaseRoute(env, req, url, k);
+    if (out) return out;
+  }
   // "Sage buys it for you" (buy.js): guided checkout, SWITCHED OFF unless BUY_FOR_YOU=on. Public status read; no money is ever taken here.
   if (k === "GET /api/buy/status") { const r = json(env, buyStatus(env)); r.headers.set("Cache-Control", "no-store"); return r; }
   if (k === "GET /api/catalog/queue") {
@@ -1958,6 +1983,53 @@ async function checkoutMember(env, req) {
   }
   return { res: json(env, { ok: false, error: "member_required", signedIn: true, note: MEMBER_ONLY_NOTE }, 403) };
 }
+async function memberPurchaseRoute(env, req, url, k) {
+  const ownerPath = url.pathname === "/api/owner/purchase-queue" || url.pathname.startsWith("/api/owner/purchase-orders/");
+  const isRead = req.method === "GET";
+  if (!isRead && req.method !== "POST") return json(env, { ok: false, error: "method_not_allowed" }, 405);
+  if (await limited(env, req, "/api/member/purchase")) return json(env, { ok: false, error: "rate_limited" }, 429);
+  let body = {};
+  if (!isRead) {
+    if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
+    const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    if (ct !== "application/json") return json(env, { ok: false, error: "bad_content_type" }, 415);
+    const raw = await req.text();
+    if (raw.length > 4096) return json(env, { ok: false, error: "too_large" }, 413);
+    try { body = JSON.parse(raw); } catch (_) { return json(env, { ok: false, error: "bad_json" }, 400); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json(env, { ok: false, error: "bad_json" }, 400);
+  }
+  let out;
+  try {
+    if (ownerPath) {
+      const m = await sessionMember(env, req);
+      if (!m) return json(env, { ok: false, error: "forbidden" }, 401);
+      if (!isOwnerKey(m.discord_id)) return json(env, { ok: false, error: "forbidden" }, 403);
+      if (k === "GET /api/owner/purchase-queue") out = await fulfillmentQueue(env);
+      else if (req.method === "POST" && url.pathname.endsWith("/fulfill")) out = await fulfillPurchase(env, { id: decodeURIComponent(url.pathname.slice("/api/owner/purchase-orders/".length, -"/fulfill".length)), body });
+      else return json(env, { ok: false, error: "method_not_allowed" }, 405);
+    } else {
+      const g = await checkoutMember(env, req);
+      if (g.res) {
+        if (g.res.status === 403) { const r = json(env, { ok: false, error: "member_required", note: MEMBER_PURCHASE_NOTE }, 403); r.headers.set("Cache-Control", "private, no-store"); return r; }
+        return g.res;
+      }
+      const memberKey = g.m.discord_id;
+      if (k === "POST /api/member/purchase-intent") out = await createPurchaseIntent(env, { memberKey, body });
+      else if (req.method === "POST" && url.pathname.startsWith("/api/member/purchase-orders/") && url.pathname.endsWith("/sync")) out = await syncPurchase(env, { memberKey, id: decodeURIComponent(url.pathname.slice("/api/member/purchase-orders/".length, -"/sync".length)) });
+      else if (isRead && url.pathname.startsWith("/api/member/purchase-orders/")) out = await readPurchase(env, { memberKey, id: decodeURIComponent(url.pathname.slice("/api/member/purchase-orders/".length)) });
+      else return json(env, { ok: false, error: "method_not_allowed" }, 405);
+    }
+  } catch (err) {
+    console.error("[member-purchase] route failed: " + String((err && err.message) || err).slice(0, 160));
+    return json(env, { ok: false, error: "purchase_unavailable" }, 503);
+  }
+  const status = out.error ? (out.status || 400) : 200;
+  const { status: _s, ...pub } = out;
+  const r = json(env, pub, status);
+  r.headers.set("Cache-Control", "private, no-store");
+  return r;
+}
+
 async function memberCheckoutRoute(env, req, url, k) {
   const isRead = req.method === "GET";
   const isWrite = req.method === "POST" || req.method === "PATCH";
