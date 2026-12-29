@@ -110,7 +110,8 @@
     onShow = opts.onShow || null;
     hasDesire = !!opts.hasDesire;
     load();
-    if (!resolve(active) || active === "none") active = hasDesire ? "desire" : "none";
+    /* 2026-12-29: with no saved choice and no desire map, the bridge opens on the Valhalla Room 2 Kingdom map so the holo-table shows a constellation on arrival. */
+    if (!resolve(active) || active === "none") active = hasDesire ? "desire" : "builtin:room2";
     $("st-map-select").addEventListener("change", function () { show(this.value); });
     $("st-map-file").addEventListener("change", function () { var f = this.files && this.files[0]; readFile(f); this.value = ""; });
     $("st-map-remove").addEventListener("click", removeActive);

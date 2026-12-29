@@ -11,6 +11,7 @@
    Same renderer, same scene, same render loop as the hall (sage-3d.js): the grounds sit 3 km away, past the hall camera's far plane,
    and the hall sits past the grounds' far plane. Plain module, same-origin only (CSP script-src 'self'). */
 import * as THREE from "./vendor/three.module.min.js";
+import { buildValhallaShip, SHIP } from "./valhalla-ship.js?v=1";
 import { OUTSIDE_ORIGIN as O, REALM_OUTSIDE, REALM_HALL, validatePlots, plotLayout, plotPanelModel, PLOT_SIZE, nearDoor } from "./outside-realm-core.js?v=2";
 
 export const HALL_DOOR_TH = -1.324;     /* hall wall angle (three.js cylinder convention), between the Agentic Calendar (-0.694) and Paragon D (-1.78); Dec 13 moved from -1.41 for even gaps (~0.87 m each side) */
@@ -209,6 +210,11 @@ function boot() {
       plotHit.push(slab, stone, plaque);
     });
   }
+  /* Valhalla Spaceship (2026-12-29): a capital-cruiser scale ship hovering above the Domain Land Plots, housing the
+     3D Valhalla Command Bridge and Map Generator Room (Room 2). */
+  let valhallaShip = null;
+  try { valhallaShip = buildValhallaShip(THREE, out, { lite: LITE, reduce }); } catch (_) { valhallaShip = null; }
+
   fetch("/base/domain-plots.json?v=3", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => buildPlots(validatePlots(j))).catch(() => buildPlots([]));
 
   /* ================= walking outside: the edge of the grounds and the keep are solid (below roof height) ================= */
@@ -339,7 +345,15 @@ function boot() {
     /* review: where a plot is on screen right now (for click tests) */
     plotScreen: (i) => { const g = plotGrp.children[i]; if (!g) return null; const v = new THREE.Vector3(); g.children[0].getWorldPosition(v); v.project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, z: v.z }; },
     doorScreen: () => { const v = new THREE.Vector3(); hallDoor.userData.hit[0].getWorldPosition(v); v.project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, z: v.z }; },
-    hallDoorFoot: () => Object.assign({}, hallDoorFoot)
+    hallDoorFoot: () => Object.assign({}, hallDoorFoot),
+    ship: () => (valhallaShip ? valhallaShip.info() : null),
+    /* review: where the ship centre, bow, stern, fin tips and the docking beam foot are on screen right now */
+    shipScreen: () => {
+      if (!valhallaShip) return null;
+      const r = canvas.getBoundingClientRect(), g = valhallaShip.group;
+      const pr = (lx, ly, lz) => { const v = g.localToWorld(new THREE.Vector3(lx, ly, lz)); v.project(camera); return { x: +(r.left + (v.x + 1) / 2 * r.width).toFixed(1), y: +(r.top + (1 - v.y) / 2 * r.height).toFixed(1), z: +v.z.toFixed(3) }; };
+      return { centre: pr(0, 0, 0), bow: pr(0, 0, -85), stern: pr(0, 0, 88), port: pr(-42, -1, 52), starboard: pr(42, -1, 52), top: pr(0, 17, 20), beamFoot: pr(0, -SHIP.y, 4) };
+    }
   };
 }
 

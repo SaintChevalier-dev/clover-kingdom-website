@@ -154,7 +154,7 @@
         here.textContent = "YOU ARE HERE";
         g.appendChild(here);
       }
-      function pick() { if (view) viewSelected = i; else { state.selected = i; save(); } render(); }
+      function pick() { pickStar(i); }
       g.addEventListener("click", pick);
       g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
       root.appendChild(g);
@@ -333,11 +333,44 @@
     }
   }
 
+  /* 3D Spaceship Command Bridge, 2026-12-29: after every render, hand the shown map to bridge-3d.js (read-only copy),
+     and let a click on a 3D star select it exactly like a click on the 2D star. */
+  function bridgeSnapshot() {
+    var rm = shown();
+    if (!rm) return { map: null, selected: 0 };
+    return {
+      selected: selIndex(),
+      map: {
+        title: view ? view.title : "Your star map",
+        inspectOnly: !!view,
+        current: rm.current,
+        steps: rm.steps.map(function (s, i) {
+          var st = stepState(rm, i);
+          return { code: String(s.code), title: String(s.title || ""), state: st, lock: hasLock(s) && st !== "done" };
+        })
+      }
+    };
+  }
+  function publishBridge() {
+    var snap = bridgeSnapshot();
+    window.CKWValhallaBridgeState = snap;
+    try { document.dispatchEvent(new CustomEvent("ckw:valhalla-map", { detail: snap })); } catch (_) {}
+  }
+  function pickStar(i) {
+    var rm = shown();
+    if (!rm || typeof i !== "number" || !(i >= 0) || i >= rm.steps.length) return;
+    i = Math.floor(i);
+    if (view) viewSelected = i; else { state.selected = i; save(); }
+    render();
+  }
+  document.addEventListener("ckw:valhalla-pick", function (e) { if (e && e.detail) pickStar(e.detail.index); });
+
   function render() {
     drawMap();
     renderWork();
     var rm = shown();
     $("vh-json").textContent = rm ? JSON.stringify(rm, null, 2) : "";
+    publishBridge();
   }
 
   function generate(e) {

@@ -1,0 +1,67 @@
+/* Room 2 3D Spaceship Command Bridge, 2026-12-29.
+   Default (before the 3D bridge starts, or when WebGL is unavailable): the original 2D star-map page, unchanged.
+   html[data-bridge="3d"]: full-viewport 3D bridge, with the Map Console as a collapsible glass-obsidian panel. */
+
+.br-viewport, .br-console-head { display: none; }
+
+html[data-bridge="3d"], html[data-bridge="3d"] body { height: 100%; overflow: hidden; }
+html[data-bridge="3d"] body { position: relative; }
+html[data-bridge="3d"] #ckw-room-bar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 6;
+  background: rgba(5, 8, 16, 0.72); border-bottom: 1px solid rgba(120, 150, 210, 0.25);
+  backdrop-filter: blur(6px); padding: 6px 14px; font-size: 13px;
+}
+html[data-bridge="3d"] .vh-room.st-room { position: fixed; inset: 0; max-width: none; margin: 0; padding: 0; }
+
+html[data-bridge="3d"] .br-viewport { display: block; position: absolute; inset: 0; z-index: 1; }
+html[data-bridge="3d"] #br-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+html[data-bridge="3d"] #br-canvas:active { cursor: grabbing; }
+
+.br-hud { position: absolute; left: 0; right: 0; top: 42px; z-index: 7; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 16px; pointer-events: none; }
+.br-hud > * { pointer-events: auto; }
+.br-title { padding: 8px 12px; border-radius: 8px; background: rgba(6, 9, 18, 0.62); border: 1px solid rgba(150, 120, 230, 0.35); max-width: 46vw; }
+.br-kicker { margin: 0; font-size: 11.5px; letter-spacing: 0.12em; text-transform: uppercase; color: #b9a6f0; }
+.br-map-title { margin: 2px 0 0; font-size: clamp(16px, 1.8vw, 22px); color: #f1e6c0; font-weight: 600; overflow-wrap: anywhere; }
+.br-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; }
+.br-rank { padding: 6px 10px; border-radius: 999px; background: rgba(6, 9, 18, 0.7); border: 1px solid rgba(201, 162, 78, 0.55); color: #d6deee; font-size: 13px; }
+.br-rank strong { color: #f2cf7e; }
+.br-controls button, .br-back, .br-console-head button {
+  font: inherit; font-size: 13.5px; padding: 7px 12px; border-radius: 6px; cursor: pointer; text-decoration: none;
+  color: #e6ecf7; background: rgba(14, 22, 40, 0.82); border: 1px solid rgba(110, 150, 220, 0.6);
+}
+#br-console-toggle { border-color: rgba(185, 140, 255, 0.8); box-shadow: 0 0 14px rgba(150, 100, 255, 0.25); }
+.br-controls button:hover, .br-back:hover { background: rgba(30, 44, 76, 0.92); }
+.br-hint { position: absolute; left: 16px; bottom: -100vh; }
+
+html[data-bridge="3d"] .br-hint { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); margin: 0; z-index: 4; padding: 5px 12px; border-radius: 999px; font-size: 12.5px; color: #b9cdf0; background: rgba(6, 9, 18, 0.6); border: 1px solid rgba(120, 150, 210, 0.25); pointer-events: none; white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; }
+
+/* Map Console: right-hand glass-obsidian panel on desktop */
+html[data-bridge="3d"] .br-console {
+  position: absolute; top: 104px; right: 0; bottom: 0; z-index: 5;
+  width: min(560px, 94vw); overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
+  padding: 12px 16px 28px; box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(8, 10, 20, 0.94), rgba(5, 7, 14, 0.96));
+  border-left: 1px solid rgba(150, 120, 230, 0.45);
+  box-shadow: -18px 0 40px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
+}
+html[data-bridge="3d"] .br-console-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid rgba(150, 120, 230, 0.3); }
+.br-console-head h2 { margin: 0; font-size: 18px; color: #e2d0ff; letter-spacing: 0.04em; }
+html[data-bridge="3d"] .st-top { flex-direction: column; }
+html[data-bridge="3d"] .st-rank { min-width: 0; max-width: none; }
+html[data-bridge="3d"] .st-top h1 { font-size: 26px; }
+html[data-bridge="3d"] .st-stage { display: none; }
+html[data-bridge="3d"] .st-art-note { display: none; }
+html[data-bridge="3d"] .st-switcher select { min-width: 0; width: 100%; }
+html[data-bridge="3d"] .vh-fields { flex-wrap: wrap; }
+
+/* phones: bottom sheet */
+@media (max-width: 760px) {
+  html[data-bridge="3d"] .br-hud { top: 64px; flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 6px; }
+  html[data-bridge="3d"] .br-title { max-width: none; padding: 6px 10px; }
+  html[data-bridge="3d"] .br-controls { justify-content: flex-start; gap: 6px; }
+  html[data-bridge="3d"] .br-controls button, html[data-bridge="3d"] .br-back { padding: 6px 9px; font-size: 12.5px; }
+  html[data-bridge="3d"] .br-rank { padding: 5px 9px; font-size: 12.5px; }
+  html[data-bridge="3d"] .br-console { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 56vh; border-left: 0; border-top: 1px solid rgba(150, 120, 230, 0.5); border-radius: 14px 14px 0 0; padding: 10px 12px 24px; }
+  html[data-bridge="3d"] .br-hint { display: none; }
+}
