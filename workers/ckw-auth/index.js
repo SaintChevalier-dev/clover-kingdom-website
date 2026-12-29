@@ -40,6 +40,7 @@ import {
   LOGIN_PROVIDERS, providerAllowed, providerOfKey, ensureSlotTables, retiredDoorTarget, rootFor, readSlots, publicSlots, doorsOf, applySlotSwap,
 } from "./account-slots.js";
 import { handleScrolls, isScrollRoute } from "./si-scrolls.js";
+import { handleTribe, isTribeRoute } from "./tribe-manager.js";
 import { slotRootFor } from "./account-slots.js";
 
 // CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
@@ -1271,6 +1272,23 @@ async function route(req, env) {
     if (req.method === "OPTIONS") return json(env, {}, 204);
     return handleScrolls(req, env, url, { json, sessionMember, writeGuard });
   }
+  // Tribe Manager, Member Inbox and in-game SI claim -> approve (local draft 2026-12-29, schema 0036).
+  if (isTribeRoute(url.pathname)) {
+    let tout;
+    try {
+      tout = await handleTribe(env, req, url, {
+        sessionMember,
+        activeMember: async (memberKey) => (await memberIdentity(env, { discord_id: memberKey, display_name: null })).mode === "member",
+      });
+    } catch (err) {
+      if (err instanceof RevocationCheckUnavailable) throw err;
+      return json(env, { ok: false, error: "tribe_unavailable" }, 503);
+    }
+    if (!tout) return json(env, { ok: false, error: "not_found" }, 404);
+    const tr = json(env, tout.body, tout.status);
+    if (tout.headers) for (const [h, v] of Object.entries(tout.headers)) tr.headers.set(h, v);
+    return tr;
+  }
   if (k === "POST /auth/logout") return logout(env, req);
   // Five tiers, transparent admin codes, public staff audit trail, staff actions and SI Admin login (ranks.js, schema update 0028).
   if (k === "GET /api/ranks") {
@@ -1302,7 +1320,9 @@ async function route(req, env) {
     await env.DB.prepare("INSERT INTO sessions (id_hash, discord_id, session_epoch, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(tok), si.member_key, row.session_epoch, t, exp).run();
     const rank = await staffRankOf(env, si.member_key);
     await logStaff(env, { code: "SI-ADMIN-LOGIN", actor: si.member_key, actorName: si.display_name, actorRank: rank || "none", target: si.slug, outcome: "done" });
-    const r = json(env, { ok: true, si: si.slug, name: si.display_name, rank: rank || null });
+    // siAgentToken: the same session token as the HttpOnly cookie, returned to the SI agent that proved its login secret,
+    // so a server-side SI can call the Tribe Manager with "Authorization: Bearer <siAgentToken>".
+    const r = json(env, { ok: true, si: si.slug, name: si.display_name, rank: rank || null, siAgentToken: tok, siAgentTokenUse: "Authorization: Bearer <siAgentToken>" });
     r.headers.append("Set-Cookie", setCookie(COOKIE, tok, SESSION_HOURS * 3600));
     r.headers.set("Cache-Control", "no-store");
     return r;
