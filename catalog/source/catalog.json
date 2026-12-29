@@ -1,0 +1,950 @@
+{
+  "name": "Clover Kingdom catalog",
+  "version": "local-2026-12-27",
+  "note": "Local only. Sage searches and surfaces. Sage does not sell.",
+  "items": [
+    {
+      "id": "hardbound-medieval-latch",
+      "name": "Hardbound Journal · Leather Medieval Hardbound Journal",
+      "maker": "Hardbound Journal",
+      "price": "$89.95",
+      "url": "https://hardboundjournal.com/leather-bound-writing-journals.html",
+      "kind": "latch",
+      "latch": "closest",
+      "designFirst": false,
+      "hardcover": true,
+      "badge": "Closest latch found",
+      "summary": "Genuine leather hardcover with a latch closure and 256 ruled cream pages. Cover personalization is by phone, not a full online design studio.",
+      "features": [
+        "Latch closure",
+        "Leather hardcover",
+        "256 ruled cream pages",
+        "Customization by phone"
+      ],
+      "tags": [
+        "book",
+        "journal",
+        "latch",
+        "latches",
+        "latching",
+        "closure",
+        "hardcover",
+        "hardbound",
+        "leather",
+        "medieval",
+        "ruled",
+        "custom"
+      ],
+      "page_types": [
+        "ruled"
+      ],
+      "member_grimoire_options": {
+        "cover_text": {
+          "status": "unknown",
+          "details": "The seller asks customers to call for customization options for this medieval journal.",
+          "source_url": "https://hardboundjournal.com/leather-bound-writing-journals.html",
+          "checked_at": "2026-12-28T21:51:01.856515-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:51:01 PM CT",
+          "retrieved": "seller page"
+        },
+        "cover_upload": {
+          "status": "unknown",
+          "details": "The medieval journal listing says to call for customization options. It does not confirm printing an uploaded image on the front and back.",
+          "source_url": null,
+          "checked_at": null,
+          "checked_at_ct": null
+        },
+        "closure": {
+          "status": "confirmed",
+          "details": "Latch closure.",
+          "source_url": "https://hardboundjournal.com/leather-bound-writing-journals.html",
+          "checked_at": "2026-12-28T21:51:01.856515-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:51:01 PM CT",
+          "retrieved": "seller page"
+        },
+        "page_type": {
+          "status": "confirmed",
+          "details": "256 ruled cream pages. No page choice is listed for this journal.",
+          "source_url": "https://hardboundjournal.com/leather-bound-writing-journals.html",
+          "checked_at": "2026-12-28T21:51:01.856515-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:51:01 PM CT",
+          "retrieved": "seller page"
+        },
+        "unit_price": {
+          "status": "confirmed",
+          "details": "$89.95 per journal.",
+          "source_url": "https://hardboundjournal.com/leather-bound-writing-journals.html",
+          "checked_at": "2026-12-28T21:51:01.856515-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:51:01 PM CT",
+          "retrieved": "seller page"
+        },
+        "us_shipping": {
+          "status": "unknown",
+          "details": "Not confirmed on the seller pages checked.",
+          "source_url": null,
+          "checked_at": null,
+          "checked_at_ct": null
+        }
+      },
+      "price_details": {
+        "source_url": "https://hardboundjournal.com/leather-bound-writing-journals.html",
+        "checked_at": "2026-12-28T21:51:01.856515-06:00",
+        "checked_at_ct": "Dec 28, 2026, 9:51:01 PM CT",
+        "retrieved": "seller page",
+        "currency": "USD",
+        "note": "$89.95 per journal."
+      },
+      "latch_confirmed": true,
+      "page_type": [
+        "ruled"
+      ]
+    },
+    {
+      "id": "lapulia-grimoire-clasps",
+      "name": "LaPulia · custom blank grimoires",
+      "maker": "LaPulia Book of Shadows",
+      "price": "$1,080.00 to $2,020.00 for listed blank grimoires",
+      "url": "https://lapuliabookofshadows.com/custom-grimoires/",
+      "kind": "custom",
+      "latch": "unconfirmed",
+      "designFirst": true,
+      "hardcover": null,
+      "badge": "Hardcover and latch unconfirmed",
+      "summary": "Custom blank grimoires made to specification. LaPulia also lists leather-bound blank grimoires. Hardcover and latch options were not confirmed on the seller pages checked on December 28, 2026.",
+      "features": [
+        "Custom blank grimoire",
+        "Made to specification",
+        "Genuine leather covers",
+        "Hardcover not confirmed",
+        "Latch not confirmed"
+      ],
+      "tags": [
+        "book",
+        "grimoire",
+        "blank",
+        "custom",
+        "design",
+        "specification"
+      ],
+      "page_types": [
+        "blank"
+      ],
+      "price_details": {
+        "source_url": "https://lapuliabookofshadows.com/blank-books.html",
+        "checked_at": "2026-12-28T21:49:15.133072-06:00",
+        "checked_at_ct": "Dec 28, 2026, 9:49:15 PM CT",
+        "currency": null,
+        "note": "Price range of the 35 entries in LaPulia's Blank Book of Shadows collection. A quote for a fully customized grimoire is unknown. The original custom grimoire page returned HTTP 500."
+      },
+      "feature_details": {
+        "source_url": "https://lapuliabookofshadows.com/blank-books.html",
+        "checked_at": "2026-12-28T21:49:15.133072-06:00",
+        "checked_at_ct": "Dec 28, 2026, 9:49:15 PM CT",
+        "hardcover": null,
+        "latch": null,
+        "pages_checked": 36,
+        "note": "Checked the blank grimoire collection and all 35 linked product pages. None of those pages confirmed a hardcover or a latch."
+      },
+      "product_image": {
+        "image": "https://lapuliabookofshadows.com/wp-content/uploads/2013/10/codex_grimoire_book_of_shadows-4.jpg",
+        "image_note": "LaPulia's Codex Blank Book of Shadows, one example from its blank grimoires. Linked by reference; not copied into this folder.",
+        "image_source": "https://lapuliabookofshadows.com/product/codex-blank-book-of-shadows/index.html",
+        "image_checked_at": "2026-12-28T21:49:25.493696-06:00",
+        "image_checked_at_ct": "Dec 28, 2026, 9:49:25 PM CT"
+      },
+      "previous_notes": "The earlier catalog recorded that one fully customized LaPulia book used antique hinges, corners, and clasps. That page could not be opened during the December 28 check.",
+      "member_grimoire_options": {
+        "cover_text": {
+          "status": "unknown",
+          "details": "Not confirmed on the seller pages checked.",
+          "source_url": null,
+          "checked_at": null,
+          "checked_at_ct": null
+        },
+        "cover_upload": {
+          "status": "unknown",
+          "details": "LaPulia says every book is made to order and the customer can choose design, size, and contents. Printed front and back covers from an uploaded image are not confirmed.",
+          "source_url": "https://lapuliabookofshadows.com/",
+          "checked_at": "2026-12-28T21:48:58.558165-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:58 PM CT",
+          "retrieved": "seller page"
+        },
+        "closure": {
+          "status": "unknown",
+          "details": "No current latch, clasp, strap, or lock option was confirmed on the blank grimoire pages checked.",
+          "source_url": null,
+          "checked_at": null,
+          "checked_at_ct": null
+        },
+        "page_type": {
+          "status": "confirmed",
+          "details": "Blank grimoires. Customers can choose the contents.",
+          "source_url": "https://lapuliabookofshadows.com/",
+          "checked_at": "2026-12-28T21:48:58.558165-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:58 PM CT",
+          "retrieved": "seller page"
+        },
+        "unit_price": {
+          "status": "confirmed",
+          "details": "$1,080.00 for the Codex Blank Book of Shadows, 8.5 x 11 inches; $1,250.00 for 11 x 17 inches. Collection listings range from $1,080.00 to $2,020.00. A fully custom quote is unknown.",
+          "source_url": "https://lapuliabookofshadows.com/blank-books.html",
+          "checked_at": "2026-12-28T21:49:15.133072-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:49:15 PM CT",
+          "retrieved": "seller page"
+        },
+        "us_shipping": {
+          "status": "unknown",
+          "details": "Not confirmed on the seller pages checked.",
+          "source_url": null,
+          "checked_at": null,
+          "checked_at_ct": null
+        }
+      },
+      "latch_confirmed": null,
+      "page_type": [
+        "blank"
+      ]
+    },
+    {
+      "id": "lulu-custom-notebooks",
+      "name": "Lulu · custom hardcover journal",
+      "maker": "Lulu",
+      "price": "notebooks from $2.55; US Letter hardcover book from $11.43",
+      "url": "https://www.lulu.com/create/notebooks",
+      "kind": "custom",
+      "latch": "none",
+      "designFirst": true,
+      "hardcover": true,
+      "badge": "No latch found",
+      "summary": "Print-on-demand journals from one copy, with your own pages and cover, including hardcover. No latch or clasp option found.",
+      "features": [
+        "Design your own pages and cover",
+        "Hardcover available",
+        "From one copy",
+        "No latch found"
+      ],
+      "tags": [
+        "book",
+        "journal",
+        "notebook",
+        "custom",
+        "hardcover",
+        "design",
+        "pages",
+        "cover",
+        "print",
+        "blank",
+        "lined",
+        "square",
+        "dotted",
+        "daily",
+        "weekly",
+        "monthly"
+      ],
+      "page_types": [
+        "blank",
+        "lined",
+        "square",
+        "dotted",
+        "daily",
+        "weekly",
+        "monthly"
+      ],
+      "price_details": {
+        "source_url": "https://www.lulu.com/create/notebooks",
+        "checked_at": "2026-12-28T21:48:34.591219-06:00",
+        "checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT",
+        "currency": "USD",
+        "note": "Starting prices before shipping and taxes. The hardcover price is Lulu's starting price for a US Letter hardcover print book with color pages, not a separate quote for a notebook.",
+        "options": [
+          {
+            "description": "A5 paperback notebook",
+            "price": "$2.55",
+            "price_type": "starting at",
+            "source_url": "https://www.lulu.com/create/notebooks",
+            "checked_at": "2026-12-28T21:48:34.591219-06:00",
+            "checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT"
+          },
+          {
+            "description": "US Trade coil bound paperback notebook",
+            "price": "$6.55",
+            "price_type": "starting at",
+            "source_url": "https://www.lulu.com/create/notebooks",
+            "checked_at": "2026-12-28T21:48:34.591219-06:00",
+            "checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT"
+          },
+          {
+            "description": "US Letter paperback notebook",
+            "price": "$3.09",
+            "price_type": "starting at",
+            "source_url": "https://www.lulu.com/create/notebooks",
+            "checked_at": "2026-12-28T21:48:34.591219-06:00",
+            "checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT"
+          },
+          {
+            "description": "US Letter hardcover print book, standard color",
+            "price": "$11.43",
+            "price_type": "starting at",
+            "source_url": "https://www.lulu.com/create/print-books",
+            "checked_at": "2026-12-28T21:49:40.133038-06:00",
+            "checked_at_ct": "Dec 28, 2026, 9:49:40 PM CT"
+          }
+        ]
+      },
+      "page_type_details": {
+        "source_url": "https://www.lulu.com/create/notebooks",
+        "checked_at": "2026-12-28T21:48:34.591219-06:00",
+        "checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT",
+        "seller_terms": [
+          "Blank",
+          "Lined",
+          "Graph",
+          "Dot Grid",
+          "Daily",
+          "Weekly",
+          "Monthly",
+          "Task checklist",
+          "Habit tracker",
+          "Reading tracker"
+        ]
+      },
+      "product_image": {
+        "image": "https://images.ctfassets.net/9htf9uzhsn4z/EOlTq3PTECEiYwyFjc1Vh/090bfcb62e7e3cdefbcbf55f222d901f/lulu-print-books-popular-formats-us-letter.jpg?w=2880&h=960&fm=webp",
+        "image_note": "Lulu's example of a US Letter hardcover casewrap book. This is a general hardcover example, not a specific notebook design. Linked by reference; not copied into this folder.",
+        "image_source": "https://www.lulu.com/create/print-books",
+        "image_checked_at": "2026-12-28T21:49:40.133038-06:00",
+        "image_checked_at_ct": "Dec 28, 2026, 9:49:40 PM CT"
+      },
+      "member_grimoire_options": {
+        "cover_text": {
+          "status": "confirmed",
+          "details": "Customers upload their own cover file containing all cover content.",
+          "source_url": "https://help.lulu.com/en/support/solutions/articles/64000282777-upload-your-cover-file",
+          "checked_at": "2026-12-28T21:52:06.461814-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:52:06 PM CT",
+          "retrieved": "seller page"
+        },
+        "cover_upload": {
+          "status": "confirmed",
+          "details": "Yes. Upload one PDF spread containing the front cover, spine, and back cover, with embedded images.",
+          "source_url": "https://help.lulu.com/en/support/solutions/articles/64000282777-upload-your-cover-file",
+          "checked_at": "2026-12-28T21:52:06.461814-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:52:06 PM CT",
+          "retrieved": "seller page"
+        },
+        "closure": {
+          "status": "unknown",
+          "details": "No latch, clasp, or strap option was listed on the notebook page checked.",
+          "source_url": null,
+          "checked_at": null,
+          "checked_at_ct": null
+        },
+        "page_type": {
+          "status": "confirmed",
+          "details": "Blank, lined, graph, dot grid, daily, weekly, and monthly templates, or a custom interior.",
+          "source_url": "https://www.lulu.com/create/notebooks",
+          "checked_at": "2026-12-28T21:48:34.591219-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT",
+          "retrieved": "seller page"
+        },
+        "unit_price": {
+          "status": "confirmed",
+          "details": "Notebooks from $2.55 for A5 paperback, $6.55 for US Trade coil bound, and $3.09 for US Letter paperback. US Letter color hardcover print book from $11.43, also listed at https://www.lulu.com/create/print-books.",
+          "source_url": "https://www.lulu.com/create/notebooks",
+          "checked_at": "2026-12-28T21:48:34.591219-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT",
+          "retrieved": "seller page"
+        },
+        "us_shipping": {
+          "status": "unknown",
+          "details": "Cost is estimated in Lulu's calculator or shown after entering a shipping address. No fixed US shipping amount was shown.",
+          "source_url": "https://help.lulu.com/en/support/solutions/articles/64000255307-shipping-faq",
+          "checked_at": "2026-12-28T21:51:34.224425-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:51:34 PM CT",
+          "retrieved": "seller page"
+        }
+      },
+      "latch_confirmed": false,
+      "page_type": [
+        "blank",
+        "lined",
+        "square",
+        "dotted",
+        "daily",
+        "weekly",
+        "monthly"
+      ]
+    },
+    {
+      "id": "printful-custom-notebooks",
+      "name": "Printful · custom hardcover journal",
+      "maker": "Printful",
+      "price": "from $13.21",
+      "url": "https://www.printful.com/custom-notebooks",
+      "kind": "custom",
+      "latch": "elastic",
+      "designFirst": true,
+      "hardcover": true,
+      "badge": "Elastic band · no latch",
+      "summary": "Hardcover journal with an elastic band and lined pages, designed in their online maker. No latch.",
+      "features": [
+        "Online maker",
+        "Hardcover",
+        "Elastic band",
+        "Lined pages",
+        "No latch"
+      ],
+      "tags": [
+        "book",
+        "journal",
+        "notebook",
+        "custom",
+        "hardcover",
+        "design",
+        "elastic",
+        "lined"
+      ],
+      "page_types": [
+        "lined"
+      ],
+      "product_image": {
+        "image": "https://files.cdn.printful.com/o/upload/lpg-image-upload/53/w180/53d140c35eeb20e8338b6a947608c085__384",
+        "image_note": "Printful's image of a group of colorful custom printed notebooks. Linked by reference; not copied into this folder.",
+        "image_source": "https://www.printful.com/custom-notebooks",
+        "image_checked_at": "2026-12-28T21:48:39.424980-06:00",
+        "image_checked_at_ct": "Dec 28, 2026, 9:48:39 PM CT"
+      },
+      "member_grimoire_options": {
+        "cover_text": {
+          "status": "confirmed",
+          "details": "Upload logos, artwork, or text with the Design Maker.",
+          "source_url": "https://www.printful.com/custom-notebooks",
+          "checked_at": "2026-12-28T21:48:39.424980-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:39 PM CT",
+          "retrieved": "seller page"
+        },
+        "cover_upload": {
+          "status": "confirmed",
+          "details": "Upload own artwork, image, or logo. Printful's matte hardcover journal page says the front and back can be customized with a digital image. The recorded elastic JournalBook is a different Printful product.",
+          "source_url": "https://www.printful.com/uk/custom/stationery/notebooks/hardcover-journal-matte",
+          "checked_at": null,
+          "checked_at_ct": "Dec 28, 2026, about 9:52 PM CT",
+          "retrieved": "search result from the seller page; direct retrieval did not confirm this text"
+        },
+        "closure": {
+          "status": "confirmed",
+          "details": "JournalBook has an elastic band closure. No latch or clasp option was listed.",
+          "source_url": "https://www.printful.com/custom-notebooks",
+          "checked_at": "2026-12-28T21:48:39.424980-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:39 PM CT",
+          "retrieved": "seller page"
+        },
+        "page_type": {
+          "status": "confirmed",
+          "details": "Depends on the product: JournalBook 80 lined pages, matte hardcover lined, spiral notebook dotted.",
+          "source_url": "https://www.printful.com/custom-notebooks",
+          "checked_at": "2026-12-28T21:48:39.424980-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:39 PM CT",
+          "retrieved": "seller page"
+        },
+        "unit_price": {
+          "status": "confirmed",
+          "details": "JournalBook with elastic band from $13.21; matte hardcover journal from $9.58; spiral notebook from $13.25.",
+          "source_url": "https://www.printful.com/custom-notebooks",
+          "checked_at": "2026-12-28T21:48:39.424980-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:39 PM CT",
+          "retrieved": "seller page"
+        },
+        "us_shipping": {
+          "status": "confirmed",
+          "details": "Hardcover bound notebooks: $5.69 for the first and $3.25 for each additional notebook to the USA. The same page lists a $0.40 surcharge on all US orders from Oct 15, 2026, for a combined $6.09 for one first order shipment.",
+          "source_url": "https://www.printful.com/shipping",
+          "checked_at": "2026-12-28T21:51:21.593689-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:51:21 PM CT",
+          "retrieved": "seller page"
+        }
+      },
+      "price_details": {
+        "source_url": "https://www.printful.com/custom-notebooks",
+        "checked_at": "2026-12-28T21:48:39.424980-06:00",
+        "checked_at_ct": "Dec 28, 2026, 9:48:39 PM CT",
+        "retrieved": "seller page",
+        "currency": null,
+        "note": "JournalBook with elastic band from $13.21; matte hardcover journal from $9.58; spiral notebook from $13.25."
+      },
+      "latch_confirmed": false,
+      "page_type": [
+        "lined"
+      ]
+    },
+    {
+      "id": "astera-journal",
+      "name": "Astera Journal · design every page",
+      "maker": "Astera Journal",
+      "price": "€49 softcover or hardcover",
+      "url": "https://asterajournal.com/",
+      "kind": "design-first",
+      "latch": "none",
+      "designFirst": true,
+      "hardcover": true,
+      "badge": "Design-first",
+      "summary": "Design every inside page and the cover in its editor, starting from a blank book, bullet journal, diary, or planner. Softcover or hardcover. Linen with a foil title is €25 more. No latch offered in the designer.",
+      "features": [
+        "Design pages and cover online",
+        "Blank book, bullet journal, diary, or planner",
+        "Hardcover option",
+        "No latch in the designer"
+      ],
+      "tags": [
+        "book",
+        "journal",
+        "blank",
+        "custom",
+        "design",
+        "hardcover",
+        "pages",
+        "cover",
+        "planner",
+        "diary"
+      ],
+      "page_types": [
+        "blank"
+      ],
+      "product_image": {
+        "image": "https://asterajournal.com/assets/hero-books.jpg?v=3",
+        "image_note": "Astera Journal's editor with a navy and a beige hardcover journal. Linked by reference; not copied into this folder.",
+        "image_source": "https://asterajournal.com/",
+        "image_checked_at": "2026-12-28T21:48:34.642697-06:00",
+        "image_checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT"
+      },
+      "member_grimoire_options": {
+        "cover_text": {
+          "status": "confirmed",
+          "details": "Name or title, an additional line, and text on the spine.",
+          "source_url": "https://asterajournal.com/personalised-journal-gift/",
+          "checked_at": "2026-12-28T21:51:34.218840-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:51:34 PM CT",
+          "retrieved": "seller page"
+        },
+        "cover_upload": {
+          "status": "unknown",
+          "details": "Choose a cover color, title, lettering, or linen with foil. Uploading an image to the front and back covers is not confirmed.",
+          "source_url": "https://asterajournal.com/personalised-journal-gift/",
+          "checked_at": "2026-12-28T21:51:34.218840-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:51:34 PM CT",
+          "retrieved": "seller page"
+        },
+        "closure": {
+          "status": "unknown",
+          "details": "Not confirmed on the seller pages checked.",
+          "source_url": null,
+          "checked_at": null,
+          "checked_at_ct": null
+        },
+        "page_type": {
+          "status": "confirmed",
+          "details": "Choose a template, including a blank book, or upload a PDF.",
+          "source_url": "https://asterajournal.com/",
+          "checked_at": "2026-12-28T21:48:34.642697-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT",
+          "retrieved": "seller page"
+        },
+        "unit_price": {
+          "status": "confirmed",
+          "details": "€49 for one softcover or hardcover journal. Linen with a foil title costs €25 more.",
+          "source_url": "https://asterajournal.com/compare/",
+          "checked_at": "2026-12-28T21:51:34.213177-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:51:34 PM CT",
+          "retrieved": "seller page"
+        },
+        "us_shipping": {
+          "status": "partial",
+          "details": "Postage of €11 to €21 is added at checkout, according to Astera. The exact US amount is not stated separately.",
+          "source_url": "https://asterajournal.com/compare/",
+          "checked_at": "2026-12-28T21:51:34.213177-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:51:34 PM CT",
+          "retrieved": "seller page"
+        }
+      },
+      "price_details": {
+        "source_url": "https://asterajournal.com/compare/",
+        "checked_at": "2026-12-28T21:51:34.213177-06:00",
+        "checked_at_ct": "Dec 28, 2026, 9:51:34 PM CT",
+        "retrieved": "seller page",
+        "currency": "EUR",
+        "note": "€49 for one softcover or hardcover journal. Linen with a foil title costs €25 more."
+      },
+      "latch_confirmed": false,
+      "page_type": [
+        "blank"
+      ]
+    },
+    {
+      "id": "agendio-planners",
+      "name": "Agendio · customizable planners",
+      "maker": "Agendio",
+      "price": "example planners $45 to $86",
+      "url": "https://agendio.com/customizable-planners",
+      "kind": "design-first",
+      "latch": "none",
+      "designFirst": true,
+      "hardcover": null,
+      "badge": "Design-first",
+      "summary": "Page designer with more than 1,000 layouts, blank canvases, and a hard eco-leather wrap cover. Built around planners, with weekly, daily, and monthly pages. No latch offered in the designer.",
+      "features": [
+        "Page designer",
+        "1,000+ layouts",
+        "Blank canvases",
+        "Hard eco-leather wrap cover",
+        "No latch in the designer"
+      ],
+      "tags": [
+        "book",
+        "planner",
+        "custom",
+        "design",
+        "pages",
+        "hard",
+        "cover",
+        "leather",
+        "lined",
+        "square",
+        "dotted",
+        "plain",
+        "daily",
+        "weekly",
+        "monthly"
+      ],
+      "page_types": [
+        "lined",
+        "square",
+        "dotted",
+        "plain",
+        "daily",
+        "weekly",
+        "monthly"
+      ],
+      "price_details": {
+        "source_url": "https://agendio.com/customizable-planners",
+        "checked_at": "2026-12-28T21:48:34.865318-06:00",
+        "checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT",
+        "currency": null,
+        "note": "Seller provides example prices as guidelines. The displayed dollar sign does not identify the currency code in the saved page. Lowest and highest among the eight listed examples; not confirmed minimum or maximum prices for all planners.",
+        "options": [
+          {
+            "description": "12-month weekly, journal size, 110 pages",
+            "color": "$48",
+            "black_and_white": "$45"
+          },
+          {
+            "description": "12-month monthly and weekly, medium size, 174 pages",
+            "color": "$73",
+            "black_and_white": "$69"
+          },
+          {
+            "description": "12-month monthly and weekly, large size, 200 pages",
+            "color": "$86",
+            "black_and_white": "$79"
+          },
+          {
+            "description": "6-month monthly and daily, large size, 186 pages",
+            "color": "$80",
+            "black_and_white": "$75"
+          }
+        ]
+      },
+      "page_type_details": {
+        "source_url": "https://agendio.com/pages",
+        "checked_at": "2026-12-28T21:48:58.693893-06:00",
+        "checked_at_ct": "Dec 28, 2026, 9:48:58 PM CT",
+        "seller_terms": [
+          "Weekly",
+          "Monthly",
+          "Daily",
+          "Lined",
+          "Grid",
+          "Grid dotted",
+          "Dotted",
+          "Plain"
+        ],
+        "note": "Agendio calls one notes page type Plain. It is recorded as plain, separately from blank pages. Agendio also describes blank canvases used to design pages."
+      },
+      "product_image": {
+        "image": "https://static.agendio.com/images/2024/planners-dots.webp",
+        "image_note": "Agendio's open spiral planner shown on its customizable planners page. Linked by reference; not copied into this folder.",
+        "image_source": "https://agendio.com/customizable-planners",
+        "image_checked_at": "2026-12-28T21:48:34.865318-06:00",
+        "image_checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT"
+      },
+      "member_grimoire_options": {
+        "cover_text": {
+          "status": "confirmed",
+          "details": "Spiral-bound covers can have a name or monogram, and most can add cover text.",
+          "source_url": "https://agendio.com/covers?t=wrap",
+          "checked_at": "2026-12-28T21:49:40.585091-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:49:40 PM CT",
+          "retrieved": "seller page"
+        },
+        "cover_upload": {
+          "status": "unknown",
+          "details": "Choose among more than 70 designs and patterns. Uploading an image to the front and back covers is not confirmed.",
+          "source_url": "https://agendio.com/covers?t=wrap",
+          "checked_at": "2026-12-28T21:49:40.585091-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:49:40 PM CT",
+          "retrieved": "seller page"
+        },
+        "closure": {
+          "status": "confirmed",
+          "details": "Optional decorative and standard elastics. No latch or clasp option was listed.",
+          "source_url": "https://agendio.com/customizable-planners",
+          "checked_at": "2026-12-28T21:48:34.865318-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT",
+          "retrieved": "seller page"
+        },
+        "page_type": {
+          "status": "confirmed",
+          "details": "Lined, grid, dotted grid, dotted, and plain notes pages; daily, weekly, and monthly planning pages.",
+          "source_url": "https://agendio.com/pages",
+          "checked_at": "2026-12-28T21:48:58.693893-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:58 PM CT",
+          "retrieved": "seller page"
+        },
+        "unit_price": {
+          "status": "confirmed",
+          "details": "Eight example planner configurations range from $45 to $86. These are examples, not a full price range.",
+          "source_url": "https://agendio.com/customizable-planners",
+          "checked_at": "2026-12-28T21:48:34.865318-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:34 PM CT",
+          "retrieved": "seller page"
+        },
+        "us_shipping": {
+          "status": "unknown",
+          "details": "Not confirmed on the seller pages checked.",
+          "source_url": null,
+          "checked_at": null,
+          "checked_at_ct": null
+        }
+      },
+      "latch_confirmed": false,
+      "page_type": [
+        "lined",
+        "square",
+        "dotted",
+        "plain",
+        "daily",
+        "weekly",
+        "monthly"
+      ]
+    },
+    {
+      "id": "blurb-notebooks",
+      "name": "Blurb · custom notebooks and journals",
+      "maker": "Blurb",
+      "price": "ImageWrap hardcover from $27.67",
+      "url": "https://www.blurb.com/custom-notebooks-journals",
+      "kind": "design-first",
+      "latch": "none",
+      "designFirst": true,
+      "hardcover": true,
+      "badge": "Design-first",
+      "summary": "ImageWrap hardcover designed in BookWright. Pages can be blank, lined, square, or dot grid, and you can mix them. No latch offered in the designer.",
+      "features": [
+        "BookWright design",
+        "ImageWrap hardcover",
+        "Blank, lined, square, or dot grid",
+        "No latch in the designer"
+      ],
+      "tags": [
+        "book",
+        "journal",
+        "notebook",
+        "custom",
+        "design",
+        "hardcover",
+        "blank",
+        "lined",
+        "dotted",
+        "pages",
+        "cover"
+      ],
+      "page_types": [
+        "blank",
+        "lined",
+        "square",
+        "dotted"
+      ],
+      "product_image": {
+        "image": "https://assets.blurb.com/_astro/imagewrap-hardcover-notebook-optimized.C8nbXe0e.webp",
+        "image_note": "Blurb's dark green ImageWrap hardcover notebook. Linked by reference; not copied into this folder.",
+        "image_source": "https://www.blurb.com/custom-notebooks-journals",
+        "image_checked_at": "2026-12-28T21:48:35.154706-06:00",
+        "image_checked_at_ct": "Dec 28, 2026, 9:48:35 PM CT"
+      },
+      "member_grimoire_options": {
+        "cover_text": {
+          "status": "confirmed",
+          "details": "The seller shows an ImageWrap cover with custom text.",
+          "source_url": "https://www.blurb.com/custom-notebooks-journals",
+          "checked_at": "2026-12-28T21:48:35.154706-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:35 PM CT",
+          "retrieved": "seller page"
+        },
+        "cover_upload": {
+          "status": "confirmed",
+          "details": "ImageWrap hardcover: your image or design is printed directly onto the front and back hard covers.",
+          "source_url": "https://support.blurb.com/hc/en-us/articles/47180223683981-Cover-types-for-Blurb-Notebooks-and-Journals",
+          "checked_at": null,
+          "checked_at_ct": "Dec 28, 2026, about 9:52 PM CT",
+          "retrieved": "search result from the seller page; direct retrieval did not confirm this text"
+        },
+        "closure": {
+          "status": "unknown",
+          "details": "Not confirmed on the seller pages checked.",
+          "source_url": null,
+          "checked_at": null,
+          "checked_at_ct": null
+        },
+        "page_type": {
+          "status": "confirmed",
+          "details": "Blank, lined, square, and dot grid pages.",
+          "source_url": "https://www.blurb.com/custom-notebooks-journals",
+          "checked_at": "2026-12-28T21:48:35.154706-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:35 PM CT",
+          "retrieved": "seller page"
+        },
+        "unit_price": {
+          "status": "confirmed",
+          "details": "ImageWrap hardcover from US $27.67; linen hardcover with dust jacket from US $28.67; softcover from US $16.67.",
+          "source_url": "https://www.blurb.com/custom-notebooks-journals",
+          "checked_at": "2026-12-28T21:48:35.154706-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:48:35 PM CT",
+          "retrieved": "seller page"
+        },
+        "us_shipping": {
+          "status": "unknown",
+          "details": "Blurb directs customers to its shipping calculator. No fixed US shipping amount was shown.",
+          "source_url": "https://www.blurb.com/shipping",
+          "checked_at": "2026-12-28T21:51:15.931462-06:00",
+          "checked_at_ct": "Dec 28, 2026, 9:51:15 PM CT",
+          "retrieved": "seller page"
+        }
+      },
+      "price_details": {
+        "source_url": "https://www.blurb.com/custom-notebooks-journals",
+        "checked_at": "2026-12-28T21:48:35.154706-06:00",
+        "checked_at_ct": "Dec 28, 2026, 9:48:35 PM CT",
+        "retrieved": "seller page",
+        "currency": "USD",
+        "note": "ImageWrap hardcover from US $27.67; linen hardcover with dust jacket from US $28.67; softcover from US $16.67."
+      },
+      "latch_confirmed": false,
+      "page_type": [
+        "blank",
+        "lined",
+        "square",
+        "dotted"
+      ]
+    }
+  ],
+  "card_visibility": {
+    "person-hardbound-journal": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "person-lapulia-book-of-shadows": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "person-lulu": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "person-printful": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "person-astera-journal": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "person-agendio": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "person-blurb": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "place-hardbound-medieval-latch": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "place-lapulia-grimoire-clasps": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "place-lulu-custom-notebooks": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "place-printful-custom-notebooks": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "place-astera-journal": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "place-agendio-planners": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "place-blurb-notebooks": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "hardbound-medieval-latch": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "lapulia-grimoire-clasps": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "lulu-custom-notebooks": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "printful-custom-notebooks": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "astera-journal": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "agendio-planners": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    },
+    "blurb-notebooks": {
+      "visibility": "public",
+      "kingdom_intelligence_enabled": true
+    }
+  },
+  "membership_grimoire": {
+    "decided": "2026-12-28",
+    "membership_price": "$33/month",
+    "summary": "Each member receives a customizable grimoire. The $33 monthly membership includes the book and its shipping. Replacements are charged separately.",
+    "member_choices": [
+      "Lock or closure type, such as a latch, clasp, or strap",
+      "Front cover design",
+      "Back cover design"
+    ],
+    "cover_design": "Crest choice, picking from a set or uploading a design, is still being considered.",
+    "replacement_price": null,
+    "delivery_frequency": null,
+    "selected_seller": null,
+    "note": "Private planning record. No seller has been selected. The replacement price and how often members receive a book are not recorded. Crest choice is still being considered."
+  }
+}

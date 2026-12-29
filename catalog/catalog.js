@@ -26,13 +26,35 @@
   function wantsHard(qTokens) { return qTokens.some(function (w) { return HARD[w]; }); }
   var BLANK = { blank:1, unlined:1 };
   var RULED = { ruled:1, lined:1 };
+  var DOTTED = { dotted:1, dottedgrid:1 };
   var STRICT_LATCH = { latch:1, latches:1, latching:1, latched:1 };
   var CLASP = { clasp:1, clasps:1 };
 
-  function pageTypes(item) { return Array.isArray(item.page_type) ? item.page_type : []; }
+  function pageTypes(item) {
+    if (Array.isArray(item.page_types)) return item.page_types;
+    if (Array.isArray(item.page_type)) return item.page_type;
+    return [];
+  }
+  function latchConfirmed(item) {
+    if (item.latch_confirmed === true) return true;
+    if (item.latch_confirmed === false) return false;
+    if (item.latch_confirmed === null) return null;
+    if (item.latch === "closest" || item.latch === "confirmed") return true;
+    if (item.latch === "none" || item.latch === "elastic") return false;
+    return null;
+  }
+  function negated(raw, i) {
+    var prev = i > 0 ? raw[i - 1] : "";
+    var prev2 = i > 1 ? raw[i - 2] : "";
+    return prev === "no" || prev === "without" || prev === "not" ||
+      ((prev === "a" || prev === "an") && (prev2 === "without" || prev2 === "not"));
+  }
   function requirements(queryText) {
+    var raw = norm(queryText).split(/\s+/).filter(Boolean);
     var q = tokens(queryText), req = [];
-    function any(words) { return q.some(function (w) { return words[w]; }); }
+    function any(words) {
+      return raw.some(function (w, i) { return words[w] && !negated(raw, i); });
+    }
     function pages(list, label) {
       return function (item) {
         var p = pageTypes(item);
@@ -42,20 +64,25 @@
     }
     if (any(BLANK)) req.push({ label:"blank pages", check:pages(["blank"], "blank pages") });
     if (any(RULED)) req.push({ label:"ruled or lined pages", check:pages(["ruled","lined"], "ruled or lined pages") });
-    if (q.some(function (w) { return w === "hardcover" || w === "hardbound"; })) {
+    if (any(DOTTED) || q.some(function (w) { return w === "dot" && raw.indexOf("grid") >= 0; })) {
+      req.push({ label:"dotted pages", check:pages(["dotted"], "dotted pages") });
+    }
+    if (raw.some(function (w, i) { return (w === "hardcover" || w === "hardbound") && !negated(raw, i); })) {
       req.push({ label:"hardcover", check:function (item) {
         return item.hardcover === true ? "yes" : item.hardcover === false ? "no" : "unknown";
       }});
     }
     if (any(STRICT_LATCH)) {
       req.push({ label:"latch", check:function (item) {
-        return item.latch_confirmed === true ? "yes" : item.latch_confirmed === false ? "no" : "unknown";
+        var confirmed = latchConfirmed(item);
+        return confirmed === true ? "yes" : confirmed === false ? "no" : "unknown";
       }});
     } else if (any(CLASP)) {
       req.push({ label:"clasp", check:function (item) {
-        if (item.latch_confirmed === true) return "yes";
+        var confirmed = latchConfirmed(item);
+        if (confirmed === true) return "yes";
         if (item.kind === "clasp") return "yes";
-        return item.latch_confirmed === false ? "no" : "unknown";
+        return confirmed === false ? "no" : "unknown";
       }});
     }
     return req;
@@ -79,6 +106,7 @@
     q.forEach(function (w) {
       if (BLANK[w]) { if (pageTypes(item).indexOf("blank") >= 0) hit += 1; }
       else if (RULED[w]) { if (pageTypes(item).some(function (p) { return p === "ruled" || p === "lined"; })) hit += 1; }
+      else if (DOTTED[w] || w === "dotted") { if (pageTypes(item).indexOf("dotted") >= 0) hit += 1; }
       else if (set[w]) hit += 1;
       else if (LATCH[w] && (set.latch || set.clasp || set.clasps || set.closure)) hit += 1;
       else if (HARD[w] && (set.hardcover || set.hardbound || set.hard)) hit += 1;
@@ -129,6 +157,16 @@
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return null;
   }
+  function isPublic(card) {
+    return !!card && card.visibility === "public" && card.kingdom_intelligence_enabled === true;
+  }
+  function keepPublic(cards) {
+    var out = { people: [], places: [], items: [] };
+    ["people", "places", "items"].forEach(function (group) {
+      out[group] = ((cards && cards[group]) || []).filter(isPublic);
+    });
+    return out;
+  }
   function valueNode(v) {
     var unknown = v == null || v === "" || v === "unknown";
     return el("span", { class: unknown ? "unknown" : "", text: unknown ? "unknown" : String(v) });
@@ -152,6 +190,14 @@
     else dd.appendChild(node);
     dl.appendChild(dd);
   }
+  function sourceNote(record) {
+    var box = el("span");
+    var href = safeHref(record && record.source_url);
+    if (href) box.appendChild(el("a", { href: href, target: "_blank", rel: "noopener noreferrer", text: "Seller page" }));
+    if (record && record.checked_at_ct) box.appendChild(document.createTextNode((href ? " · " : "") + "checked " + record.checked_at_ct));
+    if (!href && !(record && record.checked_at_ct)) box.appendChild(valueNode("unknown"));
+    return box;
+  }
   function itemCard(item, opts) {
     opts = opts || {};
     var src = sourceOf(item);
@@ -162,15 +208,24 @@
       el("span", { class: badgeClass, text: item.badge || "Item" })
     ])];
     if (opts.rank) kids.push(el("div", { class: "rank", text: opts.rank }));
+    if (opts.assessment && opts.assessment.details.length) {
+      var a = opts.assessment;
+      var featureLine = a.details.map(function (d) {
+        return d.label + ": " + (d.state === "yes" ? "confirmed" : d.state === "no" ? "not available" : "unconfirmed");
+      }).join("; ");
+      kids.push(el("p", { class: "match-details", text: (a.exact ? "Exact match. " : "Partial match. ") + featureLine + "." }));
+    }
     var dl = el("dl", { class: "fields" });
     field(dl, "Name", item.name);
     field(dl, "Description", item.description);
     field(dl, "Type", item.type);
-    field(dl, "Pages", Array.isArray(item.page_type) && item.page_type.length ? item.page_type.join(", ") : "unknown");
+    field(dl, "Pages", pageTypes(item).length ? pageTypes(item).join(", ") : "unknown");
+    if (item.page_types_details) field(dl, "Pages source", sourceNote(item.page_types_details));
     field(dl, "Status", item.status);
     field(dl, "Condition", item.condition);
     field(dl, "Quantity", item.quantity);
     field(dl, "Price", item.price);
+    if (item.price_details) field(dl, "Price source", sourceNote(item.price_details));
     var maker = byId(doc.people, item.maker_ref);
     var place = byId(doc.places, item.place_ref);
     field(dl, "Maker", maker ? refButton(maker.name, "people", maker.id) : "unknown");
@@ -182,6 +237,8 @@
         var img = el("img", { class: "thumb", src: href, alt: item.name });
         kids.push(img);
         kids.push(el("p", { class: "ref", text: "Image linked by reference: " + href }));
+        var imageSource = safeHref(item.image_source);
+        if (imageSource) kids.push(el("p", { class: "ref" }, [sourceNote({ source_url: imageSource, checked_at_ct: item.image_checked_at_ct })]));
       }
     } else {
       kids.push(el("p", {}, [el("span", { text: "Image: " }), valueNode("unknown")]));
@@ -304,7 +361,7 @@
           }
           latchHit = a.exact && latchHit;
         }
-        cards.appendChild(itemCard(row.item, { match: !!query && (!row.assessment || !row.assessment.details.length || row.assessment.exact), latchHit: latchHit, rank: rank }));
+        cards.appendChild(itemCard(row.item, { match: !!query && (!row.assessment || !row.assessment.details.length || row.assessment.exact), latchHit: latchHit, rank: rank, assessment: query ? row.assessment : null }));
       });
     } else if (tab === "people") {
       doc.people.forEach(function (person) {
@@ -346,7 +403,7 @@
     fetch("kingdom-cards.json", { cache: "no-store" }).then(function (r) { return r.json(); }),
     fetch("catalog.json", { cache: "no-store" }).then(function (r) { return r.json(); })
   ]).then(function (pair) {
-    doc = pair[0];
+    doc = keepPublic(pair[0]);
     (pair[1].items || []).forEach(function (item) { sources[item.id] = item; });
     query = new URL(location.href).searchParams.get("q") || "";
     if (query) tab = "items";
