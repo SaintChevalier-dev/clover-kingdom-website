@@ -1,0 +1,43 @@
+/* Circular refresh on the Scroll + confirmation (lock 2026-12-28 11:00 PM CT). */
+.sage-scroll { position: relative; }
+.si-scroll-refresh {
+  position: absolute;
+  top: 10px;
+  right: 46px;
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(120, 80, 30, 0.45);
+  background: rgba(255, 248, 230, 0.92);
+  color: #5a3b16;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.si-scroll-refresh:hover, .si-scroll-refresh:focus-visible { background: #fff; outline: 2px solid #8a6a3a; }
+.si-scroll-confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(30, 20, 10, 0.45);
+  padding: 16px;
+}
+.si-scroll-confirm-card {
+  background: #fbf3df;
+  color: #2c2114;
+  border: 1px solid #8a6a3a;
+  border-radius: 12px;
+  padding: 18px 16px;
+  max-width: 320px;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+}
+.si-scroll-confirm-q { font-weight: 700; margin: 0 0 8px; }
+.si-scroll-confirm-note { margin: 0 0 14px; font-size: 0.95em; }
+.si-scroll-confirm-actions { display: flex; gap: 8px; justify-content: center; }

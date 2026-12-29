@@ -36,6 +36,11 @@ import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
   SI_PER_MEMBER_LOGIN,
 } from "./seat-key.js";
+import {
+  LOGIN_PROVIDERS, providerAllowed, providerOfKey, ensureSlotTables, retiredDoorTarget, rootFor, readSlots, publicSlots, doorsOf, applySlotSwap,
+} from "./account-slots.js";
+import { handleScrolls, isScrollRoute } from "./si-scrolls.js";
+import { slotRootFor } from "./account-slots.js";
 
 // CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
 // Deploy target: auth.cloverkingdom.net ONLY (workers_dev = false). Never workers.dev.
@@ -221,7 +226,7 @@ export function safeErr(err) {
 
 async function callback(env, req, url) {
   const clear = setCookie(FLOW, "", 0);
-  const back = (why) => redirect(env.SITE_ORIGIN + "/base/?login=" + why, [clear]);
+  const back = (why) => redirect(env.SITE_ORIGIN + "/base/?login=" + why, [clear, setCookie(LINK_FLOW, "", 0)]);
   let actor = null;
   try {
     const flow = parseCookies(req.headers.get("Cookie"))[FLOW] || "";
@@ -240,28 +245,33 @@ async function callback(env, req, url) {
     const user = await ur.json();
     if (!user || typeof user.id !== "string") throw new Error("no_user_id");
     actor = user.id;
+    // A Discord login swapped out of its slot opens its own separate account, never the old root account.
+    const retiredDoor = await retiredDoorTarget(env, user.id);
+    const doorId = retiredDoor.key;
     // Server-side gate, re-checked on every login: must be in the CKD server.
     const gr = await fetch(`${API}/users/@me/guilds/${env.CKD_GUILD_ID}/member`, auth);
     if (!gr.ok) { await revokePrev(env, req); await audit(env, user.id, "login_not_ckd_member", null); return back("not_member"); }
     const gm = await gr.json();
     const name = String(gm.nick || user.global_name || user.username || "member").slice(0, 64);
+    const linkFlow = readLinkFlow(req, url, "discord");
+    if (linkFlow) return finishLink(env, req, linkFlow, user.id, name, [clear, setCookie(LINK_FLOW, "", 0)]);
     const avatar = typeof user.avatar === "string" && /^(a_)?[0-9a-f]{32}$/.test(user.avatar) ? user.avatar : null; // identify scope, no new scope
     const t = now();
     // Add or edit, never delete. is_si stays 0 (no setter until an owner-confirm flow exists).
     await env.DB.prepare("INSERT INTO members (discord_id, display_name, is_si, owner_discord_id, blocked, session_epoch, last_verified_at, created_at, updated_at) VALUES (?, ?, 0, NULL, 0, 0, ?, ?, ?) " +
       "ON CONFLICT(discord_id) DO UPDATE SET display_name = excluded.display_name, last_verified_at = excluded.last_verified_at, updated_at = excluded.updated_at")
-      .bind(user.id, name, t, t, t).run();
-    let m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(user.id).first();
+      .bind(doorId, name, t, t, t).run();
+    let m = await env.DB.prepare("SELECT blocked, session_epoch FROM members WHERE discord_id = ?").bind(doorId).first();
     if (!m || m.blocked) { await audit(env, user.id, "login_blocked", null); return back("failed"); }
     try {
-      if (await revocationGate(env, user.id)) { await audit(env, user.id, "login_revoked", null); return back("failed"); }
+      if (await revocationGate(env, doorId)) { await audit(env, user.id, "login_revoked", null); return back("failed"); }
     } catch (e) {
       if (e instanceof RevocationCheckUnavailable) return unavailableJson(env);
       throw e;
     }
     // C2: resolve a Discord id that is an alias to its canonical member, same as the GitHub and email doors.
     // Revocation on the alias pair is already covered by revocationGate above (it reads every alias key).
-    const canon = await canonicalFor(env, user.id, m);
+    const canon = retiredDoor.retired ? { sessionId: doorId, member: m } : await canonicalFor(env, user.id, m);
     if (canon.denied) { await audit(env, user.id, "login_blocked", { linked: true }); return back("failed"); }
     const sessionId = canon.sessionId;
     m = canon.member;
@@ -290,6 +300,8 @@ async function callback(env, req, url) {
 // blocked, the login is denied ({ denied: "blocked" }); a blocked canonical member is never skipped.
 // D1: an alias read error is a failed check (RevocationCheckUnavailable, so 503 "try again"), never a silent
 // fall back to the door key. A missing member_aliases table just means there are no links.
+async function slotRootForSafe(env, id) { try { return await slotRootFor(env, id); } catch (_) { return null; } }
+
 export async function canonicalFor(env, id, m) {
   const group = await aliasGroupResult(env, id);
   if (group.failed) throw new RevocationCheckUnavailable();
@@ -307,6 +319,11 @@ export async function canonicalFor(env, id, m) {
   } catch (err) {
     const msg = String((err && err.message) || err || "");
     if (!(/no such table/i.test(msg) && /member_aliases/i.test(msg))) throw new RevocationCheckUnavailable();
+  }
+  // Login slots (1 per technology): a door linked through the slot table lands on its root account too.
+  if (!al || !al.member_key) {
+    const slotRoot = await slotRootForSafe(env, id);
+    if (slotRoot) al = { member_key: slotRoot };
   }
   let sessionId = id;
   if (al && al.member_key && al.member_key !== id) {
@@ -328,6 +345,9 @@ export async function canonicalFor(env, id, m) {
 // The member key rides the discord_id column with a provider prefix: "gh:<github id>", "em:<sha256 of email>".
 async function issueSession(env, req, id, name) {
   const t = now();
+  const retiredDoor = await retiredDoorTarget(env, id);
+  const doorKey = id;
+  id = retiredDoor.key;
   await env.DB.prepare("INSERT INTO members (discord_id, display_name, is_si, owner_discord_id, blocked, session_epoch, last_verified_at, created_at, updated_at) VALUES (?, ?, 0, NULL, 0, 0, ?, ?, ?) " +
     "ON CONFLICT(discord_id) DO UPDATE SET display_name = excluded.display_name, last_verified_at = excluded.last_verified_at, updated_at = excluded.updated_at")
     .bind(id, String(name || "member").slice(0, 64), t, t, t).run();
@@ -336,7 +356,7 @@ async function issueSession(env, req, id, name) {
   if (await revocationGate(env, id)) { try { await audit(env, id, "login_revoked", null); } catch (_) {} return null; }
   // One member, every door: if this door key is a proven alias of a canonical member,
   // the session is issued to the canonical member, so the instance is one and persistent.
-  const canon = await canonicalFor(env, id, m);
+  const canon = retiredDoor.retired ? { sessionId: id, member: m } : await canonicalFor(env, id, m);
   if (canon.denied) { try { await audit(env, id, "login_blocked", { linked: true }); } catch (_) {} return null; }
   const sessionId = canon.sessionId;
   m = canon.member;
@@ -364,7 +384,7 @@ async function githubLogin(env) {
 
 async function githubCallback(env, req, url) {
   const clear = setCookie(GH_FLOW, "", 0);
-  const back = (why) => redirect(env.SITE_ORIGIN + "/base/?login=" + why, [clear]);
+  const back = (why) => redirect(env.SITE_ORIGIN + "/base/?login=" + why, [clear, setCookie(LINK_FLOW, "", 0)]);
   let actor = null;
   try {
     if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) { await audit(env, null, "login_github_not_configured", null); return back("failed"); }
@@ -384,6 +404,8 @@ async function githubCallback(env, req, url) {
     const user = await ur.json();
     if (!user || (typeof user.id !== "number" && typeof user.id !== "string")) throw new Error("no_user_id");
     actor = "gh:" + user.id;
+    const linkFlow = readLinkFlow(req, url, "github");
+    if (linkFlow) return finishLink(env, req, linkFlow, actor, String(user.login || user.name || "").slice(0, 64), [clear, setCookie(LINK_FLOW, "", 0)]);
     const tok = await issueSession(env, req, actor, user.name || user.login || "member");
     if (!tok) { await audit(env, actor, "login_blocked", null); return back("failed"); }
     await audit(env, actor, "login_github", null);
@@ -480,6 +502,16 @@ async function emailVerify(env, req) {
       await env.DB.prepare("UPDATE email_tokens SET used_at = NULL WHERE token_hash = ? AND used_at = ?").bind(tokenHash, claimedAt).run();
     } catch (_) { /* link stays used; the member can ask for a new one */ }
   };
+  // Email slot swap: a pending link confirmation attaches this address to the signed-in root account and keeps the current session.
+  const slotLink = await takeEmailSlotLink(env, tokenHash);
+  if (slotLink) {
+    const m = await sessionMember(env, req);
+    const root = await rootFor(env, slotLink.root_key);
+    if (!m || (await rootFor(env, m.discord_id)) !== root) return redirect(env.SITE_ORIGIN + "/base/?slot=signed_out&provider=email");
+    const out = await applySlotSwap(env, root, "email", id, null, { checkLinkAllowed, audit });
+    const res = redirect(env.SITE_ORIGIN + "/base/?slot=" + (out.ok ? "swapped" : (out.error === "slot_taken" ? "taken" : "failed")) + "&provider=email");
+    return new Response(null, { status: 303, headers: res.headers });
+  }
   let tok;
   try {
     tok = await issueSession(env, req, id, name);
@@ -487,6 +519,7 @@ async function emailVerify(env, req) {
     if (e instanceof RevocationCheckUnavailable) { await releaseClaim(); return unavailableJson(env); }
     throw e;
   }
+  // Email slot swap: a pending link confirmation attaches this address to the signed-in root account instead of logging in.
   if (!tok) { await audit(env, id, "login_blocked", null); return back("failed"); }
   await audit(env, id, "login_email", null);
   const res = redirect(env.SITE_ORIGIN + "/base/?login=ok", [setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
@@ -1223,6 +1256,21 @@ async function route(req, env) {
     if (k === "GET /auth/email/verify") return emailVerifyPage(env, url);
     return emailVerify(env, req);
   }
+  // Webverse login slots and 1 Scroll per SI archetype (local draft 2026-12-29).
+  if (refusedProviderRoute(url)) return json(env, { error: "provider_not_allowed", providers: LOGIN_PROVIDERS.slice() }, 404);
+  if (k === "GET /auth/x" || k === "GET /auth/x/callback") {
+    if (await limited(env, req, url.pathname)) return new Response("Too many tries. Wait a minute.", { status: 429 });
+    return k === "GET /auth/x" ? xLogin(env) : xCallback(env, req, url);
+  }
+  if (k === "GET /auth/link/github" || k === "GET /auth/link/discord" || k === "GET /auth/link/x") return startSlotLink(env, req, url.pathname.slice("/auth/link/".length));
+  if (k === "POST /auth/link/email") return startEmailSlotLink(env, req);
+  if (k === "GET /auth/link/email") return json(env, { error: "method_not_allowed" }, 405);
+  if (k === "GET /api/account/slots") return listSlots(env, req);
+  if (k === "POST /api/account/slots/swap") return swapSlotRoute(env, req);
+  if (isScrollRoute(url.pathname)) {
+    if (req.method === "OPTIONS") return json(env, {}, 204);
+    return handleScrolls(req, env, url, { json, sessionMember, writeGuard });
+  }
   if (k === "POST /auth/logout") return logout(env, req);
   // Five tiers, transparent admin codes, public staff audit trail, staff actions and SI Admin login (ranks.js, schema update 0028).
   if (k === "GET /api/ranks") {
@@ -1338,6 +1386,15 @@ async function route(req, env) {
     const ident = await memberIdentity(env, m);
     out.mode = ident.mode; out.memberStatus = ident.memberStatus; out.siLimit = ident.siLimit;
     await addTier(env, m, out);
+    // Login slots (Email, GitHub, Discord, X; 1 per technology). Never fails /api/me.
+    try {
+      const root = await rootFor(env, m.discord_id);
+      const slots = await readSlots(env, root);
+      out.doors = doorsOf(slots);
+      out.slots = publicSlots(slots);
+      out.loginProviders = LOGIN_PROVIDERS.slice();
+      out.scrollAccount = (await sha256("scroll:" + root)).slice(0, 24);
+    } catch (_) { /* slots unavailable: page keeps the panel hidden */ }
     return json(env, out);
   }
   if (k === "GET /api/sage-pass" || k === "POST /api/sage-pass") {
@@ -2092,6 +2149,187 @@ async function memberCheckoutRoute(env, req, url, k) {
   const r = json(env, pub, status);
   r.headers.set("Cache-Control", "private, no-store");
   return r;
+}
+
+// ---- Webverse login slots: Email, GitHub, Discord, X only; 1 linked account per technology; swap keeps root + Scrolls ----
+const LINK_FLOW = "__Host-ckw_link";
+const X_FLOW = "__Host-ckw_xoauth";
+const X_AUTHORIZE = "https://x.com/i/oauth2/authorize";
+const X_TOKEN = "https://api.x.com/2/oauth2/token";
+const X_ME = "https://api.x.com/2/users/me";
+
+function refusedProviderRoute(url) {
+  const m = /^\/auth\/(?:link\/)?([a-z]+)(?:\/callback)?$/.exec(url.pathname);
+  return !!(m && (m[1] === "google" || m[1] === "apple"));
+}
+
+async function xLogin(env) {
+  if (!env.X_CLIENT_ID) {
+    try { await audit(env, null, "login_x_not_configured", null); } catch (_) {}
+    return redirect(env.SITE_ORIGIN + "/base/?login=x_unavailable");
+  }
+  const state = rand(), verifier = rand(48);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const u = new URL(X_AUTHORIZE);
+  u.search = new URLSearchParams({ response_type: "code", client_id: env.X_CLIENT_ID, redirect_uri: env.AUTH_ORIGIN + "/auth/x/callback",
+    scope: "users.read tweet.read", state, code_challenge: challenge, code_challenge_method: "S256" }).toString();
+  return redirect(u.toString(), [setCookie(X_FLOW, state + "." + verifier, 600)]);
+}
+
+async function xIdentity(env, req, url) {
+  const flow = parseCookies(req.headers.get("Cookie"))[X_FLOW] || "";
+  const [state, verifier] = flow.split(".");
+  const code = url.searchParams.get("code");
+  if (!env.X_CLIENT_ID || !state || !verifier || !code || url.searchParams.get("state") !== state) throw new Error("x_bad_state");
+  const headers = { "Content-Type": "application/x-www-form-urlencoded" };
+  const body = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: env.AUTH_ORIGIN + "/auth/x/callback", code_verifier: verifier, client_id: env.X_CLIENT_ID });
+  if (env.X_CLIENT_SECRET) headers.Authorization = "Basic " + btoa(env.X_CLIENT_ID + ":" + env.X_CLIENT_SECRET);
+  const tr = await fetch(X_TOKEN, { method: "POST", headers, body });
+  if (!tr.ok) throw new Error("token_status_" + tr.status);
+  const access_token = (await tr.json()).access_token;
+  if (typeof access_token !== "string" || !access_token) throw new Error("no_access_token");
+  const ur = await fetch(X_ME, { headers: { Authorization: "Bearer " + access_token } });
+  if (!ur.ok) throw new Error("user_status_" + ur.status);
+  const user = (await ur.json()).data;
+  if (!user || (typeof user.id !== "string" && typeof user.id !== "number")) throw new Error("no_user_id");
+  return { key: "x:" + user.id, label: String(user.username || user.name || "").slice(0, 64) };
+}
+
+async function xCallback(env, req, url) {
+  const clear = [setCookie(X_FLOW, "", 0), setCookie(LINK_FLOW, "", 0)];
+  const back = (why) => redirect(env.SITE_ORIGIN + "/base/?login=" + why, clear);
+  let actor = null;
+  try {
+    if (!env.X_CLIENT_ID) return back("x_unavailable");
+    const who = await xIdentity(env, req, url);
+    actor = who.key;
+    const link = readLinkFlow(req, url, "x");
+    if (link) return finishLink(env, req, link, who.key, who.label, clear);
+    const tok = await issueSession(env, req, who.key, who.label || "member");
+    if (!tok) { await audit(env, actor, "login_blocked", null); return back("failed"); }
+    await audit(env, actor, "login_x", null);
+    return redirect(env.SITE_ORIGIN + "/base/?login=ok", [...clear, setCookie(COOKIE, tok, SESSION_HOURS * 3600)]);
+  } catch (err) {
+    if (err instanceof RevocationCheckUnavailable) return unavailableJson(env);
+    try { await audit(env, actor, "login_x_error", { error: safeErr(err) }); } catch (_) {}
+    return back("failed");
+  }
+}
+
+function readLinkFlow(req, url, provider) {
+  const raw = parseCookies(req.headers.get("Cookie"))[LINK_FLOW];
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    if (!v || v.provider !== provider || typeof v.root !== "string" || typeof v.state !== "string") return null;
+    if (url.searchParams.get("state") !== v.state) return null;
+    return v;
+  } catch (_) { return null; }
+}
+
+async function finishLink(env, req, link, newKey, label, clearCookies) {
+  const done = (why) => redirect(env.SITE_ORIGIN + "/base/?slot=" + why + "&provider=" + link.provider, clearCookies);
+  const m = await sessionMember(env, req);
+  if (!m) return done("signed_out");
+  const root = await rootFor(env, m.discord_id);
+  if (root !== link.root && m.discord_id !== link.root) return done("failed");
+  const out = await applySlotSwap(env, link.root, link.provider, newKey, label, { checkLinkAllowed, audit });
+  return done(out.ok ? "swapped" : (out.error === "slot_taken" ? "taken" : "failed"));
+}
+
+// GET /auth/link/github | /auth/link/discord | /auth/link/x : signed-in member starts proving the new login for that slot.
+async function startSlotLink(env, req, provider) {
+  const m = await sessionMember(env, req);
+  if (!m) return redirect(env.SITE_ORIGIN + "/base/?slot=signed_out&provider=" + provider);
+  const root = await rootFor(env, m.discord_id);
+  const state = rand(), verifier = rand(48);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const linkCookie = setCookie(LINK_FLOW, JSON.stringify({ root, provider, state }), 600);
+  if (provider === "github") {
+    if (!env.GITHUB_CLIENT_ID) return redirect(env.SITE_ORIGIN + "/base/?slot=unavailable&provider=github");
+    const u = new URL(GITHUB + "/login/oauth/authorize");
+    u.search = new URLSearchParams({ response_type: "code", client_id: env.GITHUB_CLIENT_ID, scope: "read:user",
+      redirect_uri: env.AUTH_ORIGIN + "/auth/github/callback", state, code_challenge: challenge, code_challenge_method: "S256" }).toString();
+    return redirect(u.toString(), [setCookie(GH_FLOW, state + "." + verifier, 600), linkCookie]);
+  }
+  if (provider === "discord") {
+    const u = new URL(DISCORD + "/oauth2/authorize");
+    u.search = new URLSearchParams({ response_type: "code", client_id: env.DISCORD_CLIENT_ID, scope: "identify guilds.members.read",
+      redirect_uri: env.AUTH_ORIGIN + "/auth/callback", state, code_challenge: challenge, code_challenge_method: "S256" }).toString();
+    return redirect(u.toString(), [setCookie(FLOW, state + "." + verifier, 600), linkCookie]);
+  }
+  if (provider === "x") {
+    if (!env.X_CLIENT_ID) return redirect(env.SITE_ORIGIN + "/base/?slot=unavailable&provider=x");
+    const u = new URL(X_AUTHORIZE);
+    u.search = new URLSearchParams({ response_type: "code", client_id: env.X_CLIENT_ID, redirect_uri: env.AUTH_ORIGIN + "/auth/x/callback",
+      scope: "users.read tweet.read", state, code_challenge: challenge, code_challenge_method: "S256" }).toString();
+    return redirect(u.toString(), [setCookie(X_FLOW, state + "." + verifier, 600), linkCookie]);
+  }
+  return json(env, { error: "provider_not_allowed" }, 400);
+}
+
+// POST /auth/link/email {email} or form email: sends a one-time confirmation to the new address.
+async function startEmailSlotLink(env, req) {
+  if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { error: "bad_origin" }, 403);
+  const m = await sessionMember(env, req);
+  if (!m) return json(env, { signedIn: false }, 401);
+  let email = "";
+  const ct = (req.headers.get("Content-Type") || "").toLowerCase();
+  try {
+    if (ct.includes("application/json")) { const b = await req.json(); email = String((b && b.email) || ""); }
+    else { const fd = await req.formData(); email = String(fd.get("email") || ""); }
+  } catch (_) { email = ""; }
+  email = email.trim().toLowerCase();
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(env, { ok: false, error: "bad_email" }, 400);
+  if (!env.RESEND_API_KEY) return json(env, { ok: false, error: "email_not_configured" }, 503);
+  if (!(await ensureSlotTables(env))) return json(env, { ok: false, error: "slots_unavailable" }, 503);
+  const root = await rootFor(env, m.discord_id);
+  const token = rand(32);
+  const t = now();
+  const exp = new Date(Date.now() + 15 * 60e3).toISOString();
+  await env.DB.prepare("INSERT INTO email_tokens (token_hash, email, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)").bind(await sha256(token), email, t, exp).run();
+  await env.DB.prepare("INSERT INTO webverse_email_links (token_hash, root_key, email, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)").bind(await sha256(token), root, email, exp).run();
+  const link = env.AUTH_ORIGIN + "/auth/email/verify?token=" + encodeURIComponent(token);
+  const sr = await fetch("https://api.resend.com/emails", { method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.RESEND_API_KEY },
+    body: JSON.stringify({ from: env.EMAIL_FROM || "Clover Kingdom <login@cloverkingdom.net>", to: [email],
+      subject: "Confirm your Clover Kingdom email slot",
+      text: "Open this one-time link in the same browser where you are signed in to link this email to your account. It works once and expires in 15 minutes.\n\n" + link,
+      html: "<p>Open this one-time link in the same browser where you are signed in to link this email to your account.</p><p><a href=\"" + link + "\">Link this email</a></p>" }) });
+  if (!sr.ok) return json(env, { ok: false, error: "email_send_failed" }, 502);
+  try { await audit(env, root, "slot_email_link_sent", null); } catch (_) {}
+  return json(env, { ok: true, sent: true });
+}
+
+async function takeEmailSlotLink(env, tokenHash) {
+  try {
+    const r = await env.DB.prepare("SELECT root_key FROM webverse_email_links WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?").bind(tokenHash, now()).first();
+    if (!r) return null;
+    await env.DB.prepare("UPDATE webverse_email_links SET used_at = ? WHERE token_hash = ?").bind(now(), tokenHash).run();
+    return r;
+  } catch (_) { return null; }
+}
+
+async function listSlots(env, req) {
+  const m = await sessionMember(env, req);
+  if (!m) return json(env, { signedIn: false }, 401);
+  const root = await rootFor(env, m.discord_id);
+  const slots = await readSlots(env, root);
+  const r = json(env, { ok: true, providers: LOGIN_PROVIDERS.slice(), slots: publicSlots(slots), doors: doorsOf(slots), maxPerProvider: 1 });
+  r.headers.set("Cache-Control", "private, no-store");
+  return r;
+}
+
+// POST /api/account/slots/swap { provider } -> where to prove the new login. Email may include { email }.
+async function swapSlotRoute(env, req) {
+  const g = await writeGuard(env, req, 2048, "/api/account/slots");
+  if (g.res) return g.res;
+  const provider = String(g.body.provider || "").toLowerCase();
+  if (!providerAllowed(provider)) return json(env, { ok: false, error: "provider_not_allowed", providers: LOGIN_PROVIDERS.slice() }, 400);
+  if (provider === "email") {
+    return json(env, { ok: true, provider, action: "email", endpoint: "/auth/link/email" });
+  }
+  return json(env, { ok: true, provider, action: "redirect", url: env.AUTH_ORIGIN + "/auth/link/" + provider });
 }
 
 export default {
