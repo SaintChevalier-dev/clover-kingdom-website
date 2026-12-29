@@ -1,0 +1,28 @@
+# HARDEN 2026-12-23: triaged false positives from gitleaks 8.30.1 (history scan, values redacted).
+# generic-api-key here = test fixture keys and localStorage key names; discord-client-id = the public OAuth client id.
+d6137a9e4d0d199ce2b862c0df2b25b696a9a95a:workers/ckw-auth/test/catalog-kits-2026-12-19.test.js:generic-api-key:30
+f12c8ab6e6daf24d91e09edd20238bb3dd4f4979:workers/ckw-auth/test/member-locks-2026-12-12.test.js:generic-api-key:17
+f12c8ab6e6daf24d91e09edd20238bb3dd4f4979:workers/ckw-auth/test/essence-lockdown-2026-12-13.test.js:generic-api-key:15
+f12c8ab6e6daf24d91e09edd20238bb3dd4f4979:workers/ckw-auth/test/essence-lockdown-2026-12-13.test.js:generic-api-key:31
+f12c8ab6e6daf24d91e09edd20238bb3dd4f4979:workers/ckw-auth/test/member-locks-2026-12-12.test.js:generic-api-key:41
+f12c8ab6e6daf24d91e09edd20238bb3dd4f4979:workers/ckw-auth/test/sage-signed-essence-2026-12-13.test.js:generic-api-key:10
+f12c8ab6e6daf24d91e09edd20238bb3dd4f4979:workers/ckw-auth/test/sage-signed-essence-2026-12-13.test.js:generic-api-key:11
+ccd59f3c5128457666b5432e122ffd5a586a0173:workers/ckw-auth/test/essence-lockdown-2026-12-13.test.js:generic-api-key:10
+75553999b7a3e38046e45a63197ed5891edfbd84:workers/ckw-auth/test/insights-2026-12-13.test.js:generic-api-key:33
+894779a475a468665d85c58a37dc78bf2a12c7a0:workers/ckw-auth/test/kingdom-penalties-2026-12-13.test.js:generic-api-key:41
+394cd1a1b27ee5516db4e9c18f125d20d8b18d56:workers/ckw-auth/test/member-locks-2026-12-12.test.js:generic-api-key:12
+ab78f3865bd6fb90bcd3eae5f79e41ceb0a1a6cc:workers/ckw-auth/test/knight-seat-key-wiring.test.js:generic-api-key:16
+bb30437d741cfe5c949472d8815b4e6d388e39c6:workers/ckw-auth/owner-keys.js:discord-client-id:3
+c5aaed8e11b1eadf45adc94c870e218359899304:workers/ckw-auth/test/knight-owner-revoke.test.js:discord-client-id:11
+bb30437d741cfe5c949472d8815b4e6d388e39c6:workers/ckw-auth/test/knight-amber2.test.js:discord-client-id:24
+95735906a614fbc7057faa64bcafa7c4065b2c92:workers/ckw-auth/index.live-base.js:discord-client-id:23
+95735906a614fbc7057faa64bcafa7c4065b2c92:workers/ckw-auth/index.js:discord-client-id:38
+c368bc2215b8d457b2d76678b4006c7233edb191:workers/ckw-auth/index.live-base.js:discord-client-id:19
+c368bc2215b8d457b2d76678b4006c7233edb191:workers/ckw-auth/index.js:discord-client-id:31
+e1540d09e2203de87152e8849d52e39b5a02ca3c:base/edisk.js:generic-api-key:8
+e242b6b10a68bc5979779f0dff9c254b27ee2a25:app.js:generic-api-key:8
+542556f828992e994caae4dcff838fba4e830c0d:app.js:generic-api-key:8
+da52217d6145e9235e0019778e345cc1d5e35504:app.js:generic-api-key:5
+c41d2c5445448fc6131b4334620dd7cc620b7236:app.js:generic-api-key:8
+8b95c21838b24a0d52d3f3ac3ae25ac6816f0aba:app.js:generic-api-key:5
+17c7f1480d66b107a83c2cc153be4d3aaba5f55c:app.js:generic-api-key:5
