@@ -12,6 +12,6 @@ test("offer dismiss: each inline Sage offer gets a 'Not interested' control and 
   assert.match(base, /body\.mutedOffers = hidden/);
   assert.match(base, /offerStore\.createQueue\(offers\)/);
   assert.match(rd("base/sage-book.css"), /\.mute-chip/);
-  assert.match(rd("index.html"), /base\.js\?v=85"/); /* 2026-12-26: cache pin follows the current base.js v=80 (dictation fix 2026-12-24 moved it past v=76) */
+  assert.match(rd("index.html"), /base\.js\?v=86"/); /* 2026-12-26: cache pin follows the current base.js v=80 (dictation fix 2026-12-24 moved it past v=76) */
   assert.match(rd("index.html"), /sage-offer-dismiss\.js\?v=2/);
 });

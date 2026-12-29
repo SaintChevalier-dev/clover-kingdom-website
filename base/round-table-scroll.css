@@ -59,3 +59,16 @@
 .rts > .rts-saved .rts-saved-label { flex: 0 0 auto; }
 .rts > .rts-saved .rts-saved-list { flex: 1 1 auto; min-width: 0; }
 @media (max-width: 899px) { .rts.rts-inline { padding: 4px 8px; margin: 0 6px; } }
+
+/* VRA-69 (2026-12-29): distinct Round Table workspace while a topic is tabled. The table log takes the exact space of the open chat log
+   (same classes, same flex slot), so no extra vertical rows. Gold double border + warm table tint drawn with shadows/background only. */
+#rt-table-log[hidden] { display: none !important; }
+body.rt-locked #sage-scroll > #sage-log { display: none !important; }
+body.rt-locked #sage-scroll {
+  box-shadow: 0 0 0 2px #c9a44c, 0 0 0 4px rgba(20, 14, 6, .95), 0 0 0 5px rgba(255, 217, 138, .75), inset 0 0 90px rgba(184, 140, 50, .22), 0 10px 30px rgba(0, 0, 0, .45);
+}
+body.rt-locked #sage-scroll > #round-table-scroll { border-color: #ffd98a; background: rgba(201, 164, 76, .14); }
+#rt-table-log .rt-table-head { flex: 0 0 auto; margin: 0 0 2px; padding: 4px 8px; border-bottom: 1px dashed rgba(201, 164, 76, .55); font: 700 12px/1.4 system-ui, sans-serif; letter-spacing: .06em; color: #7a5414; overflow-wrap: anywhere; }
+#rt-table-log .msg-you { align-self: flex-end; }
+/* VRA-69 (2026-12-29): phones — the locked topic pill sits on the parchment (translucent gold over the scroll), so its text goes dark ink for crisp contrast. */
+@media (max-width: 899px) { body.rt-locked #sage-scroll > #round-table-scroll .rts-topic { color: #3f2a0b; text-shadow: none; } body.rt-locked #sage-scroll > #round-table-scroll .rts-lock { color: #5a3a0e; } }

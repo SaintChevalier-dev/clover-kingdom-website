@@ -151,7 +151,7 @@ test("round-table-scroll.js: opens from the 3D click, tables a topic, logs turns
 
   /* 3) the X on a locked bar erases the topic and keeps the Round Table open for a different one (VRA-67) */
   RT.table("pricing tiers"); dom.byId("rts-close").click(); assert.equal(RT.isOpen(), true); assert.equal(RT.isLocked(), false); assert.equal(RT.topic(), ""); assert.equal(RT.frame("hello"), null);
-  assert.equal(dom.said[dom.said.length - 1].text, C.NOTICE_LEFT); assert.equal(dom.byId("rts-topic-form").hidden, false); assert.equal(dom.byId("rts-lock").hidden, true);
+  assert.equal(dom.said[dom.said.length - 1].text, C.NOTICE_CLEARED, "VRA-69: clearing the topic keeps the bar open and says so"); assert.equal(C.NOTICE_CLEARED, "Topic cleared. Table a new one, or tap \u00d7 to close."); assert.equal(dom.byId("rts-topic-form").hidden, false); assert.equal(dom.byId("rts-lock").hidden, true);
   dom.byId("rts-topic").value = "the physical Grimoire lock"; dom.byId("rts-topic-form").dispatchEvent({ type: "submit", preventDefault() {} });
   assert.equal(RT.isLocked(), true); assert.equal(RT.topic(), "the physical Grimoire lock");
   RT.breakTable({ silent: true });
@@ -171,7 +171,7 @@ test("round-table-scroll.js: opens from the 3D click, tables a topic, logs turns
 
 test("base.js wiring: table and leave are answered first, a locked topic frames the live prompt, logs the turn and blocks room-item hijacks", () => {
   const b = read("base/base.js");
-  assert.match(b, /import\("\.\/round-table-core\.js\?v=3"\)/);
+  assert.match(b, /import\("\.\/round-table-core\.js\?v=4"\)/);
   assert.match(b, /data-board", locked \|\| !realTurn/, "no chalkboard auto-write while tabled");
   const iMine = b.indexOf('const mine = say("you", q);'), iTable = b.indexOf("const ti = TCORE ? TCORE.tableIntent(q) : null;"), iLocked = b.indexOf("const locked = !isCrisis && !!(RT && RT.isLocked());");
   const iBoard = b.indexOf("const bc = !locked && !CRISIS_RE.test(q) ? boardCommand(q) : null;");
@@ -179,12 +179,13 @@ test("base.js wiring: table and leave are answered first, a locked topic frames 
   assert.match(b, /const RT = window\.CKWRoundTable, isCrisis = CRISIS_RE\.test\(q\);/);
   assert.match(b, /TCORE = !isCrisis && RT \? await tableCore\(\)/, "crisis text never takes the table path");
   ["const pc = !locked && !CRISIS_RE.test(q) ? portalCommand(q) : null;", "let cmd = AX && !locked && !CRISIS_RE.test(q) ? AX.match(q) : null;", "if (!locked && !CRISIS_RE.test(q) && TIER_RE.test(q)",
-    "const UT = !locked && !CRISIS_RE.test(q) ? universeSearchTool() : null;", "if (!locked && !CRISIS_RE.test(q)) {\n    let rr = null;", "if (!locked && !who && !CRISIS_RE.test(q) && NEXT_RE.test(q)", "const memberAsk = !locked && !cmd"]
+    "const UT = !CRISIS_RE.test(q) ? universeSearchTool() : null;", "if (!locked && !CRISIS_RE.test(q)) {\n    let rr = null;", "if (!locked && !who && !CRISIS_RE.test(q) && NEXT_RE.test(q)", "const memberAsk = !locked && !cmd"]
     .forEach((s) => assert.ok(b.includes(s), s));
   assert.match(b, /if \(locked && data_last\) data_last = Object\.assign\(\{\}, data_last, \{ board: null, portal: null, calendar: null \}\);/);
   assert.match(b, /if \(locked\) RT\.logTurn\(q, a\);/); assert.doesNotMatch(b, /showOfferChip\(res\.offer\)/, "no offer suggestion chip (owner 2026-12-23)"); assert.match(b, /if \(res\.action && !locked\) \{/);
-  assert.match(b, /const RTL = window\.CKWRoundTable, framed = !CRISIS_RE\.test\(q\) && RTL && RTL\.isLocked\(\) \? RTL\.frame\(q\) : null;/);
-  assert.match(b, /askLive\(framed \|\| q, who, pageEvent, q\)/); assert.match(b, /async function askLive\(userText, who, pageEvent, historyText\)/);
+  assert.doesNotMatch(b, /RTL\.frame\(q\)/, "VRA-69: the topic no longer eats the message");
+  assert.match(b, /body\.roundTable = \{ topic: rtTopic\.slice\(0, 140\) \}; body\.history = rtHistory\(\);/);
+  assert.match(b, /askLive\(q, who, pageEvent, q\)/); assert.match(b, /async function askLive\(userText, who, pageEvent, historyText\)/);
   assert.match(b, /String\(historyText != null \? historyText : userText\)\.slice\(0, 600\)/); assert.match(b, /message: cutToSageCap\(userText\)/); /* 2026-12-24: visitor-kind cap replaced the flat 500 cut */
   assert.match(b, /RT\.breakTable\(\{ silent: true \}\)/); assert.match(b, /TCORE\.leaveReply\(/); assert.match(b, /RT\.table\(ti\.topic, \{ announce: false \}\)/);
   assert.match(b, /data-round-table/); assert.match(b, /ok\("roundtable", window\.CKWRoundTable\)/);
@@ -193,21 +194,24 @@ test("base.js wiring: table and leave are answered first, a locked topic frames 
 test("the answer path: a locked message is framed and the original text is what history keeps (askLive/answer extracted from base.js)", async () => {
   const b = read("base/base.js");
   const ans = /async function answer\(q, pageEvent\) \{[\s\S]*?\n\}\n/.exec(b)[0], ask = /async function askLive\(userText, who, pageEvent, historyText\) \{[\s\S]*?\n\}\n/.exec(b)[0];
+  const helpers = b.slice(b.indexOf("const RT_QUERY_MAX = 200;"), b.indexOf("function sayWithLinks("));
   const caps = /const SAGE_MESSAGE_CAP = [^\n]*\nfunction sageMessageCap\(\) [^\n]*\nfunction cutToSageCap\(text\) [^\n]*\n/.exec(b)[0]; /* 2026-12-24 visitor-kind cap, run as a Guest */
   const { frameMessage } = await core();
   const sent = []; const history = [];
-  const win = { CKWRoundTable: { isLocked: () => true, frame: (q) => frameMessage("Outside World domain plots", q) } };
-  const run = new Function("window", "CRISIS_RE", "visitor", "answerAsSage", "SAGE_LIVE_URL", "PAGE_SESSION", "liveHistory", "getSagePass", "fetch", "sourceShelves", "offerOf", "actionOf", "location", "AbortController", "setTimeout", "clearTimeout",
-    "let data_last = null;\nconst visitorTier = () => \"guest\";\n" + caps + "\n" + ask + "\n" + ans + "\nreturn answer;");
+  const win = { CKWRoundTable: { isLocked: () => true, topic: () => "Outside World domain plots", turns: () => [{ user: "Who owns a plot?", sage: "The holder." }], frame: (q) => frameMessage("Outside World domain plots", q) } };
+  const run = new Function("window", "document", "CRISIS_RE", "visitor", "answerAsSage", "SAGE_LIVE_URL", "PAGE_SESSION", "liveHistory", "getSagePass", "fetch", "sourceShelves", "offerOf", "actionOf", "location", "AbortController", "setTimeout", "clearTimeout",
+    "let data_last = null;\n" + helpers + "\nconst visitorTier = () => \"guest\";\n" + caps + "\n" + ask + "\n" + ans + "\nreturn answer;");
   const fetchFn = async (u, o) => { sent.push(JSON.parse(o.body)); return { status: 200, json: async () => ({ reply: "Plots first show who owns them.", live: true }) }; };
-  const answer = run(win, /\b(suicid|988)\b/i, () => null, () => "written", "https://x/chat", "s1", history, async () => null, fetchFn, () => [], () => null, () => null, { pathname: "/" }, AbortController, setTimeout, clearTimeout);
+  const answer = run(win, { getElementById: () => null }, /\b(suicid|988)\b/i, () => null, () => "written", "https://x/chat", "s1", history, async () => null, fetchFn, () => [], () => null, () => null, { pathname: "/" }, AbortController, setTimeout, clearTimeout);
   const r = await answer("What should each plot show first?");
-  assert.equal(r.live, true); assert.match(sent[0].message, /^\[ROUND TABLE LOCKED TOPIC: "Outside World domain plots"\] Stay strictly focused/); assert.ok(sent[0].message.endsWith("What should each plot show first?"));
-  assert.ok(sent[0].message.length <= 500);
-  assert.equal(history[0].content, "What should each plot show first?", "history keeps the visitor's own words, not the frame");
+  assert.equal(r.live, true); assert.equal(sent[0].message, "What should each plot show first?", "VRA-69: plain visitor message");
+  assert.deepEqual(sent[0].roundTable, { topic: "Outside World domain plots" });
+  assert.deepEqual(sent[0].history, [{ role: "user", content: "Who owns a plot?" }, { role: "assistant", content: "The holder." }], "only the tabled topic's turns");
+  assert.equal(history.length, 0, "tabled turns never enter the open-room history");
   await answer("i want to die 988"); assert.equal(sent.length, 1, "crisis text is never framed (it never goes to the live endpoint at all)");
   win.CKWRoundTable = { isLocked: () => false, frame: () => { throw new Error("unlocked"); } };
-  await answer("hello there"); assert.equal(sent[1].message, "hello there", "unlocked: the prompt is untouched");
+  await answer("hello there"); assert.equal(sent[1].message, "hello there", "unlocked: the prompt is untouched"); assert.equal(sent[1].roundTable, undefined, "no roundTable field in open chat");
+  assert.equal(history.length, 2, "open chat history records open turns again");
 });
 
 test("3D round table click: opens the scroll from anywhere (no proximity), checked before the shelves and door behind it; Sage in front still wins", () => {
@@ -230,10 +234,10 @@ test("room inventory lists the Round Table Scroll, and Sage's what's-in-this-roo
 
 test("cache-busted tags: round-table scroll css/js, base.js v60, sage-3d.js v109, content-shelf-core v2; CSS never covers the chat box", () => {
   const idx = read("index.html");
-  assert.match(idx, /<link rel="stylesheet" href="\/base\/round-table-scroll\.css\?v=3">/);
-  assert.match(idx, /<script type="module" src="\/base\/round-table-scroll\.js\?v=4"><\/script>/);
+  assert.match(idx, /<link rel="stylesheet" href="\/base\/round-table-scroll\.css\?v=4">/);
+  assert.match(idx, /<script type="module" src="\/base\/round-table-scroll\.js\?v=5"><\/script>/);
   assert.match(idx, /base\.js\?v=(6[2-9]|7[0-9]|8[0-9])/); assert.match(idx, /sage-3d\.js\?v=(11[2-9]|12[0-9])/);
-  assert.match(read("base/round-table-scroll.js"), /round-table-core\.js\?v=3/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5|6)/); assert.match(read("base/base.js"), /content-shelf-core\.js\?v=(4|5|6)/);
+  assert.match(read("base/round-table-scroll.js"), /round-table-core\.js\?v=4/); assert.match(read("base/content-shelf.js"), /content-shelf-core\.js\?v=(4|5|6)/); assert.match(read("base/base.js"), /content-shelf-core\.js\?v=(4|5|6)/);
   assert.match(idx, /script-src 'self'/);
   const css = read("base/round-table-scroll.css");
   assert.match(css, /\.rts\.rts-side \{[^}]*left: 14px[^}]*width: min\(340px, calc\(50vw - 36px\)\)/, "wide: docked on the left half; the chat keeps the right half");

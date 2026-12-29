@@ -8,7 +8,7 @@ test("www-find hands drawn results to the WWW shopping module after the safety-c
   const f = rd("base/www-find.js");
   assert.match(f, /www-shopping\.js\?v=1/);
   assert.match(f, /await wwwShoppingAfterResults\(box, ask\)/);
-  assert.match(rd("index.html"), /\/base\/www-find\.js\?v=5/);
+  assert.match(rd("index.html"), /\/base\/www-find\.js\?v=6/);
   assert.match(rd("index.html"), /\/base\/sage-book\.css\?v=27/);
 });
 

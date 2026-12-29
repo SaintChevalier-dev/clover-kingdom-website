@@ -10,6 +10,8 @@ export const MESSAGE_CAP = 500;
 export const BADGE_OPEN = "ROUND TABLE \u00b7 OPEN";
 export const BADGE_LOCKED = "TABLED \u00b7 SAGE LOCKED ON TOPIC";
 export const NOTICE_LEFT = "Left the Round Table \u2014 Sage is unlocked for open room chat.";
+/* VRA-69 (2026-12-29): the locked bar's X clears the topic but keeps the bar open, so the wording says so (NOTICE_LEFT stays for closing the table). */
+export const NOTICE_CLEARED = "Topic cleared. Table a new one, or tap \u00d7 to close.";
 
 /* control chars, zero-width and bidi overrides: never reach the prompt or the scroll */
 const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g;
