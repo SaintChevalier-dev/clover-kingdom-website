@@ -2,7 +2,7 @@
 // POST /api/intake/follow-up asks one or two SI follow-up questions from simple rules.
 // POST /api/intake stores the note, scores trust from intake-trust-policy.json, and may email the owner.
 // GET /api/owner/intakes and POST /api/owner/intakes/handled are owner only.
-// Table: migrations/0033_si_intake.sql. No paid model is called.
+// Table: migrations/0038_si_intake.sql. No paid model is called.
 
 import TRUST_POLICY from "./intake-trust-policy.json" with { type: "json" };
 

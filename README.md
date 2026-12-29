@@ -52,7 +52,7 @@ Redeploy the Worker after a weight change. The public page does not show scores 
 
 ### Migration
 
-Apply `workers/ckw-auth/migrations/0033_si_intake.sql` to the `ckw-members` D1 database. This branch only writes the file. It does not apply the migration.
+Apply `workers/ckw-auth/migrations/0038_si_intake.sql` to the `ckw-members` D1 database. This branch only writes the file. It does not apply the migration. Main already has 0033 through 0037, so this intake table is 0038.
 
 Until that table exists, `/api/intake` answers that intake is unavailable.
 
@@ -61,7 +61,7 @@ Until that table exists, `/api/intake` answers that intake is unavailable.
 These wait for the owner's yes. Do not merge, apply the live migration, set secrets, or deploy from this staged branch alone.
 
 1. Review and merge the pull request.
-2. Apply migration `0033_si_intake.sql` to `ckw-members`.
+2. Apply migration `0038_si_intake.sql` to `ckw-members`.
 3. Set the Worker secret `OWNER_NOTIFY_EMAIL`. Confirm `RESEND_API_KEY` is already present.
 4. Deploy the `ckw-auth` Worker.
 5. Let the static site publish so `/intake/` and `/intake/admin/` are live.

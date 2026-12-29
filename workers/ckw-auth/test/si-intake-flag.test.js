@@ -33,7 +33,7 @@ function makeEnv(extra = {}) {
   ].join(";\n"));
   db.exec(mig("0007_member_revocations.sql"));
   db.exec(mig("0008_revocation_targets_and_cancel_retry.sql"));
-  db.exec(mig("0033_si_intake.sql"));
+  db.exec(mig("0038_si_intake.sql"));
   const env = {
     DB: d1(db), SITE_ORIGIN: SITE, AUTH_ORIGIN: AUTH, INTAKE_IP_SALT: "test-intake-salt-not-real",
     AUTH_LIMITER: { async limit() { return { success: true }; } },

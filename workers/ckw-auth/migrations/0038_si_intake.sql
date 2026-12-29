@@ -1,4 +1,5 @@
--- 0033: SI intake and flag list (staged 2026-12-29).
+-- 0038: SI intake and flag list (staged 2026-12-29).
+-- Numbered 0038 because main already has 0033 through 0037.
 -- A visitor can write in at /intake/. The Worker stores the note, scores trust from
 -- intake-trust-policy.json, and may flag the person for the owner.
 --

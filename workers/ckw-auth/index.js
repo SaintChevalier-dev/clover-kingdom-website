@@ -1986,7 +1986,7 @@ async function route(req, env) {
     if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
     return json(env, { ok: true, reply: out.reply }, 201);
   }
-  // SI intake (intake.js, migration 0033). Guests and members can write in; only the owner reads the list.
+  // SI intake (intake.js, migration 0038). Guests and members can write in; only the owner reads the list.
   if (k === "POST /api/intake/follow-up" || k === "POST /api/intake") {
     if (await limited(env, req, k === "POST /api/intake" ? "/api/intake" : "/api/intake/follow-up")) return json(env, { ok: false, error: "rate_limited" }, 429);
     if (req.headers.get("Origin") !== env.SITE_ORIGIN) return json(env, { ok: false, error: "bad_origin" }, 403);
