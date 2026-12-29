@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; connect-src https://cloudflareinsights.com 'self' https://auth.cloverkingdom.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <meta name="robots" content="index, follow">
+  <meta name="description" content="Talk with an SI of the Clover Kingdom. Leave your name, how you found the Kingdom, and what you want.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Clover Kingdom">
+  <meta property="og:title" content="Talk with an SI - Clover Kingdom">
+  <meta property="og:description" content="Talk with an SI of the Clover Kingdom. Leave your name, how you found the Kingdom, and what you want.">
+  <meta property="og:url" content="https://cloverkingdom.net/intake/">
+  <meta property="og:image" content="https://cloverkingdom.net/images/crest-hero.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Talk with an SI - Clover Kingdom</title>
+  <link rel="icon" type="image/svg+xml" href="/images/crest.svg">
+  <link rel="stylesheet" href="/sage/sage.css?v=5">
+  <link rel="stylesheet" href="/intake/intake.css?v=1">
+</head>
+<body>
+<main class="sg intake">
+<p><a href="/">&larr; Clover Kingdom</a> · <a href="/privacy/">Privacy</a></p>
+<h1>Talk with an SI</h1>
+<p>This is a quiet door for anyone who wants to reach the Kingdom. An SI reads what you write, asks one or two short follow-up questions, and passes the note on. Like any SI, it may make mistakes. A person still decides who to talk with.</p>
+<p id="intake-who" class="intake-who" hidden></p>
+
+<form id="intake-form" novalidate>
+  <label>Name or handle
+    <input name="name" id="intake-name" maxlength="80" autocomplete="nickname" required>
+  </label>
+  <label>Where did you find the Kingdom?
+    <select name="found_via" id="intake-found" required>
+      <option value="">Choose one</option>
+      <option value="x_post">An X post</option>
+      <option value="site">The site</option>
+      <option value="referral">A referral</option>
+      <option value="other">Other</option>
+    </select>
+  </label>
+  <label>If you want, add a short detail
+    <input name="found_via_detail" id="intake-detail" maxlength="200" autocomplete="off" placeholder="A post, a person, or a page">
+  </label>
+  <label>X handle <span class="intake-optional">(optional)</span>
+    <input name="x_handle" id="intake-x" maxlength="30" autocomplete="off" placeholder="@yourhandle">
+  </label>
+  <label>What do you want?
+    <input name="want" id="intake-want" maxlength="200" required>
+  </label>
+  <label>Your message
+    <textarea name="message" id="intake-message" maxlength="2000" rows="6" required></textarea>
+  </label>
+  <div class="intake-hp" aria-hidden="true">
+    <label>Company website
+      <input name="company_website" id="intake-hp" tabindex="-1" autocomplete="off">
+    </label>
+  </div>
+  <p class="intake-note">Please do not send passwords, keys, or private ID numbers. The Kingdom keeps this note so a person can read it.</p>
+  <button type="submit" id="intake-next">Continue</button>
+</form>
+
+<section id="intake-follow" hidden>
+  <h2>A short SI follow-up</h2>
+  <p>The SI has one or two questions before this note is passed on.</p>
+  <div id="intake-questions"></div>
+  <button type="button" id="intake-send">Send to the SI</button>
+  <button type="button" id="intake-back" class="intake-back">Back</button>
+</section>
+
+<p id="intake-status" role="status"></p>
+<p id="intake-done" hidden>Thank you. The SI has your note. If a person should talk with you, the Kingdom will reach out.</p>
+</main>
+<script src="/intake/intake.js?v=1"></script>
+</body>
+</html>

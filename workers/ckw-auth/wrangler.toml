@@ -23,6 +23,7 @@ PARAGON_CAPACITY_VISIBILITY = "owner"
 # Live catalog price (used only with a live key after go-live): price_1UgzW4Fk3QjSH3ekTmwqlaEs
 # Secrets (never commit). Put these with the secure form / wrangler secret put, never in this file:
 #   Existing: DISCORD_CLIENT_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, RESEND_API_KEY, SAGE_PASS_KEY
+#   SI intake mail: OWNER_NOTIFY_EMAIL (owner inbox for flagged intakes). Optional: INTAKE_IP_SALT
 #   Test loop: STRIPE_SECRET_KEY_TEST, STRIPE_WEBHOOK_SECRET (or STRIPE_WEBHOOK_SECRET_TEST), STRIPE_PRICE_ID_TEST
 #   Live (after test passes): STRIPE_SECRET_KEY_LIVE, STRIPE_WEBHOOK_SECRET (live endpoint), optional STRIPE_PRICE_ID
 
