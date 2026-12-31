@@ -10,6 +10,8 @@ import { guestLockStatus } from "./penalties.js";
 import { cancelDuplicateSubscription, retryPendingCancels, revokeMember } from "./revoke.js";
 import { recordPendingSale } from "./ess-pending-sale.js";
 import { settleItemCheckout, refundItemCheckout } from "./checkout.js";
+import { aikinPriceOk, aikinProductFor, admitFromStripeObject } from "./aikin-gate.js";
+import { billingRowPaidNow, usdcMonthOver, isUsdcBillingRow } from "./usdc-month.js";
 
 export const PAID_STATUSES = new Set(["active", "trialing"]);
 export const KNOWN_STATUSES = new Set([
@@ -252,9 +254,13 @@ export async function billingAcrossGroup(env, memberKey, opts = {}) {
   const accessRows = opts.accessOnly
     ? rows.filter((r) => isOwnerKey(r.member_key) === isOwnerKey(memberKey))
     : rows;
-  const paid = accessRows.find((r) => isPaidStatus(normalizeStatus(r.status)));
-  const own = accessRows.find((r) => r.member_key === memberKey);
-  return { row: paid || own || accessRows[0] || null, failed: false, blocked };
+  // USDC on Base (2026-12-31): a confirmed USDC payment is one month. Once its current_period_end has passed, that row
+  // no longer counts as paid and reads as canceled. Stripe rows are never changed by this.
+  const paid = accessRows.find((r) => billingRowPaidNow({ ...r, status: normalizeStatus(r.status) }));
+  let own = accessRows.find((r) => r.member_key === memberKey);
+  let row = paid || own || accessRows[0] || null;
+  if (!paid && row && usdcMonthOver(row)) row = { ...row, status: "canceled" };
+  return { row, failed: false, blocked };
 }
 
 export async function membershipByCustomer(env, customerId) {
@@ -357,6 +363,19 @@ export function priceMatchesMembership(env, priceId, livemode) {
   return !!priceId && !!expected && priceId === expected;
 }
 
+// Membership price check: the fixed catalog price, or (AIKin gate, schema 0039) the approved applicant's own quoted price.
+export async function membershipPriceOk(env, sub, livemode) {
+  if (priceMatchesMembership(env, priceIdOf(sub), livemode)) return true;
+  return await aikinPriceOk(env, sub, livemode);
+}
+
+// AIKin admission after a paid grant. Idempotent; fail-safe (a later subscription event or the success-page sync retries it).
+async function aikinAdmitAfterGrant(env, sub) {
+  if (!sub || !sub.metadata || sub.metadata.aikin_gate !== "1") return null;
+  try { return await admitFromStripeObject(env, sub); }
+  catch (err) { console.error("[aikin][admit] not recorded yet: " + String((err && err.message) || err).slice(0, 120)); return { error: "aikin_admit_failed" }; }
+}
+
 function isRetryable(result) {
   if (!result || !result.error) return false;
   const status = Number(result.status || 0);
@@ -384,7 +403,7 @@ async function billingFromSubscription(env, sub, memberKey, request, livemode, e
   const key = memberKey || memberKeyFromMetadata(sub);
   const customer = typeof sub.customer === "string" ? sub.customer : (sub.customer && sub.customer.id);
   const status = normalizeStatus(sub.status);
-  if (isPaidStatus(status) && !priceMatchesMembership(env, priceIdOf(sub), livemode)) {
+  if (isPaidStatus(status) && !(await membershipPriceOk(env, sub, livemode))) {
     return { skipped: "wrong_price", price_id: priceIdOf(sub) };
   }
   if (!key) return { error: "missing_member_key", status: 400, reject: true };
@@ -454,7 +473,8 @@ async function billingFromSubscription(env, sub, memberKey, request, livemode, e
     if (tracked && isPaidStatus(normalizeStatus(tracked.status)) && tracked.stripe_subscription_id && tracked.stripe_subscription_id !== sub.id) {
       if (!isPaidStatus(status)) return { skipped: "other_subscription", tracked: tracked.stripe_subscription_id, subscription: sub.id };
       // Only a subscription that is still live on Stripe makes the new one a duplicate. A dead tracked one is replaced.
-      const cur = await request(env, "GET", "/v1/subscriptions/" + encodeURIComponent(tracked.stripe_subscription_id));
+      // A USDC month ("usdc:...") is not a Stripe subscription: a paid Stripe subscription replaces it.
+      const cur = isUsdcBillingRow(tracked) ? { error: "usdc_month", status: 404 } : await request(env, "GET", "/v1/subscriptions/" + encodeURIComponent(tracked.stripe_subscription_id));
       if (cur.error && cur.status !== 404) return { error: "subscription_lookup_failed", status: 503 };
       const curStatus = cur.error ? "canceled" : normalizeStatus(cur.data && cur.data.status);
       if (isPaidStatus(curStatus)) {
@@ -502,7 +522,7 @@ export async function fulfillCheckoutSession(env, session, request = stripeReque
     // Never grant on a missing subscription (fail closed).
     return { error: "missing_subscription", status: 503 };
   }
-  if (isPaidStatus(normalizeStatus(sub.status)) && !priceMatchesMembership(env, priceIdOf(sub), livemode)) {
+  if (isPaidStatus(normalizeStatus(sub.status)) && !(await membershipPriceOk(env, sub, livemode))) {
     return { skipped: "wrong_price", price_id: priceIdOf(sub) };
   }
   const res = await billingFromSubscription(env, sub, memberKey, request, livemode, eventCreated);
@@ -512,7 +532,8 @@ export async function fulfillCheckoutSession(env, session, request = stripeReque
   if (res && !res.error && !res.skipped && !res.reject) {
     const sk = await seatKeyAfterGrant(env, session, sub);
     if (sk && sk.retry) return { error: sk.error, status: 503 };
-    return { ...res, seatKey: sk };
+    const aikin = await aikinAdmitAfterGrant(env, { ...sub, status: normalizeStatus(sub.status) });
+    return aikin ? { ...res, seatKey: sk, aikin } : { ...res, seatKey: sk };
   }
   return res;
 }
@@ -551,12 +572,13 @@ export async function applySubscriptionEvent(env, sub, request = stripeRequest, 
     if (row) memberKey = row.member_key;
   }
   const status = sub.status === undefined ? "canceled" : normalizeStatus(sub.status);
-  if (isPaidStatus(status) && !priceMatchesMembership(env, priceIdOf(sub), livemode)) {
+  if (isPaidStatus(status) && !(await membershipPriceOk(env, sub, livemode))) {
     return { skipped: "wrong_price", price_id: priceIdOf(sub) };
   }
   if (!memberKey) return { skipped: "missing_member_key" };
   const res = await billingFromSubscription(env, { ...sub, status }, memberKey, request, livemode, eventCreated);
   if (res && !res.error && !res.reject) await syncLoginPaid(env, memberKey);
+  if (res && !res.error && !res.reject && !res.skipped && isPaidStatus(status)) await aikinAdmitAfterGrant(env, { ...sub, status });
   return res;
 }
 
@@ -865,13 +887,28 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
     console.error("[billing][checkout-cap] cap check failed closed, audit rows unreadable (503, no session opened): " + String((err && err.message) || err).slice(0, 120));
     return { error: "checkout_cap_unavailable", status: 503, retryAfter: 30 };
   }
+  // AIKin gate (schema 0039): an approved applicant pays the current rising price, set inline on the Membership product.
+  // The quote is written into server-side metadata and checked again by the webhook against the application row.
+  let lineItem = { price: priceId, quantity: 1 };
+  const aikin = opts.aikin && Number.isInteger(opts.aikin.priceCents) && opts.aikin.priceCents >= 50 && opts.aikin.applicationId ? opts.aikin : null;
+  if (opts.aikin && !aikin) return { error: "aikin_bad_quote", status: 500 };
+  if (aikin) {
+    let product = aikinProductFor(env, stripeMode(stripeSecret(env)) === "live");
+    if (!product) {
+      const pr = await request(env, "GET", "/v1/prices/" + encodeURIComponent(priceId));
+      const p = pr && !pr.error && pr.data ? pr.data.product : null;
+      product = typeof p === "string" ? p : (p && p.id) || "";
+    }
+    if (!product) return { error: "aikin_product_unavailable", status: 503 };
+    lineItem = { price_data: { currency: "usd", unit_amount: aikin.priceCents, recurring: { interval: "month" }, product }, quantity: 1 };
+  }
   const site = env.SITE_ORIGIN || "https://cloverkingdom.net";
   const returnTo = safeReturnTo(opts.returnTo);
   const successPath = returnTo === "/classic/" ? "/classic/?billing=success&session_id={CHECKOUT_SESSION_ID}" : "/?billing=success&session_id={CHECKOUT_SESSION_ID}";
   const cancelPath = returnTo === "/classic/" ? "/classic/?billing=cancel" : "/?billing=cancel";
   const params = {
     mode: "subscription",
-    line_items: [{ price: priceId, quantity: 1 }],
+    line_items: [lineItem],
     success_url: site + successPath,
     cancel_url: site + cancelPath,
     client_reference_id: String(memberKey).slice(0, 200),
@@ -883,6 +920,13 @@ export async function createCheckout(env, member, opts = {}, request = stripeReq
     branding_settings: { display_name: CHECKOUT_DISPLAY_NAME },
     // Membership is never free: no allow_promotion_codes. Stripe Tax stays off (Saint Chevalier's open decision).
   };
+  if (aikin) {
+    const meta = { member_key: memberKey, aikin_gate: "1", aikin_app: aikin.applicationId, aikin_price_cents: String(aikin.priceCents) };
+    params.metadata = meta;
+    params.subscription_data = { metadata: { ...meta } };
+    // A quote holds for 31 minutes (Stripe's minimum is 30), so nobody sits on an old, lower price.
+    params.expires_at = Math.floor(Date.now() / 1000) + 31 * 60;
+  }
   // Money amber: reuse only the PAYER'S OWN Stripe customer (its own member_billing row). `row` above can be a linked
   // key's row (G1 group check). Reusing a linked key's customer made a Checkout Session with customer=main and
   // metadata=alias, which the completed webhook rejected (400 customer_conflict) after the $33 was captured.

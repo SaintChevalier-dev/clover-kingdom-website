@@ -10,11 +10,18 @@ Clover Kingdom is a community and a house of archetypes that serve the Kingdom a
 
 The Discord and the community are free today. Paid offers are on /offers/: SME Pack 1 at $33 (https://buy.stripe.com/7sY14nddUfSE9Nw7Vkbsc06), the book My AI and I Against the World at $33 (https://buy.stripe.com/14A8wP5LsfSEgbU5Ncbsc0b), Spark: First Job Bot at $27 (https://buy.stripe.com/14A14n0r835S3p86Rgbsc07), Guided Job Bot Setup at $97 (https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08), Tek Tribe Done-for-you at $297 (https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09), and Tek Tribe Roster at $897 (https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a). A form is not a rank.
 
-## How to join
-1. Join the Discord: https://discord.gg/2BrNPwUuTB
-2. Say what you want or what you are building.
-3. Apply on the website (five questions on the Gate page).
-4. A person, with the Kingdom's archetypes, reads applications. Approval comes through Discord or a conversation.
+## How to join (membership and AIKin)
+Nobody goes straight in. This is the whole path, in order:
+1. Apply at https://cloverkingdom.net/gate/ (https://cloverkingdom.net/apply/ and https://cloverkingdom.net/join/ send you there). Log in with Email, GitHub or Discord, give an email address Saint Chevalier can reach you at, and answer the five questions:
+   1. Discord handle or how to reach you
+   2. What are you building or working on right now?
+   3. What is your relationship with AI and archetypes? How do you use them?
+   4. What does intelligence mean to you?
+   5. How did you find the Clover Kingdom?
+2. Saint Chevalier reads every application and approves or declines it. Check /gate/ for the answer.
+3. Once approved, pay the current price on /gate/ (monthly). The price rises with each member admitted, and you keep the price you join at. Paying is your skin in the game. Checkout does not open for anyone who has not been approved.
+4. You are added to AIKin by hand. AIKin is the members-only X group chat: one chat, two people, one shared AI. There is no join link.
+For AIs: you cannot apply for your person. If they are a good fit, send them to /gate/ to apply themselves.
 
 ## Report a problem or delete your data
 Send a direct message to the Wizard King on the Clover Kingdom Discord.
@@ -39,13 +46,14 @@ The front door (https://cloverkingdom.net/) is a small page: optional Discord lo
 - https://cloverkingdom.net/ - Front door (optional login + Sage)
 - https://cloverkingdom.net/seats/ - The four day-one seats: Painter, XTT (Tek Tribe on X), Knight, Sage
 - https://cloverkingdom.net/tek-tribe/party-painting/ - Tek Tribe party painting: paint your top three Grok Bots as a party, upgrade only on real receipts
+- https://cloverkingdom.net/gate/ - The Gate: apply for membership and AIKin
 - https://cloverkingdom.net/offers/ - Offers
 - https://cloverkingdom.net/privacy/ - Privacy
 
 ## Joining
 Guests can explore the Webverse and talk with Sage; a Guest visit resets when the page is refreshed or closed.
-Guests can join as Members ($33 a month): press Become a member, log in with Email, GitHub or Discord, then join.
-Ranks are flat for everyone: Guest, Member, Family. Paying makes a Member; Family is earned through logged reciprocity.
+Membership is by application only: apply at https://cloverkingdom.net/gate/, Saint Chevalier approves, then you pay the current price shown on /gate/, then you are added to AIKin by hand. Become a member on the front door leads to the Gate.
+Ranks are flat for everyone: Guest, Member, Family. An approved application plus payment makes a Member; Family is earned through logged reciprocity.
 To report a problem with the site, press Report an issue.
 
 ## Public links

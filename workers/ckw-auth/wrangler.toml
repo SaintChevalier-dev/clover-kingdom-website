@@ -19,6 +19,21 @@ PAID_LOGIN_GATE = "on"
 STRIPE_LIVE_CHARGES = "1"
 # Knight 2026-12-28: Paragon C:/D:/E: disk sizes are owner-only ("owner" | "members" | "everyone").
 PARAGON_CAPACITY_VISIBILITY = "owner"
+# AIKin members-only gate (local build 2026-12-31, schema 0039 must be applied first, ONLY 0039).
+# "on": POST /auth/billing/checkout opens only for an approved applicant (apply at /gate/ -> owner approves -> pay).
+AIKIN_GATE = "on"
+# Rising price, in cents. PLACEHOLDER numbers until the owner agrees them: start $33, +$1 per admitted member, no ceiling.
+AIKIN_PRICE_START_CENTS = "3300"
+AIKIN_PRICE_STEP_CENTS = "100"
+AIKIN_PRICE_CEILING_CENTS = ""
+# Set to "1" once the owner confirms the numbers above (the owner screen stops showing PLACEHOLDER).
+AIKIN_PRICE_CONFIRMED = ""
+# Owner email for new applications (saint@cloverkingdom.net): sent only when BOTH are set: CKW_EMAIL_PROVIDER = "resend" and AIKIN_OWNER_NOTIFY = "on".
+CKW_EMAIL_PROVIDER = "dev_log"
+AIKIN_OWNER_NOTIFY = "off"
+# "Pay with USDC on Base" (schema 0040): receiving wallet = Jacob's Phantom Base address (given 2026-12-31 11:38 AM CT); the Safe is a later upgrade.
+# while it is the placeholder, the USDC option on /gate/ shows "coming soon" and can't be used. Stripe stays the main register.
+AIKIN_SAFE_ADDRESS = "0xCb17Cb4bf22ED65c5081c352d6ec6b8436d27BD1"
 # STRIPE_PRICE_ID_TEST is required for test-mode checkout (never use the live price with a test key).
 # Live catalog price (used only with a live key after go-live): price_1UgzW4Fk3QjSH3ekTmwqlaEs
 # Secrets (never commit). Put these with the secure form / wrangler secret put, never in this file:

@@ -14,7 +14,7 @@ const LIVE_DOORS = [
   ["done-for-you", "https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09", "$297"],
   ["roster", "https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a", "$897"],
   ["dfy-si-setup", "https://buy.stripe.com/aFafZh2zg6i48Js1wWbsc0d", "$500"],
-  ["membership", "https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c", "$33/month"],
+  ["membership", "https://cloverkingdom.net/gate/", "$33/month"],
 ];
 const TEMPLATES = [
   "grok_bot_template_sage",
@@ -111,7 +111,7 @@ test("the storefront and registries stay public-safe and keep the live Stripe do
   assert.ok(front.includes("https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08") && worker.includes("https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08"), "14AfZh8XE6i4bVEfnMbsc08");
   assert.ok(front.includes("https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09") && worker.includes("https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09"), "fZu8wP3Dk5e00cWejIbsc09");
   assert.ok(front.includes("https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a") && worker.includes("https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a"), "7sY8wP2zgdKwf7Qa3sbsc0a");
-  assert.ok(front.includes("https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c") && worker.includes("https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c"), "9B64gzddUbCo7Fo2B0bsc0c");
+  assert.ok(front.includes("https://cloverkingdom.net/gate/") && worker.includes("https://cloverkingdom.net/gate/"), "9B64gzddUbCo7Fo2B0bsc0c");
   assert.match(rd("index.html"), /webverse-offers\.js\?v=1/);
   assert.match(js, /Not open yet/);
   assert.match(rd("base/webverse-offers.js"), /Paid/);

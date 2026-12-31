@@ -1,0 +1,8 @@
+.app{border:1px solid #5b4d73;border-radius:10px;padding:12px 14px;margin:12px 0}
+.app dt{font-weight:bold;margin-top:8px}
+.app dd{margin:2px 0 0 0;white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+table.ledger{border-collapse:collapse;width:100%;font-size:.9em}
+table.ledger th,table.ledger td{border-bottom:1px solid #3b3150;padding:4px 6px;text-align:left}
+.usdc{border-top:1px dashed #5b4d73;margin-top:10px;padding-top:6px}
+.usdc code{word-break:break-all}
