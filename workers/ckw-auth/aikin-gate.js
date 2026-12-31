@@ -115,6 +115,7 @@ export async function gateView(env, member, { isOwner = false } = {}) {
       out.application = { status: a.status, createdAt: a.created_at, decidedAt: a.decided_at || null, memberNumber: a.member_number || null };
       if (a.status === "declined") out.application.reapplyAfter = reapplyAfter(env, a);
       if (a.status === "admitted") out.application.message = AIKIN_ADMITTED_LINE;
+      if (a.status === "approved") out.usdc = await usdcView(env, a);
     }
   }
   return out;
@@ -283,4 +284,107 @@ export async function admitFromStripeObject(env, obj) {
   if (!paid) return { skipped: "not_paid" };
   const subId = isSession ? (typeof obj.subscription === "string" ? obj.subscription : (obj.subscription && obj.subscription.id)) : obj.id;
   return await admit(env, { applicationId: meta.aikin_app, memberKey: meta.member_key, subscriptionId: subId || null });
+}
+
+// ---- Pay with USDC on Base (local build 2026-12-31, schema 0040). A second door next to Stripe, never instead of it. ----
+// An approved applicant can send the seat price in USDC on Base to the Safe, paste the transaction hash, and the owner
+// checks it on BaseScan and marks the seat paid by hand. v1 does no automatic on-chain verification (later step).
+// The Safe address is ONE config value, AIKIN_SAFE_ADDRESS. Until it is a real 0x address (placeholder
+// "0xSAFE_ADDRESS_PENDING"), the USDC option shows "coming soon" and refuses reports.
+export const AIKIN_SAFE_PLACEHOLDER = "0xSAFE_ADDRESS_PENDING";
+// Official USDC on Base, from Circle: https://developers.circle.com/stablecoins/usdc-contract-addresses (checked 2026-12-31).
+export const USDC_BASE_CONTRACT = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+export const USDC_NETWORK_WARNING = "Send USDC on the Base network only. Other networks or tokens can be lost.";
+const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
+
+export function aikinSafe(env) {
+  const v = String((env && env.AIKIN_SAFE_ADDRESS) || "").trim();
+  const ready = /^0x[0-9a-fA-F]{40}$/.test(v);
+  return { ready, address: ready ? v : null };
+}
+export function usdcLabel(cents) { return (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2)) + " USDC"; }
+const basescanTx = (h) => "https://basescan.org/tx/" + h;
+
+async function usdcRow(env, applicationId) {
+  try { return await env.DB.prepare("SELECT application_id, tx_hash, amount_cents, status, reported_at, checked_at FROM aikin_usdc_payments WHERE application_id = ?").bind(applicationId).first(); }
+  catch (err) { if (/no such table/i.test(String(err && err.message))) return null; throw err; }
+}
+function usdcPublic(row) {
+  return row ? { txHash: row.tx_hash, txUrl: basescanTx(row.tx_hash), amountCents: Number(row.amount_cents), status: row.status, reportedAt: row.reported_at } : null;
+}
+
+// Added to GET /api/aikin/gate for an approved applicant only.
+export async function usdcView(env, app) {
+  const safe = aikinSafe(env);
+  const amountCents = app.quoted_price_cents !== null && app.quoted_price_cents !== undefined ? Number(app.quoted_price_cents) : (await priceState(env)).priceCents;
+  const out = { ready: safe.ready, amountCents, amountLabel: usdcLabel(amountCents), network: "Base", usdcContract: USDC_BASE_CONTRACT, warning: USDC_NETWORK_WARNING, report: null };
+  if (safe.ready) out.safeAddress = safe.address;
+  out.report = usdcPublic(await usdcRow(env, app.id));
+  return out;
+}
+
+// The approved applicant pastes (or replaces) their transaction hash. Saved against their own application.
+export async function reportUsdcTx(env, member, body) {
+  const memberKey = member && member.discord_id;
+  if (!memberKey) return { error: "signed_out", status: 401 };
+  if (!aikinSafe(env).ready) return { error: "usdc_coming_soon", status: 409 };
+  let h = typeof (body && body.txHash) === "string" ? body.txHash.trim() : "";
+  if (/^[0-9a-fA-F]{64}$/.test(h)) h = "0x" + h;
+  if (!TX_HASH.test(h)) return { error: "bad_tx_hash", status: 400 };
+  h = h.toLowerCase();
+  const a = await latestApplication(env, memberKey);
+  if (!a || a.status !== "approved") return { error: a && a.status === "admitted" ? "already_admitted" : "aikin_gate_required", status: a && a.status === "admitted" ? 409 : 403 };
+  const prev = await usdcRow(env, a.id);
+  if (prev && prev.status === "confirmed") return { error: "already_confirmed", status: 409 };
+  // Lock the seat price the first time, like Stripe checkout records its quote, so a later rise doesn't change what they owe.
+  let amountCents = a.quoted_price_cents !== null && a.quoted_price_cents !== undefined ? Number(a.quoted_price_cents) : null;
+  if (amountCents === null) { amountCents = (await priceState(env)).priceCents; await recordQuote(env, a.id, amountCents); }
+  const t = now();
+  try {
+    await env.DB.prepare("INSERT INTO aikin_usdc_payments (application_id, member_key, tx_hash, amount_cents, status, reported_at, updated_at) VALUES (?, ?, ?, ?, 'reported', ?, ?) " +
+      "ON CONFLICT(application_id) DO UPDATE SET tx_hash = excluded.tx_hash, amount_cents = excluded.amount_cents, status = 'reported', reported_at = excluded.reported_at, updated_at = excluded.updated_at, checked_at = NULL, checked_by = NULL")
+      .bind(a.id, memberKey, h, amountCents, t, t).run();
+  } catch (err) {
+    if (/UNIQUE/i.test(String(err && err.message))) return { error: "tx_already_used", status: 409 };
+    if (/no such table/i.test(String(err && err.message))) return { error: "gate_unavailable", status: 503 };
+    throw err;
+  }
+  return { ok: true, report: usdcPublic(await usdcRow(env, a.id)) };
+}
+
+// Owner: confirm (marks the seat paid through the same admission as Stripe: member number, price step, ledger row) or
+// reject (the applicant can paste another hash). Only an approved application can be confirmed.
+export async function ownerCheckUsdc(env, owner, body) {
+  const id = typeof (body && body.id) === "string" ? body.id : "";
+  const decision = body && body.decision;
+  if (!/^app_[A-Za-z0-9_-]{8,40}$/.test(id)) return { error: "bad_id", status: 400 };
+  if (decision !== "confirm" && decision !== "reject") return { error: "bad_decision", status: 400 };
+  const row = await usdcRow(env, id);
+  if (!row) return { error: "no_usdc_report", status: 404 };
+  const a = await env.DB.prepare("SELECT id, member_key, status FROM aikin_applications WHERE id = ?").bind(id).first();
+  if (!a) return { error: "no_such_application", status: 404 };
+  const t = now();
+  if (decision === "reject") {
+    if (a.status === "admitted" && row.status === "confirmed") return { error: "already_admitted", status: 409 };
+    await env.DB.prepare("UPDATE aikin_usdc_payments SET status = 'rejected', checked_at = ?, checked_by = ?, updated_at = ? WHERE application_id = ?").bind(t, owner.discord_id, t, id).run();
+    return { ok: true, id, usdcStatus: "rejected" };
+  }
+  if (a.status !== "approved" && !(a.status === "admitted" && row.status !== "confirmed")) return { error: "not_open", status: 409, applicationStatus: a.status };
+  let admitted = null;
+  if (a.status === "approved") {
+    admitted = await admit(env, { applicationId: a.id, memberKey: a.member_key, subscriptionId: null });
+    if (!admitted || !admitted.ok) return { error: "not_open", status: 409 };
+  }
+  await env.DB.prepare("UPDATE aikin_usdc_payments SET status = 'confirmed', checked_at = ?, checked_by = ?, updated_at = ? WHERE application_id = ?").bind(t, owner.discord_id, t, id).run();
+  return { ok: true, id, usdcStatus: "confirmed", applicationStatus: "admitted", memberNumber: admitted ? admitted.memberNumber : null };
+}
+
+// Owner list: attach USDC reports (if the table exists) to the applications.
+export async function attachUsdcReports(env, apps) {
+  if (!apps.length) return apps;
+  let rows = [];
+  try { rows = ((await env.DB.prepare("SELECT application_id, tx_hash, amount_cents, status, reported_at, checked_at FROM aikin_usdc_payments").all()) || {}).results || []; }
+  catch (err) { if (!/no such table/i.test(String(err && err.message))) throw err; }
+  const by = new Map(rows.map((r) => [r.application_id, r]));
+  return apps.map((a) => ({ ...a, usdc: usdcPublic(by.get(a.id)) }));
 }

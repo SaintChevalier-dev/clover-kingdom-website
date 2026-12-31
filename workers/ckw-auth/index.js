@@ -45,7 +45,7 @@ import { handleTribe, isTribeRoute } from "./tribe-manager.js";
 import { slotRootFor } from "./account-slots.js";
 import {
   aikinGateOn, gateView, submitApplication, listApplications, decideApplication, checkoutQuote, recordQuote, priceState, readLedger, ownerSetPrice,
-  aikinPriceConfig, AIKIN_GATE_PATH,
+  aikinPriceConfig, AIKIN_GATE_PATH, aikinSafe, reportUsdcTx, ownerCheckUsdc, attachUsdcReports,
 } from "./aikin-gate.js";
 
 // CKW auth Worker: Sign in with Discord (OAuth2 code flow + state + PKCE).
@@ -1488,8 +1488,8 @@ async function route(req, env) {
     if (!isOwnerKey(m.discord_id)) return json(env, { error: "forbidden" }, 403);
     try {
       const body = k === "GET /api/owner/aikin/applications"
-        ? { ok: true, applications: await listApplications(env, { status: url.searchParams.get("status") || "pending", limit: url.searchParams.get("limit") }) }
-        : { ok: true, ...(await priceState(env)), config: aikinPriceConfig(env), gateOn: aikinGateOn(env), ledger: await readLedger(env, url.searchParams.get("limit")) };
+        ? { ok: true, applications: await attachUsdcReports(env, await listApplications(env, { status: url.searchParams.get("status") || "pending", limit: url.searchParams.get("limit") })) }
+        : { ok: true, ...(await priceState(env)), config: aikinPriceConfig(env), gateOn: aikinGateOn(env), usdc: { ready: aikinSafe(env).ready }, ledger: await readLedger(env, url.searchParams.get("limit")) };
       const r = json(env, body); r.headers.set("Cache-Control", "private, no-store"); return r;
     } catch (_) { return json(env, { ok: false, error: "gate_unavailable" }, 503); }
   }
@@ -1502,6 +1502,28 @@ async function route(req, env) {
     catch (_) { return json(env, { ok: false, error: "gate_unavailable" }, 503); }
     if (out.error) { const { status, ...pub } = out; return json(env, { ok: false, ...pub }, status || 400); }
     try { await audit(env, g.m.discord_id, k.endsWith("/decide") ? "aikin_decide" : "aikin_price_set", k.endsWith("/decide") ? { id: out.id, status: out.status } : { priceCents: out.priceCents }); } catch (_) {}
+    return json(env, out);
+  }
+  // AIKin "Pay with USDC on Base" (schema 0040): the approved applicant saves their transaction hash; the owner confirms or rejects it by hand.
+  if (k === "POST /api/aikin/usdc-tx") {
+    const g = await writeGuard(env, req, 2048, "/api/aikin/usdc-tx");
+    if (g.res) return g.res;
+    let out;
+    try { out = await reportUsdcTx(env, g.m, g.body); }
+    catch (_) { return json(env, { ok: false, error: "gate_unavailable" }, 503); }
+    if (out.error) { const { status, ...pub } = out; return json(env, { ok: false, ...pub }, status || 400); }
+    try { await audit(env, g.m.discord_id, "aikin_usdc_report", { txHash: out.report && out.report.txHash }); } catch (_) {}
+    return json(env, out);
+  }
+  if (k === "POST /api/owner/aikin/usdc") {
+    const g = await writeGuard(env, req);
+    if (g.res) return g.res;
+    if (!isOwnerKey(g.m.discord_id)) return json(env, { error: "forbidden" }, 403);
+    let out;
+    try { out = await ownerCheckUsdc(env, g.m, g.body); }
+    catch (_) { return json(env, { ok: false, error: "gate_unavailable" }, 503); }
+    if (out.error) { const { status, ...pub } = out; return json(env, { ok: false, ...pub }, status || 400); }
+    try { await audit(env, g.m.discord_id, "aikin_usdc_" + g.body.decision, { id: out.id, memberNumber: out.memberNumber || null }); } catch (_) {}
     return json(env, out);
   }
   // Billing is inert without Stripe secrets. Live keys cannot charge unless STRIPE_LIVE_CHARGES === "1".

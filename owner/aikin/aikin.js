@@ -44,7 +44,29 @@
     if (a.status === "pending" || a.status === "approved") { var de = el("button", { type: "button", text: "Decline" }); de.addEventListener("click", decide("decline")); row.appendChild(de); }
     if (a.status === "admitted") row.appendChild(el("p", { text: "Paid. Add them to the AIKin X group by hand." }));
     box.appendChild(row);
+    if (a.usdc) box.appendChild(usdcBlock(a));
     return box;
+  }
+  // USDC on Base reports: check the transaction on BaseScan, then confirm (marks the seat paid) or reject, by hand.
+  function usdcBlock(a) {
+    var u = a.usdc;
+    var wrap = el("div", { class: "usdc" });
+    wrap.appendChild(el("p", { text: "USDC on Base: " + u.status + " · " + money(u.amountCents) + " expected · reported " + new Date(u.reportedAt).toLocaleString() }));
+    wrap.appendChild(el("p", {}, [el("code", { text: u.txHash }), document.createTextNode(" "), el("a", { href: "https://basescan.org/tx/" + encodeURIComponent(u.txHash), target: "_blank", rel: "noopener noreferrer", text: "View on BaseScan" })]));
+    var r = el("div", { class: "row" });
+    function check(d) {
+      return function () {
+        if (d === "confirm" && !confirm("Confirm this USDC payment and mark the seat paid? This admits them and raises the price one step.")) return;
+        api("POST", "/api/owner/aikin/usdc", { id: a.id, decision: d }).then(function (res) {
+          if (res.body && res.body.ok) { say(d === "confirm" ? "Confirmed. Seat marked paid. Add them to the AIKin X group by hand." : "Rejected. They can paste another hash.", true); load(); }
+          else say("Not changed (" + ((res.body && res.body.error) || res.status) + ").", false);
+        });
+      };
+    }
+    if (u.status !== "confirmed" && (a.status === "approved" || a.status === "admitted")) { var c = el("button", { type: "button", text: a.status === "approved" ? "Confirm USDC payment (mark paid)" : "Confirm USDC payment" }); c.addEventListener("click", check("confirm")); r.appendChild(c); }
+    if (u.status === "reported" && a.status !== "admitted") { var j = el("button", { type: "button", class: "secondary", text: "Reject" }); j.addEventListener("click", check("reject")); r.appendChild(j); }
+    wrap.appendChild(r);
+    return wrap;
   }
   function build(apps, price) {
     clear(card);
@@ -61,6 +83,7 @@
     if (price) {
       card.appendChild(el("p", { text: "Current price " + money(price.priceCents) + "/month · admitted " + price.admittedCount + " · gate " + (price.gateOn ? "ON" : "OFF") }));
       var c = price.config || {};
+      if (price.usdc) card.appendChild(el("p", { class: "muted", text: "USDC on Base: " + (price.usdc.ready ? "open" : "coming soon (Safe address not set yet)") + "." }));
       card.appendChild(el("p", { class: "muted", text: "Start " + money(c.startCents) + ", +" + money(c.stepCents) + " per admitted member, ceiling " + (c.ceilingCents === null ? "none" : money(c.ceilingCents)) + (c.placeholder ? " (PLACEHOLDER numbers, not agreed yet)" : "") + ". The price only goes down when you set it here." }));
       var input = el("input", { type: "text", inputmode: "decimal", placeholder: "New price in dollars, e.g. 33", "aria-label": "New price in dollars" });
       var set = el("button", { type: "button", text: "Set price" });

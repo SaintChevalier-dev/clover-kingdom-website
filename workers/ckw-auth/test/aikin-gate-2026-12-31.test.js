@@ -311,7 +311,7 @@ test("the price only goes down by owner action; the ceiling caps the rise; every
 
 test("site: /gate/ page, /apply/ and /join/ go to it, llms.txt matches the real path, no direct membership payment link, owner screen exists", () => {
   const gate = repo("gate/index.html"), gjs = repo("gate/gate.js");
-  assert.match(gate, /<script src="\/gate\/gate\.js\?v=1"><\/script>/);
+  assert.match(gate, /<script src="\/gate\/gate\.js\?v=\d+"><\/script>/);
   assert.match(gjs, /\/api\/aikin\/apply/); assert.match(gjs, /\/auth\/billing\/checkout/);
   assert.match(gjs, /You're in\. You'll be added to AIKin by hand\./);
   assert.doesNotMatch(gate + gjs, /Jacob/);

@@ -28,3 +28,11 @@ button[disabled]{opacity:.55;cursor:wait}
 .providers{margin:10px 0}
 .loginrow{display:flex;gap:8px}
 .loginrow input{flex:1}
+.usdc{border-top:1px solid #3b3150;margin-top:26px;padding-top:6px}
+.warn{border-left:3px solid #e0a34a;padding:6px 12px;margin:14px 0;background:rgba(224,163,74,.08);color:#f2d68b}
+.qr{width:196px;max-width:100%;background:#fff;padding:6px;border-radius:8px;margin:12px 0}
+.qr svg{display:block;width:100%;height:auto}
+.lbl{margin:10px 0 4px;font-size:.92em;color:#a99fbb}
+.addrrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+code.addr{font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:#0c0a12;border:1px solid #5b4d73;border-radius:8px;padding:8px 10px;flex:1;min-width:240px}
+.hint code{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}

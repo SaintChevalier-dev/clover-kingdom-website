@@ -99,3 +99,28 @@ Order matters: the Worker goes first, so the Join button is gated before the new
 - `cd workers/ckw-auth && node --test test/*.test.js`: 564 pass, 0 fail (552 existing + 12 new in `test/aikin-gate-2026-12-31.test.js`)
 - `node --test test/*.test.js test/*.test.mjs` (repo root): 416 pass, 0 fail. 3 offers tests were updated: the membership offer now points to `/gate/`, not the direct Payment Link.
 - `wrangler deploy --dry-run`: the bundle builds (559.72 KiB).
+
+
+## Pay with USDC on Base (second door, local build 2026-12-31, schema 0040)
+
+Stripe stays the main register. Next to the Stripe button, an approved applicant sees **Pay with USDC on Base**: the Safe address as text with a Copy button and a QR code (drawn in the browser by the vendored `gate/vendor/qrcode-generator-2.0.4.js`, MIT, no outside calls), the exact USDC amount for that seat, the warning "Send USDC on the Base network only. Other networks or tokens can be lost.", and the official USDC on Base contract for checking: `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` (from Circle, https://developers.circle.com/stablecoins/usdc-contract-addresses, checked 2026-12-31).
+
+After sending, the applicant pastes the transaction hash. It is saved against their application (`aikin_usdc_payments`) with a BaseScan link (`https://basescan.org/tx/<hash>`). The seat price is locked on the first report, like a Stripe quote. One hash can only be used once. `/owner/aikin/` shows each report with its BaseScan link and **Confirm USDC payment (mark paid)** / **Reject**. Confirm runs the same admission as a paid Stripe checkout (member number, price up one step, ledger row). Nothing is checked on-chain automatically in v1.
+
+**Later step:** automatic on-chain verification (read the Base transaction receipt, check it is a USDC transfer from the official contract to the Safe for at least the seat amount, then admit). Until then every USDC payment is checked by hand.
+
+| Var | Value in this build | Meaning |
+|---|---|---|
+| `AIKIN_SAFE_ADDRESS` | `0xSAFE_ADDRESS_PENDING` | **PLACEHOLDER.** The Safe that receives USDC. While it is not a real `0x` + 40 hex address, the USDC option shows "coming soon" and reports are refused. |
+
+Routes: `POST /api/aikin/usdc-tx` (approved applicant, signed in), `POST /api/owner/aikin/usdc` (owner: `{ id, decision: "confirm" | "reject" }`). `GET /api/aikin/gate` adds `usdc` for an approved applicant only. If 0040 is not applied yet, the gate still works and reports answer 503.
+
+### USDC steps (each needs a TYPED YES; nothing here has been done)
+
+1. **Set the Safe address.** Put the real Safe address in `wrangler.toml`: `AIKIN_SAFE_ADDRESS = "0x…"`. Check it character by character against the Safe itself, and that the Safe is on **Base**. Do this before the Worker deploy (step 3 above), or redeploy after.
+2. **TYPED YES** Apply **only** migration 0040, after 0039 (never a plain apply-all):
+   `env -u CF_API_TOKEN -u CLOUDFLARE_API_TOKEN npx wrangler d1 execute ckw-members --remote --file=migrations/0040_aikin_usdc_payments.sql`
+   Check it: `env -u CF_API_TOKEN -u CLOUDFLARE_API_TOKEN npx wrangler d1 execute ckw-members --remote --command "SELECT name FROM sqlite_master WHERE name LIKE 'aikin_usdc%'"` (1 table, 1 index).
+3. Deploy the Worker and publish the static site as in the deploy steps above (the static site now also ships `gate/vendor/`).
+4. **Test a $1 USDC payment.** Use a test application approved on `/owner/aikin/`. For the test, set the price to $1 with **Set price** on `/owner/aikin/` (or use a seat quoted at $1). On `/gate/`, open **Pay with USDC on Base**, scan the QR or copy the address, and send **1 USDC on Base** to the Safe. Paste the transaction hash. On `/owner/aikin/`, open the BaseScan link, check it is USDC (contract `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`) to the Safe for the right amount, then press **Confirm USDC payment (mark paid)**. The application shows admitted with a member number, and the ledger gets an `admitted` row. Set the price back afterwards if it was changed for the test.
+5. Rollback for USDC only: set `AIKIN_SAFE_ADDRESS = "0xSAFE_ADDRESS_PENDING"` and redeploy. The option goes back to "coming soon". 0040's table can stay.

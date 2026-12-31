@@ -19,7 +19,11 @@
     already_admitted: "You're already in.",
     missing_stripe_key: "Checkout isn't open yet. Try again later.",
     live_charges_disabled: "Checkout isn't open yet. Try again later.",
-    aikin_product_unavailable: "Checkout isn't open yet. Try again later."
+    aikin_product_unavailable: "Checkout isn't open yet. Try again later.",
+    bad_tx_hash: "That doesn't look like a transaction hash. It starts with 0x and is 66 characters long.",
+    tx_already_used: "That transaction hash was already used for another seat.",
+    usdc_coming_soon: "Paying with USDC is coming soon.",
+    already_confirmed: "This payment is already confirmed."
   };
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -123,6 +127,77 @@
     });
     card.appendChild(pay);
     card.appendChild(status);
+    if (v.usdc) usdcView(v.usdc);
+  }
+  // Second door: pay the seat price in USDC on Base, straight to the Safe. Stripe stays the main way to pay.
+  function qrInto(box, text) {
+    if (typeof qrcode !== "function") return;
+    try {
+      var q = qrcode(0, "M"); q.addData(text); q.make();
+      var doc = new DOMParser().parseFromString(q.createSvgTag({ cellSize: 4, margin: 16, scalable: true }), "image/svg+xml");
+      var svg = doc.documentElement;
+      if (!svg || svg.nodeName.toLowerCase() !== "svg") return;
+      svg.removeAttribute("width"); svg.removeAttribute("height");
+      svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR code of the Safe address");
+      box.appendChild(document.importNode(svg, true));
+    } catch (_) {}
+  }
+  function usdcView(u) {
+    var box = el("section", { class: "usdc", "aria-labelledby": "usdc-h" });
+    box.appendChild(el("h2", { id: "usdc-h", text: "Pay with USDC on Base" }));
+    if (!u.ready) {
+      box.appendChild(el("p", { class: "muted", text: "Coming soon. For now, pay with the button above." }));
+      card.appendChild(box);
+      return;
+    }
+    box.appendChild(el("p", { text: "Or send the seat price in USDC on Base, straight to the Safe." }));
+    box.appendChild(el("p", { class: "price", text: u.amountLabel }));
+    box.appendChild(el("p", { class: "warn", text: u.warning || "Send USDC on the Base network only. Other networks or tokens can be lost." }));
+    var qr = el("div", { class: "qr" });
+    qrInto(qr, u.safeAddress);
+    if (qr.firstChild) box.appendChild(qr);
+    box.appendChild(el("p", { class: "lbl", text: "Safe address" }));
+    var copy = el("button", { type: "button", class: "secondary", text: "Copy" });
+    var addr = el("code", { class: "addr", text: u.safeAddress });
+    copy.addEventListener("click", function () {
+      var done = function () { copy.textContent = "Copied"; setTimeout(function () { copy.textContent = "Copy"; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u.safeAddress).then(done, function () { selectText(addr); });
+      else selectText(addr);
+    });
+    box.appendChild(el("div", { class: "addrrow" }, [addr, copy]));
+    box.appendChild(el("p", { class: "hint", text: "USDC on Base contract (for checking): " }, [el("code", { text: u.usdcContract })]));
+
+    var rep = u.report;
+    var state = el("p", { role: "status" });
+    if (rep) showReport(state, rep);
+    var input = el("input", { id: "usdc-tx", type: "text", maxlength: "80", autocomplete: "off", spellcheck: "false", placeholder: "0x…" });
+    if (rep && rep.status !== "rejected") input.value = rep.txHash;
+    var send = el("button", { type: "submit", class: "secondary", text: rep && rep.status !== "rejected" ? "Update transaction hash" : "Send transaction hash" });
+    var form = el("form", { novalidate: "novalidate" }, [
+      el("div", { class: "field" }, [el("label", { for: "usdc-tx", text: "After sending, paste your transaction hash here" }), input]),
+      send, state
+    ]);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      send.disabled = true; state.textContent = "Saving…"; state.className = "";
+      api("POST", "/api/aikin/usdc-tx", { txHash: input.value }).then(function (r) {
+        send.disabled = false;
+        if (r.status === 200 && r.body && r.body.ok) { showReport(state, r.body.report); send.textContent = "Update transaction hash"; return; }
+        state.textContent = errText(r.body); state.className = "err";
+      }, function () { send.disabled = false; state.textContent = ERRORS.gate_unavailable; state.className = "err"; });
+    });
+    box.appendChild(form);
+    card.appendChild(box);
+  }
+  function showReport(state, rep) {
+    clear(state);
+    state.className = rep.status === "rejected" ? "err" : "ok";
+    var msg = rep.status === "confirmed" ? "Payment confirmed. " : rep.status === "rejected" ? "That transaction couldn't be matched. Check it and paste the hash again. " : "Got it. Your payment is being checked by hand. ";
+    state.appendChild(document.createTextNode(msg));
+    state.appendChild(el("a", { href: "https://basescan.org/tx/" + encodeURIComponent(rep.txHash), target: "_blank", rel: "noopener noreferrer", text: "View on BaseScan" }));
+  }
+  function selectText(n) {
+    try { var r = document.createRange(); r.selectNodeContents(n); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } catch (_) {}
   }
   function render(v, why) {
     head();
