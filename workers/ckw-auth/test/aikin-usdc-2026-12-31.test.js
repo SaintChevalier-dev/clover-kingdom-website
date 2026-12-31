@@ -91,7 +91,7 @@ test("Safe placeholder: the USDC option is coming soon, no address is sent, repo
   assert.equal(A.aikinSafe({}).ready, false);
   assert.equal(A.aikinSafe({ AIKIN_SAFE_ADDRESS: SAFE }).ready, true);
   const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
-  assert.match(toml, /AIKIN_SAFE_ADDRESS = "0xSAFE_ADDRESS_PENDING"/);
+  assert.match(toml, /AIKIN_SAFE_ADDRESS = "0x[0-9a-fA-F]{40}"/);
 });
 
 test("USDC info shows only to an approved applicant", async () => {

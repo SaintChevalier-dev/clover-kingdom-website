@@ -31,9 +31,9 @@ AIKIN_PRICE_CONFIRMED = ""
 # Owner email for new applications (saint@cloverkingdom.net): sent only when BOTH are set: CKW_EMAIL_PROVIDER = "resend" and AIKIN_OWNER_NOTIFY = "on".
 CKW_EMAIL_PROVIDER = "dev_log"
 AIKIN_OWNER_NOTIFY = "off"
-# "Pay with USDC on Base" (schema 0040): the Safe that receives USDC. PLACEHOLDER until the real Safe address is filled in;
+# "Pay with USDC on Base" (schema 0040): receiving wallet = Jacob's Phantom Base address (given 2026-12-31 11:38 AM CT); the Safe is a later upgrade.
 # while it is the placeholder, the USDC option on /gate/ shows "coming soon" and can't be used. Stripe stays the main register.
-AIKIN_SAFE_ADDRESS = "0xSAFE_ADDRESS_PENDING"
+AIKIN_SAFE_ADDRESS = "0xCb17Cb4bf22ED65c5081c352d6ec6b8436d27BD1"
 # STRIPE_PRICE_ID_TEST is required for test-mode checkout (never use the live price with a test key).
 # Live catalog price (used only with a live key after go-live): price_1UgzW4Fk3QjSH3ekTmwqlaEs
 # Secrets (never commit). Put these with the secure form / wrangler secret put, never in this file:
