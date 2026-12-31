@@ -2,36 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-7a0395e47cd8",
-      "target": "github",
-      "title": "Point Sage pages at base.js v 78 so the dictation fix…",
-      "ts": "2026-12-24T09:44:44-06:00"
-    },
-    {
-      "id": "commit-3e637bdc74aa",
-      "target": "github",
-      "title": "Keep Sage dictation listening through pauses until the…",
-      "ts": "2026-12-24T10:52:57-06:00"
-    },
-    {
-      "id": "commit-33437de5fe0a",
-      "target": "github",
-      "title": "Show Manage membership only to guests and logged-in…",
-      "ts": "2026-12-24T11:26:40-06:00"
-    },
-    {
-      "id": "commit-b5f8fb957584",
-      "target": "github",
-      "title": "STAGED DRAFT: Essence member plumbing, steps 3-5…",
-      "ts": "2026-12-25T04:26:06-06:00"
-    },
-    {
-      "id": "commit-5de10be274bf",
-      "target": "github",
-      "title": "LOCAL ONLY: ess_events migration 0027, Stripe…",
-      "ts": "2026-12-25T04:41:17-06:00"
-    },
-    {
       "id": "commit-73b095edf2dd",
       "target": "github",
       "title": "STAGED DRAFT: logged-in unpaid tier stays in the first…",
@@ -300,6 +270,36 @@
       "target": "github",
       "title": "Add Job-First Shopping OS UI, WWW safety badges,…",
       "ts": "2026-12-29T14:02:07-06:00"
+    },
+    {
+      "id": "commit-f20fdc9001b3",
+      "target": "github",
+      "title": "AIKin members-only gate (local, not pushed, not…",
+      "ts": "2026-12-31T08:00:13-06:00"
+    },
+    {
+      "id": "commit-667cfd377c90",
+      "target": "github",
+      "title": "AIKin gate: Pay with USDC on Base as a second door…",
+      "ts": "2026-12-31T11:22:13-06:00"
+    },
+    {
+      "id": "commit-516a1a271c45",
+      "target": "github",
+      "title": "AIKin USDC: receiving wallet Phantom Base 0xCb17 7BD1…",
+      "ts": "2026-12-31T11:39:50-06:00"
+    },
+    {
+      "id": "commit-dc9283623c36",
+      "target": "github",
+      "title": "AIKin USDC: one confirmed payment grants the seat for…",
+      "ts": "2026-12-31T13:18:35-06:00"
+    },
+    {
+      "id": "commit-5c204ef53fb9",
+      "target": "github",
+      "title": "AIKin USDC: gate and owner copy say receiving wallet…",
+      "ts": "2026-12-31T15:08:26-06:00"
     }
   ]
 }
