@@ -20,7 +20,7 @@ const LIVE_URLS = [
   "https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09",
   "https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a",
   "https://buy.stripe.com/aFafZh2zg6i48Js1wWbsc0d",
-  "https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c",
+  "https://cloverkingdom.net/gate/",
 ];
 
 function d1(db) {

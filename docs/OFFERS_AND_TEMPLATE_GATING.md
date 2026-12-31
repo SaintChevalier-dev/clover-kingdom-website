@@ -16,7 +16,7 @@ Seven live Scroll doors stay exactly as they are today:
 4. Guided Job Bot Setup — $97 one-time — `https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08`
 5. Tek Tribe Done-for-you — $297 one-time — `https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09`
 6. Tek Tribe Roster — $897 one-time — `https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a`
-7. Clover Kingdom Membership — $33/month — `https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c`, and also `POST /auth/billing/checkout`
+7. Clover Kingdom Membership — $33/month to start, by application only (AIKin gate, 2026-12-31) — `https://cloverkingdom.net/gate/` (the old direct Payment Link must be deactivated in Stripe so nobody skips the Gate), and also `POST /auth/billing/checkout`
 
 Four Grok Bot archetype templates are staged, not live:
 

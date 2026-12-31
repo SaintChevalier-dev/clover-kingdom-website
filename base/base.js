@@ -253,7 +253,7 @@ if (loginOptions) {
     if (e.key === "Escape") closeLoginOptions();
   });
 }
-const LOGIN_WHY = { failed: "Login did not finish. Please try again.", not_member: "You need to be in the Clover Kingdom Discord to log in.", email_sent: "Check your email (and your Junk folder) for a login link. Open it in this browser. It works once and expires in 15 minutes.", ok: "" };
+const LOGIN_WHY = { failed: "Login did not finish. Please try again.", not_member: "You need to be in the Clover Kingdom Discord to log in.", email_sent: "Check your email (and your Junk folder) for a login link. Open it in this browser. It works once and expires in 15 minutes.", x_unavailable: "X login isn't available yet. Log in with Email, GitHub or Discord.", ok: "" };
 let hashWhy = null;
 const isMe = (h) => /^#\/me(\?|$)/.test(h);
 /* 2026-12-23 (owner): the old classic website is deleted; the Webverse is the only site. Old /#/... links now stay on the
@@ -273,6 +273,14 @@ if (location.pathname === "/" && location.hash.startsWith("#/") && isMe(location
 }
 const why = new URLSearchParams(location.search).get("login") || hashWhy;
 if (why) history.replaceState(null, "", location.pathname + location.hash);
+/* AIKin gate (2026-12-31): a login started on /gate/ comes back to /gate/ (one use, within 30 minutes). */
+if (why === "ok") {
+  try {
+    const after = JSON.parse(localStorage.getItem("ck_after_login") || "null");
+    localStorage.removeItem("ck_after_login");
+    if (after && after.path === "/gate/" && Date.now() - after.t < 30 * 60 * 1000) location.replace("/gate/");
+  } catch (_) {}
+}
 
 const hasLogin = !!(loginBtn && logoutBtn);
 /* Sage is the only public door: the page links to the rest of the site show only after login. Privacy stays public. */
@@ -843,6 +851,14 @@ function showSignedIn(me) {
   setGuestChrome();
   setMembershipChrome(me);
 }
+/* X login door (2026-12-31): the X button stays hidden unless the auth Worker says an X client is configured, so a press
+   never bounces back silently with login=x_unavailable. */
+(function xLoginDoor() {
+  const x = document.getElementById("login-x");
+  if (!x) return;
+  fetch(CKW_AUTH + "/api/login-providers", { credentials: "omit", cache: "no-store" })
+    .then((r) => r.json()).then((p) => { x.hidden = !(p && p.x === true); }).catch(() => { x.hidden = true; });
+})();
 function checkLogin() {
   fetch(CKW_AUTH + "/api/me?quiet=1", { credentials: "include" })
     .then((r) => r.json().catch(() => null))
@@ -932,6 +948,9 @@ async function startCheckout() {
   const { r, data } = await postBilling("/auth/billing/checkout", { returnTo: "/" });
   if (data && data.url && stripeHostOk(data.url, "checkout")) { location.href = data.url; return; }
   const err = data && data.error;
+  /* AIKin gate (2026-12-31): membership is by application. Not yet approved -> the Gate (apply, Saint Chevalier approves, then pay). */
+  if (err === "aikin_gate_required") { setMembershipNote("Membership is by application. Taking you to the Gate…"); location.href = "/gate/"; return; }
+  if (err === "already_admitted") { setMembershipNote("You're in. You'll be added to AIKin by hand."); return; }
   if (err === "already_active") setMembershipNote("You're already a member.");
   else if (err === "missing_stripe_key" || err === "live_charges_disabled" || err === "missing_price_id" || r.status === 503) {
     setMembershipNote("Membership checkout isn't open yet.");
@@ -960,7 +979,7 @@ async function syncBillingReturn() {
   if (data && (data.membershipPaid || data.webverse)) {
     if (session) { session.membershipPaid = true; session.webverse = true; }
     setMembershipChrome(session || { signedIn: true, membershipPaid: true, webverse: true });
-    setMembershipNote("Your membership is active. Welcome in.");
+    setMembershipNote("You're in. You'll be added to AIKin by hand.");
     /* Post-checkout refresh (2026-12-13): re-read /api/me right away so the top bar flips to the Member view (Manage membership shown,
        Log in / Become a member hidden) without a manual reload, then drop ?billing=success&session_id from the address bar. */
     await rehydrateMe();

@@ -81,10 +81,10 @@ export const KINGDOM_OFFERS = Object.freeze([
   }),
   Object.freeze({
     id: "membership", name: "Clover Kingdom Membership",
-    summary: "Membership is $33 a month. Signed-in checkout also runs through the auth billing door.",
+    summary: "Membership is by application: apply at the Gate, Saint Chevalier approves, then you pay the current price.",
     kind: "membership", billing: "subscription", interval: "month",
     priceCents: 3300, priceLabel: "$33/month",
-    buyUrl: "https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c",
+    buyUrl: "https://cloverkingdom.net/gate/",
     checkoutPath: "/auth/billing/checkout",
     state: "live", freeAccess: false,
   }),

@@ -14,7 +14,7 @@ const LIVE_DOORS = [
   ["guided", "https://buy.stripe.com/14AfZh8XE6i4bVEfnMbsc08", "$97"],
   ["done-for-you", "https://buy.stripe.com/fZu8wP3Dk5e00cWejIbsc09", "$297"],
   ["roster", "https://buy.stripe.com/7sY8wP2zgdKwf7Qa3sbsc0a", "$897"],
-  ["membership", "https://buy.stripe.com/9B64gzddUbCo7Fo2B0bsc0c", "$33/month"],
+  ["membership", "https://cloverkingdom.net/gate/", "$33/month"],
 ];
 const TEMPLATES = [
   "grok_bot_template_sage",

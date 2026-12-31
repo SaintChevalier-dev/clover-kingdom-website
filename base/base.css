@@ -435,3 +435,6 @@ body.sage-open .doors, body.ckw-chat-open .doors { visibility: hidden; }
 .ckw-hint-close { position: absolute; top: 4px; right: 6px; background: none; border: 0; color: #f1e3c4; font-size: 20px; cursor: pointer; }
 body.sage-globe .ckw-first-hint, body.ckw-chat-open .ckw-first-hint { display: none; }
 @media (max-width: 600px) { .ckw-first-hint { bottom: 96px; font-size: 13px; } .ckw-hint-chip img { width: 32px; height: 32px; } }
+
+/* 2026-12-31 X login door: hidden until the auth Worker reports an X client (see xLoginDoor in base.js). */
+#login-x[hidden]{display:none !important}
