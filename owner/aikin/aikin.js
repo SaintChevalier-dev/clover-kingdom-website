@@ -83,7 +83,7 @@
     if (price) {
       card.appendChild(el("p", { text: "Current price " + money(price.priceCents) + "/month · admitted " + price.admittedCount + " · gate " + (price.gateOn ? "ON" : "OFF") }));
       var c = price.config || {};
-      if (price.usdc) card.appendChild(el("p", { class: "muted", text: "USDC on Base: " + (price.usdc.ready ? "open" : "coming soon (Safe address not set yet)") + "." }));
+      if (price.usdc) card.appendChild(el("p", { class: "muted", text: "USDC on Base: " + (price.usdc.ready ? "open" : "coming soon (receiving wallet not set yet)") + "." }));
       card.appendChild(el("p", { class: "muted", text: "Start " + money(c.startCents) + ", +" + money(c.stepCents) + " per admitted member, ceiling " + (c.ceilingCents === null ? "none" : money(c.ceilingCents)) + (c.placeholder ? " (PLACEHOLDER numbers, not agreed yet)" : "") + ". The price only goes down when you set it here." }));
       var input = el("input", { type: "text", inputmode: "decimal", placeholder: "New price in dollars, e.g. 33", "aria-label": "New price in dollars" });
       var set = el("button", { type: "button", text: "Set price" });

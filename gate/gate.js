@@ -129,7 +129,7 @@
     card.appendChild(status);
     if (v.usdc) usdcView(v.usdc);
   }
-  // Second door: pay the seat price in USDC on Base, straight to the Safe. Stripe stays the main way to pay.
+  // Second door: pay the seat price in USDC on Base, straight to the receiving wallet. Stripe stays the main way to pay.
   function qrInto(box, text) {
     if (typeof qrcode !== "function") return;
     try {
@@ -138,7 +138,7 @@
       var svg = doc.documentElement;
       if (!svg || svg.nodeName.toLowerCase() !== "svg") return;
       svg.removeAttribute("width"); svg.removeAttribute("height");
-      svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR code of the Safe address");
+      svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR code of the receiving wallet");
       box.appendChild(document.importNode(svg, true));
     } catch (_) {}
   }
@@ -150,13 +150,13 @@
       card.appendChild(box);
       return;
     }
-    box.appendChild(el("p", { text: "Or send the seat price in USDC on Base, straight to the Safe." }));
+    box.appendChild(el("p", { text: "Or send the seat price in USDC on Base, straight to the receiving wallet." }));
     box.appendChild(el("p", { class: "price", text: u.amountLabel }));
     box.appendChild(el("p", { class: "warn", text: u.warning || "Send USDC on the Base network only. Other networks or tokens can be lost." }));
     var qr = el("div", { class: "qr" });
     qrInto(qr, u.safeAddress);
     if (qr.firstChild) box.appendChild(qr);
-    box.appendChild(el("p", { class: "lbl", text: "Safe address" }));
+    box.appendChild(el("p", { class: "lbl", text: "Receiving wallet (Base)" }));
     var copy = el("button", { type: "button", class: "secondary", text: "Copy" });
     var addr = el("code", { class: "addr", text: u.safeAddress });
     copy.addEventListener("click", function () {
