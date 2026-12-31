@@ -8,7 +8,7 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function clear(n) { while (n && n.firstChild) n.removeChild(n.firstChild); }
   function get(path) {
-    return fetch(AUTH + path, { method: "GET", credentials: "include", cache: "no-store" })
+    return fetch(AUTH + path, { method: "GET", credentials: "include", cache: "no-store", headers: { "X-CKW-Room": "vault" } })
       .then(function (r) { return r.json().catch(function () { return null; }); })
       .catch(function () { return null; });
   }
@@ -127,7 +127,7 @@
     cards_table_not_ready: "Kingdom Cards storage is not ready yet. Nothing was changed.", rate_limited: "Too many changes at once. Wait a minute and try again." };
   function feedback(msg, bad) { var f = $("dg-cards-feedback"); if (!f) return; f.textContent = msg || ""; f.className = "dg-cards-feedback" + (bad ? " dg-cards-feedback-bad" : ""); }
   function send(method, path, body) {
-    var o = { method: method, credentials: "include", cache: "no-store", headers: {} };
+    var o = { method: method, credentials: "include", cache: "no-store", headers: { "X-CKW-Room": "vault" } };
     if (body) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(body); }
     return fetch(AUTH + path, o).then(function (r) {
       return r.json().catch(function () { return null; }).then(function (b) { return { status: r.status, ok: r.ok, body: b }; });
@@ -276,6 +276,12 @@
     var btn = $("dg-refresh"); if (btn) btn.addEventListener("click", readAll);
     wireCards();
     readAll();
+  }
+  // Vault door: tell the server this login session left the Vault when the page closes (best effort).
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("pagehide", function () {
+      try { fetch(AUTH + "/api/vault/leave", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: "{}" }).catch(function () {}); } catch (_) {}
+    });
   }
   if (document.documentElement.getAttribute("data-dragon-gate") === "open") start();
   else document.addEventListener("ckw:dragon-open", start, { once: true });

@@ -67,7 +67,7 @@ async function runGate(me, opts = {}) {
   const ctx = { window: { CKWDragonRoom: D }, document: doc, CustomEvent: function () {},
     location: { replace: (u) => { calls.replace = u; }, search: "" },
     sessionStorage: { setItem: (k, v) => { calls.store[k] = v; } },
-    fetch: (u, o) => { calls.fetched.push([u, o && o.method]); return opts.fail ? Promise.reject(new Error("offline")) : Promise.resolve({ json: () => opts.badJson ? Promise.reject(new Error("x")) : Promise.resolve(me) }); } };
+    fetch: (u, o) => { calls.fetched.push([u, o && o.method]); if (String(u).indexOf("/api/vault/enter") >= 0) return opts.vaultFail ? Promise.reject(new Error("offline")) : Promise.resolve({ ok: !opts.vaultRefused, json: () => Promise.resolve(opts.vaultRefused ? { ok: false, open: false } : { ok: true, open: true }) }); return opts.fail ? Promise.reject(new Error("offline")) : Promise.resolve({ json: () => opts.badJson ? Promise.reject(new Error("x")) : Promise.resolve(me) }); } };
   vm.createContext(ctx);
   vm.runInContext(read("dragon/gate.js"), ctx);
   onReady();
@@ -79,7 +79,7 @@ async function runGate(me, opts = {}) {
 test("gate: the owner stays and the room is shown; the gate reads /api/me?quiet=1 with GET only", async () => {
   const c = await runGate({ signedIn: true, isOwner: true });
   assert.equal(c.replace, null); assert.equal(c.roomShown, true); assert.equal(c.gate, "open");
-  assert.deepEqual(c.fetched, [["https://auth.cloverkingdom.net/api/me?quiet=1", undefined]]);
+  assert.deepEqual(c.fetched, [["https://auth.cloverkingdom.net/api/me?quiet=1", undefined], ["https://auth.cloverkingdom.net/api/vault/enter", "POST"]]);
 });
 
 test("gate: a paid Member, Moderator and Admin stay and the room is shown", async () => {
@@ -153,14 +153,17 @@ test("money doors: live non-template offers with an https buy.stripe.com link on
 test("writes only the member's own Kingdom Cards: reads are GET; the only write methods are the card POST, PATCH and DELETE", () => {
   for (const f of ["dragon/dragon.js", "dragon/gate.js", "dragon/room.js"]) {
     const s = read(f);
-    if (f !== "dragon/room.js") assert.doesNotMatch(s, /method:\s*"(POST|PUT|PATCH|DELETE)"|"POST"|"PATCH"|"DELETE"|"PUT"/, f);
+    // Vault door (draft 2026-12-31): the gate may POST /api/vault/enter and the room may POST /api/vault/leave. Nothing else is written.
+    const noVault = s.replace(/\/api\/vault\/enter", \{ method: "POST"/g, "").replace(/\/api\/vault\/(enter|leave)/g, "");
+    if (f === "dragon/gate.js") assert.doesNotMatch(noVault, /method:\s*"(POST|PUT|PATCH|DELETE)"|"POST"|"PATCH"|"DELETE"|"PUT"/, f);
+    if (f === "dragon/dragon.js") assert.doesNotMatch(s, /method:\s*"(POST|PUT|PATCH|DELETE)"|"POST"|"PATCH"|"DELETE"|"PUT"/, f);
     assert.doesNotMatch(s, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage/, f);
   }
   const room = read("dragon/room.js");
   assert.deepEqual([...room.matchAll(/get\("([^"]+)"\)/g)].map((m) => m[1]), ["/api/cards/me", "/api/ess/me", "/api/calendar/posts", "/api/offers", "/api/cards/me"]);
-  assert.match(room, /method: "GET", credentials: "include", cache: "no-store"/);
+  assert.match(room, /method: "GET", credentials: "include", cache: "no-store", headers: \{ "X-CKW-Room": "vault" \}/);
   const roomWrites = read("dragon/room.js");
-  assert.deepEqual([...new Set([...room.matchAll(/"(POST|PUT|PATCH|DELETE)"/g)].map((m) => m[1]))].sort(), ["DELETE", "PATCH", "POST"]);
+  assert.deepEqual([...new Set([...room.replace(/\/api\/vault\/leave/g, "").matchAll(/"(POST|PUT|PATCH|DELETE)"/g)].map((m) => m[1]))].sort(), ["DELETE", "PATCH", "POST"]);
   assert.match(roomWrites, /send\(id \? "PATCH" : "POST", id \? "\/api\/cards\/me\/" \+ encodeURIComponent\(id\) : "\/api\/cards\/me", b\)/);
   assert.match(roomWrites, /send\("DELETE", "\/api\/cards\/me\/" \+ encodeURIComponent\(id\)\)/);
   assert.doesNotMatch(roomWrites, /send\([^)]*\/api\/ess/, "the ESS bank is never written");
@@ -640,4 +643,16 @@ test("Knight 2026-12-28 gate: a revoked session is sent back to / and the room s
 test("Knight 2026-12-28: DRAGON access stays the Dec 27 owner-directed member draft (owner, Admin, Moderator, paid Member); owner-only vs Members is an owner decision", () => {
   assert.equal(D.accessDecision({ signedIn: true, membershipPaid: true }).allowed, true);
   assert.match(read("dragon/dragon.js"), /from the owner at 10:11 PM CT: a member should be able to go to DRAGON's room/);
+});
+
+test("Vault door: the room opens only after POST /api/vault/enter answers ok; a refusal or an error keeps it shut", async () => {
+  const ok = await runGate({ signedIn: true, isOwner: true });
+  assert.equal(ok.roomShown, true);
+  for (const opts of [{ vaultRefused: true }, { vaultFail: true }]) {
+    const c = await runGate({ signedIn: true, isOwner: true }, opts);
+    assert.equal(c.replace, "/?roomNotice=dragon", JSON.stringify(opts));
+    assert.equal(c.roomShown, false);
+  }
+  const guest = await runGate({ signedIn: false });
+  assert.equal(guest.fetched.length, 1, "a refused visitor never asks to enter the Vault");
 });
