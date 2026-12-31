@@ -200,3 +200,69 @@ test("site: USDC option copy, vendored QR library, no outside QR calls, no Jacob
   const ojs = repo("owner/aikin/aikin.js");
   assert.match(ojs, /\/api\/owner\/aikin\/usdc/); assert.match(ojs, /basescan\.org\/tx\//);
 });
+
+// ---- One USDC payment = one month of the seat (Jacob, 2026-12-31 1:11 PM CT) ----
+import { oneMonthAfter } from "../usdc-month.js";
+const me = async (env, tok) => (await call(env, "GET", "/api/me", { tok })).json();
+
+test("one month later: same day next month, clamped to the month end (UTC)", () => {
+  assert.equal(oneMonthAfter("2026-12-31T19:11:00.000Z"), "2027-01-31T19:11:00.000Z");
+  assert.equal(oneMonthAfter("2027-01-31T10:00:00.000Z"), "2027-02-28T10:00:00.000Z");
+  assert.equal(oneMonthAfter("2028-01-31T10:00:00.000Z"), "2028-02-29T10:00:00.000Z");
+  assert.equal(oneMonthAfter("2026-11-15T00:00:00.000Z"), "2026-12-15T00:00:00.000Z");
+});
+
+test("owner confirms USDC: the seat is granted for exactly one month, then ends by itself", async () => {
+  const { db, env } = makeEnv({ AIKIN_SAFE_ADDRESS: SAFE });
+  const { tok, id, o } = await approvedApplicant(db, env, "gh:420");
+  assert.equal((await me(env, tok)).membershipPaid, false);
+  await call(env, "POST", "/api/aikin/usdc-tx", { tok, body: { txHash: H1 } });
+  const before = Date.now();
+  const c = await call(env, "POST", "/api/owner/aikin/usdc", { tok: o, body: { id, decision: "confirm" } });
+  assert.equal(c.status, 200);
+  const cj = await c.json();
+  const b = db.prepare("SELECT status, stripe_subscription_id, price_id, current_period_end FROM member_billing WHERE member_key = 'gh:420'").get();
+  assert.equal(b.status, "active");
+  assert.equal(b.stripe_subscription_id, "usdc:" + id);
+  const end = Date.parse(b.current_period_end);
+  assert.ok(end >= Date.parse(oneMonthAfter(new Date(before).toISOString())) - 1000, "at least one month");
+  assert.ok(end <= Date.parse(oneMonthAfter(new Date(Date.now()).toISOString())) + 1000, "no more than one month");
+  assert.equal(cj.paidUntil, b.current_period_end);
+  const m = db.prepare("SELECT paid, seat_key_hash, seat_key_source FROM members WHERE discord_id = 'gh:420'").get();
+  assert.equal(m.paid, 1); assert.ok(m.seat_key_hash); assert.equal(m.seat_key_source, "usdc:" + id);
+  const now = await me(env, tok);
+  assert.equal(now.membershipPaid, true); assert.equal(now.libraryTier, "members"); assert.equal(now.paid, true);
+  assert.equal((await call(env, "GET", "/api/seat-key", { tok })).status, 200);
+
+  // Just before the end: still paid.
+  db.prepare("UPDATE member_billing SET current_period_end = ? WHERE member_key = 'gh:420'").run(new Date(Date.now() + 60e3).toISOString());
+  assert.equal((await me(env, tok)).membershipPaid, true);
+  // After the end: not paid anywhere, seat key opens nothing.
+  db.prepare("UPDATE member_billing SET current_period_end = ? WHERE member_key = 'gh:420'").run(new Date(Date.now() - 1000).toISOString());
+  const after = await me(env, tok);
+  assert.equal(after.membershipPaid, false); assert.equal(after.libraryTier, "public"); assert.equal(after.paid, false);
+  assert.equal(after.membershipStatus === "active", false);
+  assert.equal((await call(env, "GET", "/api/seat-key", { tok })).status, 402);
+});
+
+test("an ended USDC month does not block a Stripe checkout, and a live Stripe seat is never overwritten by USDC", async () => {
+  const { db, env } = makeEnv({ AIKIN_SAFE_ADDRESS: SAFE });
+  const { tok, id, o } = await approvedApplicant(db, env, "gh:421");
+  const t = new Date().toISOString();
+  db.prepare("INSERT INTO member_billing (member_key, stripe_customer_id, stripe_subscription_id, status, price_id, current_period_end, created_at, updated_at) VALUES ('gh:421', 'cus_421', 'sub_421', 'active', 'price_test_member', NULL, ?, ?)").run(t, t);
+  await call(env, "POST", "/api/aikin/usdc-tx", { tok, body: { txHash: H2 } });
+  const c = await call(env, "POST", "/api/owner/aikin/usdc", { tok: o, body: { id, decision: "confirm" } });
+  assert.equal(c.status, 200);
+  const b = db.prepare("SELECT status, stripe_subscription_id, stripe_customer_id FROM member_billing WHERE member_key = 'gh:421'").get();
+  assert.equal(b.stripe_subscription_id, "sub_421"); assert.equal(b.stripe_customer_id, "cus_421"); assert.equal(b.status, "active");
+});
+
+test("a Stripe member's access never depends on current_period_end", async () => {
+  const { db, env } = makeEnv({ AIKIN_SAFE_ADDRESS: SAFE });
+  const tok = await login(db, "gh:422");
+  const t = new Date().toISOString();
+  db.prepare("INSERT INTO member_billing (member_key, stripe_customer_id, stripe_subscription_id, status, price_id, current_period_end, created_at, updated_at) VALUES ('gh:422', 'cus_422', 'sub_422', 'active', 'price_test_member', ?, ?, ?)").run(new Date(Date.now() - 86400e3).toISOString(), t, t);
+  db.prepare("UPDATE members SET paid = 1 WHERE discord_id = 'gh:422'").run();
+  const v = await me(env, tok);
+  assert.equal(v.membershipPaid, true); assert.equal(v.paid, true);
+});

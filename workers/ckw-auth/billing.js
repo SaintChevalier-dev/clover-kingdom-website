@@ -11,6 +11,7 @@ import { cancelDuplicateSubscription, retryPendingCancels, revokeMember } from "
 import { recordPendingSale } from "./ess-pending-sale.js";
 import { settleItemCheckout, refundItemCheckout } from "./checkout.js";
 import { aikinPriceOk, aikinProductFor, admitFromStripeObject } from "./aikin-gate.js";
+import { billingRowPaidNow, usdcMonthOver, isUsdcBillingRow } from "./usdc-month.js";
 
 export const PAID_STATUSES = new Set(["active", "trialing"]);
 export const KNOWN_STATUSES = new Set([
@@ -253,9 +254,13 @@ export async function billingAcrossGroup(env, memberKey, opts = {}) {
   const accessRows = opts.accessOnly
     ? rows.filter((r) => isOwnerKey(r.member_key) === isOwnerKey(memberKey))
     : rows;
-  const paid = accessRows.find((r) => isPaidStatus(normalizeStatus(r.status)));
-  const own = accessRows.find((r) => r.member_key === memberKey);
-  return { row: paid || own || accessRows[0] || null, failed: false, blocked };
+  // USDC on Base (2026-12-31): a confirmed USDC payment is one month. Once its current_period_end has passed, that row
+  // no longer counts as paid and reads as canceled. Stripe rows are never changed by this.
+  const paid = accessRows.find((r) => billingRowPaidNow({ ...r, status: normalizeStatus(r.status) }));
+  let own = accessRows.find((r) => r.member_key === memberKey);
+  let row = paid || own || accessRows[0] || null;
+  if (!paid && row && usdcMonthOver(row)) row = { ...row, status: "canceled" };
+  return { row, failed: false, blocked };
 }
 
 export async function membershipByCustomer(env, customerId) {
@@ -468,7 +473,8 @@ async function billingFromSubscription(env, sub, memberKey, request, livemode, e
     if (tracked && isPaidStatus(normalizeStatus(tracked.status)) && tracked.stripe_subscription_id && tracked.stripe_subscription_id !== sub.id) {
       if (!isPaidStatus(status)) return { skipped: "other_subscription", tracked: tracked.stripe_subscription_id, subscription: sub.id };
       // Only a subscription that is still live on Stripe makes the new one a duplicate. A dead tracked one is replaced.
-      const cur = await request(env, "GET", "/v1/subscriptions/" + encodeURIComponent(tracked.stripe_subscription_id));
+      // A USDC month ("usdc:...") is not a Stripe subscription: a paid Stripe subscription replaces it.
+      const cur = isUsdcBillingRow(tracked) ? { error: "usdc_month", status: 404 } : await request(env, "GET", "/v1/subscriptions/" + encodeURIComponent(tracked.stripe_subscription_id));
       if (cur.error && cur.status !== 404) return { error: "subscription_lookup_failed", status: 503 };
       const curStatus = cur.error ? "canceled" : normalizeStatus(cur.data && cur.data.status);
       if (isPaidStatus(curStatus)) {

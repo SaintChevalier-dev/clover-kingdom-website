@@ -13,6 +13,7 @@
 // Mounted in index.js on branch webverse-p1-ready-on-main-2026-12-12 (2026-12-12). Not deployed. Migration 0010 is not applied anywhere.
 
 import { guestLockStatus } from "./penalties.js";
+import { usdcSeatEnded } from "./usdc-month.js";
 export const MEMBERSHIP_FEE = Object.freeze({ amountCents: 3300, currency: "usd", interval: "month" });
 export const PAID_STATUSES = new Set(["active", "trialing"]);
 export const SEAT_KEY_PREFIX = "cks1_";
@@ -123,9 +124,13 @@ function memberKeyOf(session) {
 
 export async function readLoginRow(env, memberKey) {
   if (!memberKey) return null;
-  return env.DB.prepare(
+  const row = await env.DB.prepare(
     "SELECT discord_id, display_name, is_si, blocked, " + LOGIN_ROW_SEAT_COLUMNS.join(", ") + " FROM members WHERE discord_id = ?"
   ).bind(memberKey).first();
+  // USDC on Base (2026-12-31): one USDC payment is one month. After that month ends, the login row reads as unpaid
+  // (seat key kept, opens nothing), unless something else paid is live. Stripe rows are never affected.
+  if (row && Number(row.paid) === 1 && await usdcSeatEnded(env, memberKey)) return { ...row, paid: 0, usdcMonthEnded: true };
+  return row;
 }
 
 const nowIso = () => new Date().toISOString();

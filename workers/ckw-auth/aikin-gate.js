@@ -1,3 +1,5 @@
+import { seatKeySecret, deriveSeatKey, hashSeatKey } from "./seat-key.js";
+import { USDC_SUB_PREFIX, USDC_PRICE_ID, isUsdcBillingRow, billingRowPaidNow, oneMonthAfter } from "./usdc-month.js";
 // AIKin members-only gate (local build 2026-12-31, schema 0039). Apply -> owner approves -> pay the current rising price
 // -> owner adds the person to the AIKin X group by hand. Nobody goes straight in.
 //
@@ -352,6 +354,55 @@ export async function reportUsdcTx(env, member, body) {
   return { ok: true, report: usdcPublic(await usdcRow(env, a.id)) };
 }
 
+// One confirmed USDC payment = one month of the seat (Jacob, 2026-12-31 1:11 PM CT), the same seat a paid Stripe
+// $33/month checkout grants: member_billing active, the login row paid, and the login row's one seat key.
+// The month runs from the owner's confirmation. A live Stripe subscription is never overwritten by a USDC month.
+async function grantUsdcMonth(env, memberKey, applicationId) {
+  const t = now();
+  const subId = USDC_SUB_PREFIX + applicationId;
+  let existing = null;
+  try { existing = await env.DB.prepare("SELECT member_key, stripe_subscription_id, status, current_period_end FROM member_billing WHERE member_key = ?").bind(memberKey).first(); }
+  catch (err) { if (!/no such table/i.test(String(err && err.message))) throw err; }
+  const liveStripe = existing && !isUsdcBillingRow(existing) && ["active", "trialing"].includes(String(existing.status || ""));
+  let paidUntil = null;
+  if (!liveStripe) {
+    // Renewal while a USDC month is still running adds the new month after the current end, never on top of lost days.
+    const running = existing && isUsdcBillingRow(existing) && billingRowPaidNow(existing) && Date.parse(existing.current_period_end) > Date.parse(t);
+    paidUntil = oneMonthAfter(running ? existing.current_period_end : t);
+    await env.DB.prepare(
+      "INSERT INTO member_billing (member_key, stripe_customer_id, stripe_subscription_id, status, price_id, current_period_end, created_at, updated_at) " +
+      "VALUES (?, NULL, ?, 'active', ?, ?, ?, ?) " +
+      "ON CONFLICT(member_key) DO UPDATE SET stripe_subscription_id = excluded.stripe_subscription_id, status = 'active', " +
+      "price_id = excluded.price_id, current_period_end = excluded.current_period_end, updated_at = excluded.updated_at"
+    ).bind(memberKey, subId, USDC_PRICE_ID, paidUntil, t, t).run();
+  }
+  // Login row: paid, and one seat key (kept if the row already has one, as a Stripe renewal keeps it).
+  let seat = "skipped";
+  try {
+    const row = await env.DB.prepare("SELECT discord_id, paid, seat_key_hash, seat_key_revoked_at, blocked FROM members WHERE discord_id = ?").bind(memberKey).first();
+    if (!row) seat = "no_login_row";
+    else if (row.seat_key_revoked_at) seat = "seat_key_revoked";
+    else if (Number(row.blocked) === 1) seat = "blocked";
+    else if (row.seat_key_hash) {
+      await env.DB.prepare("UPDATE members SET paid = 1, paid_at = COALESCE(paid_at, ?), updated_at = ? WHERE discord_id = ? AND seat_key_revoked_at IS NULL").bind(t, t, memberKey).run();
+      seat = "kept";
+    } else {
+      const secret = seatKeySecret(env);
+      if (!secret) seat = "missing_seat_key_secret";
+      else {
+        const keyHash = await hashSeatKey(await deriveSeatKey(secret, memberKey, subId));
+        await env.DB.prepare("UPDATE members SET paid = 1, paid_at = COALESCE(paid_at, ?), seat_key_hash = ?, seat_key_source = ?, seat_key_issued_at = ?, updated_at = ? WHERE discord_id = ? AND seat_key_hash IS NULL AND seat_key_revoked_at IS NULL")
+          .bind(t, keyHash, subId, t, t, memberKey).run();
+        seat = "issued";
+      }
+    }
+  } catch (err) {
+    if (!/no such column/i.test(String(err && err.message))) throw err;
+    seat = "seat_key_columns_missing";
+  }
+  return { paidUntil, keptStripe: !!liveStripe, seat };
+}
+
 // Owner: confirm (marks the seat paid through the same admission as Stripe: member number, price step, ledger row) or
 // reject (the applicant can paste another hash). Only an approved application can be confirmed.
 export async function ownerCheckUsdc(env, owner, body) {
@@ -375,8 +426,10 @@ export async function ownerCheckUsdc(env, owner, body) {
     admitted = await admit(env, { applicationId: a.id, memberKey: a.member_key, subscriptionId: null });
     if (!admitted || !admitted.ok) return { error: "not_open", status: 409 };
   }
+  // Grant one month of the seat before marking the report confirmed, so a failed grant leaves the report open to retry.
+  const month = await grantUsdcMonth(env, a.member_key, a.id);
   await env.DB.prepare("UPDATE aikin_usdc_payments SET status = 'confirmed', checked_at = ?, checked_by = ?, updated_at = ? WHERE application_id = ?").bind(t, owner.discord_id, t, id).run();
-  return { ok: true, id, usdcStatus: "confirmed", applicationStatus: "admitted", memberNumber: admitted ? admitted.memberNumber : null };
+  return { ok: true, id, usdcStatus: "confirmed", applicationStatus: "admitted", memberNumber: admitted ? admitted.memberNumber : null, paidUntil: month.paidUntil, seat: month.seat };
 }
 
 // Owner list: attach USDC reports (if the table exists) to the applications.
