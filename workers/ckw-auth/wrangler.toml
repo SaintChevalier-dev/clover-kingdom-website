@@ -19,6 +19,17 @@ PAID_LOGIN_GATE = "on"
 STRIPE_LIVE_CHARGES = "1"
 # Knight 2026-12-28: Paragon C:/D:/E: disk sizes are owner-only ("owner" | "members" | "everyone").
 PARAGON_CAPACITY_VISIBILITY = "owner"
+# Solana USDC checkout (2026-12-31): the Kingdom's own payment rail. Card checkout stays the fallback.
+# Public addresses only. No private key or seed is ever needed or stored: the Worker only reads the chain.
+# PLACEHOLDER below: replace with the real Kingdom wallet PUBLIC address before turning this on. Until then both routes answer 503 wallet_not_configured.
+KINGDOM_WALLET_ADDRESS = "PLACEHOLDER_SET_KINGDOM_WALLET_PUBLIC_ADDRESS"
+# devnet (default, test network) or mainnet-beta. Keep devnet until the owner switches.
+SOLANA_CLUSTER = "devnet"
+SOLANA_RPC_URL = "https://api.devnet.solana.com"
+# Devnet USDC mint. Mainnet USDC mint: EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
+USDC_MINT = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
+MEMBER_PRICE_USDC = "33"
+
 # STRIPE_PRICE_ID_TEST is required for test-mode checkout (never use the live price with a test key).
 # Live catalog price (used only with a live key after go-live): price_1UgzW4Fk3QjSH3ekTmwqlaEs
 # Secrets (never commit). Put these with the secure form / wrangler secret put, never in this file:
