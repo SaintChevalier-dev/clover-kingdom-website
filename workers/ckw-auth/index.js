@@ -13,6 +13,7 @@ import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { safeName, listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
 import { handleMemberRooms, MEMBER_ROOMS_NOTE } from "./member-rooms.js";
+import { handleSolanaPay } from "./solana-pay.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID, bindOwnerEnv } from "./owner-keys.js";
 import { handleSiBridge } from "./si-bridge.js";
 import { TIERS, STAFF_CODES, staffRankOf, siAccountFor, tierFromMe, logStaff, publicStaffLog, fullStaffLog, listRanks, listSiAccounts, grantRank, revokeRank, checkSiLogin, rankLevel } from "./ranks.js";
@@ -1247,6 +1248,11 @@ async function route(req, env) {
     r.headers.set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
     r.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
     return r;
+  }
+  // Solana USDC checkout, the Kingdom's own payment rail (solana-pay.js, schema update 0038). Signed-in only; card checkout stays the fallback.
+  if (url.pathname === "/api/pay/solana/start" || url.pathname === "/api/pay/solana/confirm") {
+    const out = await handleSolanaPay(env, req, url, { json, writeGuard });
+    if (out) return out;
   }
   if (k === "GET /auth/login" || k === "GET /auth/callback" || k === "GET /auth/github" || k === "GET /auth/github/callback" || k === "POST /auth/email" || k === "GET /auth/email/verify" || k === "POST /auth/email/verify") {
     if (await limited(env, req, url.pathname)) return new Response("Too many tries. Wait a minute.", { status: 429 });

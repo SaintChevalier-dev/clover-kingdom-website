@@ -435,3 +435,12 @@ body.sage-open .doors, body.ckw-chat-open .doors { visibility: hidden; }
 .ckw-hint-close { position: absolute; top: 4px; right: 6px; background: none; border: 0; color: #f1e3c4; font-size: 20px; cursor: pointer; }
 body.sage-globe .ckw-first-hint, body.ckw-chat-open .ckw-first-hint { display: none; }
 @media (max-width: 600px) { .ckw-first-hint { bottom: 96px; font-size: 13px; } .ckw-hint-chip img { width: 32px; height: 32px; } }
+
+/* Solana USDC option on the Join screen (2026-12-31) */
+.solana-pay { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.solana-pay[hidden] { display: none; }
+.solana-pay-panel { flex-basis: 100%; display: grid; gap: 8px; }
+.solana-pay-panel[hidden] { display: none; }
+.solana-pay-url { display: block; overflow-wrap: anywhere; word-break: break-all; font-size: 0.85em; user-select: all; }
+.solana-pay-note { flex-basis: 100%; margin: 0; }
+.solana-pay-note:empty { display: none; }
