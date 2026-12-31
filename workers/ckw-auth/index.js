@@ -33,6 +33,7 @@ import { readOwnEss } from "./ess-me.js";
 import { readOwnCards, addOwnCard, editOwnCard, removeOwnCard, validCardId } from "./cards-me.js";
 import { publishLedger, setMkMap } from "./ess-publish.js";
 import { essAudit } from "./ess-audit.js";
+import { handleVault, vaultDataGuard, isVaultRoute } from "./vault.js";
 import {
   capabilitiesFor, meSeatKeyFields, readLoginRow, resolveOperator, revealSeatKey, revokeSeatKey, rotateSeatKey, seatColumnsMissing,
   SI_PER_MEMBER_LOGIN,
@@ -1230,6 +1231,14 @@ async function siBridgeRoute(env, req, url) {
 async function route(req, env) {
   const url = new URL(req.url);
   const k = req.method + " " + url.pathname;
+  // The Vault (DRAGON's room) door: one-person sessions and the owner-only flag log (vault.js, draft 2026-12-31).
+  if (req.method !== "OPTIONS" && isVaultRoute(url.pathname)) {
+    return handleVault(req, env, url, { json, sessionMember, isOwnerKey, libraryAccess, membershipRequiredResponse, staffOf, seatColumnsMissing, sha256, now, RevocationCheckUnavailable });
+  }
+  if (req.method !== "OPTIONS") {
+    const vaultNo = await vaultDataGuard(req, env, url, { json, sessionMember, isOwnerKey, libraryAccess, membershipRequiredResponse, staffOf, seatColumnsMissing, sha256, now, RevocationCheckUnavailable });
+    if (vaultNo) return vaultNo;
+  }
   // Member external-AI room bridge (VRA-72, staged): Member SI Seat Keys and the bearer-key room bridge.
   if (url.pathname === "/api/member/si-keys" || url.pathname.startsWith("/api/member/si-keys/") || url.pathname.startsWith("/api/room-bridge/")) {
     const out = await siBridgeRoute(env, req, url);
@@ -1245,7 +1254,7 @@ async function route(req, env) {
   if (req.method === "OPTIONS") {
     const r = cors(env, new Response(null, { status: 204 }));
     r.headers.set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
-    r.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    r.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-CKW-Room");
     return r;
   }
   if (k === "GET /auth/login" || k === "GET /auth/callback" || k === "GET /auth/github" || k === "GET /auth/github/callback" || k === "POST /auth/email" || k === "GET /auth/email/verify" || k === "POST /auth/email/verify") {

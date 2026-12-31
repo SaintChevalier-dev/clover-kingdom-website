@@ -19,6 +19,8 @@ PAID_LOGIN_GATE = "on"
 STRIPE_LIVE_CHARGES = "1"
 # Knight 2026-12-28: Paragon C:/D:/E: disk sizes are owner-only ("owner" | "members" | "everyone").
 PARAGON_CAPACITY_VISIBILITY = "owner"
+# The Vault (DRAGON's room) door, draft 2026-12-31: invites are not built. While "false", any invite, share or visit try is refused and flagged.
+VAULT_INVITES_ENABLED = "false"
 # STRIPE_PRICE_ID_TEST is required for test-mode checkout (never use the live price with a test key).
 # Live catalog price (used only with a live key after go-live): price_1UgzW4Fk3QjSH3ekTmwqlaEs
 # Secrets (never commit). Put these with the secure form / wrangler secret put, never in this file:
