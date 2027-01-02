@@ -52,3 +52,8 @@ namespace_id = "1001"
   [ratelimits.simple]
   limit = 10
   period = 60
+
+# Daily cron (Knight AMBER 2027-01-02): runs the 90-day purge of lapsed Members' personal calendars (scheduled handler in index.js).
+# 09:17 UTC = 3:17 AM CT. Ships with the worker deploy; harmless before 0041 (logs "skipped" and returns).
+[triggers]
+crons = ["17 9 * * *"]

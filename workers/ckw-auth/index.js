@@ -12,7 +12,7 @@ import {
 import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
 import { safeName, listPosts, questCount, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
-import { calendarAccess, accessForKey, memberCalendarRoute, isMemberCalendarRoute, calendarHeaders } from "./member-calendar.js";
+import { calendarAccess, accessForKey, memberCalendarRoute, isMemberCalendarRoute, calendarHeaders, purgeLapsedMemberCalendars } from "./member-calendar.js";
 import { handleMemberRooms, MEMBER_ROOMS_NOTE } from "./member-rooms.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID, bindOwnerEnv } from "./owner-keys.js";
 import { handleSiBridge } from "./si-bridge.js";
@@ -1198,6 +1198,25 @@ function billingError(env, out) {
    sessions missing capability fields or a seat key, past_due beyond 7 days, canceled and unpaid all read the identical Guest projection.
    Paid Members (and past_due within 7 days) read the Member view; the MK#0 owner, through the standard session only, reads the owner view. */
 const calendarDeps = () => ({ json, sessionMember, libraryAccess, isOwnerKey, audit, limited, now });
+// Migration 0041 (or an earlier calendar migration) not applied yet: D1 says "no such table" / "no such column".
+function calendarSchemaMissing(err) {
+  const msg = String((err && err.message) || err || "") + " " + String((err && err.cause && err.cause.message) || "");
+  return /no such (table|column)/i.test(msg);
+}
+function calendarUnavailable(env) { return calendarHeaders(json(env, { ok: false, error: "calendar_unavailable" }, 503)); }
+// Daily cron (wrangler.toml [triggers]): freeze / restore / purge lapsed Members' personal calendars after 90 days. Never throws.
+export async function runCalendarPurge(env) {
+  try {
+    await bindOwnerEnv(env);
+    const result = await purgeLapsedMemberCalendars(env, calendarDeps());
+    console.log("[calendar][purge]", JSON.stringify(result));
+    return { ok: true, ...result };
+  } catch (err) {
+    const missing = calendarSchemaMissing(err);
+    console.log("[calendar][purge] " + (missing ? "skipped: calendar schema (0041) not applied" : "failed"), String((err && err.message) || err).slice(0, 200));
+    return { ok: false, error: missing ? "calendar_unavailable" : "purge_failed" };
+  }
+}
 async function calendarViewer(env, req) {
   return calendarAccess(env, req, calendarDeps());
 }
@@ -2002,7 +2021,10 @@ async function route(req, env) {
   // Member Agentic Calendar (member-calendar.js, migration 0041): personal rows, member-to-member sharing, spend rows, owner-only
   // roadmap overlay, quest grants / updates / manual public unlock. Every route answers Guests and unpaid logins with 403.
   if (isMemberCalendarRoute(url.pathname)) {
-    const out = await memberCalendarRoute(env, req, url, calendarDeps());
+    // Knight AMBER 2027-01-02: before 0041 is applied, answer 503 calendar_unavailable (calendar headers), never a bare 500.
+    let out;
+    try { out = await memberCalendarRoute(env, req, url, calendarDeps()); }
+    catch (err) { if (calendarSchemaMissing(err)) return calendarUnavailable(env); throw err; }
     if (out) return out;
   }
   if (k === "GET /api/calendar/posts") {
@@ -2023,7 +2045,9 @@ async function route(req, env) {
     if (g.res) return g.res;
     const who = await calendarWriter(env, g.m);
     if (who.res) return who.res;
-    const out = await createPost(env, g.body, now(), who);
+    let out;
+    try { out = await createPost(env, g.body, now(), who); }
+    catch (err) { if (calendarSchemaMissing(err)) return calendarUnavailable(env); throw err; }
     if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
     try { await audit(env, g.m.discord_id, "calendar_post_create", { id: out.post.id, visibility: out.post.visibility }); } catch (_) {}
     return json(env, { ok: true, post: out.post }, 201);
@@ -2034,7 +2058,9 @@ async function route(req, env) {
     if (g.res) return g.res;
     const who = await calendarWriter(env, g.m);
     if (who.res) return who.res;
-    const out = await patchPost(env, calEdit[1], g.body, now(), who);
+    let out;
+    try { out = await patchPost(env, calEdit[1], g.body, now(), who); }
+    catch (err) { if (calendarSchemaMissing(err)) return calendarUnavailable(env); throw err; }
     if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
     try { await audit(env, g.m.discord_id, "calendar_post_edit", { id: out.post.id, revision: out.post.revision }); } catch (_) {}
     return json(env, { ok: true, post: out.post });
@@ -2045,13 +2071,17 @@ async function route(req, env) {
     if (g.res) return g.res;
     if (req.method === "DELETE") {
       const lw = await accessForKey(env, g.m.discord_id, calendarDeps());
-      const out = await leave(env, calSignup[1], { memberKey: g.m.discord_id, owner: !!lw.owner });
+      let out;
+      try { out = await leave(env, calSignup[1], { memberKey: g.m.discord_id, owner: !!lw.owner }); }
+      catch (err) { if (calendarSchemaMissing(err)) return calendarUnavailable(env); throw err; }
       if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
       return json(env, { ok: true, post: out.post });
     }
     const who = await calendarWriter(env, g.m);
     if (who.res) return who.res;
-    const out = await signUp(env, calSignup[1], who, g.body, now());
+    let out;
+    try { out = await signUp(env, calSignup[1], who, g.body, now()); }
+    catch (err) { if (calendarSchemaMissing(err)) return calendarUnavailable(env); throw err; }
     if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
     return json(env, { ok: true, post: out.post });
   }
@@ -2063,7 +2093,9 @@ async function route(req, env) {
     if (cw.res) return cw.res;
     const owner = cw.owner;
     const who = { memberKey: g.m.discord_id, name: owner ? "Wizard King" : safeName(String(g.m.display_name || "Member")), role: owner ? "owner" : "member" };
-    const out = await createReply(env, calReply[1], who, g.body, now());
+    let out;
+    try { out = await createReply(env, calReply[1], who, g.body, now()); }
+    catch (err) { if (calendarSchemaMissing(err)) return calendarUnavailable(env); throw err; }
     if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
     return json(env, { ok: true, reply: out.reply }, 201);
   }
@@ -2460,5 +2492,11 @@ export default {
       if (err instanceof RevocationCheckUnavailable) return secure(unavailableJson(env));
       return secure(new Response("error", { status: 500 }));
     }
+  },
+  // Daily cron: 90-day purge of lapsed Members' personal calendars (Knight AMBER 2027-01-02). Never throws.
+  async scheduled(event, env, ctx) {
+    const job = runCalendarPurge(env).catch(() => ({ ok: false, error: "purge_failed" }));
+    try { if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(job); } catch (_) {}
+    await job;
   },
 };

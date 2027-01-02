@@ -126,10 +126,6 @@ async function handleOf(env, memberId) {
   const r = await env.DB.prepare("SELECT handle FROM calendar_member_handles WHERE member_id = ?").bind(memberId).first();
   return (r && r.handle) || null;
 }
-async function displayNameOf(env, memberId) {
-  try { const r = await env.DB.prepare("SELECT display_name FROM members WHERE discord_id = ?").bind(memberId).first(); return safeName(r && r.display_name); }
-  catch (_) { return "Member"; }
-}
 
 /* ---------- serializers (allowlists only; never spread a row) ---------- */
 const itemOut = (r) => ({ id: r.id, date: r.item_date, time: r.item_time || null, title: r.title, body: r.body || null, archived: Number(r.archived) ? 1 : 0 });
@@ -179,7 +175,7 @@ export function validateRoadmap(b, { partial = false } = {}) {
   return { ok: true, fields: f };
 }
 
-/* ---------- lapsed members: freeze, hide, purge after 90 days (code only; not scheduled) ---------- */
+/* ---------- lapsed members: freeze, hide, purge after 90 days (run daily by the worker's scheduled handler) ---------- */
 export async function purgeLapsedMemberCalendars(env, deps, nowIso = new Date().toISOString()) {
   const nowMs = Date.parse(nowIso);
   const res = await env.DB.prepare("SELECT DISTINCT member_id FROM member_calendar_items").all();
@@ -250,10 +246,10 @@ export async function memberCalendarRoute(env, req, url, deps) {
     const so = await env.DB.prepare("SELECT viewer_id FROM calendar_shares WHERE sharer_id = ? AND revoked_at IS NULL").bind(key).all();
     const si = await env.DB.prepare("SELECT sharer_id FROM calendar_shares WHERE viewer_id = ? AND revoked_at IS NULL").bind(key).all();
     const sharesOut = [], sharesIn = [];
-    for (const r of (so && so.results) || []) sharesOut.push({ handle: await handleOf(env, r.viewer_id), display_name: await displayNameOf(env, r.viewer_id) });
+    for (const r of (so && so.results) || []) sharesOut.push({ handle: await handleOf(env, r.viewer_id) });
     for (const r of (si && si.results) || []) {
       const a = await accessForKey(env, r.sharer_id, deps, Date.parse(nowIso));
-      if (a.member) sharesIn.push({ handle: await handleOf(env, r.sharer_id), display_name: await displayNameOf(env, r.sharer_id) });
+      if (a.member) sharesIn.push({ handle: await handleOf(env, r.sharer_id) });
     }
     return j({ ok: true, access: who.view, handle, items: ((it && it.results) || []).map(itemOut), shares_out: sharesOut, shares_in: sharesIn, billing: who.billing || null });
   }
@@ -312,7 +308,7 @@ export async function memberCalendarRoute(env, req, url, deps) {
     const sa = await accessForKey(env, sharer, deps, Date.parse(nowIso));
     if (!sa.member) return none();   // a lapsed sharer's rows are hidden from everyone
     const it = await env.DB.prepare("SELECT id, item_date, item_time, title, body, archived FROM member_calendar_items WHERE member_id = ? AND archived = 0 AND frozen_at IS NULL ORDER BY item_date ASC, created_at ASC LIMIT 500").bind(sharer).all();
-    return j({ ok: true, handle: sd[1], display_name: await displayNameOf(env, sharer), items: ((it && it.results) || []).map(itemOut) });
+    return j({ ok: true, handle: sd[1], items: ((it && it.results) || []).map(itemOut) });
   }
 
   // Kingdom purchases and wanted items: Members read, only the owner writes. Strict allowlist out.

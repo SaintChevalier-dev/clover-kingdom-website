@@ -312,7 +312,7 @@ test("quests: the owner grants and revokes (Jacob's yes), granted Members see th
   assert.equal((await call(env, "POST", "/api/calendar/posts", { tok: t.owner, body: { kind: "quest", title: "T", body: "B", event_date: "2027-01-09", quest_label: "Quest III" } })).status, 201);
 });
 
-test("sharing: opt-in, opaque handles, both sides paid on every read, revocable; lapsed rows frozen then purged after 90 days (not scheduled)", async () => {
+test("sharing: opt-in, opaque handles, both sides paid on every read, revocable; lapsed rows frozen then purged after 90 days (daily cron)", async () => {
   const w = await world();
   const { env, t } = w;
   const ha = await handleOf(env, t.a), hb = await handleOf(env, t.b);
@@ -362,9 +362,9 @@ test("sharing: opt-in, opaque handles, both sides paid on every read, revocable;
   p = await purgeLapsedMemberCalendars(env, deps, now);
   assert.equal(p.restored, 1);
   assert.equal(env.DB.sql.prepare("SELECT frozen_at FROM member_calendar_items WHERE member_id = 'gh:9007'").get().frozen_at, null);
-  // the worker has no scheduled handler: the purge is never run in production by this change
-  assert.equal(typeof worker.scheduled, "undefined");
-  assert.doesNotMatch(readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8"), /crons/);
+  // Knight AMBER 2027-01-02: the purge now runs from the daily cron (scheduled handler + [triggers] in wrangler.toml)
+  assert.equal(typeof worker.scheduled, "function");
+  assert.match(readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8"), /\[triggers\]\s*crons = \[/);
 });
 
 test("headers: every calendar API response is no-store, CORS https://cloverkingdom.net only, nosniff, CSP default-src 'none'; writes need the site Origin", async () => {

@@ -64,6 +64,8 @@ env -u CF_API_TOKEN -u CLOUDFLARE_API_TOKEN npx wrangler deploy
 ```
 `wrangler.toml` mirrors the live vars (PAID_LOGIN_GATE=on, STRIPE_LIVE_CHARGES=1, AIKIN_GATE=on). Do not change it in this deploy. Secrets stay in Cloudflare.
 
+**Cron trigger ships with the Worker deploy (Knight AMBER fix, 2027-01-02).** `wrangler.toml` now has `[triggers] crons = ["17 9 * * *"]` (09:17 UTC = 3:17 AM CT), and `wrangler deploy` publishes it together with the new `scheduled` handler, which runs the 90-day purge of lapsed Members' personal calendars. No separate trigger step is needed. The live Worker has no cron schedules today (checked read-only 2027-01-02). If the Worker is deployed before 0041 is applied, the cron logs `[calendar][purge] skipped: calendar schema (0041) not applied` and does nothing.
+
 ## 5. Merge the PR so the site deploys
 The site is **GitHub Pages**, legacy build from branch `main`, path `/`, custom domain cloverkingdom.net (checked with the GitHub Pages API; responses carry `x-github-request-id` and `server: cloudflare`). There is no Pages/Workers deploy workflow for the site; the only workflow, `.github/workflows/intel-feed.yml`, just appends commit messages to the intel feed after a push to main. Merging to main publishes the site, usually within a minute or two.
 ```
@@ -87,9 +89,14 @@ Expect:
 - roadmap, me, spend as a guest: 403 `{"ok":false,"error":"members_only","access":"guest"}`.
 - site: `sage-calendar-feed.js?v=20270102a` and `sage-calendar-feed.css?v=20270102a` (GitHub Pages caches up to 600 s).
 - Then the owner signs in and checks the roadmap overlay shows only for the owner.
+- cron: the daily trigger is attached to `ckw-auth`:
+  ```
+  curl -s -H "Authorization: Bearer $CF_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/a5a325116b3e14722d59cd6f24dc5eb8/workers/scripts/ckw-auth/schedules"
+  ```
+  Expect `"schedules"` to contain `"cron": "17 9 * * *"`. (Read-only; this token can read Workers.) After the first 09:17 UTC run, the Worker logs show `[calendar][purge] {"checked":...,"frozen":...,"restored":...,"purged":...,"skipped":...}`.
 
 ## 7. Rollback
-- **Worker:** `env -u CF_API_TOKEN -u CLOUDFLARE_API_TOKEN npx wrangler rollback <version-id from step 0>`. The old Worker ignores the 0041 tables and columns.
+- **Worker:** `env -u CF_API_TOKEN -u CLOUDFLARE_API_TOKEN npx wrangler rollback <version-id from step 0>`. The old Worker ignores the 0041 tables and columns. A rollback to the old Worker also removes the new `scheduled` handler; the cron itself is harmless without it.
 - **Site:** revert the merge commit on main and push; GitHub Pages rebuilds.
   ```
   git checkout main && git pull --ff-only
@@ -106,3 +113,9 @@ Expect:
 - `migration-local.log`: fresh local D1 = Paragon base `schema.sql` + repo migrations 0006 through 0041, all applied. A second local D1 built to 0040 took 0041 cleanly; 0041 is additive and run-once. The repo has no 0001–0005 (they were never committed; the base schema lives on Paragon).
 - `smoke-local.log`: local `wrangler dev --local`, guest checks pass. Note: `wrangler dev` cannot start `index.js` directly on this box because local workerd refuses the entry module's named helper exports (`MEMBER_LABEL` etc.); main fails the same way, and the live Worker runs fine. The smoke ran through a local harness that re-exports only the default handler.
 - `site-full-suite-after-cache-bump.log`: 416 / 416. `worker-full-suite-after-cache-bump.log`: 585 / 585.
+
+## Knight AMBER fixes (2027-01-02, after the pre-deploy checks above)
+- Daily cron `17 9 * * *` plus a `scheduled` handler that runs `purgeLapsedMemberCalendars` inside `ctx.waitUntil`, logs the result, and never throws.
+- Before 0041 is applied, `/api/calendar/me`, `/me/items`, `/roadmap`, `/spend`, shares, and the calendar writes (POST posts, PATCH post, signup, leave, reply) answer 503 `{"ok":false,"error":"calendar_unavailable"}` with the calendar headers instead of a bare 500.
+- Sharing responses (`/me` shares_in / shares_out, `/shared/:handle`) carry `m_` handles only; `display_name` is gone.
+- Suites after these fixes: worker 592 / 592, site 416 / 416.
