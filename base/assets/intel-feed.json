@@ -2,12 +2,6 @@
   "about": "Seats append entries here and push: { \"id\": \"unique-id\", \"target\": \"d\" | \"e\" | \"github\", \"title\": \"short plain title\", \"ts\": \"ISO time\" }. Sage shelves one book per new entry (target d = Paragon D:, e = Paragon E:, github = GitHub cloud shelf) and shows the title on a small tooltip. Keep titles plain: no private paths, names, links or secrets (they are filtered, but do not rely on it). Only the last 3 entries are read by the page; the file keeps the last 50.",
   "entries": [
     {
-      "id": "commit-73b095edf2dd",
-      "target": "github",
-      "title": "STAGED DRAFT: logged-in unpaid tier stays in the first…",
-      "ts": "2026-12-24T03:17:09-06:00"
-    },
-    {
       "id": "commit-8453829c5731",
       "target": "github",
       "title": "Five-tier ranks, transparent admin codes, SI archetype…",
@@ -300,6 +294,12 @@
       "target": "github",
       "title": "AIKin USDC: gate and owner copy say receiving wallet…",
       "ts": "2026-12-31T15:08:26-06:00"
+    },
+    {
+      "id": "commit-dbd94f87678c",
+      "target": "github",
+      "title": "Room 2 update (local, not pushed, not deployed): Lumi…",
+      "ts": "2026-12-31T23:38:00-06:00"
     }
   ]
 }
