@@ -54,4 +54,4 @@ Nothing in the Vault routes moves money or grants seats. They only read the logi
 
 ## Setup
 
-Apply migration `0041_vault_door.sql` before the new Worker code goes live. Until the tables exist, the Vault door refuses every entry. The migration number may need to change at merge, because other branches already use 0038, 0039 and 0040.
+Apply migration `0042_vault_door.sql` before the new Worker code goes live. Until the tables exist, the Vault door refuses every entry. Renumbered from 0041 to 0042 on 2027-01-02, because PR #48 (Member Agentic Calendar) takes 0041.

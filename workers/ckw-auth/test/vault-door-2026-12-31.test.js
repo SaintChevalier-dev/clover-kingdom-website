@@ -59,7 +59,7 @@ async function call(env, method, path, { token, body, origin = SITE, headers = {
 const flags = (db) => db.prepare("SELECT * FROM vault_flags ORDER BY id").all();
 const activeVault = (db, id) => { const r = db.prepare("SELECT * FROM vault_sessions WHERE member_id = ?").get(id); return !!(r && !r.closed_at); };
 
-test("migration 0041 creates the Vault tables, and the flag log refuses UPDATE and DELETE", () => {
+test("migration 0042 creates the Vault tables, and the flag log refuses UPDATE and DELETE", () => {
   const { db } = makeEnv();
   db.prepare("INSERT INTO vault_flags (id, created_at, member_id, reason, path, kind, prev_hash, row_hash) VALUES (1, 't', 'm', 'r', '/p', 'flag', 'a', 'b')").run();
   assert.throws(() => db.exec("UPDATE vault_flags SET reason = 'x'"), /append-only/);
