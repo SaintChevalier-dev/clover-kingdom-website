@@ -83,8 +83,8 @@ test("base.js publishes who is here and applies Sage's reply.calendar only on a 
 
 test("index.html loads the feed panel; HUD pinned, no Last edited line, no stray page scroll", () => {
   const idx = read("index.html"), css = read("base/base.css");
-  assert.match(idx, /<script type="module" src="\/base\/sage-calendar-feed\.js\?v=4"><\/script>/);
-  assert.match(idx, /<link rel="stylesheet" href="\/base\/sage-calendar-feed\.css\?v=2">/);
+  assert.match(idx, /<script type="module" src="\/base\/sage-calendar-feed\.js\?v=20270102a"><\/script>/);
+  assert.match(idx, /<link rel="stylesheet" href="\/base\/sage-calendar-feed\.css\?v=20270102a">/);
   assert.match(idx, /base\.css\?v=40/);
   assert.doesNotMatch(idx, /Last edited|class="edited"/);
   assert.match(css, /\.library-ui \{ position: fixed; inset: 0; pointer-events: none; z-index: 5; \}/);

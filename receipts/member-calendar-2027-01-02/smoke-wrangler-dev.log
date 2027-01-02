@@ -1,0 +1,50 @@
+
+ ⛅️ wrangler 4.177.0
+────────────────────
+Using "CF_API_TOKEN" environment variable. This is deprecated. Please use "CLOUDFLARE_API_TOKEN", instead.
+Your Worker has access to the following bindings:
+Binding                                                                 Resource                  Mode
+env.DB (ckw-members)                                                    D1 Database               local
+env.AUTH_LIMITER (10 requests/60s)                                      Rate Limit                local
+env.SITE_ORIGIN ("https://cloverkingdom.net")                           Environment Variable      local
+env.AUTH_ORIGIN ("https://auth.cloverkingdom.net")                      Environment Variable      local
+env.CKD_GUILD_ID ("1401040418690568294")                                Environment Variable      local
+env.DISCORD_CLIENT_ID ("placeholder-dev")                               Environment Variable      local
+env.PAID_LOGIN_GATE ("on")                                              Environment Variable      local
+env.STRIPE_LIVE_CHARGES ("0")                                           Environment Variable      local
+env.PARAGON_CAPACITY_VISIBILITY ("owner")                               Environment Variable      local
+env.AIKIN_GATE ("on")                                                   Environment Variable      local
+
+⎔ Starting local server...
+[wrangler:info] Ready on http://127.0.0.1:8799
+[wrangler:info] GET /api/calendar/me 403 Forbidden (60ms)
+[wrangler:info] GET /api/calendar/roadmap 403 Forbidden (7ms)
+[wrangler:info] GET /api/calendar/posts 200 OK (20ms)
+[wrangler:info] GET /api/calendar/me 403 Forbidden (8ms)
+[wrangler:info] GET /api/calendar/me/items 403 Forbidden (10ms)
+[wrangler:info] GET /api/calendar/shares 403 Forbidden (8ms)
+[wrangler:info] GET /api/calendar/shared/m_0123456789abcdef 403 Forbidden (12ms)
+[wrangler:info] GET /api/calendar/spend 403 Forbidden (8ms)
+[wrangler:info] GET /api/calendar/roadmap 403 Forbidden (6ms)
+[wrangler:info] GET /api/calendar/quests/p-quest-1/members 403 Forbidden (11ms)
+[wrangler:info] GET /api/calendar/quests/p-quest-1/updates 403 Forbidden (6ms)
+[wrangler:info] GET /api/calendar/quests/p-quest-1/public-unlock 429 Too Many Requests (7ms)
+[wrangler:info] POST /api/calendar/roadmap 429 Too Many Requests (13ms)
+[wrangler:info] POST /api/calendar/me/items 429 Too Many Requests (5ms)
+[wrangler:info] GET /api/calendar/posts 200 OK (10ms)
+[wrangler:info] OPTIONS /api/calendar/posts 204 No Content (7ms)
+[wrangler:info] GET /api/calendar/posts 200 OK (22ms)
+[wrangler:info] GET /api/calendar/posts 200 OK (15ms)
+[wrangler:info] GET /api/calendar/quests/p-quest-1/public-unlock 403 Forbidden (13ms)
+[wrangler:info] POST /api/calendar/roadmap 403 Forbidden (20ms)
+[wrangler:info] POST /api/calendar/me/items 403 Forbidden (8ms)
+[wrangler:info] POST /api/calendar/quests/p-quest-1/members 403 Forbidden (12ms)
+# Direct 'wrangler dev --local' from workers/ckw-auth on branch head (fails to start)
+✘ [ERROR] service core:user:ckw-auth: Uncaught TypeError: Incorrect type for map entry 'MEMBER_LABEL': the provided value is not of type 'function or ExportedHandler'.
+✘ [ERROR] The Workers runtime failed to start. There was likely a problem with the workerd binary or your configuration.
+  {"timestamp":"1798908138684","level":"error","source":"src/workerd/server/server/entry.rs:270","message":"service core:user:ckw-auth: Uncaught TypeError: Incorrect type for map entry 'MEMBER_LABEL': the provided value is not of type 'function or ExportedHandler'.","context_depth":0}
+
+# Same on main d38c861 (fails the same way)
+✘ [ERROR] service core:user:ckw-auth: Uncaught TypeError: Incorrect type for map entry 'MEMBER_LABEL': the provided value is not of type 'function or ExportedHandler'.
+✘ [ERROR] The Workers runtime failed to start. There was likely a problem with the workerd binary or your configuration.
+  {"timestamp":"1798908194682","level":"error","source":"src/workerd/server/server/entry.rs:270","message":"service core:user:ckw-auth: Uncaught TypeError: Incorrect type for map entry 'MEMBER_LABEL': the provided value is not of type 'function or ExportedHandler'.","context_depth":0}
