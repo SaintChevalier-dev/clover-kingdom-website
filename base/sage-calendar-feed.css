@@ -113,3 +113,12 @@
 .cf-check input { width: 18px; height: 18px; accent-color: #34d3a0; }
 @media (max-width: 600px) { .cf-overlay { padding: 6px; } .cf-panel { padding: 12px; } .cf-editor { grid-template-columns: 1fr; } .cf-title { font-size: 19px; } .cf-day { min-height: 30px; font-size: 13px; } .cf-grid .cf-day { min-height: 42px; padding: 4px; } .cf-sum-date { min-width: 0; } .cf-legend-tip { display: none; } }
 @media (prefers-reduced-motion: reduce) { .cf-btn, .cf-day, .cf-x { transition: none; } }
+
+/* Member Agentic Calendar (2027-01-02): owner-only badge and roadmap overlay, locked quest placeholders, billing banner, view line */
+.cf-vis-owner { background: rgba(212, 175, 55, 0.16); color: #f3d77a; border: 1px solid rgba(212, 175, 55, 0.55); }
+.cf-dot-road { background: #d4af37; box-shadow: 0 0 6px rgba(212, 175, 55, 0.7); }
+.cf-roadmap { border-left: 3px solid #d4af37; }
+.cf-locked { opacity: 0.92; border-style: dashed; }
+.cf-needs { background: rgba(255, 120, 90, 0.18); color: #ffb59e; border: 1px solid rgba(255, 120, 90, 0.5); }
+.cf-billing { border-color: rgba(255, 120, 90, 0.6); }
+.cf-view-line { margin: 0 0 6px; font-size: 0.8rem; letter-spacing: 0.06em; opacity: 0.8; }

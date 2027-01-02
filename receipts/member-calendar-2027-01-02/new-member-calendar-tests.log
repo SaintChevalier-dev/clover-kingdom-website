@@ -1,0 +1,19 @@
+# node v24.24.0 · 2027-01-02 10:33 CST · branch feat/member-agentic-calendar-2027-01-02
+✔ (a) Guests, unpaid, unpaid staff Admin and free SI Admin: identical Guest projection and 403 on every Member, shared, spend, owner and overlay route (150.161715ms)
+[auth][db-error] session lookup failed; answering 503 try again: D1_ERROR: network connection lost
+[auth][db-error] session lookup failed; answering 503 try again: D1_ERROR: network connection lost
+✔ (b) missing seat key or capability fields fails closed (no legacy fallback, owner included) (22.493057ms)
+✔ (c) past_due: 7-day grace with a billing banner, then Guest; canceled and unpaid are Guest at once (21.280143ms)
+✔ (d) Guest payloads: zero quest real names or secrets, zero email local parts, zero spend or card fields (18.897704ms)
+✔ (e) no Admin or Owner bypass outside the MK#0 login; owner rows and the roadmap overlay never reach paid Members (40.746137ms)
+✔ quests: the owner grants and revokes (Jacob's yes), granted Members see the real name and post quest-only updates, manual public unlock needs Knight (32.571079ms)
+✔ sharing: opt-in, opaque handles, both sides paid on every read, revocable; lapsed rows frozen then purged after 90 days (not scheduled) (36.861748ms)
+✔ headers: every calendar API response is no-store, CORS https://cloverkingdom.net only, nosniff, CSP default-src 'none'; writes need the site Origin (16.401809ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 501.67082

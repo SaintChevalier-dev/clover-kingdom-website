@@ -11,7 +11,8 @@ import {
 } from "./billing.js";
 import { ownerRevoke, ownerUnrevoke } from "./revoke.js";
 import { aliasGroupResult, revocationStatus } from "./revoke-state.js";
-import { safeName, listPosts, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
+import { safeName, listPosts, questCount, createPost, patchPost, createReply, signUp, leave, validMonth, validDate, CALENDAR_POST_ROUTE, CALENDAR_REPLY_ROUTE, CALENDAR_SIGNUP_ROUTE } from "./calendar.js";
+import { calendarAccess, accessForKey, memberCalendarRoute, isMemberCalendarRoute, calendarHeaders } from "./member-calendar.js";
 import { handleMemberRooms, MEMBER_ROOMS_NOTE } from "./member-rooms.js";
 import { isOwnerKey, OWNER_DISCORD_ID, OWNER_EMAIL_ID, OWNER_GITHUB_ID, bindOwnerEnv } from "./owner-keys.js";
 import { handleSiBridge } from "./si-bridge.js";
@@ -1193,27 +1194,18 @@ function billingError(env, out) {
   return r;
 }
 
-/* Calendar reader: guests and unpaid logins are "public"; paid Members and the owner are "member". A failed check reads as public. */
+/* Calendar reader (member-calendar.js, 2027-01-02): the strict fail-closed gate. Guests, unpaid logins (staff, free SI Admin included),
+   sessions missing capability fields or a seat key, past_due beyond 7 days, canceled and unpaid all read the identical Guest projection.
+   Paid Members (and past_due within 7 days) read the Member view; the MK#0 owner, through the standard session only, reads the owner view. */
+const calendarDeps = () => ({ json, sessionMember, libraryAccess, isOwnerKey, audit, limited, now });
 async function calendarViewer(env, req) {
-  const v = { signedIn: false, member: false, owner: false, memberKey: null };
-  try {
-    const m = await sessionMember(env, req);
-    if (!m) return v;
-    v.signedIn = true; v.memberKey = m.discord_id; v.owner = isOwnerKey(m.discord_id);
-    if (v.owner) { v.member = true; return v; }
-    const acc = await libraryAccess(env, m.discord_id, false);
-    v.member = acc.libraryTier === "members";
-  } catch (_) { v.member = false; }
-  return v;
+  return calendarAccess(env, req, calendarDeps());
 }
-/* Calendar writer (schedule, edit own, sign up): paid Member or owner, else 402 */
+/* Calendar writer (schedule, edit own, sign up): the same strict gate; not a Member -> 402 as before */
 async function calendarWriter(env, m) {
-  const owner = isOwnerKey(m.discord_id);
-  if (!owner) {
-    const acc = await libraryAccess(env, m.discord_id, false);
-    if (acc.libraryTier !== "members") return { res: json(env, { ok: false, signedIn: true, error: "membership_required", membershipPaid: false }, 402) };
-  }
-  return { memberKey: m.discord_id, name: String(m.display_name || (owner ? "Wizard King" : "Member")), owner };
+  const a = await accessForKey(env, m.discord_id, calendarDeps());
+  if (!a.member) return { res: json(env, { ok: false, signedIn: true, error: "membership_required", membershipPaid: false }, 402) };
+  return { memberKey: m.discord_id, name: String(m.display_name || (a.owner ? "Wizard King" : "Member")), owner: !!a.owner };
 }
 
 async function siBridgeRoute(env, req, url) {
@@ -2007,15 +1999,22 @@ async function route(req, env) {
   // Agentic Calendar (calendar.js, migrations 0011 + 0012). Guests read public posts; paid Members and the owner read public + member posts,
   // sign up / leave, and schedule (Members: member-only activities, 5 a day, their own to edit or archive; owner: everything). Owner and
   // paid Members reply. No likes, views or engagement counters: sign-ups are an RSVP roster.
+  // Member Agentic Calendar (member-calendar.js, migration 0041): personal rows, member-to-member sharing, spend rows, owner-only
+  // roadmap overlay, quest grants / updates / manual public unlock. Every route answers Guests and unpaid logins with 403.
+  if (isMemberCalendarRoute(url.pathname)) {
+    const out = await memberCalendarRoute(env, req, url, calendarDeps());
+    if (out) return out;
+  }
   if (k === "GET /api/calendar/posts") {
     const month = url.searchParams.get("month"), date = url.searchParams.get("date");
     if (month !== null && !validMonth(month)) return json(env, { ok: false, error: "bad_month" }, 400);
     if (date !== null && !validDate(date)) return json(env, { ok: false, error: "bad_date" }, 400);
     const viewer = await calendarViewer(env, req);
-    let posts;
-    try { posts = await listPosts(env, { month: month || null, date: date || null, viewer }); }
+    let posts, quests;
+    try { posts = await listPosts(env, { month: month || null, date: date || null, viewer }); quests = await questCount(env, viewer); }
     catch (_) { return json(env, { ok: false, error: "calendar_unavailable" }, 503); }
-    const r = json(env, { ok: true, posts, total: posts.length, viewer: { signedIn: viewer.signedIn, member: viewer.member, owner: viewer.owner, canSchedule: viewer.member } });
+    const r = json(env, { ok: true, access: viewer.view, posts, total: posts.length, quests, billing: viewer.billing || null,
+      viewer: { signedIn: !!viewer.signedIn, member: !!viewer.member, owner: !!viewer.owner, canSchedule: !!viewer.member } });
     r.headers.set("Cache-Control", "private, no-store");
     return r;
   }
@@ -2045,7 +2044,8 @@ async function route(req, env) {
     const g = await writeGuard(env, req, 2048);
     if (g.res) return g.res;
     if (req.method === "DELETE") {
-      const out = await leave(env, calSignup[1], { memberKey: g.m.discord_id, owner: isOwnerKey(g.m.discord_id) });
+      const lw = await accessForKey(env, g.m.discord_id, calendarDeps());
+      const out = await leave(env, calSignup[1], { memberKey: g.m.discord_id, owner: !!lw.owner });
       if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
       return json(env, { ok: true, post: out.post });
     }
@@ -2059,11 +2059,9 @@ async function route(req, env) {
   if (calReply) {
     const g = await writeGuard(env, req);
     if (g.res) return g.res;
-    const owner = isOwnerKey(g.m.discord_id);
-    if (!owner) {
-      const acc = await libraryAccess(env, g.m.discord_id, false);
-      if (acc.libraryTier !== "members") return json(env, { ok: false, signedIn: true, error: "membership_required", membershipPaid: false }, 402);
-    }
+    const cw = await calendarWriter(env, g.m);
+    if (cw.res) return cw.res;
+    const owner = cw.owner;
     const who = { memberKey: g.m.discord_id, name: owner ? "Wizard King" : safeName(String(g.m.display_name || "Member")), role: owner ? "owner" : "member" };
     const out = await createReply(env, calReply[1], who, g.body, now());
     if (out.error) return json(env, { ok: false, error: out.error }, out.status || 400);
@@ -2454,7 +2452,9 @@ export default {
       await bindOwnerEnv(env);
       const gate = await networkGate(req, env);
       if (gate) return secure(gate);
-      return secure(await route(req, env));
+      const res = secure(await route(req, env));
+      // Calendar API (Knight 2026-12-26): no-store, CORS to https://cloverkingdom.net only, nosniff, CSP default-src 'none'.
+      return new URL(req.url).pathname.startsWith("/api/calendar/") ? calendarHeaders(res) : res;
     }
     catch (err) {
       if (err instanceof RevocationCheckUnavailable) return secure(unavailableJson(env));

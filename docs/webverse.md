@@ -81,3 +81,31 @@ Visitors can walk the Library room. Code: `base/walk.js` (module, same-origin) a
 - **Idle State:** The Universe portal screen starts with its glowing purple placeholder when idle.
 - **Active Open-Internet Search:** Whenever a prompt requires Sage to enter the Universe target and search the open internet (visiting any external website Sage's archetype needs to consult), the purple placeholder clears and the **last real website Sage visited** is displayed live on the Universe screen.
 - **Live Visibility:** The actual website pulls up on the Universe screen so the viewer can watch Sage working inside whichever site it had to visit—applying to every open-internet search Sage performs through the Universe target.
+
+
+## Member Agentic Calendar (2027-01-02, draft branch, not deployed)
+
+Spec: GCKI `pcki/notes/ck-calendar-join/SPEC_CKW_MEMBER_ONBOARDING_FLOW_2026-11-21.md` section 17. Knight CONDITIONAL GREEN 2026-12-26.
+Code: `workers/ckw-auth/member-calendar.js` (gate, sharing, spend, roadmap, quests, purge), `workers/ckw-auth/calendar.js` (owner visibility,
+quest placeholders), `base/sage-calendar-feed.js` (client trusts only the server's `viewer.member` / `viewer.owner`). Migration
+`0041_member_agentic_calendar.sql` (additive, **not applied anywhere**; it must run before this worker code deploys).
+
+Views (server-side, fail closed): **Guest** (no session, unpaid logins incl. unpaid staff and free SI Admin, sessions missing the 0010
+capability fields or a seat key, past_due beyond 7 days, canceled, unpaid, any failed check) get the identical Guest projection.
+**Member** (paid `active`/`trialing` with a seat key, or `past_due` within 7 days plus a billing banner). **Owner** (MK#0 owner key on a
+standard session only; no header, query, token, rank or SI side door).
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/calendar/posts` | everyone | `access` guest/member/owner, `posts`, `quests` count, `billing` banner. Owner rows only to the owner. Locked quests come out of a separate placeholder projection ("Quest III", date, public dated updates, prerequisites, resources, tools). |
+| `GET /api/calendar/me` · `POST /api/calendar/me/items` · `PATCH /api/calendar/me/items/:id` | Member / owner | Personal Agentic Calendar, own opaque handle (`m_…`), shares in and out. |
+| `POST /api/calendar/shares` · `DELETE /api/calendar/shares/:handle` · `GET /api/calendar/shared/:handle` | Member / owner | Opt-in sharing by handle; both sides re-checked as paid on every read; lapsed sharer hidden. |
+| `GET /api/calendar/spend` · `POST` (owner) | Member read, owner write | Allowlist out: item, date, status (wanted/researching/bought), amount, running_total. Card, account, receipt, email-like text refused. |
+| `GET/POST /api/calendar/roadmap` · `PATCH /api/calendar/roadmap/:id` | owner only | Dated roadmap items (item, lane, owner_seat, date, time, needs_jacob, status, map_link). Undated refused. Shown as a toggled overlay on the owner's calendar. |
+| `POST /api/calendar/quests/:id/members` | owner only | Grant / revoke one Member's quest access (Jacob's yes or no). |
+| `POST /api/calendar/quests/:id/updates` | owner, granted Members | Dated updates: `quest` (that quest's members) or `public` (owner only, shows on the placeholder). |
+| `POST /api/calendar/quests/:id/public-unlock` | owner only | Manual "publicly unlocked" flag; requires `knight_verified: true`. Never automatic. |
+
+Lapsed Members: rows frozen and hidden from others; `purgeLapsedMemberCalendars()` purges after 90 days. It is **not scheduled** (no cron,
+no `scheduled` handler). Calendar API responses carry `Cache-Control: no-store`, CORS `https://cloverkingdom.net`, `nosniff` and
+`Content-Security-Policy: default-src 'none'`.

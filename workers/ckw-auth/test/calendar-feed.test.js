@@ -11,7 +11,8 @@ import { envFor } from "./support/auth-db.js";
 const OWNER = "284731104999768067";
 const SITE = "https://cloverkingdom.net";
 const MIG0011 = readFileSync(new URL("../migrations/0011_calendar_posts.sql", import.meta.url), "utf8");
-const MIG = MIG0011 + "\n" + readFileSync(new URL("../migrations/0012_calendar_activities.sql", import.meta.url), "utf8");
+// 2027-01-02: the calendar code now reads the 0041 columns (quest placeholders, owner visibility), so the test schema applies 0041 too.
+const MIG = MIG0011 + "\n" + readFileSync(new URL("../migrations/0012_calendar_activities.sql", import.meta.url), "utf8") + "\n" + readFileSync(new URL("../migrations/0041_member_agentic_calendar.sql", import.meta.url), "utf8");
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const sha256 = async (s) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
 
@@ -42,7 +43,7 @@ function newEnv(over = {}) {
   return env;
 }
 function addMember(env, id, { paid = false, name } = {}) {
-  env.DB.members.set(id, { discord_id: id, display_name: name || "Member " + id, blocked: 0, session_epoch: 0, is_si: 0, paid: paid ? 1 : 0, seat_key_hash: null, seat_key_source: null, seat_key_revoked_at: null });
+  env.DB.members.set(id, { discord_id: id, display_name: name || "Member " + id, blocked: 0, session_epoch: 0, is_si: 0, paid: paid ? 1 : 0, seat_key_hash: paid ? "seathash_" + id : null, seat_key_source: paid ? "cs_test_" + id : null, seat_key_revoked_at: null }); // 2027-01-02: the strict calendar gate needs a seat key for paid Members (Knight: no missing-key fallback)
   if (paid) env.DB.billing.set(id, { member_key: id, stripe_customer_id: "cus_" + id, stripe_subscription_id: "sub_" + id, status: "active", price_id: "price_test_33" });
 }
 async function session(env, id, tok) {
@@ -69,7 +70,8 @@ test("calendar: public GET is open to guests, empty at first, no vanity metrics"
   const r = await req(env, "GET", "/api/calendar/posts");
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("Access-Control-Allow-Origin"), SITE);
-  assert.deepEqual(await r.json(), { ok: true, posts: [], total: 0, viewer: { signedIn: false, member: false, owner: false, canSchedule: false } });
+  // 2027-01-02: the response also names the view, the quest count and any billing banner (Member Agentic Calendar).
+  assert.deepEqual(await r.json(), { ok: true, access: "guest", posts: [], total: 0, quests: 0, billing: null, viewer: { signedIn: false, member: false, owner: false, canSchedule: false } });
 });
 
 test("calendar: owner creates a post (201) and the public list shows it with nested replies, newest day first", async () => {
