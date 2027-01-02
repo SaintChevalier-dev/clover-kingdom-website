@@ -103,10 +103,10 @@ test("gate: Guest, logged-in unpaid, an offline login service, and a broken answ
 
 test("the Webverse hall knows the DRAGON notice, and the cache pin moved with it", () => {
   const n = read("base/room-notice.js");
-  assert.match(n, /dragon: "DRAGON's room is for Members, Moderators and Admins\. You were brought back to the Webverse hall\."/);
+  assert.match(n, /dragon: "The Vault is for Members, Moderators and Admins\. You were brought back to the Webverse hall\."/);
   assert.match(n, /valhalla: "Valhalla's roadmap room is for Members, Moderators and Admins/);
-  assert.match(read("index.html"), /\/base\/room-notice\.js\?v=2/);
-  assert.equal(D.NOTICE_TEXT, "DRAGON's room is for Members, Moderators and Admins. You were brought back to the Webverse hall.");
+  assert.match(read("index.html"), /\/base\/room-notice\.js\?v=3/);
+  assert.equal(D.NOTICE_TEXT, "The Vault is for Members, Moderators and Admins. You were brought back to the Webverse hall.");
 });
 
 test("money calendar: only money posts, archived dropped, sorted ahead / past around today (CT date)", () => {
@@ -188,7 +188,7 @@ test("local draft: the room bar has a DRAGON link beside Valhalla so a member ca
   assert.doesNotMatch(read("sitemap.xml"), /dragon/i);
   assert.doesNotMatch(read("index.html"), /href="\/dragon\/"/);
   const bar = read("my-cave/room-bar.js");
-  assert.match(bar, /link\("\/dragon\/", "DRAGON", "ckw-room-dragon"\)/);
+  assert.match(bar, /link\("\/dragon\/", "The Vault", "ckw-room-dragon"\)/);
   assert.ok(bar.indexOf('"/valhalla/"') < bar.indexOf('"/dragon/"'));
   assert.doesNotMatch(read("llms.txt"), /\/dragon\//);
   assert.match(read("dragon/index.html"), /Room 3 &middot; Members/);

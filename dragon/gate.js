@@ -7,7 +7,7 @@
   "use strict";
   var AUTH = "https://auth.cloverkingdom.net";
   var KEY = "ckw.roomNotice";
-  var TEXT = "DRAGON's room is for Members, Moderators and Admins. You were brought back to the Webverse hall.";
+  var TEXT = "The Vault is for Members, Moderators and Admins. You were brought back to the Webverse hall.";
   function back() {
     try { sessionStorage.setItem(KEY, TEXT); } catch (_) {}
     location.replace("/?roomNotice=dragon");

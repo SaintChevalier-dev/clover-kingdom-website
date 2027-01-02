@@ -6,7 +6,7 @@
 (function (root) {
   "use strict";
   var NOTICE_KEY = "ckw.roomNotice";
-  var NOTICE_TEXT = "DRAGON's room is for Members, Moderators and Admins. You were brought back to the Webverse hall.";
+  var NOTICE_TEXT = "The Vault is for Members, Moderators and Admins. You were brought back to the Webverse hall.";
 
   /* Local draft, 2026-12-27 night, from the owner at 10:11 PM CT: a member should be able to go to DRAGON's room,
      where the ESS bank will be. Until 2026-12-11 this room was the owner only. This draft uses the same member rule
