@@ -19,19 +19,28 @@ import { MONTHS, DAYS, monthGrid, keyOf, postsToEvents, KIND_LABEL, SCHEDULE_KIN
 export const AUTH = "https://auth.cloverkingdom.net";
 export const FEED_URL = AUTH + "/api/calendar/posts";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const S = { posts: [], loaded: false, loading: null, error: "", open: false, view: "month", day: null, ym: null, editing: null, toured: false, srv: null, loadedAs: "" };
+/* Member Agentic Calendar (2027-01-02): access / billing / quests come from the server; roadmap is the owner-only overlay (memory only:
+   nothing private is written to browser storage). */
+const S = { posts: [], loaded: false, loading: null, error: "", open: false, view: "month", day: null, ym: null, editing: null, toured: false, srv: null, loadedAs: "",
+  access: "guest", billing: null, quests: 0, roadmap: [], overlay: true };
 let ui = null, lastFocus = null;
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function btn(cls, text, onClick, label) { const b = el("button", cls, text); b.type = "button"; if (label) b.setAttribute("aria-label", label); if (onClick) b.addEventListener("click", onClick); return b; }
+/* Knight 2026-12-26 / spec 17.7 fix (2027-01-02): Member and owner come ONLY from the server's viewer.member / viewer.owner flags.
+   /api/me fields (mode, webverse, membershipPaid, staff) never unlock Member controls: unpaid staff and free SI Admin logins get the
+   same Guest calendar as everyone else. Before the feed answers, everyone is a Guest (fail closed). */
 export function viewer() {
   const me = (typeof window !== "undefined" && window.CKW_ME) || { signedIn: false };
   const srv = S.srv || {};
-  const owner = !!(me.signedIn && (me.owner || me.isOwner)) || !!srv.owner;
-  const member = owner || !!(me.signedIn && (me.membershipPaid || me.mode === "member" || me.webverse)) || !!srv.member;
+  const owner = srv.owner === true;
+  const member = owner || srv.member === true;
   return { signedIn: !!me.signedIn || !!srv.signedIn, owner, member };
 }
-const whoKey = () => { const v = viewer(); return (v.signedIn ? 1 : 0) + "" + (v.member ? 1 : 0) + (v.owner ? 1 : 0); };
+/* test hook: what the server said about this viewer */
+export function setServerViewer(v) { S.srv = v && typeof v === "object" ? v : null; return viewer(); }
+/* refetch trigger only (login, logout, payment changed): never used for access */
+const whoKey = () => { const me = (typeof window !== "undefined" && window.CKW_ME) || {}; const v = viewer(); return (me.signedIn ? 1 : 0) + "" + (me.membershipPaid ? 1 : 0) + (me.owner || me.isOwner ? 1 : 0) + (v.member ? 1 : 0) + (v.owner ? 1 : 0); };
 export function prettyDate(key) {
   if (!DATE_RE.test(String(key || ""))) return "";
   const d = new Date(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10));
@@ -75,6 +84,8 @@ export async function load() {
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.ok || !Array.isArray(j.posts)) throw new Error("feed");
       S.posts = j.posts; S.srv = j.viewer && typeof j.viewer === "object" ? j.viewer : null; S.loaded = true; S.error = ""; S.loadedAs = whoKey();
+      S.access = j.access === "owner" || j.access === "member" ? j.access : "guest"; S.billing = j.billing && typeof j.billing === "object" ? j.billing : null; S.quests = Number(j.quests) || 0;
+      if (viewer().owner) loadRoadmap(); else S.roadmap = [];
       pushWall();
     } catch (_) {
       S.error = "The calendar feed could not be reached just now. Try again in a moment.";
@@ -84,6 +95,59 @@ export async function load() {
     return S.posts;
   })();
   return S.loading;
+}
+
+export const ROADMAP_URL = AUTH + "/api/calendar/roadmap";
+/* owner-only roadmap overlay (the server answers 403 to everyone else) */
+async function loadRoadmap() {
+  try {
+    const r = await fetch(ROADMAP_URL, { credentials: "include" });
+    const j = await r.json().catch(() => null);
+    S.roadmap = r.ok && j && j.ok && Array.isArray(j.items) ? j.items.filter((i) => i && DATE_RE.test(String(i.date || ""))) : [];
+  } catch (_) { S.roadmap = []; }
+  if (S.open) render();
+}
+const roadmapOn = (key) => (viewer().owner && S.overlay ? S.roadmap.filter((i) => i.date === key) : []);
+function roadmapCard(i) {
+  const a = el("article", "cf-card cf-roadmap"); a.setAttribute("data-roadmap", String(i.id || ""));
+  const meta = el("p", "cf-meta");
+  meta.appendChild(el("span", "cf-badge cf-vis-owner", "Roadmap"));
+  if (i.lane) meta.appendChild(el("span", "cf-badge cf-kind", i.lane));
+  if (i.time) meta.appendChild(el("span", "cf-date", i.time));
+  if (i.needs_jacob) meta.appendChild(el("span", "cf-badge cf-needs", "Needs you"));
+  meta.appendChild(el("span", "cf-badge", i.status || "planned"));
+  a.appendChild(meta);
+  a.appendChild(el("h3", "cf-post-title", i.item));
+  if (i.owner_seat) a.appendChild(el("p", "cf-by", "Owner seat: " + i.owner_seat));
+  const link = safeLink(i.map_link);
+  if (link) { const l = el("a", "cf-btn cf-link", "Open on the Master Map"); l.href = link; l.target = "_blank"; l.rel = "noopener noreferrer"; a.appendChild(l); }
+  return a;
+}
+/* a locked quest (Guest projection from the server): label, date, dated updates, prerequisites, resources, tools. Nothing else exists. */
+function lockedCard(post) {
+  const a = el("article", "cf-card cf-kind-quest cf-locked"); a.setAttribute("data-post", post.id);
+  const meta = el("p", "cf-meta");
+  meta.appendChild(el("span", "cf-badge cf-kind", "Main Quest · Locked"));
+  meta.appendChild(el("span", "cf-date", "Became real " + prettyDate(post.became_real || dayOf(post))));
+  a.appendChild(meta);
+  a.appendChild(el("h3", "cf-post-title", post.title));
+  [["Prerequisites", post.prerequisites], ["Resources", post.resources], ["Tools", post.tools]].forEach(([k, v]) => { if (v) a.appendChild(el("p", "cf-body", k + ": " + v)); });
+  (Array.isArray(post.updates) ? post.updates : []).forEach((u) => a.appendChild(el("p", "cf-by", prettyDate(u.date) + " · " + u.body)));
+  a.appendChild(el("p", "cf-by", viewer().member ? "Ask Sage about this quest to request its details." : "Members can ask Sage about quests."));
+  return a;
+}
+function headerNotes(host) {
+  const who = viewer();
+  host.appendChild(el("p", "cf-view-line", who.owner ? "Owner view · Members' Kingdom Agentic Calendar" : who.member ? "Members' Kingdom Agentic Calendar" : "Guest Agentic Calendar"));
+  if (S.billing && S.billing.status === "past_due") {
+    const b = el("div", "cf-member-prompt cf-billing");
+    b.appendChild(el("span", "", (S.billing.banner || "Your membership payment did not go through.") + (S.billing.grace_ends ? " Members calendar until " + prettyStamp(S.billing.grace_ends) + "." : "")));
+    host.appendChild(b);
+  }
+  if (who.owner) {
+    const t = btn("cf-btn cf-tab" + (S.overlay ? " cf-tab-on" : ""), "Roadmap overlay: " + (S.overlay ? "On" : "Off"), () => { S.overlay = !S.overlay; render(); }, "Show or hide the roadmap overlay");
+    t.id = "cf-roadmap-toggle"; t.setAttribute("aria-pressed", S.overlay ? "true" : "false"); host.appendChild(t);
+  }
 }
 
 async function send(method, path, body) {
@@ -147,7 +211,10 @@ const timeRank = (p) => { const t = String(p.event_time || p.post_time || ""); c
 const postsOn = (key) => S.posts.filter((p) => dayOf(p) === key).sort((a, b) => timeRank(a) - timeRank(b));
 export function openDay(key) { if (!DATE_RE.test(String(key || ""))) return; S.day = key; S.view = "day"; S.editing = null; S.ym = [+key.slice(0, 4), +key.slice(5, 7) - 1]; render(); }
 
-function visBadge(post) { const m = post.visibility === "member"; return el("span", "cf-badge " + (m ? "cf-vis-member" : "cf-vis-public"), m ? "Members" : "Guests"); }
+function visBadge(post) {
+  if (post.visibility === "owner") return el("span", "cf-badge cf-vis-owner", "Owner only");
+  const m = post.visibility === "member"; return el("span", "cf-badge " + (m ? "cf-vis-member" : "cf-vis-public"), m ? "Members" : "Guests");
+}
 
 function renderMonth(host) {
   const [y, m] = curYM(), today = keyOf(new Date());
@@ -160,10 +227,12 @@ function renderMonth(host) {
       longDate(c.key) + (on.length ? ", " + on.length + (on.length === 1 ? " activity" : " activities") : ", nothing posted") + ". Open this day.");
     b.setAttribute("data-date", c.key);
     b.appendChild(el("span", "cf-num", String(c.d)));
-    if (on.length) {
+    const road = roadmapOn(c.key).length;
+    if (on.length || road) {
       const dots = el("span", "cf-dots");
       if (pub) dots.appendChild(el("span", "cf-dot cf-dot-pub", pub > 1 ? String(pub) : ""));
       if (mem) dots.appendChild(el("span", "cf-dot cf-dot-mem", mem > 1 ? String(mem) : ""));
+      if (road) dots.appendChild(el("span", "cf-dot cf-dot-road", road > 1 ? String(road) : ""));
       b.appendChild(dots);
     }
     grid.appendChild(b);
@@ -216,6 +285,7 @@ function renderDay(host) {
   const on = postsOn(key);
   if (!on.length) host.appendChild(el("p", "cf-empty", who.member ? "Nothing posted on this day yet. Schedule the first activity." : "Nothing posted for Guests on this day."));
   on.forEach((p) => host.appendChild(card(p, who)));
+  roadmapOn(key).forEach((i) => host.appendChild(roadmapCard(i)));
   if (!who.member) host.appendChild(accessNote());
 }
 
@@ -246,7 +316,7 @@ function editor(post, dayKey) {
     const kinds = SCHEDULE_KINDS.includes(p.kind) ? SCHEDULE_KINDS : SCHEDULE_KINDS.concat([p.kind]);
     kinds.forEach((k) => { const o = el("option", "", KIND_LABEL[k] || k); o.value = k; if (k === p.kind) o.selected = true; kind.appendChild(o); });
     vis = field("Who sees it", el("select", "cf-in"));
-    [["public", "Guests (everyone)"], ["member", "Members only"]].forEach(([v, l]) => { const o = el("option", "", l); o.value = v; if (v === (p.visibility || "public")) o.selected = true; vis.appendChild(o); });
+    [["public", "Guests (everyone)"], ["member", "Members only"], ["owner", "Owner only (you)"]].forEach(([v, l]) => { const o = el("option", "", l); o.value = v; if (v === (p.visibility || "public")) o.selected = true; vis.appendChild(o); });
   } else {
     f.appendChild(el("p", "cf-fixed", "Activity \u00b7 Members only"));
   }
@@ -352,6 +422,7 @@ function replyBlock(post, who) {
 }
 
 function card(post, who, showDay) {
+  if (post.locked) return lockedCard(post);
   if (S.editing === post.id && (who.owner || post.mine)) return editor(post);
   const a = el("article", "cf-card cf-kind-" + (KIND_LABEL[post.kind] ? post.kind : "announcement") + (post.visibility === "member" ? " cf-card-member" : "")); a.setAttribute("data-post", post.id);
   const meta = el("p", "cf-meta");
@@ -384,6 +455,7 @@ export function render() {
   u.list.textContent = "";
   if (S.view === "feed" && S.editing === "new" && who.owner) u.list.appendChild(editor(null));
   if (!S.loaded) { u.list.appendChild(el("p", "cf-empty", S.error || "Loading the calendar\u2026")); if (S.error) u.list.appendChild(btn("cf-btn", "Try again", () => load())); return; }
+  headerNotes(u.list);
   if (S.view === "day") renderDay(u.list);
   else if (S.view === "feed") renderFeed(u.list);
   else renderMonth(u.list);

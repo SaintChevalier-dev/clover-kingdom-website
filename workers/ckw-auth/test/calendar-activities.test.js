@@ -11,7 +11,8 @@ import { envFor } from "./support/auth-db.js";
 const OWNER = "284731104999768067";
 const SITE = "https://cloverkingdom.net";
 const MIG0011 = readFileSync(new URL("../migrations/0011_calendar_posts.sql", import.meta.url), "utf8");
-const MIG = MIG0011 + "\n" + readFileSync(new URL("../migrations/0012_calendar_activities.sql", import.meta.url), "utf8");
+// 2027-01-02: the calendar code now reads the 0041 columns (quest placeholders, owner visibility), so the test schema applies 0041 too.
+const MIG = MIG0011 + "\n" + readFileSync(new URL("../migrations/0012_calendar_activities.sql", import.meta.url), "utf8") + "\n" + readFileSync(new URL("../migrations/0041_member_agentic_calendar.sql", import.meta.url), "utf8");
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const sha256 = async (s) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
 
@@ -42,7 +43,7 @@ function newEnv(over = {}) {
   return env;
 }
 function addMember(env, id, { paid = false, name } = {}) {
-  env.DB.members.set(id, { discord_id: id, display_name: name || "Member " + id, blocked: 0, session_epoch: 0, is_si: 0, paid: paid ? 1 : 0, seat_key_hash: null, seat_key_source: null, seat_key_revoked_at: null });
+  env.DB.members.set(id, { discord_id: id, display_name: name || "Member " + id, blocked: 0, session_epoch: 0, is_si: 0, paid: paid ? 1 : 0, seat_key_hash: paid ? "seathash_" + id : null, seat_key_source: paid ? "cs_test_" + id : null, seat_key_revoked_at: null }); // 2027-01-02: the strict calendar gate needs a seat key for paid Members (Knight: no missing-key fallback)
   if (paid) env.DB.billing.set(id, { member_key: id, stripe_customer_id: "cus_" + id, stripe_subscription_id: "sub_" + id, status: "active", price_id: "price_test_33" });
 }
 async function session(env, id, tok) {
@@ -92,14 +93,15 @@ test("0012: guests see only public posts; paid Members and the owner see public 
   assert.equal((await req(env, "POST", "/api/calendar/posts", { tok, body: { ...ACT, kind: "quest", visibility: "public", title: "Main quest" } })).status, 201);
   assert.equal((await req(env, "POST", "/api/calendar/posts", { tok, body: { ...ACT, visibility: "member", title: "Inner circle" } })).status, 201);
   const g = await (await req(env, "GET", "/api/calendar/posts")).json();
-  assert.deepEqual(g.posts.map((p) => p.title), ["Main quest"]); assert.equal(g.viewer.member, false);
+  // 2027-01-02 (spec 17.2): a quest shows to Guests, unpaid logins and un-granted Members as a locked placeholder, never its real name.
+  assert.deepEqual(g.posts.map((p) => p.title), ["Quest I"]); assert.equal(g.posts[0].locked, true); assert.equal(g.viewer.member, false);
   const f = await (await req(env, "GET", "/api/calendar/posts", { tok: free })).json();
-  assert.deepEqual(f.posts.map((p) => p.title), ["Main quest"]); assert.equal(f.viewer.signedIn, true); assert.equal(f.viewer.canSchedule, false);
+  assert.deepEqual(f.posts.map((p) => p.title), ["Quest I"]); assert.equal(f.viewer.signedIn, true); assert.equal(f.viewer.canSchedule, false);
   const m = await (await req(env, "GET", "/api/calendar/posts", { tok: paid })).json();
-  assert.deepEqual(m.posts.map((p) => p.title).sort(), ["Inner circle", "Main quest"]); assert.equal(m.viewer.canSchedule, true);
+  assert.deepEqual(m.posts.map((p) => p.title).sort(), ["Inner circle", "Quest I"]); assert.equal(m.viewer.canSchedule, true);
   const o = await (await req(env, "GET", "/api/calendar/posts", { tok })).json();
   assert.equal(o.posts.length, 2); assert.equal(o.viewer.owner, true);
-  const q = m.posts.find((p) => p.title === "Main quest");
+  const q = o.posts.find((p) => p.title === "Main quest");
   assert.equal(q.kind, "quest"); assert.equal(q.visibility, "public"); assert.equal(q.event_date, "2026-12-18"); assert.equal(q.event_time, "7:00 PM CT"); assert.equal(q.allow_signup, 1);
   assert.equal(q.signed_up_by_me, false); assert.deepEqual(q.signups, []); assert.equal(q.signup_count, 0);
   assert.equal(g.posts[0].signed_up_by_me, undefined);
@@ -152,7 +154,8 @@ test("0012: paid Members schedule member-only activities (forced), 5 a day, edit
 
 test("0012: Sign Up / Leave: idempotent, note clamp, roster for Members, names only for guests, never ids or emails", async () => {
   const { env, tok, paid, free, paid2 } = await world();
-  const pub = (await (await req(env, "POST", "/api/calendar/posts", { tok, body: { ...ACT, kind: "quest" } })).json()).post;
+  // 2027-01-02: sign-ups on a locked quest need the owner's grant (member-calendar tests cover that), so this RSVP test uses a milestone.
+  const pub = (await (await req(env, "POST", "/api/calendar/posts", { tok, body: { ...ACT, kind: "milestone" } })).json()).post;
   const path = "/api/calendar/posts/" + pub.id + "/signup";
   const s1 = await req(env, "POST", path, { tok: paid, body: { note: "bringing the map" } });
   assert.equal(s1.status, 200);

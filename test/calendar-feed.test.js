@@ -61,8 +61,12 @@ test("feed panel module: viewer roles, link safety, date display", async () => {
   const m = await import(join(root, "base/sage-calendar-feed.js"));
   window.CKW_ME = { signedIn: false }; assert.deepEqual(m.viewer(), { signedIn: false, owner: false, member: false });
   window.CKW_ME = { signedIn: true, membershipPaid: false, mode: "public" }; assert.deepEqual(m.viewer(), { signedIn: true, owner: false, member: false });
-  window.CKW_ME = { signedIn: true, membershipPaid: true }; assert.deepEqual(m.viewer(), { signedIn: true, owner: false, member: true });
-  window.CKW_ME = { signedIn: true, owner: true }; assert.deepEqual(m.viewer(), { signedIn: true, owner: true, member: true });
+  // 2027-01-02 (Knight, spec 17.7): /api/me claims alone never make a Member or owner on the calendar; only the server's viewer flags do.
+  window.CKW_ME = { signedIn: true, membershipPaid: true }; assert.deepEqual(m.viewer(), { signedIn: true, owner: false, member: false });
+  window.CKW_ME = { signedIn: true, owner: true }; assert.deepEqual(m.viewer(), { signedIn: true, owner: false, member: false });
+  m.setServerViewer({ signedIn: true, member: true, owner: false }); assert.deepEqual(m.viewer(), { signedIn: true, owner: false, member: true });
+  m.setServerViewer({ signedIn: true, member: true, owner: true }); assert.deepEqual(m.viewer(), { signedIn: true, owner: true, member: true });
+  m.setServerViewer(null);
   for (const bad of ["javascript:alert(1)", "http://x.com", "https://u:p@x.com", "data:text/html,1", "", null]) assert.equal(m.safeLink(bad), "", String(bad));
   assert.equal(m.safeLink("https://cloverkingdom.net"), "https://cloverkingdom.net");
   assert.match(m.prettyDate("2026-12-12"), /Dec 12, 2026/);
@@ -79,8 +83,8 @@ test("base.js publishes who is here and applies Sage's reply.calendar only on a 
 
 test("index.html loads the feed panel; HUD pinned, no Last edited line, no stray page scroll", () => {
   const idx = read("index.html"), css = read("base/base.css");
-  assert.match(idx, /<script type="module" src="\/base\/sage-calendar-feed\.js\?v=4"><\/script>/);
-  assert.match(idx, /<link rel="stylesheet" href="\/base\/sage-calendar-feed\.css\?v=2">/);
+  assert.match(idx, /<script type="module" src="\/base\/sage-calendar-feed\.js\?v=20270102a"><\/script>/);
+  assert.match(idx, /<link rel="stylesheet" href="\/base\/sage-calendar-feed\.css\?v=20270102a">/);
   assert.match(idx, /base\.css\?v=40/);
   assert.doesNotMatch(idx, /Last edited|class="edited"/);
   assert.match(css, /\.library-ui \{ position: fixed; inset: 0; pointer-events: none; z-index: 5; \}/);
