@@ -330,5 +330,5 @@ test("site: /gate/ page, /apply/ and /join/ go to it, llms.txt matches the real 
   assert.match(repo("owner/aikin/aikin.js"), /\/api\/owner\/aikin\/decide/);
   assert.match(repo("owner/aikin/index.html"), /noindex, nofollow/);
   const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
-  assert.match(toml, /AIKIN_GATE = "on"/); assert.match(toml, /AIKIN_OWNER_NOTIFY = "off"/); assert.match(toml, /CKW_EMAIL_PROVIDER = "dev_log"/);
+  assert.match(toml, /AIKIN_GATE = "on"/); assert.match(toml, /AIKIN_OWNER_NOTIFY = "on"/); assert.match(toml, /CKW_EMAIL_PROVIDER = "resend"/);
 });
